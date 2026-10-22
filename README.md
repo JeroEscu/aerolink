@@ -27,9 +27,7 @@ La aplicación distingue tres tipos de usuario: **cliente**, **administrador** y
 | Frontend | Angular 22 y Angular Material |
 | Backend | NestJS 11 (API REST bajo `/api`) y TypeORM |
 | Base de datos | PostgreSQL 17 |
-| Servicios externos | Cloudflare Turnstile (CAPTCHA), Brevo (correo) y Supabase Storage (fotos; opcional) |
-
-El navegador solo se comunica con la API, y la API es lo único que accede a la base de datos.
+| Servicios externos | Cloudflare Turnstile (CAPTCHA), Brevo (correo) y Supabase Storage |
 
 ## Requisitos
 
@@ -72,7 +70,7 @@ Para comprobar el backend, abre `http://localhost:3000/api/salud`.
 
 1. Abre `http://localhost:4200` y crea una cuenta de cliente desde **Registrarse**.
 2. Inicia sesión como **root** con el usuario y la contraseña definidos en `backend/.env` (`ROOT_USUARIO`, `ROOT_PASSWORD_INICIAL`) y crea un administrador desde **Administradores**.
-3. Con `MAIL_MODE=consola`, los correos (clave temporal del administrador, enlace de recuperación) aparecen en la terminal del backend en lugar de enviarse.
+3. Con `MAIL_MODE=consola`, los correos (clave temporal del administrador y enlace de recuperación) aparecen en la terminal del backend en lugar de enviarse.
 
 ## Configuración
 
@@ -87,8 +85,6 @@ Las variables de entorno están documentadas en `backend/.env.example`. Las más
 | `MAIL_MODE` | `consola` (desarrollo), `memoria` (pruebas) o `brevo` (envío real; requiere `BREVO_API_KEY` y `BREVO_SENDER_EMAIL`) |
 | `STORAGE_MODE` | `local` (carpeta `backend/uploads`) o `supabase` (requiere `SUPABASE_URL` y `SUPABASE_SECRET_KEY`) |
 | `ROOT_USUARIO`, `ROOT_CORREO`, `ROOT_PASSWORD_INICIAL` | Datos de la cuenta root, que se crea una sola vez |
-
-La dirección de la API que usa el frontend está en `frontend/src/environments/environment.ts`.
 
 ## Pruebas
 
