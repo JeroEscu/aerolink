@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: aerolink
+          POSTGRES_PASSWORD: aerolink_local
+          POSTGRES_DB: aerolink_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U aerolink -d aerolink_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Valores de prueba, no secretos.
+      NODE_ENV: test
+      PORT: 3000
+      FRONTEND_URL: http://localhost:4200
+      BACKEND_URL: http://localhost:3000
+      DB_HOST: localhost
+      DB_PORT: 5433
+      DB_USER: aerolink
+      DB_PASSWORD: aerolink_local
+      DB_NAME: aerolink_test
+      DB_SSL: "false"
+      JWT_SECRET: secreto-solo-para-pruebas-del-ci
+      JWT_EXPIRES_IN_SECONDS: 1800
+      TURNSTILE_SECRET_KEY: 1x0000000000000000000000000000000AA
+      ROOT_USUARIO: root
+      ROOT_CORREO: root@aerolink.test
+      ROOT_PASSWORD_INICIAL: Prueba#2026-Ci
+      MAIL_MODE: memoria
+      STORAGE_MODE: local
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run lint:check
+      - run: npm test
+      - run: npm run migration:run
+      - run: npm run migration:revert
+      - run: npm run migration:run
+      - run: npm run test:e2e
+      - run: npm run build
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx ng lint
+      - run: npx ng test --watch=false
+      - run: npx ng build

@@ -1,0 +1,42 @@
+<h1 class="paso__titulo" tabindex="-1" #titulo>Crea tu cuenta de acceso</h1>
+<form class="paso__formulario" [formGroup]="grupo()" (ngSubmit)="avanzar()" novalidate>
+  <div class="paso__fila">
+    <app-campo-texto
+      [control]="grupo().controls.correo"
+      idCampo="correo"
+      sinCorreccion
+      etiqueta="Correo electrónico"
+      tipo="email"
+      placeholder="nombre@correo.com"
+      autocompletado="email"
+      [maxlength]="254"
+    />
+    <app-campo-texto
+      [control]="grupo().controls.usuario"
+      idCampo="usuario"
+      sinCorreccion
+      etiqueta="Usuario"
+      autocompletado="username"
+      [maxlength]="30"
+      ayuda="4 a 30 caracteres: letras, números, punto, guion o guion bajo."
+    />
+  </div>
+  <div class="campo">
+    <app-campo-contrasena
+      [control]="grupo().controls.contrasena"
+      idCampo="contrasena"
+      autocompletado="new-password"
+      descritoPor="reglas-contrasena"
+    />
+    <app-reglas-contrasena
+      idLista="reglas-contrasena"
+      [valor]="grupo().controls.contrasena.value"
+    />
+  </div>
+  <div class="paso__acciones">
+    <button mat-stroked-button type="button" class="paso__atras" (click)="atras.emit()">
+      Atrás
+    </button>
+    <button mat-flat-button type="submit">Continuar</button>
+  </div>
+</form>

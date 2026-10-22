@@ -1,0 +1,120 @@
+<h1 class="paso__titulo" tabindex="-1" #titulo>Confirma y termina</h1>
+<form class="paso__formulario" [formGroup]="grupo()" (ngSubmit)="crear()" novalidate>
+  <div class="foto">
+    <div class="foto__marco">
+      @if (vista(); as url) {
+        <img class="foto__imagen" [src]="url" alt="Vista previa de tu foto de perfil" />
+      } @else {
+        <mat-icon class="foto__persona" fontSet="material-symbols-outlined" aria-hidden="true"
+          >person</mat-icon
+        >
+      }
+    </div>
+    <div class="foto__texto">
+      <p class="foto__titulo"><strong>Foto de perfil</strong> (opcional)</p>
+      <p class="foto__ayuda" id="foto-ayuda">JPG, PNG o WebP, hasta 2 MB</p>
+    </div>
+    <div class="foto__acciones">
+      <button
+        #subir
+        mat-stroked-button
+        type="button"
+        aria-describedby="foto-ayuda"
+        [attr.aria-label]="vista() ? 'Cambiar foto de perfil' : 'Subir foto de perfil'"
+        (click)="archivo.click()"
+      >
+        {{ vista() ? 'Cambiar' : 'Subir' }}
+      </button>
+      @if (vista()) {
+        <button
+          mat-button
+          type="button"
+          aria-label="Quitar la foto de perfil"
+          (click)="quitarFoto()"
+        >
+          Quitar
+        </button>
+      }
+      <p class="solo-lectores" role="status">
+        {{ fotoQuitada() ? 'Foto quitada. Puedes continuar sin foto.' : '' }}
+      </p>
+    </div>
+    <input
+      #archivo
+      class="foto__entrada"
+      type="file"
+      hidden
+      accept="image/jpeg,image/png,image/webp"
+      aria-label="Foto de perfil"
+      (change)="elegirArchivo($event)"
+    />
+  </div>
+  @if (mensajeImagen(); as mensaje) {
+    <p class="campo__error" role="alert">
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+      <span>{{ mensaje }}</span>
+    </p>
+  }
+
+  <app-aviso tipo="informacion">
+    Una vez confirmado el registro,
+    <strong>el documento, la fecha de nacimiento y el usuario no se podrán cambiar.</strong>
+  </app-aviso>
+
+  <div class="casilla">
+    <mat-checkbox formControlName="suscritoNoticias" aria-describedby="noticias-ayuda">
+      <span class="casilla__titulo">Quiero recibir noticias y promociones</span>
+    </mat-checkbox>
+    <p class="casilla__ayuda" id="noticias-ayuda">Puedes cambiarlo después desde tu perfil.</p>
+  </div>
+
+  <div class="casilla">
+    <mat-checkbox
+      formControlName="aceptaTratamientoDatos"
+      [aria-describedby]="mostrarErrorAceptar() ? 'acepta-error' : ''"
+    >
+      Acepto el
+      <a
+        class="enlace"
+        role="button"
+        tabindex="0"
+        (click)="abrirTratamientoDeDatos($event)"
+        (keydown.enter)="abrirTratamientoDeDatos($event)"
+        (keydown.space)="abrirTratamientoDeDatos($event)"
+        >tratamiento de mis datos personales</a
+      >.
+    </mat-checkbox>
+    @if (mostrarErrorAceptar()) {
+      <p class="campo__error" id="acepta-error" role="alert">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+        <span>{{ mensajeAceptar }}</span>
+      </p>
+    }
+  </div>
+
+  <div>
+    <app-captcha-turnstile />
+    @if (falta() === 'captcha') {
+      <p class="campo__error" role="alert">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+        <span>{{ mensajeCaptcha }}</span>
+      </p>
+    }
+  </div>
+
+  @if (errorGeneral(); as mensaje) {
+    <app-aviso tipo="error">{{ mensaje }}</app-aviso>
+  }
+
+  <div class="paso__acciones">
+    <button mat-stroked-button type="button" class="paso__atras" (click)="atras.emit()">
+      Atrás
+    </button>
+    <button mat-flat-button type="submit" [disabled]="enviando()" [attr.aria-busy]="enviando()">
+      @if (enviando()) {
+        <mat-spinner diameter="20" aria-hidden="true" />
+      }
+      Crear cuenta
+    </button>
+  </div>
+</form>

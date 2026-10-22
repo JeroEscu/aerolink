@@ -1,0 +1,52 @@
+<h1 class="paso__titulo" tabindex="-1" #titulo>Tus datos de identificación</h1>
+<form class="paso__formulario" [formGroup]="grupo()" (ngSubmit)="avanzar()" novalidate>
+  <div class="paso__fila paso__fila--documento">
+    <div class="campo">
+      <span class="campo__etiqueta" id="tipo-documento-etiqueta">Tipo</span>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-select
+          id="tipo-documento"
+          formControlName="tipoDocumento"
+          aria-labelledby="tipo-documento-etiqueta"
+          (selectionChange)="cambioTipo()"
+        >
+          <mat-select-trigger>{{ abreviatura() }}</mat-select-trigger>
+          @for (tipo of tipos; track tipo.valor) {
+            <mat-option [value]="tipo.valor">{{ tipo.nombre }}</mat-option>
+          }
+        </mat-select>
+        <mat-error>
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+          <span>{{ mensajeTipo() }}</span>
+        </mat-error>
+      </mat-form-field>
+    </div>
+    <app-campo-texto
+      [control]="grupo().controls.dni"
+      idCampo="dni"
+      ayuda="Escríbelo sin puntos ni espacios."
+      etiqueta="N.º de documento"
+      autocompletado="off"
+      [maxlength]="30"
+    />
+  </div>
+  <div class="paso__fila">
+    <app-campo-texto
+      [control]="grupo().controls.nombres"
+      idCampo="nombres"
+      etiqueta="Nombres"
+      autocompletado="given-name"
+      [maxlength]="80"
+    />
+    <app-campo-texto
+      [control]="grupo().controls.apellidos"
+      idCampo="apellidos"
+      etiqueta="Apellidos"
+      autocompletado="family-name"
+      [maxlength]="80"
+    />
+  </div>
+  <div class="paso__acciones">
+    <button mat-flat-button type="submit">Continuar</button>
+  </div>
+</form>

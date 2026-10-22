@@ -1,0 +1,55 @@
+<h2 mat-dialog-title>Cambiar contraseña</h2>
+<mat-dialog-content>
+  <form
+    id="formulario-cambiar-contrasena"
+    class="formulario"
+    [formGroup]="formulario"
+    (ngSubmit)="guardar()"
+    novalidate
+  >
+    <app-campo-contrasena
+      [control]="formulario.controls.contrasenaActual"
+      idCampo="contrasena-actual"
+      etiqueta="Contraseña actual"
+      autocompletado="current-password"
+    />
+    <div class="campo-reglas">
+      <app-campo-contrasena
+        [control]="formulario.controls.contrasenaNueva"
+        idCampo="contrasena-nueva"
+        etiqueta="Contraseña nueva"
+        autocompletado="new-password"
+        descritoPor="reglas-contrasena-nueva"
+      />
+      <app-reglas-contrasena
+        idLista="reglas-contrasena-nueva"
+        [valor]="formulario.controls.contrasenaNueva.value"
+      />
+    </div>
+    <app-campo-contrasena
+      [control]="formulario.controls.confirmacionContrasena"
+      idCampo="contrasena-confirmacion"
+      etiqueta="Repite la contraseña nueva"
+      autocompletado="new-password"
+    />
+
+    @if (error(); as mensaje) {
+      <app-aviso tipo="error">{{ mensaje }}</app-aviso>
+    }
+  </form>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button type="button" mat-dialog-close [disabled]="enviando()">Cancelar</button>
+  <button
+    mat-flat-button
+    type="submit"
+    form="formulario-cambiar-contrasena"
+    [disabled]="enviando()"
+    [attr.aria-busy]="enviando()"
+  >
+    @if (enviando()) {
+      <mat-spinner diameter="20" aria-hidden="true" />
+    }
+    Cambiar contraseña
+  </button>
+</mat-dialog-actions>

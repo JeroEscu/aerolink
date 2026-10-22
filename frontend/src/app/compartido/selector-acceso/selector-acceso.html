@@ -1,0 +1,10 @@
+<mat-button-toggle-group
+  class="selector"
+  aria-label="Elige si quieres iniciar sesión o crear una cuenta"
+  hideSingleSelectionIndicator
+  [value]="seleccion()"
+  (change)="cambiar($event)"
+>
+  <mat-button-toggle value="iniciar-sesion">Iniciar sesión</mat-button-toggle>
+  <mat-button-toggle value="registro">Registrarse</mat-button-toggle>
+</mat-button-toggle-group>

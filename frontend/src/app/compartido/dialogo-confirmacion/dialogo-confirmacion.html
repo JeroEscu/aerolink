@@ -1,0 +1,17 @@
+<h2 mat-dialog-title>{{ datos.titulo }}</h2>
+<mat-dialog-content>
+  <p>{{ datos.mensaje }}</p>
+</mat-dialog-content>
+<mat-dialog-actions>
+  <button mat-stroked-button type="button" [mat-dialog-close]="false" cdkFocusInitial>
+    Cancelar
+  </button>
+  <button
+    mat-flat-button
+    type="button"
+    [class.accion-destructiva]="datos.destructiva"
+    [mat-dialog-close]="true"
+  >
+    {{ datos.accion }}
+  </button>
+</mat-dialog-actions>

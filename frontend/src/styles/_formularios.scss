@@ -1,0 +1,73 @@
+// Piezas comunes de los formularios. Solo variables del tema.
+
+// Etiqueta fija encima del campo: 14 px en 700.
+.campo__etiqueta {
+  display: block;
+  margin: 0 0 8px;
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-label-large);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.campo__ayuda {
+  margin: 4px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+  line-height: 1.43;
+}
+
+// Mensaje de error con icono y texto (el color nunca es el único indicador).
+.campo__error,
+html .mat-mdc-form-field-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  color: var(--mat-sys-error);
+  font-size: 14px;
+  line-height: 1.43;
+}
+
+.campo__error {
+  margin: 4px 0 0;
+}
+
+.campo__error .mat-icon,
+html .mat-mdc-form-field-error .mat-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+
+.campo__error .mat-icon,
+html .mat-mdc-form-field-error .mat-icon {
+  margin-top: 1px;
+}
+
+.mat-mdc-form-field {
+  width: 100%;
+}
+
+// Enlace en línea (botón con aspecto de enlace: Cian de acción en 700).
+.enlace {
+  display: inline;
+  padding: 0;
+  text-align: inherit;
+  border: 0;
+  background: none;
+  color: var(--mat-sys-tertiary);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+a.enlace,
+[role='button'].enlace {
+  color: var(--mat-sys-tertiary);
+}

@@ -1,0 +1,36 @@
+.reglas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.regla {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+  line-height: 1.43;
+}
+
+.regla--cumple {
+  color: var(--aero-exito);
+}
+
+.regla mat-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+
+// El estado de cada regla se anuncia a los lectores de pantalla sin ocupar espacio.
+.regla__estado {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

@@ -1,0 +1,76 @@
+<app-acceso-layout
+  titular="Tu próximo vuelo, a un clic."
+  texto="Busca, reserva y compra tus tiquetes, y haz el check-in desde un solo lugar."
+>
+  <app-selector-acceso seleccion="iniciar-sesion" />
+  <h1 class="titulo" tabindex="-1" #titulo>Bienvenido de nuevo</h1>
+  <p class="subtitulo">Ingresa con tu usuario o tu correo electrónico.</p>
+
+  @if (cierrePorInactividad()) {
+    <app-aviso class="bloque" tipo="informacion">{{ mensajeCierre }}</app-aviso>
+  }
+
+  @if (cuentaNoDisponible()) {
+    <app-aviso class="bloque" tipo="error">{{ mensajeNoDisponible }}</app-aviso>
+  }
+
+  @if (avisoExito) {
+    <app-aviso class="bloque" tipo="exito">{{ avisoExito }}</app-aviso>
+  }
+
+  <form class="formulario" [formGroup]="formulario" (ngSubmit)="entrar()" novalidate>
+    <app-campo-texto
+      [control]="formulario.controls.identificador"
+      idCampo="identificador"
+      sinCorreccion
+      etiqueta="Usuario o correo electrónico"
+      placeholder="usuario o nombre@correo.com"
+      autocompletado="username"
+    />
+    <div>
+      <app-campo-contrasena
+        [control]="formulario.controls.contrasena"
+        idCampo="contrasena"
+        placeholder="Tu contraseña"
+        autocompletado="current-password"
+      />
+      <div class="olvido">
+        <a mat-button [routerLink]="rutaRecuperar">¿Olvidaste tu contraseña?</a>
+      </div>
+    </div>
+
+    <div>
+      <app-captcha-turnstile />
+      @if (faltaCaptcha()) {
+        <p class="campo__error" role="alert">
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+          <span>{{ mensajeCaptcha }}</span>
+        </p>
+      }
+    </div>
+
+    @if (aviso(); as error) {
+      <div class="aviso-envoltura" tabindex="-1" #avisoBloqueo>
+        <app-aviso tipo="error">
+          {{ error.mensaje }}
+          @if (error.tipo === 'bloqueada') {
+            <div class="aviso__accion">
+              <a mat-button [routerLink]="rutaRecuperar">Recuperar contraseña</a>
+            </div>
+          }
+        </app-aviso>
+      </div>
+    }
+
+    <button mat-flat-button type="submit" [disabled]="enviando()" [attr.aria-busy]="enviando()">
+      @if (enviando()) {
+        <mat-spinner diameter="20" aria-hidden="true" />
+      }
+      Iniciar sesión
+    </button>
+  </form>
+
+  <p class="registrate">
+    ¿Aún no tienes cuenta? <a class="enlace" [routerLink]="rutaRegistro">Regístrate</a>
+  </p>
+</app-acceso-layout>

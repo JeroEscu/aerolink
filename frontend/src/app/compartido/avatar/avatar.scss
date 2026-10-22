@@ -1,0 +1,33 @@
+:host {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background-color: var(--avatar-fondo, var(--mat-sys-primary-container));
+  color: var(--mat-sys-on-primary-container);
+  font-weight: 700;
+}
+
+:host(.avatar--barra) {
+  width: 32px;
+  height: 32px;
+  // Iniciales a 14 px: nada por debajo de 14 px.
+  font: var(--mat-sys-label-large);
+  font-weight: 700;
+}
+
+:host(.avatar--grande) {
+  width: 128px;
+  height: 128px;
+  font: var(--mat-sys-display-small);
+  font-weight: 700;
+}
+
+.avatar__imagen {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

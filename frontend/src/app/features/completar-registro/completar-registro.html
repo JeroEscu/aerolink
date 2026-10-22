@@ -1,0 +1,207 @@
+<section class="contenedor">
+  <div class="pagina">
+    <h1 class="titulo-pagina">Completa tu registro</h1>
+    <p class="subtitulo">
+      Ingresaste con tu clave temporal. Completa tus datos para activar tu cuenta de administrador.
+    </p>
+
+    <form class="formulario" [formGroup]="formulario" (ngSubmit)="activar()" novalidate>
+      <div class="rejilla">
+        <div class="campo">
+          <span class="campo__etiqueta" id="tipo-documento-etiqueta">Tipo de documento</span>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-select
+              id="tipo-documento"
+              [formControl]="formulario.controls.identificacion.controls.tipoDocumento"
+              aria-labelledby="tipo-documento-etiqueta"
+              (selectionChange)="cambioTipo()"
+            >
+              @for (tipo of tipos; track tipo.valor) {
+                <mat-option [value]="tipo.valor">{{ tipo.nombre }}</mat-option>
+              }
+            </mat-select>
+            <mat-error>
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+              <span>{{ mensajeTipo() }}</span>
+            </mat-error>
+          </mat-form-field>
+        </div>
+        <app-campo-texto
+          [control]="formulario.controls.identificacion.controls.dni"
+          idCampo="dni"
+          ayuda="Escríbelo sin puntos ni espacios."
+          etiqueta="Número de documento"
+          placeholder="1088452310"
+          autocompletado="off"
+          [maxlength]="30"
+        />
+        <div class="campo">
+          <label class="campo__etiqueta" for="fecha-nacimiento">Fecha de nacimiento</label>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <input
+              matInput
+              id="fecha-nacimiento"
+              [formControl]="formulario.controls.datos.controls.fechaNacimiento"
+              placeholder="dd/mm/aaaa"
+              [matDatepicker]="selector"
+              [min]="fechaMinima"
+              [max]="hoy"
+            />
+            <mat-datepicker-toggle
+              matIconSuffix
+              [for]="selector"
+              aria-label="Abrir el calendario"
+            />
+            <mat-datepicker #selector startView="multi-year" [startAt]="hoy" />
+            <mat-error>
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+              <span>{{ mensajeDatos('fechaNacimiento') }}</span>
+            </mat-error>
+          </mat-form-field>
+        </div>
+
+        <app-campo-texto
+          [control]="formulario.controls.identificacion.controls.nombres"
+          idCampo="nombres"
+          etiqueta="Nombres"
+          placeholder="Tus nombres"
+          autocompletado="given-name"
+          [maxlength]="80"
+        />
+        <app-campo-texto
+          [control]="formulario.controls.identificacion.controls.apellidos"
+          idCampo="apellidos"
+          etiqueta="Apellidos"
+          placeholder="Tus apellidos"
+          autocompletado="family-name"
+          [maxlength]="80"
+        />
+        <app-campo-texto
+          [control]="formulario.controls.datos.controls.lugarNacimiento"
+          idCampo="lugar-nacimiento"
+          etiqueta="Lugar de nacimiento"
+          placeholder="Ciudad"
+          autocompletado="off"
+          [maxlength]="100"
+        />
+
+        <app-campo-texto
+          [control]="formulario.controls.datos.controls.direccionFacturacion"
+          idCampo="direccion-facturacion"
+          etiqueta="Dirección de facturación"
+          placeholder="Calle, número, ciudad"
+          autocompletado="address-line1"
+          [maxlength]="150"
+        />
+        <div class="campo">
+          <span class="campo__etiqueta" id="genero-etiqueta">Género</span>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-select
+              id="genero"
+              [formControl]="formulario.controls.datos.controls.genero"
+              aria-labelledby="genero-etiqueta"
+              placeholder="Selecciona una opción"
+              (selectionChange)="cambioGenero()"
+            >
+              @for (genero of generos; track genero.valor) {
+                <mat-option [value]="genero.valor">{{ genero.nombre }}</mat-option>
+              }
+            </mat-select>
+            <mat-error>
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+              <span>{{ mensajeDatos('genero') }}</span>
+            </mat-error>
+          </mat-form-field>
+        </div>
+        <app-selector-imagen
+          [control]="formulario.controls.confirmar.controls.imagen"
+          idCampo="imagen"
+        />
+
+        @if (esOtro()) {
+          <app-campo-texto
+            [control]="formulario.controls.datos.controls.generoOtro"
+            idCampo="genero-otro"
+            etiqueta="¿Cuál?"
+            placeholder="Escribe cómo te identificas"
+            autocompletado="off"
+            [maxlength]="40"
+          />
+        }
+
+        <app-campo-texto
+          [control]="formulario.controls.cuenta.controls.usuario"
+          idCampo="usuario"
+          sinCorreccion
+          etiqueta="Usuario definitivo"
+          placeholder="tu.usuario"
+          autocompletado="username"
+          [maxlength]="30"
+          ayuda="4 a 30 caracteres: letras, números, punto, guion o guion bajo."
+        />
+        <div class="campo">
+          <app-campo-contrasena
+            [control]="formulario.controls.cuenta.controls.contrasena"
+            idCampo="contrasena"
+            etiqueta="Nueva contraseña"
+            autocompletado="new-password"
+            descritoPor="reglas-contrasena"
+          />
+          <app-reglas-contrasena
+            idLista="reglas-contrasena"
+            [valor]="formulario.controls.cuenta.controls.contrasena.value"
+          />
+        </div>
+      </div>
+
+      <app-aviso tipo="informacion">
+        El documento, la fecha de nacimiento y el usuario no se podrán cambiar después de confirmar
+        el registro.
+      </app-aviso>
+
+      @if (errorGeneral(); as mensaje) {
+        <app-aviso tipo="error">{{ mensaje }}</app-aviso>
+      }
+
+      <div class="pie">
+        <div class="casilla">
+          <mat-checkbox
+            [formControl]="formulario.controls.confirmar.controls.aceptaTratamientoDatos"
+            [aria-describedby]="mostrarErrorAceptar() ? 'acepta-error' : ''"
+          >
+            Acepto el
+            <a
+              class="enlace"
+              role="button"
+              tabindex="0"
+              (click)="abrirTratamientoDeDatos($event)"
+              (keydown.enter)="abrirTratamientoDeDatos($event)"
+              (keydown.space)="abrirTratamientoDeDatos($event)"
+              >tratamiento de datos personales</a
+            >.
+          </mat-checkbox>
+          @if (mostrarErrorAceptar()) {
+            <p class="campo__error" id="acepta-error" role="alert">
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+              <span>{{ mensajeAceptar }}</span>
+            </p>
+          }
+        </div>
+        <div class="acciones">
+          <button
+            mat-flat-button
+            type="submit"
+            class="acciones__activar"
+            [disabled]="enviando()"
+            [attr.aria-busy]="enviando()"
+          >
+            @if (enviando()) {
+              <mat-spinner diameter="20" aria-hidden="true" />
+            }
+            Activar mi cuenta
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+</section>

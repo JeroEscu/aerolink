@@ -1,0 +1,5 @@
+@if (mostrarImagen()) {
+  <img class="avatar__imagen" [src]="imagen()" alt="" (error)="imagenFallida.set(true)" />
+} @else {
+  <span class="avatar__iniciales">{{ iniciales() }}</span>
+}

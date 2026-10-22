@@ -1,0 +1,12 @@
+.texto {
+  font: var(--mat-sys-body-large);
+
+  p,
+  ul {
+    margin: 0 0 12px;
+  }
+
+  ul {
+    padding-left: 24px;
+  }
+}

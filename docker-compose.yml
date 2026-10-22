@@ -1,0 +1,24 @@
+# PostgreSQL local para desarrollo y pruebas e2e.
+# Credenciales solo para uso local; no son secretos.
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: aerolink-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: aerolink
+      POSTGRES_PASSWORD: aerolink_local
+      POSTGRES_DB: aerolink
+    ports:
+      - "5433:5432"
+    volumes:
+      - aerolink_pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/crear-base-pruebas.sql:/docker-entrypoint-initdb.d/crear-base-pruebas.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aerolink -d aerolink"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  aerolink_pgdata:

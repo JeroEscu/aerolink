@@ -1,0 +1,222 @@
+<section class="contenedor">
+  <h1 class="titulo-pagina">Administradores del sistema</h1>
+
+  <form
+    class="alta"
+    [formGroup]="formulario"
+    #directiva="ngForm"
+    (ngSubmit)="crear(directiva)"
+    novalidate
+  >
+    <div class="alta__campo">
+      <app-campo-texto
+        [control]="formulario.controls.correo"
+        idCampo="correo-nuevo-administrador"
+        sinCorreccion
+        etiqueta="Correo del nuevo administrador"
+        tipo="email"
+        placeholder="nombre@aerolink.com"
+        autocompletado="off"
+        [maxlength]="254"
+      />
+    </div>
+    <button
+      mat-flat-button
+      class="alta__boton"
+      type="submit"
+      [disabled]="enviando()"
+      [attr.aria-busy]="enviando()"
+    >
+      @if (enviando()) {
+        <mat-spinner diameter="20" aria-hidden="true" />
+      }
+      Enviar credenciales temporales
+    </button>
+  </form>
+
+  @if (error(); as mensaje) {
+    <app-aviso class="aviso-alta" tipo="error">{{ mensaje }}</app-aviso>
+  }
+
+  <h2 class="solo-lectores" tabindex="-1" #listado>Lista de administradores</h2>
+
+  <div class="filtro">
+    @if (movil()) {
+      <div class="filtro__select">
+        <span class="campo__etiqueta" id="filtro-etiqueta">Estado</span>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-select
+            [value]="filtro()"
+            aria-labelledby="filtro-etiqueta"
+            (selectionChange)="cambiarFiltro($event.value)"
+          >
+            @for (f of filtros; track f.valor) {
+              <mat-option [value]="f.valor">{{ f.nombre }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </div>
+    } @else {
+      <span class="filtro__etiqueta" id="filtro-etiqueta">Estado</span>
+      <mat-chip-listbox
+        aria-labelledby="filtro-etiqueta"
+        [value]="filtro()"
+        (change)="cambiarFiltro($event.value)"
+      >
+        @for (f of filtros; track f.valor) {
+          <mat-chip-option [value]="f.valor">{{ f.nombre }}</mat-chip-option>
+        }
+      </mat-chip-listbox>
+    }
+  </div>
+
+  <div class="progreso">
+    @if (cargando()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Cargando administradores" />
+    }
+  </div>
+
+  @if (errorCarga(); as mensaje) {
+    <div class="carga-error">
+      <app-aviso tipo="error">{{ mensaje }}</app-aviso>
+      <button mat-flat-button type="button" (click)="cargar()">Reintentar</button>
+    </div>
+  }
+
+  @if (datos(); as pagina) {
+    @if (pagina.total === 0) {
+      @if (!cargando() && !errorCarga()) {
+        <p class="vacio" role="status">{{ mensajeVacio() }}</p>
+      }
+    } @else {
+      <div class="lista" [class.lista--cargando]="cargando()">
+        @if (movil()) {
+          <ul class="tarjetas">
+            @for (admin of pagina.elementos; track admin.id) {
+              <li class="tarjeta">
+                <div class="tarjeta__cabecera">
+                  <h3 class="tarjeta__nombre">{{ admin.nombreCompleto ?? 'Sin nombre aún' }}</h3>
+                  <app-insignia-estado [estado]="admin.estado" />
+                </div>
+                <p class="tarjeta__correo">{{ admin.correo }}</p>
+                <p class="tarjeta__detalle">
+                  {{ admin.usuario ? '@' + admin.usuario : 'Usuario pendiente' }} ·
+                  {{ admin.fechaCreacion | date: 'dd/MM/yyyy' : '-0500' }}
+                </p>
+                <div class="acciones">
+                  <div class="acciones__variable">
+                    <button
+                      mat-button
+                      type="button"
+                      [disabled]="accionEnCurso()"
+                      [attr.aria-label]="
+                        etiqueta(accionVariable(admin.estado)) + ' a ' + admin.correo
+                      "
+                      (click)="ejecutar(accionVariable(admin.estado), admin)"
+                    >
+                      {{ etiqueta(accionVariable(admin.estado)) }}
+                    </button>
+                  </div>
+                  <div class="acciones__eliminar">
+                    <button
+                      mat-button
+                      type="button"
+                      class="accion-error"
+                      [disabled]="accionEnCurso()"
+                      [attr.aria-label]="'Eliminar a ' + admin.correo"
+                      (click)="ejecutar('eliminar', admin)"
+                    >
+                      Eliminar
+                    </button>
+                  </div>
+                </div>
+              </li>
+            }
+          </ul>
+        } @else {
+          <div class="tabla">
+            <table mat-table [dataSource]="pagina.elementos">
+              <ng-container matColumnDef="correo">
+                <th mat-header-cell *matHeaderCellDef scope="col">Correo</th>
+                <td mat-cell *matCellDef="let admin">{{ admin.correo }}</td>
+              </ng-container>
+              <ng-container matColumnDef="usuario">
+                <th mat-header-cell *matHeaderCellDef scope="col">Usuario</th>
+                <td mat-cell *matCellDef="let admin">
+                  @if (admin.usuario) {
+                    {{ admin.usuario }}
+                  } @else {
+                    <em class="tenue">pendiente</em>
+                  }
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="nombre">
+                <th mat-header-cell *matHeaderCellDef scope="col">Nombre completo</th>
+                <td mat-cell *matCellDef="let admin">
+                  @if (admin.nombreCompleto) {
+                    {{ admin.nombreCompleto }}
+                  } @else {
+                    <span aria-label="Sin nombre aún">—</span>
+                  }
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="estado">
+                <th mat-header-cell *matHeaderCellDef scope="col">Estado</th>
+                <td mat-cell *matCellDef="let admin">
+                  <app-insignia-estado [estado]="admin.estado" />
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="creado">
+                <th mat-header-cell *matHeaderCellDef scope="col">Creado</th>
+                <td mat-cell *matCellDef="let admin">
+                  {{ admin.fechaCreacion | date: 'dd/MM/yyyy' : '-0500' }}
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="acciones">
+                <th mat-header-cell *matHeaderCellDef scope="col">Acciones</th>
+                <td mat-cell *matCellDef="let admin">
+                  <div class="acciones">
+                    <div class="acciones__variable">
+                      <button
+                        mat-button
+                        type="button"
+                        [disabled]="accionEnCurso()"
+                        [attr.aria-label]="
+                          etiqueta(accionVariable(admin.estado)) + ' a ' + admin.correo
+                        "
+                        (click)="ejecutar(accionVariable(admin.estado), admin)"
+                      >
+                        {{ etiqueta(accionVariable(admin.estado)) }}
+                      </button>
+                    </div>
+                    <div class="acciones__eliminar">
+                      <button
+                        mat-button
+                        type="button"
+                        class="accion-error"
+                        [disabled]="accionEnCurso()"
+                        [attr.aria-label]="'Eliminar a ' + admin.correo"
+                        (click)="ejecutar('eliminar', admin)"
+                      >
+                        Eliminar
+                      </button>
+                    </div>
+                  </div>
+                </td>
+              </ng-container>
+              <tr mat-header-row *matHeaderRowDef="columnas"></tr>
+              <tr mat-row *matRowDef="let fila; columns: columnas"></tr>
+            </table>
+          </div>
+        }
+        <mat-paginator
+          [length]="pagina.total"
+          [pageSize]="pagina.tamano"
+          [pageIndex]="pagina.pagina - 1"
+          aria-label="Páginas de administradores"
+          (page)="cambiarPagina($event)"
+        />
+      </div>
+    }
+  }
+</section>

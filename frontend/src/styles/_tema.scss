@@ -1,0 +1,194 @@
+@use '@angular/material' as mat;
+
+// Tema de Aerolink. Solo tema claro.
+html {
+  color-scheme: light;
+
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$azure-palette,
+        tertiary: mat.$cyan-palette,
+      ),
+      typography: (
+        plain-family: 'Inter',
+        brand-family: 'Inter',
+        bold-weight: 700,
+        medium-weight: 700,
+        regular-weight: 400,
+      ),
+      density: 0,
+    )
+  );
+
+  // Los colores y las formas de Aerolink sustituyen a los de la paleta.
+  @include mat.theme-overrides(
+    (
+      primary: #122952,
+      on-primary: #ffffff,
+      primary-container: #e6f7fb,
+      on-primary-container: #122952,
+      secondary: #122952,
+      on-secondary: #ffffff,
+      secondary-container: #e6f7fb,
+      on-secondary-container: #122952,
+      tertiary: #00708a,
+      on-tertiary: #ffffff,
+      tertiary-container: #e6f7fb,
+      on-tertiary-container: #122952,
+      surface: #ffffff,
+      on-surface: #122952,
+      surface-dim: #f4f7fa,
+      surface-bright: #ffffff,
+      surface-container-lowest: #ffffff,
+      surface-container-low: #ffffff,
+      surface-container: #f4f7fa,
+      surface-container-high: #f4f7fa,
+      surface-container-highest: #f4f7fa,
+      surface-variant: #f4f7fa,
+      on-surface-variant: #5b6577,
+      inverse-surface: #122952,
+      inverse-on-surface: #ffffff,
+      inverse-primary: #ffffff,
+      background: #ffffff,
+      on-background: #122952,
+      outline: #8793a5,
+      outline-variant: #d9e0e8,
+      error: #b42318,
+      on-error: #ffffff,
+      error-container: #fdecea,
+      on-error-container: #b42318,
+      surface-tint: #122952,
+      corner-extra-small: 8px,
+      corner-small: 12px,
+      corner-medium: 12px,
+      corner-large: 12px,
+      level0: none,
+      level1: none,
+      level2: none,
+      level3: none,
+      level4: none,
+      level5: none,
+    )
+  );
+}
+
+// Botones: etiqueta de 16 px; los de texto, en Cian de acción.
+// Se aplican sobre la clase del botón porque Material fija sus valores por defecto ahí.
+html .mat-mdc-button,
+html .mat-mdc-unelevated-button,
+html .mat-mdc-outlined-button {
+  @include mat.button-overrides(
+    (
+      text-label-text-size: 16px,
+      filled-label-text-size: 16px,
+      outlined-label-text-size: 16px,
+      text-container-height: 44px,
+      filled-container-height: 48px,
+      outlined-container-height: 48px,
+      outlined-outline-color: var(--mat-sys-primary),
+      outlined-outline-width: 1.5px,
+    )
+  );
+}
+
+html .mat-mdc-button.mat-unthemed,
+html .mat-toolbar .mat-mdc-button-base.mat-mdc-button-base.mat-unthemed {
+  @include mat.button-overrides(
+    (
+      text-label-text-color: var(--mat-sys-tertiary),
+    )
+  );
+}
+
+// Foco visible en todos los componentes de Material: 2 px en Marino.
+html {
+  @include mat.strong-focus-indicators(
+    (
+      border-style: solid,
+      border-width: 2px,
+      border-color: var(--mat-sys-primary),
+    )
+  );
+}
+
+// Colores de apoyo que el tema de Material no trae: el Cian decorativo y los
+// colores de estado (solo para comunicar estado, siempre con icono y texto).
+html {
+  --aero-cian: #0ab5d1;
+  --aero-exito: #1b6e45;
+  --aero-exito-suave: #e8f5ee;
+  --aero-aviso: #8a5a00;
+  --aero-aviso-suave: #fff4dc;
+}
+
+// Campos de formulario: contorno de 1,5 px en Acero, radio de 12 px; al enfocar,
+// borde Marino de 2 px. Las etiquetas van fijas encima del campo, fuera del componente.
+html .mat-mdc-form-field {
+  @include mat.form-field-overrides(
+    (
+      outlined-container-shape: var(--mat-sys-corner-medium),
+      outlined-outline-width: 1.5px,
+      outlined-focus-outline-width: 2px,
+      outlined-outline-color: var(--mat-sys-outline),
+      outlined-hover-outline-color: var(--mat-sys-primary),
+      outlined-focus-outline-color: var(--mat-sys-primary),
+      outlined-input-text-placeholder-color: #5b6577,
+      container-height: 52px,
+      container-vertical-padding: 14px,
+      subscript-text-size: 14px,
+      subscript-text-line-height: 1.43,
+      subscript-text-weight: 400,
+      error-text-color: var(--mat-sys-error),
+    )
+  );
+}
+
+// Selector segmentado Iniciar sesión / Registrarse: pista Fondo y opción activa Marino.
+html .mat-button-toggle-group {
+  @include mat.button-toggle-overrides(
+    (
+      shape: 1000px,
+      selected-state-background-color: var(--mat-sys-primary),
+      selected-state-text-color: var(--mat-sys-on-primary),
+      text-color: var(--mat-sys-on-surface-variant),
+      divider-color: transparent,
+      height: 52px,
+    )
+  );
+}
+
+// Diálogos y menús sin sombra: borde de 1 px en Línea más el velo oscuro.
+html {
+  @include mat.dialog-overrides(
+    (
+      container-shape: var(--mat-sys-corner-medium),
+      subhead-weight: 700,
+      subhead-size: 23px,
+      subhead-line-height: 1.25,
+      supporting-text-color: var(--mat-sys-on-surface),
+    )
+  );
+}
+
+.mat-mdc-dialog-surface,
+.mat-mdc-menu-panel {
+  border: 1px solid var(--mat-sys-outline-variant);
+}
+
+// Paneles flotantes (listas, calendario) sin sombra: borde de 1 px en Línea.
+.mat-mdc-select-panel,
+.mat-datepicker-content,
+.cdk-overlay-pane .mat-mdc-autocomplete-panel {
+  border: 1px solid var(--mat-sys-outline-variant);
+}
+
+// Casillas: etiqueta de 16 px.
+html .mat-mdc-checkbox {
+  @include mat.checkbox-overrides(
+    (
+      label-text-size: 16px,
+      label-text-line-height: 1.5,
+    )
+  );
+}

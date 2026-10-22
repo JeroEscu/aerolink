@@ -1,0 +1,78 @@
+<h1 class="paso__titulo" tabindex="-1" #titulo>Más sobre ti</h1>
+<form class="paso__formulario" [formGroup]="grupo()" (ngSubmit)="avanzar()" novalidate>
+  <div class="paso__fila">
+    <div class="campo">
+      <label class="campo__etiqueta" for="fecha-nacimiento">Fecha de nacimiento</label>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <input
+          matInput
+          id="fecha-nacimiento"
+          formControlName="fechaNacimiento"
+          placeholder="dd/mm/aaaa"
+          [matDatepicker]="selector"
+          [min]="fechaMinima"
+          [max]="hoy"
+        />
+        <mat-datepicker-toggle matIconSuffix [for]="selector" aria-label="Abrir el calendario" />
+        <mat-datepicker #selector startView="multi-year" [startAt]="hoy" />
+        <mat-error>
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+          <span>{{ mensaje('fechaNacimiento') }}</span>
+        </mat-error>
+      </mat-form-field>
+    </div>
+    <app-campo-texto
+      [control]="grupo().controls.lugarNacimiento"
+      idCampo="lugar-nacimiento"
+      etiqueta="Lugar de nacimiento"
+      placeholder="Ciudad, departamento"
+      autocompletado="off"
+      [maxlength]="100"
+    />
+  </div>
+  <div class="paso__fila">
+    <app-campo-texto
+      [control]="grupo().controls.direccionFacturacion"
+      idCampo="direccion-facturacion"
+      etiqueta="Dirección de facturación"
+      autocompletado="address-line1"
+      [maxlength]="150"
+    />
+    <div class="campo">
+      <span class="campo__etiqueta" id="genero-etiqueta">Género</span>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-select
+          id="genero"
+          formControlName="genero"
+          aria-labelledby="genero-etiqueta"
+          placeholder="Elige una opción"
+          (selectionChange)="cambioGenero()"
+        >
+          @for (genero of generos; track genero.valor) {
+            <mat-option [value]="genero.valor">{{ genero.nombre }}</mat-option>
+          }
+        </mat-select>
+        <mat-error>
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+          <span>{{ mensaje('genero') }}</span>
+        </mat-error>
+      </mat-form-field>
+    </div>
+  </div>
+  @if (esOtro()) {
+    <app-campo-texto
+      [control]="grupo().controls.generoOtro"
+      idCampo="genero-otro"
+      etiqueta="¿Cuál?"
+      placeholder="Escribe cómo te identificas"
+      autocompletado="off"
+      [maxlength]="40"
+    />
+  }
+  <div class="paso__acciones">
+    <button mat-stroked-button type="button" class="paso__atras" (click)="atras.emit()">
+      Atrás
+    </button>
+    <button mat-flat-button type="submit">Continuar</button>
+  </div>
+</form>

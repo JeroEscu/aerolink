@@ -1,0 +1,134 @@
+:host {
+  display: block;
+}
+
+.acceso {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+// Móvil y tableta: logotipo arriba y formulario debajo.
+.acceso__marca {
+  display: flex;
+  justify-content: center;
+  padding: 24px 16px 0;
+}
+
+.acceso__logo {
+  display: block;
+  width: auto;
+  height: 96px;
+}
+
+.acceso__mensaje,
+.acceso__ruta {
+  display: none;
+}
+
+.acceso__formulario {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: center;
+  padding: 24px 16px 48px;
+}
+
+.acceso__contenido {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 480px;
+}
+
+@media (min-width: 1024px) {
+  .acceso {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  // Panel de marca: degradado de Cian suave a blanco, sin imágenes de terceros.
+  .acceso__marca {
+    position: relative;
+    flex-direction: column;
+    justify-content: flex-start;
+    padding: 48px;
+    background: linear-gradient(
+      to bottom,
+      var(--mat-sys-primary-container),
+      var(--mat-sys-surface)
+    );
+  }
+
+  .acceso__logo {
+    align-self: flex-start;
+    height: 150px;
+  }
+
+  .acceso__mensaje {
+    display: block;
+    max-width: 480px;
+    margin-top: 24px;
+  }
+
+  .acceso__titular {
+    margin: 0 0 16px;
+    font-size: clamp(40px, 4vw, 52px);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+
+  .acceso__texto {
+    margin: 0;
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-body-large);
+  }
+
+  .acceso__ruta {
+    position: relative;
+    display: block;
+    width: min(100%, 420px);
+    margin-top: auto;
+  }
+
+  .acceso__ruta svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  .acceso__trazo {
+    fill: none;
+    stroke: var(--aero-cian);
+    stroke-dasharray: 4 8;
+    stroke-linecap: round;
+    stroke-width: 3;
+  }
+
+  .acceso__origen {
+    fill: var(--mat-sys-surface);
+    stroke: var(--mat-sys-primary);
+    stroke-width: 4;
+  }
+
+  .acceso__destino {
+    fill: var(--mat-sys-primary);
+  }
+
+  .acceso__avion {
+    position: absolute;
+    top: calc(35% - 12px);
+    left: calc(48.7% - 12px);
+    color: var(--mat-sys-primary);
+    transform: rotate(78deg);
+  }
+
+  .acceso__formulario {
+    align-items: center;
+    padding: 48px;
+  }
+
+  .acceso__contenido {
+    max-width: 560px;
+  }
+}

@@ -1,0 +1,68 @@
+<app-acceso-layout
+  titular="Tu próximo vuelo, a un clic."
+  texto="Busca, reserva y compra tus tiquetes, y haz el check-in desde un solo lugar."
+>
+  <h1 class="titulo" tabindex="-1" #titulo>Restablecer contraseña</h1>
+
+  @switch (estado()) {
+    @case ('verificando') {
+      <p class="cargando" role="status">
+        <mat-spinner diameter="20" aria-hidden="true" />
+        Comprobando tu enlace…
+      </p>
+    }
+    @case ('invalido') {
+      <div class="resultado">
+        <app-aviso tipo="error">{{ mensajeEnlace() }}</app-aviso>
+        <a mat-flat-button [routerLink]="rutaRecuperar">Solicitar un enlace nuevo</a>
+      </div>
+    }
+    @case ('fallo') {
+      <div class="resultado">
+        <app-aviso tipo="error">{{ mensajeEnlace() }}</app-aviso>
+        <button mat-flat-button type="button" (click)="verificar()">Reintentar</button>
+      </div>
+    }
+    @default {
+      <p class="subtitulo">Elige una contraseña nueva para tu cuenta.</p>
+
+      <form class="formulario" [formGroup]="formulario" (ngSubmit)="guardar()" novalidate>
+        <div class="campo-reglas">
+          <app-campo-contrasena
+            [control]="formulario.controls.contrasena"
+            idCampo="contrasena"
+            etiqueta="Contraseña nueva"
+            autocompletado="new-password"
+            descritoPor="reglas-contrasena"
+          />
+          <app-reglas-contrasena
+            idLista="reglas-contrasena"
+            [valor]="formulario.controls.contrasena.value"
+          />
+        </div>
+
+        @if (error(); as mensaje) {
+          <app-aviso tipo="error">
+            {{ mensaje }}
+            @if (enlaceVencido()) {
+              <div class="aviso__accion">
+                <a mat-button [routerLink]="rutaRecuperar">Solicitar un enlace nuevo</a>
+              </div>
+            }
+          </app-aviso>
+        }
+
+        <button mat-flat-button type="submit" [disabled]="enviando()" [attr.aria-busy]="enviando()">
+          @if (enviando()) {
+            <mat-spinner diameter="20" aria-hidden="true" />
+          }
+          Restablecer contraseña
+        </button>
+      </form>
+
+      <p class="recuerdas">
+        ¿Ya la recuerdas? <a class="enlace" [routerLink]="rutaIniciarSesion">Inicia sesión</a>
+      </p>
+    }
+  }
+</app-acceso-layout>

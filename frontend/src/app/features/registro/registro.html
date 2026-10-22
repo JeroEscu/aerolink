@@ -1,0 +1,48 @@
+<app-acceso-layout
+  titular="Crea tu cuenta y empieza a volar."
+  texto="Con tu cuenta puedes reservar, comprar y gestionar tus tiquetes."
+>
+  <app-selector-acceso seleccion="registro" />
+  <p class="progreso__texto">Paso {{ paso() + 1 }} de {{ totalPasos }}</p>
+  <div class="progreso" aria-hidden="true">
+    @for (tramo of tramos; track tramo) {
+      <span class="progreso__tramo" [class.progreso__tramo--completo]="tramo <= paso()"></span>
+    }
+  </div>
+
+  @switch (paso()) {
+    @case (0) {
+      <app-paso-identificacion
+        [grupo]="formularios.identificacion"
+        [enfocarTitulo]="enfocarTitulo()"
+        (continuar)="irAPaso(1)"
+      />
+    }
+    @case (1) {
+      <app-paso-datos
+        [grupo]="formularios.datos"
+        [enfocarTitulo]="enfocarTitulo()"
+        (atras)="irAPaso(0)"
+        (continuar)="irAPaso(2)"
+      />
+    }
+    @case (2) {
+      <app-paso-cuenta
+        [grupo]="formularios.cuenta"
+        [enfocarTitulo]="enfocarTitulo()"
+        (atras)="irAPaso(1)"
+        (continuar)="irAPaso(3)"
+      />
+    }
+    @case (3) {
+      <app-paso-confirmar
+        [grupo]="formularios.confirmar"
+        [enfocarTitulo]="enfocarTitulo()"
+        [enviando]="enviando()"
+        [errorGeneral]="errorGeneral()"
+        (atras)="irAPaso(2)"
+        (crearCuenta)="crearCuenta($event)"
+      />
+    }
+  }
+</app-acceso-layout>

@@ -1,0 +1,62 @@
+// Alto fijo del bloque: botón (48 px) + ayuda (una línea de 14 px). El círculo mide lo mismo,
+// así que subir, cambiar o quitar la imagen nunca mueve el resto del formulario.
+$alto-bloque: 72px;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.imagen {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  height: $alto-bloque;
+}
+
+.imagen__controles {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.imagen__acciones {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  // Mismo alto con o sin el botón «Quitar».
+  height: 48px;
+}
+
+.imagen__ayuda {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.imagen__circulo {
+  flex: none;
+  box-sizing: border-box;
+  width: $alto-bloque;
+  height: $alto-bloque;
+  overflow: hidden;
+  border: 1.5px dashed var(--mat-sys-outline);
+  border-radius: var(--mat-sys-corner-full);
+  background-color: var(--mat-sys-surface-container);
+}
+
+.imagen__vista {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.solo-lectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

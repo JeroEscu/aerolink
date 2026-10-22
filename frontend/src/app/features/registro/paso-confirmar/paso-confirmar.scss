@@ -1,0 +1,101 @@
+@use '../paso';
+
+.foto {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.solo-lectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.foto__marco {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 88px;
+  height: 88px;
+  overflow: hidden;
+  border: 1.5px dashed var(--mat-sys-outline);
+  border-radius: 50%;
+  background-color: var(--mat-sys-surface-container);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.foto__imagen {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.foto__texto {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.foto__titulo,
+.foto__ayuda {
+  margin: 0;
+}
+
+.foto__ayuda {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+  line-height: 1.43;
+}
+
+.foto__acciones {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+@media (max-width: 599px) {
+  .foto {
+    gap: 12px;
+  }
+
+  .foto__marco {
+    width: 72px;
+    height: 72px;
+  }
+
+  .foto__acciones {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.casilla__titulo {
+  font-weight: 700;
+}
+
+.casilla__ayuda {
+  margin: 0 0 0 48px;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+  line-height: 1.43;
+}
+
+.casilla .campo__error {
+  margin-left: 48px;
+}
+
+mat-spinner {
+  display: inline-block;
+  margin-right: 8px;
+}
+
+.foto__persona {
+  width: 40px;
+  height: 40px;
+  font-size: 40px;
+}

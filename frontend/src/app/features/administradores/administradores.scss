@@ -1,0 +1,196 @@
+.alta {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 24px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+}
+
+.alta__campo {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.alta__boton {
+  flex: none;
+  // Se alinea con el campo, que lleva la etiqueta encima (unos 28 px).
+  margin-top: 28px;
+}
+
+.aviso-alta {
+  display: block;
+  margin-top: 16px;
+}
+
+.solo-lectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.filtro {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 24px 0 16px;
+}
+
+.filtro__etiqueta {
+  font: var(--mat-sys-label-large);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.filtro__select {
+  width: 100%;
+}
+
+// El espacio de la barra de carga está siempre reservado: la lista no salta al cargar.
+.progreso {
+  height: 4px;
+  margin-bottom: 8px;
+}
+
+.carga-error {
+  display: flex;
+  max-width: 480px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.vacio {
+  margin: 24px 0;
+  padding: 24px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+  color: var(--mat-sys-on-surface-variant);
+  text-align: center;
+}
+
+.lista {
+  overflow: hidden;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+}
+
+.lista--cargando {
+  opacity: 0.6;
+}
+
+.tabla {
+  overflow-x: auto;
+
+  table {
+    width: 100%;
+    --mat-table-row-item-container-height: 52px;
+    --mat-table-header-container-height: 52px;
+    --mat-table-background-color: transparent;
+  }
+
+  th.mat-mdc-header-cell {
+    background-color: var(--mat-sys-surface-container);
+    font-weight: 700;
+  }
+
+  td.mat-mdc-cell {
+    border-bottom-color: var(--mat-sys-outline-variant);
+  }
+}
+
+.tenue {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+// Dos contenedores: a la izquierda la acción que cambia (ancho fijo) y a la derecha «Eliminar»,
+// para que «Eliminar» empiece en el mismo punto en todas las filas y tarjetas.
+.acciones {
+  display: grid;
+  grid-template-columns: 9rem auto;
+  align-items: center;
+  gap: 8px;
+  justify-content: start;
+}
+
+.acciones .accion-error.mat-mdc-button {
+  --mat-button-text-label-text-color: var(--mat-sys-error);
+  --mat-button-text-state-layer-color: var(--mat-sys-error);
+  --mat-button-text-ripple-color: var(--mat-sys-error);
+}
+
+// Chip elegido: Marino con texto blanco, como el selector segmentado (mockup HU-06-08).
+.filtro mat-chip-listbox {
+  --mat-chip-elevated-selected-container-color: var(--mat-sys-primary);
+  --mat-chip-selected-label-text-color: var(--mat-sys-on-primary);
+  --mat-chip-with-icon-selected-icon-color: var(--mat-sys-on-primary);
+  --mat-chip-selected-hover-state-layer-color: var(--mat-sys-on-primary);
+  --mat-chip-selected-focus-state-layer-color: var(--mat-sys-on-primary);
+}
+
+.tarjetas {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tarjeta {
+  padding: 16px;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.tarjeta__cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tarjeta__nombre {
+  min-width: 0;
+  margin: 0;
+  font: var(--mat-sys-title-medium);
+  font-weight: 700;
+}
+
+.tarjeta__correo {
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.tarjeta__detalle {
+  margin: 0 0 8px;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+}
+
+@media (max-width: 599px) {
+  .alta {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0;
+    border: 0;
+  }
+
+  .alta__boton {
+    margin-top: 0;
+  }
+
+  .filtro {
+    margin-top: 24px;
+  }
+
+  .lista {
+    border: 0;
+  }
+
+  .tarjeta {
+    margin-bottom: 16px;
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: var(--mat-sys-corner-medium);
+  }
+}

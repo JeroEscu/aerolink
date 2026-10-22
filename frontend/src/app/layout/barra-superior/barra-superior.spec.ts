@@ -1,0 +1,166 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { vi } from 'vitest';
+import { UsuarioActual } from '../../core/modelos/usuario';
+import { CLAVE_TOKEN, SesionService } from '../../core/sesion/sesion.service';
+import { BarraSuperior } from './barra-superior';
+
+const cliente: UsuarioActual = {
+  id: 'u1',
+  usuario: 'ana.p',
+  correo: 'ana@correo.com',
+  tipo: 'CLIENTE',
+  estado: 'ACTIVO',
+  nombres: 'Camila',
+  apellidos: 'Restrepo Gómez',
+  imagenPerfil: null,
+};
+
+describe('BarraSuperior', () => {
+  let sesion: SesionService;
+  let fixture: ComponentFixture<BarraSuperior>;
+  let navegar: ReturnType<typeof vi.spyOn>;
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const botonCerrar = () =>
+    Array.from(el().querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Cerrar sesión'),
+    );
+
+  async function pintar(usuario: UsuarioActual | null): Promise<void> {
+    sesion.usuario.set(usuario);
+    fixture = TestBed.createComponent(BarraSuperior);
+    await fixture.whenStable();
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    sesion = TestBed.inject(SesionService);
+    navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+  });
+
+  afterEach(() => localStorage.clear());
+
+  it('visitante: logotipo y los botones «Iniciar sesión» y «Registrarse»', async () => {
+    await pintar(null);
+    expect(el().querySelector('img[alt="Aerolink"]')).toBeTruthy();
+    expect(botonCerrar()).toBeUndefined();
+    expect(el().querySelector('.barra__nombre')).toBeNull();
+    const enlaces = Array.from(el().querySelectorAll<HTMLAnchorElement>('a.barra__accion'));
+    expect(enlaces.map((a) => a.textContent?.trim())).toEqual(['Iniciar sesión', 'Registrarse']);
+    expect(enlaces.map((a) => a.getAttribute('href'))).toEqual(['/iniciar-sesion', '/registro']);
+  });
+
+  it('con sesión no muestra los botones de visitante', async () => {
+    await pintar(cliente);
+    expect(el().querySelector('a.barra__accion')).toBeNull();
+  });
+
+  it.each([
+    ['cliente', { tipo: 'CLIENTE' }, '/perfil', 'Editar perfil: Camila R.'],
+    ['administrador', { tipo: 'ADMINISTRADOR' }, '/perfil', 'Editar perfil: Camila R.'],
+  ] as const)(
+    '%s: nombre «Camila R.», iniciales, enlace y aria-label',
+    async (_nombre, parcial, href, etiqueta) => {
+      await pintar({ ...cliente, ...parcial });
+      expect(el().querySelector('img[alt="Aerolink"]')).toBeTruthy();
+      expect(el().querySelector('.barra__nombre')?.textContent).toContain('Camila R.');
+      expect(el().querySelector('.avatar__iniciales')?.textContent).toBe('CR');
+      const enlace = el().querySelector<HTMLAnchorElement>('a.barra__perfil');
+      expect(enlace?.getAttribute('href')).toBe(href);
+      expect(enlace?.getAttribute('aria-label')).toBe(etiqueta);
+      expect(botonCerrar()).toBeTruthy();
+    },
+  );
+
+  it('root: ve su usuario, y el enlace lleva a /cuenta', async () => {
+    await pintar({
+      ...cliente,
+      tipo: 'ROOT',
+      usuario: 'root',
+      nombres: null,
+      apellidos: null,
+    });
+    expect(el().querySelector('.barra__nombre')?.textContent).toContain('root');
+    expect(el().querySelector('.avatar__iniciales')?.textContent).toBe('RO');
+    const enlace = el().querySelector<HTMLAnchorElement>('a.barra__perfil');
+    expect(enlace?.getAttribute('href')).toBe('/cuenta');
+    expect(enlace?.getAttribute('aria-label')).toBe('Cambiar contraseña: root');
+  });
+
+  it.each([
+    ['root', 'ROOT', true],
+    ['cliente', 'CLIENTE', false],
+    ['administrador', 'ADMINISTRADOR', false],
+  ] as const)('enlace «Administradores»: %s', async (_nombre, tipo, visible) => {
+    await pintar({ ...cliente, tipo });
+    const enlace = el().querySelector<HTMLAnchorElement>('a.barra__enlace');
+    if (visible) {
+      expect(enlace?.textContent?.trim()).toBe('Administradores');
+      expect(enlace?.getAttribute('href')).toBe('/administradores');
+    } else {
+      expect(enlace).toBeNull();
+    }
+  });
+
+  it('visitante y administrador pendiente no ven el enlace «Administradores»', async () => {
+    await pintar(null);
+    expect(el().querySelector('a.barra__enlace')).toBeNull();
+    await pintar({
+      ...cliente,
+      tipo: 'ADMINISTRADOR',
+      estado: 'PENDIENTE_REGISTRO',
+      usuario: null,
+    });
+    expect(el().querySelector('a.barra__enlace')).toBeNull();
+  });
+
+  it('con imagen se ve la imagen y no las iniciales', async () => {
+    await pintar({ ...cliente, imagenPerfil: 'http://x/a.png' });
+    expect(el().querySelector('app-avatar img')?.getAttribute('src')).toBe('http://x/a.png');
+    expect(el().querySelector('.avatar__iniciales')).toBeNull();
+  });
+
+  it('con una imagen rota vuelve a las iniciales', async () => {
+    await pintar({ ...cliente, imagenPerfil: 'http://x/rota.png' });
+    el().querySelector('app-avatar img')?.dispatchEvent(new Event('error'));
+    await fixture.whenStable();
+    expect(el().querySelector('app-avatar img')).toBeNull();
+    expect(el().querySelector('.avatar__iniciales')?.textContent).toBe('CR');
+  });
+
+  it('no hay opciones futuras (billetera, mensajes, noticias)', async () => {
+    await pintar(cliente);
+    const texto = el().textContent ?? '';
+    for (const opcion of ['Buscar vuelos', 'Mis viajes', 'Billetera', 'Noticias', 'Mensajes']) {
+      expect(texto).not.toContain(opcion);
+    }
+  });
+
+  it('administrador pendiente: solo «Cerrar sesión», sin usuario provisional', async () => {
+    await pintar({
+      ...cliente,
+      tipo: 'ADMINISTRADOR',
+      estado: 'PENDIENTE_REGISTRO',
+      usuario: null,
+    });
+    expect(botonCerrar()).toBeTruthy();
+    expect(el().querySelector('.barra__perfil')).toBeNull();
+  });
+
+  it('«Cerrar sesión» borra el token y navega a iniciar sesión', async () => {
+    sesion.guardarToken('abc');
+    await pintar(cliente);
+    botonCerrar()?.click();
+    await fixture.whenStable();
+    expect(localStorage.getItem(CLAVE_TOKEN)).toBeNull();
+    expect(sesion.token()).toBeNull();
+    expect(navegar).toHaveBeenCalledWith('/iniciar-sesion');
+    expect(botonCerrar()).toBeUndefined();
+  });
+});

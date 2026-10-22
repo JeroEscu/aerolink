@@ -1,0 +1,53 @@
+:host {
+  display: block;
+  margin-bottom: 24px;
+}
+
+// Pista Fondo con la opción activa en Marino. Los internos de Material
+// no llevan el atributo de encapsulación, por eso se usa ::ng-deep acotado a este componente.
+.selector {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px;
+  border: 0;
+  border-radius: 1000px;
+  background-color: var(--mat-sys-surface-container);
+}
+
+.selector ::ng-deep .mat-button-toggle {
+  flex: 1 1 0;
+  border: 0;
+  border-radius: 1000px;
+  background-color: transparent;
+}
+
+.selector ::ng-deep .mat-button-toggle + .mat-button-toggle {
+  border-left: 0;
+}
+
+.selector ::ng-deep .mat-button-toggle-appearance-standard .mat-button-toggle-label-content {
+  line-height: 40px;
+}
+
+// Foco: contorno de 2 px hacia dentro, porque el grupo recorta lo que sobresale.
+// Marino sobre la pista clara; blanco sobre la opción activa, que es oscura.
+.selector ::ng-deep .mat-button-toggle .mat-button-toggle-button:focus-visible {
+  outline: 2px solid var(--mat-sys-primary);
+  outline-offset: -2px;
+  border-radius: 1000px;
+}
+
+.selector ::ng-deep .mat-button-toggle-checked .mat-button-toggle-button:focus-visible {
+  outline-color: var(--mat-sys-on-primary);
+  outline-offset: -4px;
+}
+
+.selector ::ng-deep .mat-button-toggle .mat-focus-indicator::before {
+  display: none;
+}
+
+.selector ::ng-deep .mat-button-toggle-checked {
+  background-color: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+}

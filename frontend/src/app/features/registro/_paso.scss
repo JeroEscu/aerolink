@@ -1,0 +1,59 @@
+// Estilos comunes de los pasos del registro (separación de 16 px entre elementos).
+:host {
+  display: block;
+}
+
+.paso__titulo {
+  margin: 0 0 24px;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 4px;
+  }
+}
+
+.paso__formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.paso__fila {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+@media (min-width: 600px) {
+  .paso__fila {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+// «Tipo» y número de documento van lado a lado también en móvil (mockup).
+.paso__fila--documento {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+}
+
+.paso__acciones {
+  display: flex;
+  gap: 16px;
+  margin-top: 8px;
+
+  button {
+    flex: 1 1 auto;
+  }
+
+  .paso__atras {
+    flex: 0 0 auto;
+    min-width: 112px;
+  }
+}

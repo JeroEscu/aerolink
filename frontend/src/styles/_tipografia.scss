@@ -1,0 +1,19 @@
+// Clases tipográficas de las páginas públicas. Los componentes las usan en lugar
+// de escribir tamaños sueltos.
+
+// Hero: solo el inicio público.
+.titular-hero {
+  margin: 0 0 24px;
+  font-size: clamp(56px, 12vw, 131px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+// Cuerpo Editorial: texto corrido de páginas públicas.
+.texto-editorial {
+  max-width: 70ch;
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.61;
+}

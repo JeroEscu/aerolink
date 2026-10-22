@@ -1,0 +1,37 @@
+:host {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--mat-sys-corner-medium);
+  font: var(--mat-sys-body-large);
+}
+
+:host(.aviso--informacion) {
+  background-color: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+:host(.aviso--error) {
+  background-color: var(--mat-sys-error-container);
+  color: var(--mat-sys-error);
+}
+
+:host(.aviso--exito) {
+  background-color: var(--aero-exito-suave);
+  color: var(--aero-exito);
+}
+
+:host(.aviso--aviso) {
+  background-color: var(--aero-aviso-suave);
+  color: var(--aero-aviso);
+}
+
+.aviso__icono {
+  flex: none;
+}
+
+.aviso__contenido {
+  min-width: 0;
+  flex: 1 1 auto;
+}

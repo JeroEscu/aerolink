@@ -1,0 +1,23 @@
+<label class="campo__etiqueta" [for]="idCampo()">{{ etiqueta() }}</label>
+<mat-form-field appearance="outline" subscriptSizing="dynamic">
+  <input
+    matInput
+    [id]="idCampo()"
+    [type]="tipo()"
+    [formControl]="control()"
+    [placeholder]="placeholder()"
+    [attr.autocomplete]="autocompletado()"
+    [attr.spellcheck]="sinCorreccion() ? 'false' : null"
+    [attr.autocapitalize]="sinCorreccion() ? 'off' : null"
+    [attr.inputmode]="inputmode()"
+    [attr.maxlength]="maxlength()"
+    [attr.aria-describedby]="ayuda() ? idCampo() + '-ayuda' : null"
+  />
+  <mat-error>
+    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+    <span>{{ mensaje() }}</span>
+  </mat-error>
+</mat-form-field>
+@if (ayuda(); as texto) {
+  <p class="campo__ayuda" [id]="idCampo() + '-ayuda'">{{ texto }}</p>
+}

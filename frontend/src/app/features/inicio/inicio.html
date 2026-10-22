@@ -1,0 +1,14 @@
+<section class="portada">
+  <div class="portada__contenido">
+    <h1 class="titular-hero">Vuela mejor.</h1>
+    <p class="texto-editorial">
+      Aerolink reúne la búsqueda, la reserva y la compra de tus tiquetes aéreos en un solo lugar.
+    </p>
+    @if (sesion.usuario() === null) {
+      <div class="portada__acciones">
+        <a mat-flat-button [routerLink]="rutaRegistro">Registrarse como cliente</a>
+        <a mat-stroked-button [routerLink]="rutaIniciarSesion">Iniciar sesión</a>
+      </div>
+    }
+  </div>
+</section>

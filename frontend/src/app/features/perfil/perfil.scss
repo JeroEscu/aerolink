@@ -1,0 +1,220 @@
+:host {
+  display: block;
+}
+
+.carga-error {
+  display: flex;
+  max-width: 480px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.perfil {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+
+// Orden del DOM (y del teclado) igual que el visual en móvil: foto, formulario, contraseña.
+.foto {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.foto app-avatar {
+  width: 96px;
+  height: 96px;
+  border: 1px solid var(--mat-sys-outline-variant);
+}
+
+.foto__acciones {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+
+  .campo__ayuda,
+  .campo__error {
+    margin: 0;
+  }
+}
+
+.solo-lectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.formulario {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.rejilla {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.bloqueados__campos {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+// Campos que no se editan: `readonly` (con foco y contraste AA), fondo y borde suaves, y candado.
+.bloqueado {
+  --mat-form-field-outlined-outline-color: var(--mat-sys-outline-variant);
+  --mat-form-field-outlined-hover-outline-color: var(--mat-sys-outline-variant);
+  --mat-form-field-outlined-focus-outline-color: var(--mat-sys-primary);
+
+  ::ng-deep .mat-mdc-text-field-wrapper {
+    border-radius: var(--mat-sys-corner-medium);
+    background-color: var(--mat-sys-surface-container);
+  }
+
+  mat-icon {
+    padding-right: 12px;
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+.bloqueados__ayuda {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+  line-height: 1.43;
+
+  mat-icon {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+}
+
+.suscripcion {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.suscripcion__texto {
+  display: flex;
+  flex-direction: column;
+}
+
+.suscripcion__titulo {
+  font: var(--mat-sys-title-medium);
+  font-weight: 700;
+}
+
+.suscripcion__ayuda {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+  line-height: 1.43;
+}
+
+.acciones {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  // Móvil: «Guardar cambios» queda fijo abajo, como el mockup.
+  position: sticky;
+  bottom: 0;
+  margin: 0 -16px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+  background-color: var(--mat-sys-surface);
+}
+
+.acciones__guardar {
+  width: 100%;
+}
+
+mat-spinner {
+  display: inline-block;
+  margin-right: 8px;
+}
+
+@media (min-width: 600px) {
+  .rejilla,
+  .bloqueados__campos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rejilla__ancha {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1024px) {
+  .perfil {
+    grid-template-areas:
+      'foto formulario'
+      'contrasena formulario';
+    grid-template-columns: 340px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    align-items: start;
+    gap: 24px 32px;
+  }
+
+  .foto {
+    grid-area: foto;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px;
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: var(--mat-sys-corner-medium);
+  }
+
+  .foto app-avatar {
+    width: 128px;
+    height: 128px;
+  }
+
+  .foto__acciones {
+    align-items: center;
+    text-align: center;
+
+    .campo__error {
+      text-align: left;
+    }
+  }
+
+  .formulario {
+    grid-area: formulario;
+  }
+
+  .contrasena {
+    grid-area: contrasena;
+  }
+
+  .bloqueados__campos {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .acciones {
+    position: static;
+    margin: 0;
+    padding: 0;
+    border-top: 0;
+    align-items: flex-start;
+  }
+
+  .acciones__guardar {
+    width: auto;
+    min-width: 240px;
+  }
+}

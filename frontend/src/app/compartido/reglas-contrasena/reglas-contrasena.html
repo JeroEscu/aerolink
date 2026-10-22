@@ -1,0 +1,13 @@
+<ul class="reglas" [id]="idLista()" aria-label="Reglas de la contraseña">
+  @for (regla of reglas(); track regla.texto) {
+    <li class="regla" [class.regla--cumple]="regla.cumple">
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">{{
+        regla.cumple ? 'check' : 'radio_button_unchecked'
+      }}</mat-icon>
+      <span
+        >{{ regla.texto
+        }}<span class="regla__estado">{{ regla.cumple ? ': cumple' : ': falta' }}</span></span
+      >
+    </li>
+  }
+</ul>

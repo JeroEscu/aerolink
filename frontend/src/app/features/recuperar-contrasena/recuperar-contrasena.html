@@ -1,0 +1,54 @@
+<app-acceso-layout
+  titular="Tu próximo vuelo, a un clic."
+  texto="Busca, reserva y compra tus tiquetes, y haz el check-in desde un solo lugar."
+>
+  <h1 class="titulo" tabindex="-1" #titulo>Recuperar contraseña</h1>
+
+  @if (mensajeEnviado(); as mensaje) {
+    <div class="resultado" tabindex="-1" #resultado>
+      <app-aviso tipo="informacion">{{ mensaje }}</app-aviso>
+      <a mat-flat-button [routerLink]="rutaIniciarSesion">Volver a iniciar sesión</a>
+    </div>
+  } @else {
+    <p class="subtitulo">Escribe el correo de tu cuenta y te enviaremos un enlace.</p>
+
+    <form class="formulario" [formGroup]="formulario" (ngSubmit)="enviar()" novalidate>
+      <app-campo-texto
+        [control]="formulario.controls.correo"
+        idCampo="correo"
+        sinCorreccion
+        etiqueta="Correo electrónico registrado"
+        tipo="email"
+        placeholder="nombre@correo.com"
+        autocompletado="email"
+        [maxlength]="254"
+      />
+
+      <div>
+        <app-captcha-turnstile />
+        @if (faltaCaptcha()) {
+          <p class="campo__error" role="alert">
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+            <span>{{ mensajeCaptcha }}</span>
+          </p>
+        }
+      </div>
+
+      @if (error(); as mensaje) {
+        <app-aviso tipo="error">{{ mensaje }}</app-aviso>
+      }
+
+      <button mat-flat-button type="submit" [disabled]="enviando()" [attr.aria-busy]="enviando()">
+        @if (enviando()) {
+          <mat-spinner diameter="20" aria-hidden="true" />
+        }
+        Enviar enlace de recuperación
+      </button>
+    </form>
+
+    <p class="nota">Recibirás un correo con instrucciones para crear una nueva contraseña.</p>
+    <p class="recuerdas">
+      ¿Ya la recuerdas? <a class="enlace" [routerLink]="rutaIniciarSesion">Inicia sesión</a>
+    </p>
+  }
+</app-acceso-layout>

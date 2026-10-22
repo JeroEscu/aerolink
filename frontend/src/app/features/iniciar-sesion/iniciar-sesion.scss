@@ -1,0 +1,70 @@
+:host {
+  display: block;
+}
+
+.titulo {
+  margin: 0 0 8px;
+  font-size: 37px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 4px;
+  }
+}
+
+.subtitulo {
+  margin: 0 0 24px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-large);
+}
+
+.bloque {
+  margin-bottom: 24px;
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+// «¿Olvidaste tu contraseña?» va a la derecha, bajo el campo.
+.olvido {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+
+.aviso__accion {
+  margin-top: 8px;
+}
+
+.registrate {
+  margin: 24px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+  text-align: center;
+}
+
+@media (max-width: 599px) {
+  .titulo {
+    font-size: 30px;
+  }
+}
+
+mat-spinner {
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
+// El contenedor recibe el foco por código; el aviso ya es visible, no hace falta un aro propio.
+.aviso-envoltura:focus {
+  outline: none;
+}

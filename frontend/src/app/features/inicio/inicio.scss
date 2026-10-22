@@ -1,0 +1,18 @@
+// Registro Editorial: degradado de Cian suave a blanco, sin imágenes de terceros.
+.portada {
+  background: linear-gradient(to bottom, var(--mat-sys-primary-container), var(--mat-sys-surface));
+}
+
+.portada__contenido {
+  box-sizing: border-box;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 80px 16px;
+}
+
+.portada__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 32px;
+}

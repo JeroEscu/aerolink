@@ -1,0 +1,76 @@
+// Base global: solo variables del tema. Sin colores ni fuentes sueltos.
+html {
+  height: 100%;
+}
+
+// En móvil, «Guardar cambios» del perfil queda fijo abajo (unos 72 px): al enfocar con Tab, el
+// campo no debe quedar debajo de la barra (WCAG 2.4.11).
+html:has(app-perfil),
+html:has(app-completar-registro) {
+  scroll-padding-bottom: 96px;
+}
+
+@media (min-width: 600px) {
+  html:has(app-completar-registro) {
+    scroll-padding-bottom: 0;
+  }
+}
+
+@media (min-width: 1024px) {
+  html:has(app-perfil) {
+    scroll-padding-bottom: 0;
+  }
+}
+
+body {
+  margin: 0;
+  min-height: 100%;
+  background-color: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-large);
+  letter-spacing: normal;
+}
+
+// Foco visible siempre: 2 px en Marino con separación de 2 px.
+:focus-visible {
+  outline: 2px solid var(--mat-sys-primary);
+  outline-offset: 2px;
+}
+
+// Respeta prefers-reduced-motion.
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+// Contenedor de las páginas de la aplicación (ancho máximo 1200 px).
+.contenedor {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 48px 16px;
+}
+
+// Títulos de la aplicación.
+.titulo-pagina {
+  margin: 0 0 16px;
+  font-size: 37px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+@media (max-width: 599px) {
+  .contenedor {
+    padding: 32px 16px;
+  }
+
+  .titulo-pagina {
+    font-size: 30px;
+  }
+}

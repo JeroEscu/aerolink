@@ -1,0 +1,18 @@
+.aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 24px;
+  border-radius: var(--mat-sys-corner-medium);
+  background-color: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+.aviso__icono {
+  flex: none;
+}
+
+.aviso__texto {
+  margin: 0;
+  font: var(--mat-sys-body-large);
+}

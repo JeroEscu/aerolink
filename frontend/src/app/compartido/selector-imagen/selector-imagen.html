@@ -1,0 +1,50 @@
+<span class="campo__etiqueta" [id]="idCampo() + '-etiqueta'">{{ etiqueta() }}</span>
+<div class="imagen">
+  <div class="imagen__controles">
+    <div class="imagen__acciones">
+      <button
+        #subir
+        mat-stroked-button
+        type="button"
+        [attr.aria-label]="vista() ? 'Cambiar imagen de perfil' : 'Subir imagen de perfil'"
+        [attr.aria-describedby]="idCampo() + '-ayuda'"
+        (click)="archivo.click()"
+      >
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">upload</mat-icon>
+        {{ vista() ? 'Cambiar' : 'Subir imagen' }}
+      </button>
+      @if (vista()) {
+        <button
+          mat-icon-button
+          type="button"
+          aria-label="Quitar imagen de perfil"
+          (click)="quitar()"
+        >
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+        </button>
+      }
+    </div>
+    <p class="campo__ayuda imagen__ayuda" [id]="idCampo() + '-ayuda'">JPG, PNG, WebP, máx. 2 MB</p>
+  </div>
+  <div class="imagen__circulo">
+    @if (vista(); as url) {
+      <img class="imagen__vista" [src]="url" alt="Vista previa de tu foto de perfil" />
+    }
+  </div>
+</div>
+<p class="solo-lectores" role="status">{{ fotoQuitada() ? 'Foto quitada.' : '' }}</p>
+@if (mensaje(); as texto) {
+  <p class="campo__error" role="alert">
+    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+    <span>{{ texto }}</span>
+  </p>
+}
+<input
+  #archivo
+  type="file"
+  hidden
+  [id]="idCampo()"
+  accept="image/jpeg,image/png,image/webp"
+  [attr.aria-labelledby]="idCampo() + '-etiqueta'"
+  (change)="elegirArchivo($event)"
+/>

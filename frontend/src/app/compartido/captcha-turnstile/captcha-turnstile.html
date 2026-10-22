@@ -1,0 +1,9 @@
+<div class="captcha" role="group" aria-label="Verificación de seguridad">
+  <div #contenedor></div>
+</div>
+@if (error(); as mensaje) {
+  <p class="captcha__error" role="alert">
+    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+    {{ mensaje }}
+  </p>
+}

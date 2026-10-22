@@ -1,0 +1,36 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px 4px 8px;
+  border-radius: var(--mat-sys-corner-full);
+  font: var(--mat-sys-label-large);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+mat-icon {
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+}
+
+:host(.insignia--activo) {
+  background-color: var(--aero-exito-suave);
+  color: var(--aero-exito);
+}
+
+:host(.insignia--bloqueado) {
+  background-color: var(--mat-sys-error-container);
+  color: var(--mat-sys-error);
+}
+
+:host(.insignia--desactivado) {
+  background-color: var(--aero-aviso-suave);
+  color: var(--aero-aviso);
+}
+
+:host(.insignia--pendiente_registro) {
+  background-color: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}

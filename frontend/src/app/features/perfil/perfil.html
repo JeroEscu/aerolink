@@ -1,0 +1,212 @@
+<section class="contenedor">
+  <h1 class="titulo-pagina">Editar perfil</h1>
+
+  @if (cargando()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Cargando tu perfil" />
+  } @else if (errorCarga(); as mensaje) {
+    <div class="carga-error">
+      <app-aviso tipo="error">{{ mensaje }}</app-aviso>
+      <button mat-flat-button type="button" (click)="cargar()">Reintentar</button>
+    </div>
+  } @else {
+    <div class="perfil">
+      <section class="foto" aria-labelledby="titulo-foto">
+        <h2 class="solo-lectores" id="titulo-foto">Foto de perfil</h2>
+        <app-avatar tamano="grande" [imagen]="imagenMostrada()" [iniciales]="iniciales()" />
+        <div class="foto__acciones">
+          <button
+            #cambiar
+            mat-stroked-button
+            type="button"
+            aria-describedby="foto-ayuda"
+            (click)="archivo.click()"
+          >
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">upload</mat-icon>
+            Cambiar imagen
+          </button>
+          @if (imagenMostrada()) {
+            <button mat-button type="button" (click)="quitarFoto()">Quitar imagen</button>
+          }
+          <p class="campo__ayuda" id="foto-ayuda">JPG, PNG o WebP de máximo 2 MB.</p>
+          <p class="solo-lectores" role="status">
+            {{ quitarImagen() ? 'La foto se quitará al guardar los cambios.' : '' }}
+          </p>
+          @if (errorImagen(); as mensaje) {
+            <p class="campo__error" role="alert">
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+              <span>{{ mensaje }}</span>
+            </p>
+          }
+        </div>
+        <input
+          #archivo
+          type="file"
+          hidden
+          accept="image/jpeg,image/png,image/webp"
+          aria-label="Foto de perfil"
+          (change)="elegirArchivo($event)"
+        />
+      </section>
+
+      <form class="formulario" [formGroup]="formulario" (ngSubmit)="guardar()" novalidate>
+        <div class="rejilla">
+          <app-campo-texto
+            [control]="formulario.controls.nombres"
+            idCampo="nombres"
+            etiqueta="Nombres"
+            autocompletado="given-name"
+            [maxlength]="60"
+          />
+          <app-campo-texto
+            [control]="formulario.controls.apellidos"
+            idCampo="apellidos"
+            etiqueta="Apellidos"
+            autocompletado="family-name"
+            [maxlength]="60"
+          />
+          <app-campo-texto
+            [control]="formulario.controls.lugarNacimiento"
+            idCampo="lugar-nacimiento"
+            etiqueta="Lugar de nacimiento"
+            [maxlength]="100"
+          />
+          <div class="campo">
+            <span class="campo__etiqueta" id="genero-etiqueta">Género</span>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-select
+                id="genero"
+                formControlName="genero"
+                aria-labelledby="genero-etiqueta"
+                (selectionChange)="cambioGenero()"
+              >
+                @for (genero of generos; track genero.valor) {
+                  <mat-option [value]="genero.valor">{{ genero.nombre }}</mat-option>
+                }
+              </mat-select>
+              <mat-error>
+                <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+                <span>{{ mensaje('genero') }}</span>
+              </mat-error>
+            </mat-form-field>
+          </div>
+          @if (esOtro()) {
+            <app-campo-texto
+              class="rejilla__ancha"
+              [control]="formulario.controls.generoOtro"
+              idCampo="genero-otro"
+              etiqueta="¿Cuál?"
+              placeholder="Escribe cómo te identificas"
+              [maxlength]="40"
+            />
+          }
+          <app-campo-texto
+            [control]="formulario.controls.direccionFacturacion"
+            idCampo="direccion-facturacion"
+            etiqueta="Dirección de facturación"
+            autocompletado="address-line1"
+            [maxlength]="150"
+          />
+          <app-campo-texto
+            [control]="formulario.controls.correo"
+            idCampo="correo"
+            etiqueta="Correo electrónico"
+            tipo="email"
+            sinCorreccion
+            autocompletado="email"
+          />
+        </div>
+
+        <div class="bloqueados">
+          <div class="bloqueados__campos">
+            <div class="campo bloqueado">
+              <label class="campo__etiqueta" for="documento">Documento</label>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <input
+                  matInput
+                  id="documento"
+                  readonly
+                  [value]="documento()"
+                  aria-describedby="bloqueados-ayuda"
+                />
+                <mat-icon matSuffix fontSet="material-symbols-outlined" aria-hidden="true"
+                  >lock</mat-icon
+                >
+              </mat-form-field>
+            </div>
+            <div class="campo bloqueado">
+              <label class="campo__etiqueta" for="fecha-nacimiento">Fecha de nacimiento</label>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <input
+                  matInput
+                  id="fecha-nacimiento"
+                  readonly
+                  [value]="fechaNacimiento()"
+                  aria-describedby="bloqueados-ayuda"
+                />
+                <mat-icon matSuffix fontSet="material-symbols-outlined" aria-hidden="true"
+                  >lock</mat-icon
+                >
+              </mat-form-field>
+            </div>
+            <div class="campo bloqueado">
+              <label class="campo__etiqueta" for="usuario">Usuario</label>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <input
+                  matInput
+                  id="usuario"
+                  readonly
+                  [value]="perfil()?.usuario"
+                  aria-describedby="bloqueados-ayuda"
+                />
+                <mat-icon matSuffix fontSet="material-symbols-outlined" aria-hidden="true"
+                  >lock</mat-icon
+                >
+              </mat-form-field>
+            </div>
+          </div>
+          <p class="bloqueados__ayuda" id="bloqueados-ayuda">
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">info</mat-icon>
+            El documento, la fecha de nacimiento y el usuario no se pueden modificar.
+          </p>
+        </div>
+
+        @if (puedeSuscribirse()) {
+          <div class="suscripcion">
+            <mat-slide-toggle
+              [formControl]="suscrito"
+              aria-labelledby="suscripcion-titulo"
+              aria-describedby="suscripcion-ayuda"
+            />
+            <div class="suscripcion__texto">
+              <span class="suscripcion__titulo" id="suscripcion-titulo"
+                >Suscripción a noticias y promociones</span
+              >
+              <span class="suscripcion__ayuda" id="suscripcion-ayuda"
+                >Recibe ofertas y novedades de Aerolink en tu correo.</span
+              >
+            </div>
+          </div>
+        }
+
+        <div class="acciones">
+          @if (errorGeneral(); as mensaje) {
+            <app-aviso tipo="error">{{ mensaje }}</app-aviso>
+          }
+          <button
+            mat-flat-button
+            type="submit"
+            class="acciones__guardar"
+            [disabled]="enviando()"
+            [attr.aria-busy]="enviando()"
+          >
+            @if (enviando()) {
+              <mat-spinner diameter="20" aria-hidden="true" />
+            }
+            Guardar cambios
+          </button>
+        </div>
+      </form>
+      <app-tarjeta-contrasena class="contrasena" />
+    </div>
+  }
+</section>

@@ -1,0 +1,32 @@
+<label class="campo__etiqueta" [for]="idCampo()">{{ etiqueta() }}</label>
+<mat-form-field appearance="outline" subscriptSizing="dynamic">
+  <input
+    matInput
+    [id]="idCampo()"
+    [type]="visible() ? 'text' : 'password'"
+    [formControl]="control()"
+    [placeholder]="placeholder()"
+    [attr.autocomplete]="autocompletado()"
+    [attr.aria-describedby]="descritoPor()"
+    autocapitalize="off"
+    spellcheck="false"
+  />
+  <button
+    matSuffix
+    mat-icon-button
+    type="button"
+    [attr.aria-label]="visible() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+    [attr.aria-pressed]="visible()"
+    (click)="alternar()"
+  >
+    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">{{
+      visible() ? 'visibility_off' : 'visibility'
+    }}</mat-icon>
+  </button>
+  @if (mostrarError()) {
+    <mat-error>
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+      <span>{{ mensaje() }}</span>
+    </mat-error>
+  }
+</mat-form-field>

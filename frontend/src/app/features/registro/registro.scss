@@ -1,0 +1,25 @@
+// Progreso de 4 segmentos: completados en Cian, pendientes en Línea. El texto
+// «Paso n de 4» es lo que lo hace accesible.
+.progreso__texto {
+  margin: 0 0 8px;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.progreso {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.progreso__tramo {
+  height: 6px;
+  border-radius: 1000px;
+  background-color: var(--mat-sys-outline-variant);
+}
+
+.progreso__tramo--completo {
+  background-color: var(--aero-cian);
+}
