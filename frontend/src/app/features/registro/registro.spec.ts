@@ -240,6 +240,17 @@ describe('Registro (asistente de 4 pasos)', () => {
       expect(q('mat-error')?.textContent).toContain('dd/mm/aaaa');
     });
 
+    it('un menor de edad sigue siendo válido para el cliente (sin edad mínima)', async () => {
+      await llenarPaso1();
+      await pulsar('Continuar');
+      await llenarPaso2();
+      const anio = new Date().getFullYear() - 10;
+      await escribir('#fecha-nacimiento', `01/01/${anio}`);
+      await pulsar('Continuar');
+      expect(titulo()).toBe('Crea tu cuenta de acceso');
+      expect(q('mat-error')).toBeNull();
+    });
+
     it('un usuario reservado no deja avanzar', async () => {
       await llenarPaso1();
       await pulsar('Continuar');

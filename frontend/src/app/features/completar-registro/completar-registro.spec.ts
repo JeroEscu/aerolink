@@ -5,6 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { vi } from 'vitest';
 import { environment } from '../../../environments/environment';
 import { UsuarioActual } from '../../core/modelos/usuario';
+import { hoyEnColombia } from '../../core/formularios/validadores';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { CompletarRegistro } from './completar-registro';
 
@@ -139,6 +140,28 @@ describe('CompletarRegistro (HU-7)', () => {
     await enviar();
     http.expectNone(URL);
     expect(q('#acepta-error')?.textContent).toContain('Debes aceptar el tratamiento');
+  });
+
+  it('HU-7.8: un menor de 18 años ve el aviso bajo la fecha y no se envía', async () => {
+    await rellenar();
+    const hoy = hoyEnColombia();
+    formulario().controls.datos.controls.fechaNacimiento.setValue(
+      new Date(hoy.getFullYear() - 18, hoy.getMonth(), hoy.getDate() + 1),
+    );
+    await enviar();
+    http.expectNone(URL);
+    const texto = q('#fecha-nacimiento')?.closest('mat-form-field')?.textContent ?? '';
+    expect(texto).toContain('Debes ser mayor de edad (18 años o más)');
+  });
+
+  it('HU-7.8: con 18 años cumplidos hoy sí se envía', async () => {
+    await rellenar();
+    const hoy = hoyEnColombia();
+    formulario().controls.datos.controls.fechaNacimiento.setValue(
+      new Date(hoy.getFullYear() - 18, hoy.getMonth(), hoy.getDate()),
+    );
+    await enviar();
+    http.expectOne(URL);
   });
 
   it('HU-7.2: envía el multipart sin correo ni suscripción, actualiza la sesión y va al inicio', async () => {

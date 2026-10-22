@@ -416,6 +416,27 @@ describe('Completar registro de administrador (e2e, HU-7)', () => {
       },
     );
 
+    it('un menor de 18 años responde 400 en `fechaNacimiento` y la cuenta sigue pendiente', async () => {
+      const { id, token: t } = await pendienteConSesion();
+      const antes = await leer(id);
+      const anio = new Date().getFullYear() - 10;
+      const r = await completar(t, {
+        fechaNacimiento: `${anio}-01-01`,
+      }).expect(400);
+      expect(cuerpo(r)).toMatchObject({
+        codigo: 'VALIDACION',
+        errores: [
+          {
+            campo: 'fechaNacimiento',
+            mensaje:
+              'Debes ser mayor de edad (18 años o más) para registrarte como administrador.',
+          },
+        ],
+      });
+      await sinCambios(id, antes);
+      expect((await leer(id)).estado).toBe('PENDIENTE_REGISTRO');
+    });
+
     it.each([['false'], ['__omitir__']])(
       'la casilla de tratamiento de datos (%s) es obligatoria',
       async (valor) => {

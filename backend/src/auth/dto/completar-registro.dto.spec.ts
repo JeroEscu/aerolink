@@ -1,6 +1,10 @@
 import { ValidationPipe } from '@nestjs/common';
 import { ErrorApi } from '../../common/errores/error-api';
 import { fabricaErroresValidacion } from '../../common/errores/fabrica-errores-validacion';
+import {
+  MENSAJE_FECHA_NACIMIENTO_INVALIDA,
+  hoyEnColombia,
+} from '../../common/validaciones/fecha-nacimiento';
 import { CompletarRegistroDto } from './completar-registro.dto';
 
 const pipe = new ValidationPipe({
@@ -59,5 +63,55 @@ describe('CompletarRegistroDto', () => {
       'aceptaTratamientoDatos',
       'usuario',
     ]);
+  });
+
+  describe('edad mínima (HU-7.8)', () => {
+    const MENSAJE =
+      'Debes ser mayor de edad (18 años o más) para registrarte como administrador.';
+
+    const errorDe = async (fechaNacimiento: string) =>
+      (await validar({ ...VALIDO, fechaNacimiento }).catch(
+        (e: unknown) => e,
+      )) as ErrorApi;
+
+    const fechaHaceAnos = (anos: number, dias = 0) => {
+      const [a, m, d] = hoyEnColombia().split('-').map(Number);
+      const fecha = new Date(Date.UTC(a - anos, m - 1, d + dias));
+      return fecha.toISOString().slice(0, 10);
+    };
+
+    it('rechaza a un menor con el mensaje exacto en fechaNacimiento', async () => {
+      const error = await errorDe(fechaHaceAnos(10));
+      expect(error).toBeInstanceOf(ErrorApi);
+      expect(error.estadoHttp).toBe(400);
+      expect(error.errores).toEqual([
+        { campo: 'fechaNacimiento', mensaje: MENSAJE },
+      ]);
+    });
+
+    it('rechaza a quien cumple 18 mañana', async () => {
+      const error = await errorDe(fechaHaceAnos(18, 1));
+      expect(error.errores?.map((e) => e.mensaje)).toEqual([MENSAJE]);
+    });
+
+    it('acepta a quien cumple 18 hoy', async () => {
+      const dto = (await validar({
+        ...VALIDO,
+        fechaNacimiento: fechaHaceAnos(18),
+      })) as CompletarRegistroDto;
+      expect(dto.fechaNacimiento).toBe(fechaHaceAnos(18));
+    });
+
+    it('una fecha futura o de más de 120 años da solo el mensaje de fecha inválida', async () => {
+      for (const fecha of ['2999-01-01', '1800-01-01']) {
+        const error = await errorDe(fecha);
+        expect(error.errores).toEqual([
+          {
+            campo: 'fechaNacimiento',
+            mensaje: MENSAJE_FECHA_NACIMIENTO_INVALIDA,
+          },
+        ]);
+      }
+    });
   });
 });

@@ -30,6 +30,7 @@ import {
   fechaMinimaDeNacimiento,
   GENEROS,
   hoyEnColombia,
+  mayorDeEdad,
   mensajeDeErrores,
   normalizarDocumento,
   TIPOS_DOCUMENTO,
@@ -105,6 +106,13 @@ export class CompletarRegistro {
 
   protected readonly enviando = signal(false);
   protected readonly errorGeneral = signal<string | null>(null);
+
+  constructor() {
+    // Edad mínima solo para el administrador: el grupo de datos se comparte con el registro del cliente.
+    const fecha = this.formulario.controls.datos.controls.fechaNacimiento;
+    fecha.addValidators(mayorDeEdad());
+    fecha.updateValueAndValidity();
+  }
 
   protected mensajeTipo(): string | null {
     return mensajeDeErrores(this.formulario.controls.identificacion.controls.tipoDocumento.errors);
