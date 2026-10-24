@@ -9,7 +9,7 @@ export class PerfilDto {
   apellidos: string | null;
   /** AAAA-MM-DD, sin zona horaria. */
   fechaNacimiento: string | null;
-  lugarNacimiento: string | null;
+  /** `null` en un administrador. */
   direccionFacturacion: string | null;
   genero: Genero | null;
   generoOtro: string | null;

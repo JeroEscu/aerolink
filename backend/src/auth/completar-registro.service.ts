@@ -8,6 +8,7 @@ import { CODIGOS_ERROR } from '../common/errores/codigos-error';
 import { ErrorApi, ErrorCampo } from '../common/errores/error-api';
 import { generarHash, verificar } from '../common/seguridad/contrasenas';
 import { Usuario } from '../usuarios/entities/usuario.entity';
+import { UbicacionesService } from '../ubicaciones/ubicaciones.service';
 import { UsuariosService } from '../usuarios/usuarios.service';
 import { CompletarRegistroDto } from './dto/completar-registro.dto';
 import { CompletarRegistroRespuestaDto } from './dto/sesion.dto';
@@ -54,10 +55,12 @@ const ACTIVAR_CUENTA = `
          nombres = $6,
          apellidos = $7,
          fecha_nacimiento = $8,
-         lugar_nacimiento = $9,
-         direccion_facturacion = $10,
-         genero = $11,
-         genero_otro = $12,
+         codigo_pais_nacimiento = $9,
+         codigo_departamento_nacimiento = $10,
+         codigo_municipio_nacimiento = $11,
+         direccion_facturacion = NULL,
+         genero = $12,
+         genero_otro = $13,
          fecha_aceptacion_datos = now(),
          estado = 'ACTIVO',
          intentos_fallidos = 0
@@ -94,6 +97,7 @@ export class CompletarRegistroService {
     private readonly dataSource: DataSource,
     private readonly almacenamiento: AlmacenamientoService,
     private readonly servicioUsuarios: UsuariosService,
+    private readonly ubicaciones: UbicacionesService,
   ) {}
 
   async completar(
@@ -125,7 +129,12 @@ export class CompletarRegistroService {
       );
     }
 
-    // 4. Repetidos, todos de una vez.
+    // 4. Lugar de nacimiento (400 antes que los 409) y repetidos, todos de una vez.
+    await this.ubicaciones.validarLugarNacimiento(
+      dto.paisNacimiento,
+      dto.departamentoNacimiento,
+      dto.municipioNacimiento,
+    );
     await this.verificarUnicidad(idUsuario, dto);
 
     // 5. Un único UPDATE condicionado al estado.
@@ -185,8 +194,9 @@ export class CompletarRegistroService {
           dto.nombres,
           dto.apellidos,
           dto.fechaNacimiento,
-          dto.lugarNacimiento,
-          dto.direccionFacturacion,
+          dto.paisNacimiento,
+          dto.departamentoNacimiento ?? null,
+          dto.municipioNacimiento ?? null,
           dto.genero,
           dto.genero === Genero.OTRO ? (dto.generoOtro ?? null) : null,
         ],

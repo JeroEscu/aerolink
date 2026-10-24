@@ -8,8 +8,6 @@ export const MENSAJE_NOMBRES_INVALIDO =
   'Los nombres deben tener de 1 a 60 caracteres: letras, espacios, apóstrofo o guion.';
 export const MENSAJE_APELLIDOS_INVALIDO =
   'Los apellidos deben tener de 1 a 60 caracteres: letras, espacios, apóstrofo o guion.';
-export const MENSAJE_LUGAR_INVALIDO =
-  'El lugar de nacimiento debe tener de 2 a 100 caracteres.';
 export const MENSAJE_DIRECCION_INVALIDA =
   'La dirección de facturación debe tener de 5 a 150 caracteres.';
 export const MENSAJE_GENERO_OTRO_INVALIDO =
@@ -30,11 +28,6 @@ export function esNombrePersonaValido(valor: unknown): boolean {
     NOMBRE.test(valor as string) &&
     TIENE_LETRA.test(valor as string)
   );
-}
-
-/** Lugar de nacimiento: 2 a 100 caracteres. */
-export function esLugarNacimientoValido(valor: unknown): boolean {
-  return tieneLargo(valor, 2, 100);
 }
 
 /** Dirección de facturación: 5 a 150 caracteres. */

@@ -18,7 +18,9 @@ function dtoBase(cambios: Partial<RegistroDto> = {}): RegistroDto {
     nombres: 'Ana María',
     apellidos: 'Pérez',
     fechaNacimiento: '1990-05-20',
-    lugarNacimiento: 'Medellín',
+    paisNacimiento: 'CO',
+    departamentoNacimiento: '66',
+    municipioNacimiento: '66682',
     direccionFacturacion: 'Calle 1 # 2-3',
     genero: Genero.FEMENINO,
     correo: 'ana@correo.co',
@@ -76,6 +78,12 @@ function preparar(repetidos: Partial<Record<string, boolean>> = {}) {
       });
     }),
   };
+  const ubicaciones = {
+    validarLugarNacimiento: jest.fn(() => {
+      orden.push('lugar');
+      return Promise.resolve();
+    }),
+  };
   const servicioUsuarios = new UsuariosService(undefined as never);
 
   const servicio = new RegistroService(
@@ -84,9 +92,11 @@ function preparar(repetidos: Partial<Record<string, boolean>> = {}) {
     almacenamiento as never,
     tokens as never,
     servicioUsuarios,
+    ubicaciones as never,
   );
   return {
     servicio,
+    ubicaciones,
     manager,
     dataSource,
     usuarios,
@@ -112,11 +122,12 @@ describe('RegistroService', () => {
   });
   afterEach(() => jest.restoreAllMocks());
 
-  it('sigue el orden: validar imagen, unicidad, crear cuenta, subir foto, token', async () => {
+  it('sigue el orden: validar imagen, lugar, unicidad, crear cuenta, subir foto, token', async () => {
     const t = preparar();
     await t.servicio.registrar(dtoBase(), IMAGEN);
     expect(t.orden).toEqual([
       'validar-imagen',
+      'lugar',
       'unicidad',
       'transaccion',
       'guardar',
@@ -124,6 +135,52 @@ describe('RegistroService', () => {
       'subir-imagen',
       'token',
     ]);
+  });
+
+  it('valida el lugar con los tres códigos y guarda los códigos, no texto', async () => {
+    const t = preparar();
+    await t.servicio.registrar(dtoBase());
+    expect(t.ubicaciones.validarLugarNacimiento).toHaveBeenCalledWith(
+      'CO',
+      '66',
+      '66682',
+    );
+    expect(t.guardados[0]).toMatchObject({
+      codigoPaisNacimiento: 'CO',
+      codigoDepartamentoNacimiento: '66',
+      codigoMunicipioNacimiento: '66682',
+      direccionFacturacion: 'Calle 1 # 2-3',
+    });
+    expect(t.guardados[0]).not.toHaveProperty('lugarNacimiento');
+  });
+
+  it('un extranjero se guarda con departamento y municipio en null', async () => {
+    const t = preparar();
+    await t.servicio.registrar(
+      dtoBase({
+        paisNacimiento: 'ES',
+        departamentoNacimiento: undefined,
+        municipioNacimiento: undefined,
+      }),
+    );
+    expect(t.guardados[0]).toMatchObject({
+      codigoPaisNacimiento: 'ES',
+      codigoDepartamentoNacimiento: null,
+      codigoMunicipioNacimiento: null,
+    });
+  });
+
+  it('si el lugar es inválido falla antes de consultar la unicidad y no crea nada', async () => {
+    const t = preparar({ dni: true });
+    const error400 = new ErrorApi(
+      400,
+      'VALIDACION',
+      'Revisa los datos enviados.',
+    );
+    t.ubicaciones.validarLugarNacimiento.mockRejectedValueOnce(error400);
+    await expect(t.servicio.registrar(dtoBase())).rejects.toBe(error400);
+    expect(t.usuarios.query).not.toHaveBeenCalled();
+    expect(t.dataSource.transaction).not.toHaveBeenCalled();
   });
 
   it('crea el usuario CLIENTE ACTIVO con hash argon2id y el cliente con la suscripción', async () => {

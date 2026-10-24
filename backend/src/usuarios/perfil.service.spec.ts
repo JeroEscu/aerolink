@@ -1,5 +1,4 @@
 import { Logger } from '@nestjs/common';
-import { QueryFailedError } from 'typeorm';
 import { EstadoUsuario } from '../common/enums/estado-usuario.enum';
 import { Genero } from '../common/enums/genero.enum';
 import { TipoUsuario } from '../common/enums/tipo-usuario.enum';
@@ -22,10 +21,8 @@ function dtoBase(cambios: Partial<EditarPerfilDto> = {}): EditarPerfilDto {
   return {
     nombres: 'Ana María',
     apellidos: 'Pérez',
-    lugarNacimiento: 'Medellín',
     direccionFacturacion: 'Calle 1 # 2-3',
     genero: Genero.FEMENINO,
-    correo: 'ana@correo.co',
     ...cambios,
   };
 }
@@ -42,7 +39,9 @@ function entidad(cambios: Partial<Usuario> = {}): Usuario {
     tipoDocumento: 'CEDULA_CIUDADANIA',
     dni: '123',
     fechaNacimiento: '1990-05-20',
-    lugarNacimiento: 'Medellín',
+    codigoPaisNacimiento: 'CO',
+    codigoDepartamentoNacimiento: '66',
+    codigoMunicipioNacimiento: '66682',
     direccionFacturacion: 'Calle 1 # 2-3',
     genero: Genero.FEMENINO,
     generoOtro: null,
@@ -50,9 +49,7 @@ function entidad(cambios: Partial<Usuario> = {}): Usuario {
   } as Usuario;
 }
 
-function preparar(
-  opciones: { repetido?: boolean; usuario?: Usuario; esCliente?: boolean } = {},
-) {
+function preparar(opciones: { usuario?: Usuario; esCliente?: boolean } = {}) {
   const orden: string[] = [];
   const manager = {
     update: jest.fn<Promise<void>, [unknown, unknown, Record<string, unknown>]>(
@@ -73,10 +70,7 @@ function preparar(
       orden.push('leer');
       return Promise.resolve(opciones.usuario ?? entidad());
     }),
-    query: jest.fn<Promise<unknown[]>, [string, unknown[]]>(() => {
-      orden.push('correo-unico');
-      return Promise.resolve(opciones.repetido ? [{ '?column?': 1 }] : []);
-    }),
+    query: jest.fn(),
   };
   const clientes = {
     findOne: jest.fn(() =>
@@ -116,13 +110,6 @@ async function capturar(promesa: Promise<unknown>): Promise<ErrorApi> {
   throw new Error('Se esperaba un error.');
 }
 
-function errorUnico(constraint: string): QueryFailedError {
-  return new QueryFailedError('UPDATE', [], {
-    code: '23505',
-    constraint,
-  } as unknown as Error);
-}
-
 /** Campos que se pasaron al UPDATE de usuario. */
 function cambiosAplicados(t: ReturnType<typeof preparar>) {
   return t.manager.update.mock.calls[0][2];
@@ -149,7 +136,6 @@ describe('PerfilService', () => {
         nombres: 'Ana',
         apellidos: 'Pérez',
         fechaNacimiento: '1990-05-20',
-        lugarNacimiento: 'Medellín',
         direccionFacturacion: 'Calle 1 # 2-3',
         genero: 'FEMENINO',
         generoOtro: null,
@@ -168,13 +154,12 @@ describe('PerfilService', () => {
   });
 
   describe('editar', () => {
-    it('sigue el orden: validar imagen, leer, correo único, subir, transacción, borrar anterior', async () => {
+    it('sigue el orden: validar imagen, leer, subir, transacción, borrar anterior', async () => {
       const t = preparar();
       await t.servicio.editar(ACTUAL, dtoBase(), IMAGEN);
-      expect(t.orden.slice(0, 7)).toEqual([
+      expect(t.orden.slice(0, 6)).toEqual([
         'validar-imagen',
         'leer',
-        'correo-unico',
         'subir',
         'transaccion',
         'update',
@@ -190,55 +175,85 @@ describe('PerfilService', () => {
       expect(cambios).toMatchObject({
         nombres: 'Ana María',
         apellidos: 'Pérez',
-        correo: 'ana@correo.co',
+        direccionFacturacion: 'Calle 1 # 2-3',
       });
       expect(cambios).not.toHaveProperty('imagenPerfil');
+      expect(cambios).not.toHaveProperty('correo');
+      expect(cambios).not.toHaveProperty('lugarNacimiento');
       expect(t.almacenamiento.guardarImagenPerfil).not.toHaveBeenCalled();
       expect(t.almacenamiento.borrar).not.toHaveBeenCalled();
     });
 
-    it('consulta el correo con parámetros y excluye a la propia cuenta', async () => {
-      const t = preparar();
-      await t.servicio.editar(ACTUAL, dtoBase({ correo: 'Nuevo@Correo.co' }));
-      expect(t.usuarios.query).toHaveBeenCalledWith(expect.any(String), [
-        'nuevo@correo.co',
-        'id-1',
-      ]);
-      const consulta = t.usuarios.query.mock.calls[0][0];
-      expect(consulta).not.toContain('nuevo@correo.co');
-      expect(consulta).toContain('id_usuario <> $2');
+    it('el correo presente, igual o distinto, responde 400 en correo y no escribe nada', async () => {
+      for (const correo of ['ana@correo.co', 'otro@correo.co', null]) {
+        const t = preparar();
+        const error = await capturar(
+          t.servicio.editar(
+            ACTUAL,
+            dtoBase({ correo: correo as unknown as string }),
+            IMAGEN,
+          ),
+        );
+        expect(error.estadoHttp).toBe(400);
+        expect(error.codigo).toBe('VALIDACION');
+        expect(error.errores).toEqual([
+          { campo: 'correo', mensaje: 'El correo no se puede modificar.' },
+        ]);
+        expect(t.almacenamiento.guardarImagenPerfil).not.toHaveBeenCalled();
+        expect(t.dataSource.transaction).not.toHaveBeenCalled();
+      }
     });
 
-    it('el correo de otra cuenta responde 409 en el campo correo y no escribe nada', async () => {
-      const t = preparar({ repetido: true });
+    it('un cliente sin dirección responde 400 con el mensaje de formato', async () => {
+      const t = preparar();
       const error = await capturar(
-        t.servicio.editar(ACTUAL, dtoBase(), IMAGEN),
+        t.servicio.editar(ACTUAL, dtoBase({ direccionFacturacion: undefined })),
       );
-      expect(error.estadoHttp).toBe(409);
-      expect(error.codigo).toBe('DATO_REPETIDO');
+      expect(error.estadoHttp).toBe(400);
       expect(error.errores).toEqual([
-        { campo: 'correo', mensaje: 'Ese correo ya está registrado.' },
+        {
+          campo: 'direccionFacturacion',
+          mensaje:
+            'La dirección de facturación debe tener de 5 a 150 caracteres.',
+        },
+      ]);
+      expect(t.dataSource.transaction).not.toHaveBeenCalled();
+    });
+
+    it('un administrador con dirección responde 400 y no escribe nada', async () => {
+      const t = preparar();
+      const error = await capturar(
+        t.servicio.editar(
+          { ...ACTUAL, tipo: TipoUsuario.ADMINISTRADOR },
+          dtoBase(),
+          IMAGEN,
+        ),
+      );
+      expect(error.estadoHttp).toBe(400);
+      expect(error.errores).toEqual([
+        {
+          campo: 'direccionFacturacion',
+          mensaje: 'Los administradores no tienen dirección de facturación.',
+        },
       ]);
       expect(t.almacenamiento.guardarImagenPerfil).not.toHaveBeenCalled();
       expect(t.dataSource.transaction).not.toHaveBeenCalled();
     });
 
-    it('el propio correo en otras mayúsculas pasa (la consulta excluye la cuenta)', async () => {
-      const t = preparar();
-      await t.servicio.editar(ACTUAL, dtoBase({ correo: 'ana@correo.co' }));
-      expect(t.dataSource.transaction).toHaveBeenCalled();
-    });
-
-    it('un 23505 de uq_usuario_correo (carrera) se traduce a 409 y borra la imagen nueva', async () => {
-      const t = preparar();
-      t.manager.update.mockRejectedValueOnce(errorUnico('uq_usuario_correo'));
-      const error = await capturar(
-        t.servicio.editar(ACTUAL, dtoBase(), IMAGEN),
+    it('un administrador sin dirección guarda y no toca direccion_facturacion', async () => {
+      const t = preparar({
+        usuario: entidad({
+          tipo: TipoUsuario.ADMINISTRADOR,
+          direccionFacturacion: null,
+        }),
+        esCliente: false,
+      });
+      await t.servicio.editar(
+        { ...ACTUAL, tipo: TipoUsuario.ADMINISTRADOR },
+        dtoBase({ direccionFacturacion: undefined }),
       );
-      expect(error.estadoHttp).toBe(409);
-      expect(error.errores?.[0].campo).toBe('correo');
-      expect(t.almacenamiento.borrar).toHaveBeenCalledTimes(1);
-      expect(t.almacenamiento.borrar).toHaveBeenCalledWith(URL_NUEVA);
+      expect(cambiosAplicados(t)).not.toHaveProperty('direccionFacturacion');
+      expect(cambiosAplicados(t)).toMatchObject({ nombres: 'Ana María' });
     });
 
     it('guarda genero_otro solo si el género es OTRO', async () => {
@@ -274,7 +289,6 @@ describe('PerfilService', () => {
         t.servicio.editar(ACTUAL, dtoBase(), IMAGEN),
       );
       expect(error.codigo).toBe('ARCHIVO_INVALIDO');
-      expect(t.usuarios.query).not.toHaveBeenCalled();
       expect(t.almacenamiento.guardarImagenPerfil).not.toHaveBeenCalled();
       expect(t.dataSource.transaction).not.toHaveBeenCalled();
     });
@@ -310,7 +324,7 @@ describe('PerfilService', () => {
       const t = preparar();
       t.almacenamiento.borrar.mockRejectedValueOnce(new Error('sin permiso'));
       const perfil = await t.servicio.editar(ACTUAL, dtoBase(), IMAGEN);
-      expect(perfil.correo).toBe('ana@correo.co');
+      expect(perfil.nombres).toBe('Ana');
       expect(avisos).toHaveBeenCalled();
     });
 
@@ -352,7 +366,11 @@ describe('PerfilService', () => {
     it('un administrador que la envía recibe 400 y no se escribe nada', async () => {
       const t = preparar();
       const error = await capturar(
-        t.servicio.editar(ADMIN, dtoBase({ suscritoNoticias: true }), IMAGEN),
+        t.servicio.editar(
+          ADMIN,
+          dtoBase({ direccionFacturacion: undefined, suscritoNoticias: true }),
+          IMAGEN,
+        ),
       );
       expect(error.estadoHttp).toBe(400);
       expect(error.errores).toEqual([
@@ -365,17 +383,9 @@ describe('PerfilService', () => {
       expect(t.dataSource.transaction).not.toHaveBeenCalled();
     });
 
-    it('un 409 por correo repetido no cambia la suscripción (todo o nada)', async () => {
-      const t = preparar({ repetido: true });
-      await capturar(
-        t.servicio.editar(ACTUAL, dtoBase({ suscritoNoticias: true })),
-      );
-      expect(t.manager.update).not.toHaveBeenCalled();
-    });
-
-    it('si falla el UPDATE de usuario (23505) no se actualiza la suscripción', async () => {
+    it('si falla el UPDATE de usuario no se actualiza la suscripción', async () => {
       const t = preparar();
-      t.manager.update.mockRejectedValueOnce(errorUnico('uq_usuario_correo'));
+      t.manager.update.mockRejectedValueOnce(new Error('base caída'));
       await capturar(
         t.servicio.editar(ACTUAL, dtoBase({ suscritoNoticias: true })),
       );

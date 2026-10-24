@@ -75,13 +75,30 @@ export class Usuario {
   @Column({ name: 'fecha_nacimiento', type: 'date', nullable: true })
   fechaNacimiento: string | null;
 
+  /** Lugar de nacimiento: país ISO alfa-2; departamento (2) y municipio (5) DIVIPOLA solo si es CO. */
   @Column({
-    name: 'lugar_nacimiento',
-    type: 'varchar',
-    length: 100,
+    name: 'codigo_pais_nacimiento',
+    type: 'char',
+    length: 2,
     nullable: true,
   })
-  lugarNacimiento: string | null;
+  codigoPaisNacimiento: string | null;
+
+  @Column({
+    name: 'codigo_departamento_nacimiento',
+    type: 'char',
+    length: 2,
+    nullable: true,
+  })
+  codigoDepartamentoNacimiento: string | null;
+
+  @Column({
+    name: 'codigo_municipio_nacimiento',
+    type: 'char',
+    length: 5,
+    nullable: true,
+  })
+  codigoMunicipioNacimiento: string | null;
 
   @Column({
     name: 'direccion_facturacion',

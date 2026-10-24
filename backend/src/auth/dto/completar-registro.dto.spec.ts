@@ -20,8 +20,9 @@ const VALIDO = {
   nombres: 'Ana María',
   apellidos: 'Pérez',
   fechaNacimiento: '1990-05-20',
-  lugarNacimiento: 'Medellín',
-  direccionFacturacion: 'Calle 1 # 2-3',
+  paisNacimiento: 'CO',
+  departamentoNacimiento: '66',
+  municipioNacimiento: '66682',
   genero: 'FEMENINO',
   usuario: ' Ana.P ',
   contrasena: 'Clave#Segura1',
@@ -41,6 +42,8 @@ describe('CompletarRegistroDto', () => {
   it.each([
     ['correo', 'x@y.co'],
     ['suscritoNoticias', 'true'],
+    ['direccionFacturacion', 'Calle 1 # 2-3'],
+    ['lugarNacimiento', 'Medellín'],
   ])(
     'rechaza el campo %s (no existe en este formulario)',
     async (campo, valor) => {
@@ -52,6 +55,31 @@ describe('CompletarRegistroDto', () => {
       expect(error.errores?.map((e) => e.campo)).toContain(campo);
     },
   );
+
+  it('direccionFacturacion se rechaza con «Este campo no está permitido.»', async () => {
+    const error = (await validar({
+      ...VALIDO,
+      direccionFacturacion: 'Calle 1 # 2-3',
+    }).catch((e: unknown) => e)) as ErrorApi;
+    expect(error.errores).toEqual([
+      {
+        campo: 'direccionFacturacion',
+        mensaje: 'Este campo no está permitido.',
+      },
+    ]);
+  });
+
+  it('normaliza el lugar: país en mayúsculas y vacíos como ausentes', async () => {
+    const dto = (await validar({
+      ...VALIDO,
+      paisNacimiento: ' es ',
+      departamentoNacimiento: '',
+      municipioNacimiento: '',
+    })) as CompletarRegistroDto;
+    expect(dto.paisNacimiento).toBe('ES');
+    expect(dto.departamentoNacimiento).toBeUndefined();
+    expect(dto.municipioNacimiento).toBeUndefined();
+  });
 
   it('rechaza un usuario reservado y la casilla sin marcar', async () => {
     const error = (await validar({

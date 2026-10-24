@@ -27,8 +27,9 @@ function dtoBase(cambios: Partial<CompletarRegistroDto> = {}) {
     nombres: 'Ana María',
     apellidos: 'Pérez',
     fechaNacimiento: '1990-05-20',
-    lugarNacimiento: 'Medellín',
-    direccionFacturacion: 'Calle 1 # 2-3',
+    paisNacimiento: 'CO',
+    departamentoNacimiento: '66',
+    municipioNacimiento: '66682',
     genero: Genero.FEMENINO,
     usuario: 'ana.p',
     contrasena: 'Clave#Segura1',
@@ -123,16 +124,23 @@ async function preparar(opciones: Opciones = {}) {
     }),
     borrar: jest.fn().mockResolvedValue(undefined),
   };
+  const ubicaciones = {
+    validarLugarNacimiento: jest.fn(() => {
+      orden.push('lugar');
+      return Promise.resolve();
+    }),
+  };
   const servicio = new CompletarRegistroService(
     dataSource as never,
     almacenamiento as never,
     new UsuariosService(undefined as never),
+    ubicaciones as never,
   );
-  return { servicio, orden, consultas, almacenamiento };
+  return { servicio, orden, consultas, almacenamiento, ubicaciones };
 }
 
 describe('CompletarRegistroService (HU-7)', () => {
-  it('sigue el orden: imagen, lectura, unicidad, activación y foto (§4.3)', async () => {
+  it('sigue el orden: imagen, lectura, lugar, unicidad, activación y foto (§4.3)', async () => {
     const { servicio, orden } = await preparar();
 
     const respuesta = await servicio.completar(ID, dtoBase(), IMAGEN);
@@ -140,6 +148,7 @@ describe('CompletarRegistroService (HU-7)', () => {
     expect(orden).toEqual([
       'validar-imagen',
       'leer',
+      'lugar',
       'unicidad',
       'activar',
       'subir-imagen',
@@ -170,6 +179,49 @@ describe('CompletarRegistroService (HU-7)', () => {
     expect(activar.parametros[1]).toBe('ana.p');
   });
 
+  it('guarda los códigos del lugar y deja la dirección en NULL', async () => {
+    const { servicio, consultas, ubicaciones } = await preparar();
+    await servicio.completar(ID, dtoBase());
+    expect(ubicaciones.validarLugarNacimiento).toHaveBeenCalledWith(
+      'CO',
+      '66',
+      '66682',
+    );
+    const activar = consultas.find((c) => c.sql.includes("estado = 'ACTIVO'"))!;
+    expect(activar.sql).toContain('direccion_facturacion = NULL');
+    expect(activar.sql).not.toContain('lugar_nacimiento');
+    expect(activar.parametros.slice(8, 11)).toEqual(['CO', '66', '66682']);
+  });
+
+  it('un extranjero se guarda con departamento y municipio en null', async () => {
+    const { servicio, consultas } = await preparar();
+    await servicio.completar(
+      ID,
+      dtoBase({
+        paisNacimiento: 'ES',
+        departamentoNacimiento: undefined,
+        municipioNacimiento: undefined,
+      }),
+    );
+    const activar = consultas.find((c) => c.sql.includes("estado = 'ACTIVO'"))!;
+    expect(activar.parametros.slice(8, 11)).toEqual(['ES', null, null]);
+  });
+
+  it('un lugar inválido falla antes de la unicidad y de activar: la cuenta sigue pendiente', async () => {
+    const { servicio, consultas, ubicaciones, orden } = await preparar();
+    const error400 = new ErrorApi(
+      400,
+      CODIGOS_ERROR.VALIDACION,
+      'Revisa los datos enviados.',
+    );
+    ubicaciones.validarLugarNacimiento.mockRejectedValueOnce(error400);
+    await expect(servicio.completar(ID, dtoBase())).rejects.toBe(error400);
+    expect(consultas.some((c) => c.sql.includes("estado = 'ACTIVO'"))).toBe(
+      false,
+    );
+    expect(orden).not.toContain('unicidad');
+  });
+
   it('sin imagen, fotoGuardada es null y no toca el almacenamiento', async () => {
     const { servicio, almacenamiento } = await preparar();
     const respuesta = await servicio.completar(ID, dtoBase());
@@ -186,7 +238,7 @@ describe('CompletarRegistroService (HU-7)', () => {
     const sinOtro = a.consultas.find((c) =>
       c.sql.includes("estado = 'ACTIVO'"),
     )!;
-    expect(sinOtro.parametros[11]).toBeNull();
+    expect(sinOtro.parametros[12]).toBeNull();
 
     const b = await preparar();
     await b.servicio.completar(
@@ -196,7 +248,7 @@ describe('CompletarRegistroService (HU-7)', () => {
     const conOtro = b.consultas.find((c) =>
       c.sql.includes("estado = 'ACTIVO'"),
     )!;
-    expect(conOtro.parametros[11]).toBe('No binario');
+    expect(conOtro.parametros[12]).toBe('No binario');
   });
 
   it('responde 400 si la contraseña es igual a la temporal y no guarda nada (HU-7.4)', async () => {

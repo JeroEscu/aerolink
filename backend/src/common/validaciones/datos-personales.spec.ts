@@ -1,7 +1,6 @@
 import {
   esDireccionValida,
   esGeneroOtroValido,
-  esLugarNacimientoValido,
   esNombrePersonaValido,
 } from './datos-personales';
 
@@ -39,13 +38,6 @@ describe('datos personales', () => {
       expect(esNombrePersonaValido(null)).toBe(false);
       expect(esNombrePersonaValido(5)).toBe(false);
     });
-  });
-
-  it('lugar de nacimiento: 2 a 100', () => {
-    expect(esLugarNacimientoValido('A')).toBe(false);
-    expect(esLugarNacimientoValido('Cali')).toBe(true);
-    expect(esLugarNacimientoValido('x'.repeat(100))).toBe(true);
-    expect(esLugarNacimientoValido('x'.repeat(101))).toBe(false);
   });
 
   it('dirección de facturación: 5 a 150', () => {

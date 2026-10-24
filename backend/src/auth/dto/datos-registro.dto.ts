@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { Equals, IsEnum, ValidateIf } from 'class-validator';
+import { Equals, IsEnum, IsOptional, ValidateIf } from 'class-validator';
 import { Genero } from '../../common/enums/genero.enum';
 import { TipoDocumento } from '../../common/enums/tipo-documento.enum';
 import { Cumple } from '../../common/validaciones/cumple';
@@ -9,15 +9,19 @@ import {
 } from '../../common/validaciones/contrasena';
 import {
   MENSAJE_APELLIDOS_INVALIDO,
-  MENSAJE_DIRECCION_INVALIDA,
   MENSAJE_GENERO_OTRO_INVALIDO,
-  MENSAJE_LUGAR_INVALIDO,
   MENSAJE_NOMBRES_INVALIDO,
-  esDireccionValida,
   esGeneroOtroValido,
-  esLugarNacimientoValido,
   esNombrePersonaValido,
 } from '../../common/validaciones/datos-personales';
+import {
+  MENSAJE_DEPARTAMENTO_INVALIDO,
+  MENSAJE_MUNICIPIO_INVALIDO,
+  MENSAJE_PAIS_INVALIDO,
+  esCodigoDepartamentoValido,
+  esCodigoMunicipioValido,
+  esCodigoPaisValido,
+} from '../../common/validaciones/lugar-nacimiento';
 import {
   esDocumentoValido,
   mensajeDocumentoInvalido,
@@ -38,6 +42,16 @@ export const recortar = ({ value }: { value: unknown }) =>
 
 export const recortarEnMinusculas = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toLowerCase() : value;
+
+/** Un texto vacío cuenta como ausente (los formularios envían campos vacíos). */
+export const vacioAAusente = ({ value }: { value: unknown }) =>
+  typeof value === 'string' && value.trim() === ''
+    ? undefined
+    : recortar({ value });
+
+/** El país se escribe en mayúsculas (código ISO alfa-2). */
+export const recortarEnMayusculas = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim().toUpperCase() : value;
 
 /** En multipart todo llega como texto: "true" y "false" pasan a booleano. */
 export const aBooleano = ({ value }: { value: unknown }) =>
@@ -77,13 +91,20 @@ export class DatosRegistroDto {
   )
   fechaNacimiento: string;
 
-  @Transform(recortar)
-  @Cumple(esLugarNacimientoValido, MENSAJE_LUGAR_INVALIDO)
-  lugarNacimiento: string;
+  /** Lugar de nacimiento (CC1): país ISO alfa-2; Colombia exige departamento y municipio (los revisa UbicacionesService). */
+  @Transform(recortarEnMayusculas)
+  @Cumple(esCodigoPaisValido, MENSAJE_PAIS_INVALIDO)
+  paisNacimiento: string;
 
-  @Transform(recortar)
-  @Cumple(esDireccionValida, MENSAJE_DIRECCION_INVALIDA)
-  direccionFacturacion: string;
+  @IsOptional()
+  @Transform(vacioAAusente)
+  @Cumple(esCodigoDepartamentoValido, MENSAJE_DEPARTAMENTO_INVALIDO)
+  departamentoNacimiento?: string;
+
+  @IsOptional()
+  @Transform(vacioAAusente)
+  @Cumple(esCodigoMunicipioValido, MENSAJE_MUNICIPIO_INVALIDO)
+  municipioNacimiento?: string;
 
   @IsEnum(Genero, { message: 'Elige un género válido.' })
   genero: Genero;
