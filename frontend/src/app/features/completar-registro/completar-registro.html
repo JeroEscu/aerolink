@@ -96,11 +96,6 @@
             </mat-error>
           </mat-form-field>
         </div>
-        <app-selector-lugar-nacimiento class="rejilla__ancha" [grupo]="formulario.controls.datos" />
-        <app-selector-imagen
-          [control]="formulario.controls.confirmar.controls.imagen"
-          idCampo="imagen"
-        />
 
         @if (esOtro()) {
           <app-campo-texto
@@ -112,6 +107,8 @@
             [maxlength]="40"
           />
         }
+
+        <app-selector-lugar-nacimiento class="rejilla__ancha" [grupo]="formulario.controls.datos" />
 
         <app-campo-texto
           [control]="formulario.controls.cuenta.controls.usuario"
@@ -136,6 +133,10 @@
             [valor]="formulario.controls.cuenta.controls.contrasena.value"
           />
         </div>
+        <app-selector-imagen
+          [control]="formulario.controls.confirmar.controls.imagen"
+          idCampo="imagen"
+        />
       </div>
 
       <app-aviso tipo="informacion">
