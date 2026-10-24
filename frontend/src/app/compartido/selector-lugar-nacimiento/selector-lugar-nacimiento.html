@@ -1,0 +1,70 @@
+@if (fallo()) {
+  <div class="lugar__fallo">
+    <app-aviso tipo="error">{{ mensajeFallo }}</app-aviso>
+    <button mat-stroked-button type="button" (click)="reintentar()">Reintentar</button>
+  </div>
+}
+<div class="lugar">
+  <div class="campo">
+    <span class="campo__etiqueta" id="pais-nacimiento-etiqueta">País de nacimiento</span>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-select
+        id="pais-nacimiento"
+        [formControl]="grupo().controls.paisNacimiento"
+        aria-labelledby="pais-nacimiento-etiqueta"
+        [placeholder]="placeholder('pais')"
+      >
+        @for (pais of paises(); track pais.codigo) {
+          <mat-option [value]="pais.codigo">{{ pais.nombre }}</mat-option>
+        }
+      </mat-select>
+      <mat-error>
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+        <span>{{ mensaje('paisNacimiento') }}</span>
+      </mat-error>
+    </mat-form-field>
+  </div>
+  <div class="campo">
+    <span class="campo__etiqueta" id="departamento-nacimiento-etiqueta">Departamento</span>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-select
+        id="departamento-nacimiento"
+        [formControl]="grupo().controls.departamentoNacimiento"
+        aria-labelledby="departamento-nacimiento-etiqueta"
+        [attr.aria-describedby]="esColombia() ? null : 'lugar-ayuda'"
+        [placeholder]="placeholder('departamento')"
+      >
+        @for (departamento of departamentos(); track departamento.codigo) {
+          <mat-option [value]="departamento.codigo">{{ departamento.nombre }}</mat-option>
+        }
+      </mat-select>
+      <mat-error>
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+        <span>{{ mensaje('departamentoNacimiento') }}</span>
+      </mat-error>
+    </mat-form-field>
+  </div>
+  <div class="campo">
+    <span class="campo__etiqueta" id="municipio-nacimiento-etiqueta">Municipio</span>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-select
+        id="municipio-nacimiento"
+        [formControl]="grupo().controls.municipioNacimiento"
+        aria-labelledby="municipio-nacimiento-etiqueta"
+        [attr.aria-describedby]="esColombia() ? null : 'lugar-ayuda'"
+        [placeholder]="placeholder('municipio')"
+      >
+        @for (municipio of municipios(); track municipio.codigo) {
+          <mat-option [value]="municipio.codigo">{{ municipio.nombre }}</mat-option>
+        }
+      </mat-select>
+      <mat-error>
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+        <span>{{ mensaje('municipioNacimiento') }}</span>
+      </mat-error>
+    </mat-form-field>
+  </div>
+</div>
+@if (listas() && !esColombia()) {
+  <p class="campo__ayuda" id="lugar-ayuda">{{ ayudaSoloColombia }}</p>
+}

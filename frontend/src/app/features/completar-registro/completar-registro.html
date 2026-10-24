@@ -76,23 +76,6 @@
           autocompletado="family-name"
           [maxlength]="80"
         />
-        <app-campo-texto
-          [control]="formulario.controls.datos.controls.lugarNacimiento"
-          idCampo="lugar-nacimiento"
-          etiqueta="Lugar de nacimiento"
-          placeholder="Ciudad"
-          autocompletado="off"
-          [maxlength]="100"
-        />
-
-        <app-campo-texto
-          [control]="formulario.controls.datos.controls.direccionFacturacion"
-          idCampo="direccion-facturacion"
-          etiqueta="Dirección de facturación"
-          placeholder="Calle, número, ciudad"
-          autocompletado="address-line1"
-          [maxlength]="150"
-        />
         <div class="campo">
           <span class="campo__etiqueta" id="genero-etiqueta">Género</span>
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -113,6 +96,7 @@
             </mat-error>
           </mat-form-field>
         </div>
+        <app-selector-lugar-nacimiento class="rejilla__ancha" [grupo]="formulario.controls.datos" />
         <app-selector-imagen
           [control]="formulario.controls.confirmar.controls.imagen"
           idCampo="imagen"
@@ -155,8 +139,8 @@
       </div>
 
       <app-aviso tipo="informacion">
-        El documento, la fecha de nacimiento y el usuario no se podrán cambiar después de confirmar
-        el registro.
+        El documento, la fecha de nacimiento, el lugar de nacimiento y el usuario no se podrán
+        cambiar después de confirmar el registro.
       </app-aviso>
 
       @if (errorGeneral(); as mensaje) {

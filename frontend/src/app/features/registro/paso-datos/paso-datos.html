@@ -21,23 +21,6 @@
         </mat-error>
       </mat-form-field>
     </div>
-    <app-campo-texto
-      [control]="grupo().controls.lugarNacimiento"
-      idCampo="lugar-nacimiento"
-      etiqueta="Lugar de nacimiento"
-      placeholder="Ciudad, departamento"
-      autocompletado="off"
-      [maxlength]="100"
-    />
-  </div>
-  <div class="paso__fila">
-    <app-campo-texto
-      [control]="grupo().controls.direccionFacturacion"
-      idCampo="direccion-facturacion"
-      etiqueta="Dirección de facturación"
-      autocompletado="address-line1"
-      [maxlength]="150"
-    />
     <div class="campo">
       <span class="campo__etiqueta" id="genero-etiqueta">Género</span>
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -69,6 +52,14 @@
       [maxlength]="40"
     />
   }
+  <app-selector-lugar-nacimiento [grupo]="grupo()" />
+  <app-campo-texto
+    [control]="grupo().controls.direccionFacturacion"
+    idCampo="direccion-facturacion"
+    etiqueta="Dirección de facturación"
+    autocompletado="address-line1"
+    [maxlength]="150"
+  />
   <div class="paso__acciones">
     <button mat-stroked-button type="button" class="paso__atras" (click)="atras.emit()">
       Atrás

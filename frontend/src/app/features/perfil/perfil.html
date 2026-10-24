@@ -64,12 +64,6 @@
             autocompletado="family-name"
             [maxlength]="60"
           />
-          <app-campo-texto
-            [control]="formulario.controls.lugarNacimiento"
-            idCampo="lugar-nacimiento"
-            etiqueta="Lugar de nacimiento"
-            [maxlength]="100"
-          />
           <div class="campo">
             <span class="campo__etiqueta" id="genero-etiqueta">Género</span>
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -99,21 +93,15 @@
               [maxlength]="40"
             />
           }
-          <app-campo-texto
-            [control]="formulario.controls.direccionFacturacion"
-            idCampo="direccion-facturacion"
-            etiqueta="Dirección de facturación"
-            autocompletado="address-line1"
-            [maxlength]="150"
-          />
-          <app-campo-texto
-            [control]="formulario.controls.correo"
-            idCampo="correo"
-            etiqueta="Correo electrónico"
-            tipo="email"
-            sinCorreccion
-            autocompletado="email"
-          />
+          @if (esCliente()) {
+            <app-campo-texto
+              [control]="formulario.controls.direccionFacturacion"
+              idCampo="direccion-facturacion"
+              etiqueta="Dirección de facturación"
+              autocompletado="address-line1"
+              [maxlength]="150"
+            />
+          }
         </div>
 
         <div class="bloqueados">
@@ -149,6 +137,21 @@
               </mat-form-field>
             </div>
             <div class="campo bloqueado">
+              <label class="campo__etiqueta" for="correo">Correo electrónico</label>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <input
+                  matInput
+                  id="correo"
+                  readonly
+                  [value]="perfil()?.correo"
+                  aria-describedby="bloqueados-ayuda"
+                />
+                <mat-icon matSuffix fontSet="material-symbols-outlined" aria-hidden="true"
+                  >lock</mat-icon
+                >
+              </mat-form-field>
+            </div>
+            <div class="campo bloqueado">
               <label class="campo__etiqueta" for="usuario">Usuario</label>
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <input
@@ -166,7 +169,8 @@
           </div>
           <p class="bloqueados__ayuda" id="bloqueados-ayuda">
             <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">info</mat-icon>
-            El documento, la fecha de nacimiento y el usuario no se pueden modificar.
+            El documento, la fecha de nacimiento, el lugar de nacimiento, el correo y el usuario no
+            se pueden modificar.
           </p>
         </div>
 

@@ -65,7 +65,7 @@ describe('PasoConfirmar (paso 4)', () => {
 
   it('HU-1.8: el aviso de datos no editables y la suscripción desmarcada', () => {
     expect(el().querySelector('app-aviso')?.textContent).toContain(
-      'el documento, la fecha de nacimiento y el usuario no se podrán cambiar',
+      'el documento, la fecha de nacimiento, el lugar de nacimiento, el correo y el usuario no se podrán cambiar',
     );
     expect(grupo().controls.suscritoNoticias.value).toBe(false);
     expect(grupo().controls.aceptaTratamientoDatos.value).toBe(false);

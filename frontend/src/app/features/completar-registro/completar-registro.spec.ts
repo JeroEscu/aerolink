@@ -1,13 +1,31 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HarnessLoader } from '@angular/cdk/testing';
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatSelectHarness } from '@angular/material/select/testing';
 import { provideRouter, Router } from '@angular/router';
 import { vi } from 'vitest';
 import { environment } from '../../../environments/environment';
 import { UsuarioActual } from '../../core/modelos/usuario';
 import { hoyEnColombia } from '../../core/formularios/validadores';
 import { SesionService } from '../../core/sesion/sesion.service';
+import { UbicacionesApiService } from '../../core/ubicaciones/ubicaciones-api.service';
 import { CompletarRegistro } from './completar-registro';
+
+const ubicacionesFalsas = {
+  paises: () =>
+    Promise.resolve([
+      { codigo: 'CO', nombre: 'Colombia' },
+      { codigo: 'ES', nombre: 'España' },
+    ]),
+  departamentos: () => Promise.resolve([{ codigo: '66', nombre: 'Risaralda' }]),
+  municipios: () =>
+    Promise.resolve([
+      { codigo: '66001', nombre: 'Pereira' },
+      { codigo: '66682', nombre: 'Santa Rosa de Cabal' },
+    ]),
+};
 
 const URL = `${environment.apiUrl}/auth/completar-registro`;
 
@@ -27,6 +45,7 @@ describe('CompletarRegistro (HU-7)', () => {
   let http: HttpTestingController;
   let sesion: SesionService;
   let navegar: ReturnType<typeof vi.spyOn>;
+  let cargador: HarnessLoader;
 
   const el = () => fixture.nativeElement as HTMLElement;
   const q = <T extends HTMLElement = HTMLElement>(selector: string) =>
@@ -41,13 +60,17 @@ describe('CompletarRegistro (HU-7)', () => {
     await fixture.whenStable();
   }
 
+  async function elegir(selector: string, opcion: string): Promise<void> {
+    const lista = await cargador.getHarness(MatSelectHarness.with({ selector }));
+    await lista.clickOptions({ text: opcion });
+    await fixture.whenStable();
+  }
+
   /** Rellena todo con datos válidos; el género, la fecha y la casilla se asignan en el formulario. */
   async function rellenar(): Promise<void> {
     await escribir('dni', '1088452310');
     await escribir('nombres', 'Valentina');
     await escribir('apellidos', 'Arias Gómez');
-    await escribir('lugar-nacimiento', 'Pereira');
-    await escribir('direccion-facturacion', 'Calle 1 # 2-3');
     await escribir('usuario', 'Varias');
     await escribir('contrasena', 'Clave.Nueva9');
     const f = formulario();
@@ -55,6 +78,8 @@ describe('CompletarRegistro (HU-7)', () => {
     f.controls.datos.controls.genero.setValue('FEMENINO');
     f.controls.confirmar.controls.aceptaTratamientoDatos.setValue(true);
     await fixture.whenStable();
+    await elegir('#departamento-nacimiento', 'Risaralda');
+    await elegir('#municipio-nacimiento', 'Pereira');
   }
 
   async function enviar(): Promise<void> {
@@ -73,13 +98,19 @@ describe('CompletarRegistro (HU-7)', () => {
   beforeEach(async () => {
     localStorage.clear();
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: UbicacionesApiService, useValue: ubicacionesFalsas },
+      ],
     });
     http = TestBed.inject(HttpTestingController);
     sesion = TestBed.inject(SesionService);
     sesion.usuario.set(pendiente);
     navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     fixture = TestBed.createComponent(CompletarRegistro);
+    cargador = TestbedHarnessEnvironment.loader(fixture);
     await fixture.whenStable();
   });
 
@@ -98,8 +129,9 @@ describe('CompletarRegistro (HU-7)', () => {
       'Fecha de nacimiento',
       'Nombres',
       'Apellidos',
-      'Lugar de nacimiento',
-      'Dirección de facturación',
+      'País de nacimiento',
+      'Departamento',
+      'Municipio',
       'Género',
       'Imagen de perfil (opcional)',
       'Usuario definitivo',
@@ -107,7 +139,15 @@ describe('CompletarRegistro (HU-7)', () => {
     ]) {
       expect(el().textContent).toContain(etiqueta);
     }
-    expect(el().textContent).toContain('no se podrán cambiar después de confirmar el registro');
+    expect(el().textContent).toContain(
+      'El documento, la fecha de nacimiento, el lugar de nacimiento y el usuario no se podrán cambiar después de confirmar el registro.',
+    );
+    // CC3: el administrador no da dirección de facturación; CC1: el lugar son listas, no texto.
+    expect(el().textContent).not.toContain('Dirección de facturación');
+    expect(q('#direccion-facturacion')).toBeNull();
+    expect(q('#lugar-nacimiento')).toBeNull();
+    expect(q('#pais-nacimiento')?.textContent).toContain('Colombia');
+    expect(q('app-aviso')?.textContent).not.toContain('correo');
     expect(el().textContent).toContain('Escríbelo sin puntos ni espacios.');
     expect(q('#dni')?.getAttribute('aria-describedby')).toBe('dni-ayuda');
     expect(el().querySelectorAll('input[type="password"]').length).toBe(1);
@@ -179,6 +219,11 @@ describe('CompletarRegistro (HU-7)', () => {
     expect(cuerpo.has('correo')).toBe(false);
     expect(cuerpo.has('suscritoNoticias')).toBe(false);
     expect(cuerpo.has('imagen')).toBe(false);
+    expect(cuerpo.has('direccionFacturacion')).toBe(false);
+    expect(cuerpo.has('lugarNacimiento')).toBe(false);
+    expect(cuerpo.get('paisNacimiento')).toBe('CO');
+    expect(cuerpo.get('departamentoNacimiento')).toBe('66');
+    expect(cuerpo.get('municipioNacimiento')).toBe('66001');
 
     req.flush({
       usuario: { ...pendiente, estado: 'ACTIVO', usuario: 'varias', nombres: 'Valentina' },
@@ -187,6 +232,45 @@ describe('CompletarRegistro (HU-7)', () => {
     await asentar();
     expect(sesion.pendiente()).toBe(false);
     expect(navegar).toHaveBeenCalledWith('/panel-administrador');
+  });
+
+  it('HU-7.3: con otro país envía solo el país', async () => {
+    await rellenar();
+    await elegir('#pais-nacimiento', 'España');
+    await enviar();
+    const cuerpo = http.expectOne(URL).request.body as FormData;
+    expect(cuerpo.get('paisNacimiento')).toBe('ES');
+    expect(cuerpo.has('departamentoNacimiento')).toBe(false);
+    expect(cuerpo.has('municipioNacimiento')).toBe(false);
+    expect(cuerpo.has('direccionFacturacion')).toBe(false);
+  });
+
+  it('con Colombia sin municipio no envía y lo pide', async () => {
+    await rellenar();
+    formulario().controls.datos.controls.municipioNacimiento.setValue('');
+    await enviar();
+    http.expectNone(URL);
+    expect(el().textContent).toContain('Elige el municipio.');
+  });
+
+  it('un error del servidor en el lugar sale bajo su campo y no navega', async () => {
+    await rellenar();
+    await enviar();
+    http.expectOne(URL).flush(
+      {
+        codigo: 'VALIDACION',
+        mensaje: 'Revisa los datos.',
+        errores: [
+          { campo: 'municipioNacimiento', mensaje: 'Elige un municipio del departamento elegido.' },
+        ],
+      },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    await asentar();
+    expect(q('#municipio-nacimiento')?.closest('.campo')?.textContent).toContain(
+      'Elige un municipio del departamento elegido.',
+    );
+    expect(navegar).not.toHaveBeenCalled();
   });
 
   it('HU-7.4: el 400 por contraseña igual a la temporal sale bajo el campo y no navega', async () => {

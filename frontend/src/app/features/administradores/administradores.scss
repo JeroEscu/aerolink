@@ -12,6 +12,11 @@
   min-width: 0;
 }
 
+.alta__aviso {
+  // Sin `display`: el aviso es un bloque flexible (icono y texto en fila).
+  margin-top: 16px;
+}
+
 .alta__boton {
   flex: none;
   // Se alinea con el campo, que lleva la etiqueta encima (unos 28 px).

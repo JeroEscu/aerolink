@@ -114,7 +114,7 @@ export const documentoValido: ValidatorFn = (control) => {
   return mensaje === MENSAJE_OBLIGATORIO ? { required: true } : error('documento', mensaje);
 };
 
-// --- nombres, lugar, dirección, correo, género ---
+// --- nombres, dirección, correo, género ---
 
 const NOMBRE = /^[\p{L}\p{M}' ’-]+$/u;
 
@@ -139,11 +139,6 @@ export const nombrePersonaValido: ValidatorFn = (control) => {
   }
   return null;
 };
-
-export const lugarNacimientoValido: ValidatorFn = (control) =>
-  textoDe(control.value).trim() === ''
-    ? null
-    : limitesDeTexto(2, 100, 'El lugar debe tener de 2 a 100 caracteres.')(control);
 
 export const direccionValida: ValidatorFn = (control) =>
   textoDe(control.value).trim() === ''

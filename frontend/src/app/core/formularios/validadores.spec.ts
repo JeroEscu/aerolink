@@ -12,7 +12,6 @@ import {
   fechaNacimientoValida,
   generoOtroValido,
   hoyEnColombia,
-  lugarNacimientoValido,
   MENSAJE_FECHA_FUTURA,
   MENSAJE_MENOR_DE_EDAD,
   mayorDeEdad,
@@ -96,9 +95,6 @@ describe('validadores de formulario', () => {
     });
 
     it.each([
-      ['lugar', lugarNacimientoValido, 'P', false],
-      ['lugar', lugarNacimientoValido, 'Pereira, Risaralda', true],
-      ['lugar', lugarNacimientoValido, 'P'.repeat(101), false],
       ['dirección', direccionValida, 'Cra 1', true],
       ['dirección', direccionValida, 'Cra.', false],
       ['dirección', direccionValida, 'D'.repeat(151), false],

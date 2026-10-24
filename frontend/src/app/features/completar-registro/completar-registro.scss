@@ -45,6 +45,10 @@
   }
 }
 
+.rejilla__ancha {
+  grid-column: 1 / -1;
+}
+
 .pie {
   // En móvil el pie desaparece como caja: la casilla sigue el flujo del formulario y solo el botón queda fijo.
   display: contents;

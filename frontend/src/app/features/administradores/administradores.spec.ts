@@ -158,6 +158,17 @@ describe('Administradores', () => {
       expect(q('button[type="submit"]')?.textContent).toContain('Enviar credenciales temporales');
     });
 
+    it('CC2: avisa junto al correo, como advertencia, que no se podrá cambiar después', async () => {
+      await crear();
+      const aviso = q('.alta app-aviso');
+      expect(aviso?.classList).toContain('aviso--aviso');
+      expect(aviso?.textContent).toContain('Revisa bien el correo: no se podrá cambiar después.');
+      expect(aviso?.querySelector('mat-icon')?.textContent).toContain('warning');
+      expect(q('#correo-nuevo-administrador')?.getAttribute('aria-describedby')).toBe(
+        'correo-aviso',
+      );
+    });
+
     it('HU-6.1: envía el correo, avisa, deja el campo vacío y recarga la página 1', async () => {
       await crear();
       await escribir('  Nuevo.Admin@Aerolink.com ');
