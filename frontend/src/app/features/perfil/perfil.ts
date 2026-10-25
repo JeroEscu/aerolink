@@ -33,13 +33,11 @@ import { codigoDeError, erroresDeCampo, mensajeDeError } from '../../core/errore
 import { ErroresServidor } from '../../core/formularios/errores-servidor';
 import { enfocarPrimerInvalido } from '../../core/formularios/foco';
 import {
-  correoValido,
   direccionValida,
   errorDeImagen,
   Genero,
   generoOtroValido,
   GENEROS,
-  lugarNacimientoValido,
   mensajeDeErrores,
   nombrePersonaValido,
   obligatorioSinEspacios,
@@ -51,14 +49,7 @@ import { PerfilApiService } from './perfil-api.service';
 
 export const MENSAJE_PERFIL_GUARDADO = 'Tus cambios se guardaron.';
 
-type CampoEditable =
-  | 'nombres'
-  | 'apellidos'
-  | 'lugarNacimiento'
-  | 'direccionFacturacion'
-  | 'genero'
-  | 'generoOtro'
-  | 'correo';
+type CampoEditable = 'nombres' | 'apellidos' | 'direccionFacturacion' | 'genero' | 'generoOtro';
 
 /** `AAAA-MM-DD` a `dd/mm/aaaa` sin pasar por `Date` (evita el corrimiento por zona horaria). */
 export function fechaParaMostrar(iso: string): string {
@@ -74,8 +65,9 @@ export function documentoParaMostrar(tipo: string, dni: string): string {
 }
 
 /**
- * «Editar perfil» (HU-4.1 a 4.6). Documento, fecha de nacimiento y usuario se ven pero no se
- * editan (`readonly`, no `disabled`, para conservar el contraste). Nada se envía hasta pulsar
+ * «Editar perfil» (HU-4.1 a 4.6). Documento, fecha de nacimiento, correo y usuario se ven pero no
+ * se editan (`readonly`, no `disabled`, para conservar el contraste); el lugar de nacimiento ni se
+ * muestra (CC1, CC2). La dirección de facturación es solo del cliente (CC3). Nada se envía hasta pulsar
  * «Guardar cambios», ni siquiera la foto.
  */
 @Component({
@@ -114,13 +106,11 @@ export class Perfil {
   protected readonly formulario = new FormGroup({
     nombres: this.texto('nombres', [nombrePersonaValido]),
     apellidos: this.texto('apellidos', [nombrePersonaValido]),
-    lugarNacimiento: this.texto('lugarNacimiento', [lugarNacimientoValido]),
     genero: new FormControl<Genero | ''>('', {
       nonNullable: true,
       validators: [Validators.required, this.servidor.validador('genero')],
     }),
     direccionFacturacion: this.texto('direccionFacturacion', [direccionValida]),
-    correo: this.texto('correo', [correoValido]),
     // Solo es obligatorio cuando el género es «Otro».
     generoOtro: new FormControl('', {
       nonNullable: true,
@@ -138,6 +128,9 @@ export class Perfil {
   protected readonly suscrito = new FormControl(false, { nonNullable: true });
   /** Solo los clientes se suscriben: en un administrador el perfil trae `null`. */
   protected readonly puedeSuscribirse = computed(() => this.perfil()?.suscritoNoticias != null);
+
+  /** La dirección de facturación es solo del cliente (CC3). */
+  protected readonly esCliente = computed(() => this.sesion.rol() === 'CLIENTE');
 
   protected readonly generos = GENEROS;
 
@@ -201,12 +194,17 @@ export class Perfil {
     this.formulario.reset({
       nombres: perfil.nombres,
       apellidos: perfil.apellidos,
-      lugarNacimiento: perfil.lugarNacimiento,
       genero: perfil.genero,
-      direccionFacturacion: perfil.direccionFacturacion,
-      correo: perfil.correo,
+      direccionFacturacion: perfil.direccionFacturacion ?? '',
       generoOtro: perfil.generoOtro ?? '',
     });
+    // En el administrador el control no se valida ni se envía.
+    const direccion = this.formulario.controls.direccionFacturacion;
+    if (this.esCliente()) {
+      direccion.enable();
+    } else {
+      direccion.disable();
+    }
     this.suscrito.reset(perfil.suscritoNoticias ?? false);
     this.liberarVista();
     this.archivoNuevo.set(null);
@@ -293,13 +291,13 @@ export class Perfil {
     const cuerpo = new FormData();
     cuerpo.append('nombres', v.nombres.trim());
     cuerpo.append('apellidos', v.apellidos.trim());
-    cuerpo.append('lugarNacimiento', v.lugarNacimiento.trim());
-    cuerpo.append('direccionFacturacion', v.direccionFacturacion.trim());
+    if (this.esCliente()) {
+      cuerpo.append('direccionFacturacion', v.direccionFacturacion.trim());
+    }
     cuerpo.append('genero', v.genero);
     if (v.genero === 'OTRO') {
       cuerpo.append('generoOtro', v.generoOtro.trim());
     }
-    cuerpo.append('correo', v.correo.trim());
     if (this.puedeSuscribirse()) {
       cuerpo.append('suscritoNoticias', String(this.suscrito.value));
     }

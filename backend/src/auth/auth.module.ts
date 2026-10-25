@@ -6,6 +6,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AlmacenamientoModule } from '../almacenamiento/almacenamiento.module';
 import { CaptchaModule } from '../captcha/captcha.module';
 import { CorreoModule } from '../correo/correo.module';
+import { UbicacionesModule } from '../ubicaciones/ubicaciones.module';
 import { UsuariosModule } from '../usuarios/usuarios.module';
 import { AuthController } from './auth.controller';
 import { CambioContrasenaService } from './cambio-contrasena.service';
@@ -22,6 +23,7 @@ import { TokensService } from './tokens.service';
   imports: [
     TypeOrmModule.forFeature([RecuperacionContrasena]),
     UsuariosModule,
+    UbicacionesModule,
     CaptchaModule,
     CorreoModule,
     AlmacenamientoModule,

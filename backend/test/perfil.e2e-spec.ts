@@ -31,17 +31,20 @@ type Campos = Record<string, string>;
 const VALIDOS: Campos = {
   nombres: 'Camila',
   apellidos: 'Rojas',
-  lugarNacimiento: 'Bogotá',
   direccionFacturacion: 'Carrera 7 # 40-62',
   genero: 'FEMENINO',
-  correo: 'camila@correo.co',
 };
+
+/** Un administrador no tiene dirección de facturación: no se envía. */
+const SIN_DIRECCION: Campos = { direccionFacturacion: '__omitir__' };
 
 interface Fila {
   nombres: string;
   apellidos: string;
-  lugar_nacimiento: string;
-  direccion_facturacion: string;
+  codigo_pais_nacimiento: string | null;
+  codigo_departamento_nacimiento: string | null;
+  codigo_municipio_nacimiento: string | null;
+  direccion_facturacion: string | null;
   genero: string;
   genero_otro: string | null;
   correo: string;
@@ -148,7 +151,6 @@ describe('Editar perfil (e2e, HU-4)', () => {
         nombres: 'Ana',
         apellidos: 'Pérez',
         fechaNacimiento: '1990-05-20',
-        lugarNacimiento: 'Medellín',
         direccionFacturacion: 'Calle 1 # 2-3',
         genero: 'FEMENINO',
         generoOtro: null,
@@ -169,8 +171,10 @@ describe('Editar perfil (e2e, HU-4)', () => {
       expect(r.body).toMatchObject({
         nombres: 'Ana',
         usuario: a.usuario,
+        direccionFacturacion: null,
         suscritoNoticias: null,
       });
+      expect(r.body).not.toHaveProperty('lugarNacimiento');
     });
 
     it('sin token responde 401', async () => {
@@ -181,24 +185,26 @@ describe('Editar perfil (e2e, HU-4)', () => {
   });
 
   describe('HU-4.2: guardar cambios válidos', () => {
-    it('guarda los campos editables, el correo en minúsculas, y deja intactos los no editables', async () => {
+    it('guarda los campos editables y deja intactos los no editables (correo y lugar incluidos)', async () => {
       const c = await crearCuenta(dataSource, { dni: '1088452310' });
       const antes = await fila(c.id);
       const r = await guardar(c, {
         nombres: '  Camila Andrea ',
-        correo: '  Camila.Nueva@Correo.CO ',
       }).expect(200);
       expect(r.body).toMatchObject({
         nombres: 'Camila Andrea',
         apellidos: 'Rojas',
-        correo: 'camila.nueva@correo.co',
-        lugarNacimiento: 'Bogotá',
+        correo: c.correo,
         direccionFacturacion: 'Carrera 7 # 40-62',
       });
+      expect(r.body).not.toHaveProperty('lugarNacimiento');
       const despues = await fila(c.id);
       expect(despues).toMatchObject({
         nombres: 'Camila Andrea',
-        correo: 'camila.nueva@correo.co',
+        correo: antes.correo,
+        codigo_pais_nacimiento: 'CO',
+        codigo_departamento_nacimiento: '66',
+        codigo_municipio_nacimiento: '66682',
         dni: '1088452310',
         usuario: c.usuario,
         tipo_documento: antes.tipo_documento,
@@ -224,64 +230,136 @@ describe('Editar perfil (e2e, HU-4)', () => {
       });
     });
 
-    it('cambiar el correo solo en mayúsculas no cuenta como correo nuevo', async () => {
-      const c = await crearCuenta(dataSource, { correo: 'ana@correo.co' });
-      await guardar(c, { correo: 'ANA@Correo.co' }).expect(200);
-      expect((await fila(c.id)).correo).toBe('ana@correo.co');
-    });
-
     it('un administrador ACTIVO también guarda su perfil', async () => {
       const a = await crearCuenta(dataSource, {
         tipo: TipoUsuario.ADMINISTRADOR,
         datosPersonales: true,
       });
-      const r = await guardar(a, { nombres: 'Mateo' }).expect(200);
+      const r = await guardar(a, { nombres: 'Mateo', ...SIN_DIRECCION }).expect(
+        200,
+      );
       expect(r.body).toMatchObject({
         nombres: 'Mateo',
+        direccionFacturacion: null,
         suscritoNoticias: null,
       });
       expect((await fila(a.id)).nombres).toBe('Mateo');
     });
   });
 
-  describe('HU-4.3: correo repetido', () => {
+  describe('HU-4.3: el correo no se puede modificar (CC2)', () => {
     it.each([
-      ['un cliente', TipoUsuario.CLIENTE],
-      ['un administrador', TipoUsuario.ADMINISTRADOR],
-      ['root', TipoUsuario.ROOT],
+      ['distinto', 'otro@correo.co'],
+      ['el mismo', 'MISMO'],
+      ['vacío', ''],
+      ['mal escrito', 'no-es-correo'],
     ])(
-      'si lo usa %s (sin distinguir mayúsculas) responde 409 DATO_REPETIDO en correo y no guarda nada',
-      async (_n, tipo) => {
-        await crearCuenta(dataSource, { tipo, correo: 'tomado@correo.co' });
+      'un correo %s responde 400 en correo y no guarda nada',
+      async (_n, valor) => {
         const c = await crearCuenta(dataSource);
         const antes = await fila(c.id);
         const r = await guardar(
           c,
-          { nombres: 'Otro', correo: 'TOMADO@correo.co' },
+          { nombres: 'Otro', correo: valor === 'MISMO' ? c.correo : valor },
           { contenido: PNG, nombre: 'yo.png' },
-        ).expect(409);
+        ).expect(400);
         expect(cuerpo(r)).toMatchObject({
-          estadoHttp: 409,
-          codigo: 'DATO_REPETIDO',
+          estadoHttp: 400,
+          codigo: 'VALIDACION',
           errores: [
-            { campo: 'correo', mensaje: 'Ese correo ya está registrado.' },
+            { campo: 'correo', mensaje: 'El correo no se puede modificar.' },
           ],
         });
-        const despues = await fila(c.id);
-        expect(despues.nombres).toBe(antes.nombres);
-        expect(despues.correo).toBe(antes.correo);
-        expect(despues.imagen_perfil).toBeNull();
+        expect(await fila(c.id)).toEqual(antes);
       },
     );
 
-    it('también cuenta el correo de una cuenta eliminada', async () => {
-      await crearCuenta(dataSource, {
-        correo: 'tomado@correo.co',
-        eliminado: true,
+    it('un administrador tampoco puede cambiar su correo', async () => {
+      const a = await crearCuenta(dataSource, {
+        tipo: TipoUsuario.ADMINISTRADOR,
+        datosPersonales: true,
       });
+      const antes = await fila(a.id);
+      const r = await guardar(a, {
+        ...SIN_DIRECCION,
+        correo: 'nuevo@correo.co',
+      }).expect(400);
+      expect(cuerpo(r).errores).toEqual([
+        { campo: 'correo', mensaje: 'El correo no se puede modificar.' },
+      ]);
+      expect(await fila(a.id)).toEqual(antes);
+    });
+
+    it('un correo que usa otra cuenta tampoco da 409: siempre 400', async () => {
+      await crearCuenta(dataSource, { correo: 'tomado@correo.co' });
       const c = await crearCuenta(dataSource);
-      const r = await guardar(c, { correo: 'tomado@correo.co' }).expect(409);
-      expect(cuerpo(r).errores).toMatchObject([{ campo: 'correo' }]);
+      const r = await guardar(c, { correo: 'tomado@correo.co' }).expect(400);
+      expect(cuerpo(r).codigo).toBe('VALIDACION');
+    });
+  });
+
+  describe('HU-4 (CC1): el lugar de nacimiento no se envía ni se devuelve', () => {
+    it.each([
+      ['lugarNacimiento', 'Medellín'],
+      ['paisNacimiento', 'CO'],
+      ['departamentoNacimiento', '66'],
+      ['municipioNacimiento', '66682'],
+    ])(
+      '%s responde 400 «Este campo no está permitido.» y no guarda nada',
+      async (campo, valor) => {
+        const c = await crearCuenta(dataSource);
+        const antes = await fila(c.id);
+        const r = await guardar(c, { nombres: 'Otro', [campo]: valor }).expect(
+          400,
+        );
+        expect(cuerpo(r).errores).toEqual([
+          { campo, mensaje: 'Este campo no está permitido.' },
+        ]);
+        expect(await fila(c.id)).toEqual(antes);
+      },
+    );
+  });
+
+  describe('HU-4 (CC3): la dirección es solo del cliente', () => {
+    it('el administrador que la envía recibe 400 y no se guarda nada', async () => {
+      const a = await crearCuenta(dataSource, {
+        tipo: TipoUsuario.ADMINISTRADOR,
+        datosPersonales: true,
+      });
+      const antes = await fila(a.id);
+      const r = await guardar(a, {
+        nombres: 'Otro',
+        direccionFacturacion: 'Calle 1 # 2-3',
+      }).expect(400);
+      expect(cuerpo(r).errores).toEqual([
+        {
+          campo: 'direccionFacturacion',
+          mensaje: 'Los administradores no tienen dirección de facturación.',
+        },
+      ]);
+      expect(await fila(a.id)).toEqual(antes);
+    });
+
+    it('el cliente cambia su dirección con un valor válido', async () => {
+      const c = await crearCuenta(dataSource);
+      await guardar(c, { direccionFacturacion: ' Avenida 3 # 4-5 ' }).expect(
+        200,
+      );
+      expect((await fila(c.id)).direccion_facturacion).toBe('Avenida 3 # 4-5');
+    });
+
+    it('el cliente sin dirección recibe 400 con el mensaje de formato', async () => {
+      const c = await crearCuenta(dataSource);
+      const antes = await fila(c.id);
+      const r = await guardar(c, SIN_DIRECCION).expect(400);
+      expect(cuerpo(r).errores).toEqual([
+        {
+          campo: 'direccionFacturacion',
+          mensaje:
+            'La dirección de facturación debe tener de 5 a 150 caracteres.',
+        },
+      ]);
+      expect(await fila(c.id)).toEqual(antes);
     });
   });
 
@@ -289,9 +367,7 @@ describe('Editar perfil (e2e, HU-4)', () => {
     it.each([
       ['nombres', { nombres: 'Camila 3' }],
       ['apellidos', { apellidos: '' }],
-      ['lugarNacimiento', { lugarNacimiento: 'B' }],
       ['direccionFacturacion', { direccionFacturacion: 'abc' }],
-      ['correo', { correo: 'no-es-correo' }],
       ['genero', { genero: 'MARCIANO' }],
       ['generoOtro', { genero: 'OTRO', generoOtro: '' }],
     ])(
@@ -313,9 +389,9 @@ describe('Editar perfil (e2e, HU-4)', () => {
 
     it('informa varios campos inválidos a la vez', async () => {
       const c = await crearCuenta(dataSource);
-      const r = await guardar(c, { nombres: '1', correo: 'x' }).expect(400);
+      const r = await guardar(c, { nombres: '1', apellidos: '' }).expect(400);
       expect(cuerpo(r).errores?.map((e) => e.campo)).toEqual(
-        expect.arrayContaining(['nombres', 'correo']),
+        expect.arrayContaining(['nombres', 'apellidos']),
       );
     });
 
@@ -485,7 +561,7 @@ describe('Editar perfil (e2e, HU-4)', () => {
         .mockRejectedValue(new Error('almacenamiento caído'));
       const r = await guardar(
         c,
-        { nombres: 'Otro', correo: 'otro@correo.co' },
+        { nombres: 'Otro' },
         { contenido: PNG, nombre: 'yo.png' },
       ).expect(503);
       expect(cuerpo(r)).toMatchObject({
@@ -550,16 +626,6 @@ describe('Editar perfil (e2e, HU-4)', () => {
       expect(await suscrito(c.id)).toBe(true);
     });
 
-    it('un 409 por correo repetido no cambia la suscripción', async () => {
-      await crearCuenta(dataSource, { correo: 'tomado@correo.co' });
-      const c = await crearCuenta(dataSource, { suscrito: false });
-      await guardar(c, {
-        correo: 'tomado@correo.co',
-        suscritoNoticias: 'true',
-      }).expect(409);
-      expect(await suscrito(c.id)).toBe(false);
-    });
-
     it('HU-5.4: un administrador que la envía recibe 400 y no cambia nada', async () => {
       const a = await crearCuenta(dataSource, {
         tipo: TipoUsuario.ADMINISTRADOR,
@@ -567,6 +633,7 @@ describe('Editar perfil (e2e, HU-4)', () => {
       });
       const antes = await fila(a.id);
       const r = await guardar(a, {
+        ...SIN_DIRECCION,
         nombres: 'Otro',
         suscritoNoticias: 'true',
       }).expect(400);

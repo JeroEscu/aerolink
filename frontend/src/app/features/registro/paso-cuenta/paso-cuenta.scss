@@ -1,1 +1,9 @@
 @use '../paso';
+
+// El aviso va pegado al correo, tanto en dos columnas como apilado en móvil.
+.correo {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+}

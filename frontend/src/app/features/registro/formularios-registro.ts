@@ -1,6 +1,10 @@
 import { FormControl, FormGroup, ValidatorFn, Validators } from '@angular/forms';
 import { ErroresServidor } from '../../core/formularios/errores-servidor';
 import {
+  agregarLugarNacimiento,
+  crearControlesLugar,
+} from '../../compartido/selector-lugar-nacimiento/lugar-nacimiento';
+import {
   contrasenaValida,
   correoValido,
   direccionValida,
@@ -9,7 +13,6 @@ import {
   fechaNacimientoValida,
   generoOtroValido,
   Genero,
-  lugarNacimientoValido,
   nombrePersonaValido,
   normalizarDocumento,
   obligatorioSinEspacios,
@@ -39,9 +42,9 @@ export function crearGrupoIdentificacion(servidor: ErroresServidor) {
   });
 }
 
-/** Paso 2: datos personales. */
-export function crearGrupoDatos(servidor: ErroresServidor) {
-  return new FormGroup({
+/** Controles de los datos personales que comparten el cliente y el administrador. */
+function controlesDatos(servidor: ErroresServidor) {
+  return {
     fechaNacimiento: new FormControl<Date | null>(null, {
       validators: [
         Validators.required,
@@ -49,8 +52,8 @@ export function crearGrupoDatos(servidor: ErroresServidor) {
         servidor.validador('fechaNacimiento'),
       ],
     }),
-    lugarNacimiento: texto(servidor, 'lugarNacimiento', [lugarNacimientoValido]),
-    direccionFacturacion: texto(servidor, 'direccionFacturacion', [direccionValida]),
+    // País, departamento y municipio (CC1): nunca texto libre.
+    ...crearControlesLugar(servidor),
     genero: new FormControl<Genero | ''>('', {
       nonNullable: true,
       validators: [Validators.required, servidor.validador('genero')],
@@ -68,6 +71,19 @@ export function crearGrupoDatos(servidor: ErroresServidor) {
         servidor.validador('generoOtro'),
       ],
     }),
+  };
+}
+
+/** Datos personales del administrador (CC3): sin dirección de facturación. */
+export function crearGrupoDatos(servidor: ErroresServidor) {
+  return new FormGroup(controlesDatos(servidor));
+}
+
+/** Paso 2 del registro del cliente: los datos personales más la dirección de facturación. */
+export function crearGrupoDatosCliente(servidor: ErroresServidor) {
+  return new FormGroup({
+    ...controlesDatos(servidor),
+    direccionFacturacion: texto(servidor, 'direccionFacturacion', [direccionValida]),
   });
 }
 
@@ -108,6 +124,7 @@ export function crearGrupoConfirmar(servidor: ErroresServidor) {
 
 export type GrupoIdentificacion = ReturnType<typeof crearGrupoIdentificacion>;
 export type GrupoDatos = ReturnType<typeof crearGrupoDatos>;
+export type GrupoDatosCliente = ReturnType<typeof crearGrupoDatosCliente>;
 export type GrupoCuenta = ReturnType<typeof crearGrupoCuenta>;
 export type GrupoCuentaSinCorreo = ReturnType<typeof crearGrupoCuentaSinCorreo>;
 export type GrupoConfirmar = ReturnType<typeof crearGrupoConfirmar>;
@@ -115,7 +132,7 @@ export type GrupoConfirmar = ReturnType<typeof crearGrupoConfirmar>;
 export interface FormulariosRegistro {
   servidor: ErroresServidor;
   identificacion: GrupoIdentificacion;
-  datos: GrupoDatos;
+  datos: GrupoDatosCliente;
   cuenta: GrupoCuenta;
   confirmar: GrupoConfirmar;
 }
@@ -125,7 +142,7 @@ export function crearFormulariosRegistro(): FormulariosRegistro {
   return {
     servidor,
     identificacion: crearGrupoIdentificacion(servidor),
-    datos: crearGrupoDatos(servidor),
+    datos: crearGrupoDatosCliente(servidor),
     cuenta: crearGrupoCuenta(servidor),
     confirmar: crearGrupoConfirmar(servidor),
   };
@@ -138,7 +155,9 @@ export const CAMPO_A_PASO: Record<string, 0 | 1 | 2 | 3> = {
   nombres: 0,
   apellidos: 0,
   fechaNacimiento: 1,
-  lugarNacimiento: 1,
+  paisNacimiento: 1,
+  departamentoNacimiento: 1,
+  municipioNacimiento: 1,
   direccionFacturacion: 1,
   genero: 1,
   generoOtro: 1,
@@ -174,7 +193,7 @@ export function construirFormData(formularios: FormulariosRegistro): FormData {
   cuerpo.append('nombres', i.nombres.trim());
   cuerpo.append('apellidos', i.apellidos.trim());
   cuerpo.append('fechaNacimiento', d.fechaNacimiento ? fechaAIso(d.fechaNacimiento) : '');
-  cuerpo.append('lugarNacimiento', d.lugarNacimiento.trim());
+  agregarLugarNacimiento(cuerpo, d);
   cuerpo.append('direccionFacturacion', d.direccionFacturacion.trim());
   cuerpo.append('genero', d.genero);
   if (d.genero === 'OTRO') {

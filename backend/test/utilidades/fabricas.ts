@@ -46,6 +46,7 @@ async function hashDe(contrasena: string): Promise<string> {
 /**
  * Crea una cuenta de prueba por SQL parametrizado, con contraseña conocida.
  * - CLIENTE: datos personales completos (salvo `datosPersonales: false`) y fila en `cliente`.
+ * - ADMINISTRADOR con datos personales: lugar CO/66/66682 y sin dirección de facturación.
  * - ADMINISTRADOR PENDIENTE_REGISTRO: usuario `adm_…` y sin datos personales.
  * - ROOT: usuario `root` por defecto.
  */
@@ -71,9 +72,10 @@ export async function crearCuenta(
   const filas: { id_usuario: string }[] = await dataSource.query(
     `INSERT INTO usuario (tipo, usuario, correo, contrasena_hash, estado, eliminado,
                           intentos_fallidos, tipo_documento, dni, nombres, apellidos,
-                          fecha_nacimiento, lugar_nacimiento, direccion_facturacion,
-                          genero, fecha_aceptacion_datos)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+                          fecha_nacimiento, codigo_pais_nacimiento,
+                          codigo_departamento_nacimiento, codigo_municipio_nacimiento,
+                          direccion_facturacion, genero, fecha_aceptacion_datos)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
      RETURNING id_usuario`,
     [
       tipo,
@@ -90,8 +92,10 @@ export async function crearCuenta(
       personales ? 'Ana' : null,
       personales ? 'Pérez' : null,
       personales ? '1990-05-20' : null,
-      personales ? 'Medellín' : null,
-      personales ? 'Calle 1 # 2-3' : null,
+      personales ? 'CO' : null,
+      personales ? '66' : null,
+      personales ? '66682' : null,
+      personales && tipo === TipoUsuario.CLIENTE ? 'Calle 1 # 2-3' : null,
       personales ? 'FEMENINO' : null,
       personales ? new Date() : null,
     ],

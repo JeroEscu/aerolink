@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
+import { Aviso } from '../../../compartido/aviso/aviso';
 import { CampoContrasena } from '../../../compartido/campo-contrasena/campo-contrasena';
 import { CampoTexto } from '../../../compartido/campo-texto/campo-texto';
 import { ReglasContrasena } from '../../../compartido/reglas-contrasena/reglas-contrasena';
@@ -18,7 +19,7 @@ import { GrupoCuenta } from '../formularios-registro';
 
 @Component({
   selector: 'app-paso-cuenta',
-  imports: [ReactiveFormsModule, MatButton, CampoTexto, CampoContrasena, ReglasContrasena],
+  imports: [ReactiveFormsModule, MatButton, Aviso, CampoTexto, CampoContrasena, ReglasContrasena],
   templateUrl: './paso-cuenta.html',
   styleUrl: './paso-cuenta.scss',
 })

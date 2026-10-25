@@ -20,6 +20,8 @@ import { CampoContrasena } from '../../compartido/campo-contrasena/campo-contras
 import { CampoTexto } from '../../compartido/campo-texto/campo-texto';
 import { DialogoDatosPersonales } from '../../compartido/dialogo-datos-personales/dialogo-datos-personales';
 import { ReglasContrasena } from '../../compartido/reglas-contrasena/reglas-contrasena';
+import { agregarLugarNacimiento } from '../../compartido/selector-lugar-nacimiento/lugar-nacimiento';
+import { SelectorLugarNacimiento } from '../../compartido/selector-lugar-nacimiento/selector-lugar-nacimiento';
 import { SelectorImagen } from '../../compartido/selector-imagen/selector-imagen';
 import { codigoDeError, erroresDeCampo, mensajeDeError } from '../../core/errores/error-api';
 import { AdaptadorFecha, FORMATOS_FECHA } from '../../core/formularios/adaptador-fecha';
@@ -30,6 +32,7 @@ import {
   fechaMinimaDeNacimiento,
   GENEROS,
   hoyEnColombia,
+  mayorDeEdad,
   mensajeDeErrores,
   normalizarDocumento,
   TIPOS_DOCUMENTO,
@@ -72,6 +75,7 @@ export const MENSAJE_ACEPTAR_DATOS =
     CampoTexto,
     ReglasContrasena,
     SelectorImagen,
+    SelectorLugarNacimiento,
   ],
   providers: [
     // Fechas en dd/mm/aaaa (plan 002 §5): sin dependencias nuevas.
@@ -105,6 +109,13 @@ export class CompletarRegistro {
 
   protected readonly enviando = signal(false);
   protected readonly errorGeneral = signal<string | null>(null);
+
+  constructor() {
+    // Edad mínima solo para el administrador: el grupo de datos se comparte con el registro del cliente.
+    const fecha = this.formulario.controls.datos.controls.fechaNacimiento;
+    fecha.addValidators(mayorDeEdad());
+    fecha.updateValueAndValidity();
+  }
 
   protected mensajeTipo(): string | null {
     return mensajeDeErrores(this.formulario.controls.identificacion.controls.tipoDocumento.errors);
@@ -164,7 +175,7 @@ export class CompletarRegistro {
     await this.router.navigateByUrl(this.sesion.rutaDeInicio());
   }
 
-  /** Arma el cuerpo `multipart/form-data`: sin correo ni suscripción. */
+  /** Arma el cuerpo `multipart/form-data`: sin correo, suscripción ni dirección de facturación (CC3). */
   private construirFormData(): FormData {
     const { identificacion, datos, cuenta, confirmar } = this.formulario.getRawValue();
     const cuerpo = new FormData();
@@ -173,8 +184,7 @@ export class CompletarRegistro {
     cuerpo.append('nombres', identificacion.nombres.trim());
     cuerpo.append('apellidos', identificacion.apellidos.trim());
     cuerpo.append('fechaNacimiento', datos.fechaNacimiento ? fechaAIso(datos.fechaNacimiento) : '');
-    cuerpo.append('lugarNacimiento', datos.lugarNacimiento.trim());
-    cuerpo.append('direccionFacturacion', datos.direccionFacturacion.trim());
+    agregarLugarNacimiento(cuerpo, datos);
     cuerpo.append('genero', datos.genero);
     if (datos.genero === 'OTRO') {
       cuerpo.append('generoOtro', datos.generoOtro.trim());

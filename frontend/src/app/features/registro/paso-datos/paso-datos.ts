@@ -21,6 +21,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
 import { MatOption, MatSelect } from '@angular/material/select';
 import { CampoTexto } from '../../../compartido/campo-texto/campo-texto';
+import { SelectorLugarNacimiento } from '../../../compartido/selector-lugar-nacimiento/selector-lugar-nacimiento';
 import { AdaptadorFecha, FORMATOS_FECHA } from '../../../core/formularios/adaptador-fecha';
 import { enfocarPrimerInvalido } from '../../../core/formularios/foco';
 import {
@@ -29,7 +30,7 @@ import {
   hoyEnColombia,
   mensajeDeErrores,
 } from '../../../core/formularios/validadores';
-import { GrupoDatos } from '../formularios-registro';
+import { GrupoDatosCliente } from '../formularios-registro';
 
 @Component({
   selector: 'app-paso-datos',
@@ -47,6 +48,7 @@ import { GrupoDatos } from '../formularios-registro';
     MatSelect,
     MatSuffix,
     CampoTexto,
+    SelectorLugarNacimiento,
   ],
   providers: [
     // Fechas en dd/mm/aaaa: sin dependencias nuevas.
@@ -62,7 +64,7 @@ export class PasoDatos {
   private readonly injector = inject(Injector);
   private readonly titulo = viewChild.required<ElementRef<HTMLElement>>('titulo');
 
-  readonly grupo = input.required<GrupoDatos>();
+  readonly grupo = input.required<GrupoDatosCliente>();
   /** Si es true, el foco va al título del paso al mostrarse (al cambiar de paso). */
   readonly enfocarTitulo = input(false);
   readonly continuar = output<void>();

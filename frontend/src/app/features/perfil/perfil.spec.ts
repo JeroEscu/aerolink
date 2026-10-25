@@ -17,7 +17,6 @@ const datos: PerfilDatos = {
   nombres: 'Camila',
   apellidos: 'Restrepo Gómez',
   fechaNacimiento: '1998-03-14',
-  lugarNacimiento: 'Pereira',
   direccionFacturacion: 'Cra. 8 #23-45, Pereira',
   genero: 'FEMENINO',
   generoOtro: null,
@@ -49,7 +48,10 @@ describe('Perfil (HU-4.1 a 4.6)', () => {
     await fixture.whenStable();
   }
 
-  async function crear(perfil: PerfilDatos = datos): Promise<void> {
+  async function crear(
+    perfil: PerfilDatos = datos,
+    tipo: 'CLIENTE' | 'ADMINISTRADOR' = 'CLIENTE',
+  ): Promise<void> {
     TestBed.configureTestingModule({
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     });
@@ -59,7 +61,7 @@ describe('Perfil (HU-4.1 a 4.6)', () => {
       id: 'u1',
       usuario: perfil.usuario,
       correo: perfil.correo,
-      tipo: 'CLIENTE',
+      tipo,
       estado: 'ACTIVO',
       nombres: perfil.nombres,
       apellidos: perfil.apellidos,
@@ -138,16 +140,25 @@ describe('Perfil (HU-4.1 a 4.6)', () => {
       expect(q('h1')?.textContent).toContain('Editar perfil');
       expect(q<HTMLInputElement>('#nombres')?.value).toBe('Camila');
       expect(q<HTMLInputElement>('#apellidos')?.value).toBe('Restrepo Gómez');
-      expect(q<HTMLInputElement>('#lugar-nacimiento')?.value).toBe('Pereira');
       expect(q<HTMLInputElement>('#direccion-facturacion')?.value).toBe('Cra. 8 #23-45, Pereira');
-      expect(q<HTMLInputElement>('#correo')?.value).toBe('camila.restrepo@correo.com');
       expect(q('mat-select')?.textContent).toContain('Femenino');
+    });
+
+    it('HU-4.1: no muestra país, departamento, municipio ni lugar de nacimiento', () => {
+      expect(q('#lugar-nacimiento')).toBeNull();
+      expect(q('#pais-nacimiento')).toBeNull();
+      expect(q('app-selector-lugar-nacimiento')).toBeNull();
+      const etiquetas = Array.from(el().querySelectorAll('label, .campo__etiqueta')).map((e) =>
+        e.textContent?.trim(),
+      );
+      expect(etiquetas.some((t) => /lugar|país|departamento|municipio/i.test(t ?? ''))).toBe(false);
     });
 
     it('documento, fecha y usuario van en readonly (no disabled) con candado y ayuda', () => {
       const esperado = {
         documento: 'C.C. 1.088.452.310',
         'fecha-nacimiento': '14/03/1998',
+        correo: 'camila.restrepo@correo.com',
         usuario: 'camila.restrepo',
       };
       for (const [id, valor] of Object.entries(esperado)) {
@@ -159,8 +170,23 @@ describe('Perfil (HU-4.1 a 4.6)', () => {
         expect(campo.closest('mat-form-field')?.textContent).toContain('lock');
       }
       expect(q('#bloqueados-ayuda')?.textContent).toContain(
-        'El documento, la fecha de nacimiento y el usuario no se pueden modificar.',
+        'El documento, la fecha de nacimiento, el lugar de nacimiento, el correo y el usuario no se pueden modificar.',
       );
+    });
+
+    it('HU-4.2: el correo está en el bloque de datos fijos y no es un campo editable del formulario', () => {
+      const correo = q<HTMLInputElement>('#correo') as HTMLInputElement;
+      expect(correo.closest('.bloqueados')).toBeTruthy();
+      expect(correo.closest('app-campo-texto')).toBeNull();
+      expect(correo.readOnly).toBe(true);
+      const formulario = (
+        fixture.componentInstance as unknown as { formulario: { controls: object } }
+      ).formulario;
+      expect(Object.keys(formulario.controls)).not.toContain('correo');
+    });
+
+    it('HU-4.6: el cliente ve la dirección de facturación', () => {
+      expect(q('#direccion-facturacion')).toBeTruthy();
     });
 
     it('incluye la tarjeta de contraseña', () => {
@@ -296,11 +322,12 @@ describe('Perfil (HU-4.1 a 4.6)', () => {
       expect(cuerpo).toBeInstanceOf(FormData);
       expect(cuerpo.get('nombres')).toBe('Camila Andrea');
       expect(cuerpo.get('apellidos')).toBe('Restrepo Gómez');
-      expect(cuerpo.get('lugarNacimiento')).toBe('Pereira');
+      expect(cuerpo.has('lugarNacimiento')).toBe(false);
+      expect(cuerpo.has('paisNacimiento')).toBe(false);
       expect(cuerpo.get('direccionFacturacion')).toBe('Cra. 8 #23-45, Pereira');
       expect(cuerpo.get('genero')).toBe('FEMENINO');
       expect(cuerpo.has('generoOtro')).toBe(false);
-      expect(cuerpo.get('correo')).toBe('camila.restrepo@correo.com');
+      expect(cuerpo.has('correo')).toBe(false);
       expect(cuerpo.get('suscritoNoticias')).toBe('true');
       expect(cuerpo.has('dni')).toBe(false);
       expect(cuerpo.has('usuario')).toBe(false);
@@ -309,11 +336,11 @@ describe('Perfil (HU-4.1 a 4.6)', () => {
     });
 
     it('con datos inválidos no envía y marca el campo', async () => {
-      await escribir('correo', 'sin-arroba');
+      await escribir('direccion-facturacion', 'Cra.');
       await enviar();
       await asentar();
       http.expectNone(URL_PERFIL);
-      expect(el().textContent).toContain('El correo no tiene un formato válido.');
+      expect(el().textContent).toContain('La dirección debe tener de 5 a 150 caracteres.');
     });
 
     it('éxito: snack, actualiza el chip de la sesión y el formulario toma lo guardado', async () => {
@@ -329,22 +356,21 @@ describe('Perfil (HU-4.1 a 4.6)', () => {
       expect(q<HTMLInputElement>('#correo')?.value).toBe('nuevo@correo.com');
     });
 
-    it('409: el error va bajo el correo y el foco queda en el correo', async () => {
-      await escribir('correo', 'otro@correo.com');
+    it('400 por la dirección: el error va bajo el campo y el foco queda en él', async () => {
       await enviar();
       http.expectOne(URL_PERFIL).flush(
         {
-          codigo: 'DATO_REPETIDO',
-          mensaje: 'Ese correo ya está registrado.',
-          errores: [{ campo: 'correo', mensaje: 'Ese correo ya está registrado.' }],
+          codigo: 'VALIDACION',
+          mensaje: 'Revisa los datos.',
+          errores: [{ campo: 'direccionFacturacion', mensaje: 'Dirección no válida.' }],
         },
-        { status: 409, statusText: 'Conflict' },
+        { status: 400, statusText: 'Bad Request' },
       );
       await asentar();
-      expect(q('#correo')?.closest('app-campo-texto')?.textContent).toContain(
-        'Ese correo ya está registrado.',
+      expect(q('#direccion-facturacion')?.closest('app-campo-texto')?.textContent).toContain(
+        'Dirección no válida.',
       );
-      expect(document.activeElement).toBe(q('#correo'));
+      expect(document.activeElement).toBe(q('#direccion-facturacion'));
       expect(snack).not.toHaveBeenCalled();
     });
 
@@ -355,15 +381,15 @@ describe('Perfil (HU-4.1 a 4.6)', () => {
           codigo: 'VALIDACION',
           errores: [
             { campo: 'nombres', mensaje: 'Nombre no válido.' },
-            { campo: 'lugarNacimiento', mensaje: 'Lugar no válido.' },
+            { campo: 'direccionFacturacion', mensaje: 'Dirección no válida.' },
           ],
         },
         { status: 400, statusText: 'Bad Request' },
       );
       await asentar();
       expect(q('#nombres')?.closest('app-campo-texto')?.textContent).toContain('Nombre no válido.');
-      expect(q('#lugar-nacimiento')?.closest('app-campo-texto')?.textContent).toContain(
-        'Lugar no válido.',
+      expect(q('#direccion-facturacion')?.closest('app-campo-texto')?.textContent).toContain(
+        'Dirección no válida.',
       );
       expect(document.activeElement).toBe(q('#nombres'));
     });
@@ -402,6 +428,39 @@ describe('Perfil (HU-4.1 a 4.6)', () => {
       expect(q('app-avatar img')?.getAttribute('src')).toBe('blob:vista');
       expect(snack).not.toHaveBeenCalled();
       expect(q<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false);
+    });
+  });
+
+  describe('administrador (CC3)', () => {
+    const perfilAdmin: PerfilDatos = {
+      ...datos,
+      direccionFacturacion: null,
+      suscritoNoticias: null,
+    };
+
+    beforeEach(() => crear(perfilAdmin, 'ADMINISTRADOR'));
+
+    it('HU-4.5: no ve el campo de dirección de facturación', () => {
+      expect(q('#direccion-facturacion')).toBeNull();
+      expect(el().textContent).not.toContain('Dirección de facturación');
+    });
+
+    it('HU-4.5: guarda sin enviar la dirección ni el correo ni el lugar', async () => {
+      await enviar();
+      const peticion = http.expectOne(URL_PERFIL);
+      const cuerpo = peticion.request.body as FormData;
+      expect(cuerpo.has('direccionFacturacion')).toBe(false);
+      expect(cuerpo.has('correo')).toBe(false);
+      expect(cuerpo.has('lugarNacimiento')).toBe(false);
+      expect(cuerpo.get('nombres')).toBe('Camila');
+      peticion.flush(perfilAdmin);
+      await asentar();
+      expect(snack).toHaveBeenCalled();
+    });
+
+    it('sigue viendo el correo de solo lectura y no la suscripción', () => {
+      expect(q<HTMLInputElement>('#correo')?.readOnly).toBe(true);
+      expect(q('mat-slide-toggle')).toBeNull();
     });
   });
 

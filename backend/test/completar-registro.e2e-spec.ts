@@ -36,8 +36,9 @@ const VALIDOS: Campos = {
   nombres: 'Ana María',
   apellidos: 'Pérez Gómez',
   fechaNacimiento: '1990-05-20',
-  lugarNacimiento: 'Medellín',
-  direccionFacturacion: 'Calle 1 # 2-3',
+  paisNacimiento: 'CO',
+  departamentoNacimiento: '66',
+  municipioNacimiento: '66682',
   genero: 'FEMENINO',
   usuario: 'Ana.Admin',
   contrasena: 'Clave#Nueva1',
@@ -260,6 +261,119 @@ describe('Completar registro de administrador (e2e, HU-7)', () => {
     });
   });
 
+  describe('HU-7 (CC1, CC3): lugar de nacimiento y sin dirección', () => {
+    interface FilaLugar {
+      codigo_pais_nacimiento: string | null;
+      codigo_departamento_nacimiento: string | null;
+      codigo_municipio_nacimiento: string | null;
+      direccion_facturacion: string | null;
+    }
+    const errores = (r: { body: unknown }) =>
+      Object.fromEntries(
+        (cuerpo(r).errores ?? []).map((e) => [e.campo, e.mensaje]),
+      );
+
+    it('activa con Colombia, departamento y municipio, y la dirección queda en null', async () => {
+      const { id, token: t } = await pendienteConSesion();
+      await completar(t).expect(200);
+      const fila = (await leer(id)) as unknown as FilaLugar & Fila;
+      expect(fila).toMatchObject({
+        estado: 'ACTIVO',
+        codigo_pais_nacimiento: 'CO',
+        codigo_departamento_nacimiento: '66',
+        codigo_municipio_nacimiento: '66682',
+        direccion_facturacion: null,
+      });
+    });
+
+    it('activa con otro país y guarda solo el país (también si llegan vacíos)', async () => {
+      const { id, token: t } = await pendienteConSesion();
+      await completar(t, {
+        paisNacimiento: 'es',
+        departamentoNacimiento: '',
+        municipioNacimiento: '__omitir__',
+      }).expect(200);
+      expect((await leer(id)) as unknown as FilaLugar).toMatchObject({
+        codigo_pais_nacimiento: 'ES',
+        codigo_departamento_nacimiento: null,
+        codigo_municipio_nacimiento: null,
+        direccion_facturacion: null,
+      });
+    });
+
+    it('con direccionFacturacion responde 400 «Este campo no está permitido.» y la cuenta sigue pendiente', async () => {
+      const { id, token: t } = await pendienteConSesion();
+      const antes = await leer(id);
+      const r = await completar(t, {
+        direccionFacturacion: 'Calle 1 # 2-3',
+      }).expect(400);
+      expect(errores(r)).toEqual({
+        direccionFacturacion: 'Este campo no está permitido.',
+      });
+      await sinCambios(id, antes);
+    });
+
+    it.each([
+      [
+        'municipio de otro departamento',
+        { departamentoNacimiento: '05' },
+        { municipioNacimiento: 'Elige un municipio del departamento elegido.' },
+      ],
+      [
+        'códigos inexistentes',
+        { departamentoNacimiento: '00', municipioNacimiento: '00001' },
+        {
+          departamentoNacimiento: 'Elige un departamento de la lista.',
+          municipioNacimiento: 'Elige un municipio del departamento elegido.',
+        },
+      ],
+      [
+        'Colombia sin municipio',
+        { municipioNacimiento: '__omitir__' },
+        { municipioNacimiento: 'Elige el municipio.' },
+      ],
+      [
+        'país inexistente',
+        {
+          paisNacimiento: 'XK',
+          departamentoNacimiento: '__omitir__',
+          municipioNacimiento: '__omitir__',
+        },
+        { paisNacimiento: 'Elige un país de la lista.' },
+      ],
+      [
+        'extranjero con departamento',
+        { paisNacimiento: 'ES', municipioNacimiento: '__omitir__' },
+        {
+          departamentoNacimiento:
+            'Si naciste fuera de Colombia, no elijas departamento.',
+        },
+      ],
+    ])(
+      '%s: 400 con el campo y la cuenta sigue pendiente',
+      async (_nombre, cambios, esperado) => {
+        const { id, token: t } = await pendienteConSesion();
+        const antes = await leer(id);
+        const r = await completar(t, cambios as Campos).expect(400);
+        expect(cuerpo(r).codigo).toBe('VALIDACION');
+        expect(errores(r)).toEqual(esperado);
+        await sinCambios(id, antes);
+      },
+    );
+
+    it('un lugar inválido da 400 antes que 409 aunque el documento esté repetido', async () => {
+      await crearCuenta(dataSource, {
+        tipo: TipoUsuario.ADMINISTRADOR,
+        dni: '1234567890',
+      });
+      const { id, token: t } = await pendienteConSesion();
+      const antes = await leer(id);
+      const r = await completar(t, { paisNacimiento: 'XK' }).expect(400);
+      expect(cuerpo(r).codigo).toBe('VALIDACION');
+      await sinCambios(id, antes);
+    });
+  });
+
   describe('HU-7.3: usuario y documento repetidos', () => {
     it.each([
       ['un cliente', { tipo: TipoUsuario.CLIENTE }],
@@ -398,8 +512,11 @@ describe('Completar registro de administrador (e2e, HU-7)', () => {
       ['apellidos', { apellidos: 'P3rez' }],
       ['fechaNacimiento', { fechaNacimiento: '2999-01-01' }],
       ['fechaNacimiento', { fechaNacimiento: '1800-01-01' }],
-      ['lugarNacimiento', { lugarNacimiento: '' }],
-      ['direccionFacturacion', { direccionFacturacion: '' }],
+      ['paisNacimiento', { paisNacimiento: '' }],
+      ['departamentoNacimiento', { departamentoNacimiento: '6' }],
+      ['municipioNacimiento', { municipioNacimiento: '66' }],
+      ['lugarNacimiento', { lugarNacimiento: 'Medellín' }],
+      ['direccionFacturacion', { direccionFacturacion: 'Calle 1 # 2-3' }],
       ['genero', { genero: 'XX' }],
       ['generoOtro', { genero: 'OTRO', generoOtro: '' }],
       ['tipoDocumento', { tipoDocumento: 'PASAPORTE_X' }],
@@ -415,6 +532,27 @@ describe('Completar registro de administrador (e2e, HU-7)', () => {
         await sinCambios(id, antes);
       },
     );
+
+    it('un menor de 18 años responde 400 en `fechaNacimiento` y la cuenta sigue pendiente', async () => {
+      const { id, token: t } = await pendienteConSesion();
+      const antes = await leer(id);
+      const anio = new Date().getFullYear() - 10;
+      const r = await completar(t, {
+        fechaNacimiento: `${anio}-01-01`,
+      }).expect(400);
+      expect(cuerpo(r)).toMatchObject({
+        codigo: 'VALIDACION',
+        errores: [
+          {
+            campo: 'fechaNacimiento',
+            mensaje:
+              'Debes ser mayor de edad (18 años o más) para registrarte como administrador.',
+          },
+        ],
+      });
+      await sinCambios(id, antes);
+      expect((await leer(id)).estado).toBe('PENDIENTE_REGISTRO');
+    });
 
     it.each([['false'], ['__omitir__']])(
       'la casilla de tratamiento de datos (%s) es obligatoria',

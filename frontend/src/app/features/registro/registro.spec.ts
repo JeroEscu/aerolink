@@ -8,11 +8,34 @@ import { provideRouter, Router } from '@angular/router';
 import { vi } from 'vitest';
 import { environment } from '../../../environments/environment';
 import { ApiTurnstile, OpcionesTurnstile } from '../../compartido/captcha-turnstile/turnstile';
+import { Ubicacion } from '../../core/modelos/ubicacion';
 import { SesionService } from '../../core/sesion/sesion.service';
+import { UbicacionesApiService } from '../../core/ubicaciones/ubicaciones-api.service';
 import { Registro } from './registro';
 import { MENSAJE_ACEPTAR_DATOS, MENSAJE_COMPLETAR_CAPTCHA } from './paso-confirmar/paso-confirmar';
 
 const URL_REGISTRO = `${environment.apiUrl}/auth/registro`;
+
+const PAISES: Ubicacion[] = [
+  { codigo: 'CO', nombre: 'Colombia' },
+  { codigo: 'ES', nombre: 'España' },
+];
+const DEPARTAMENTOS: Ubicacion[] = [
+  { codigo: '05', nombre: 'Antioquia' },
+  { codigo: '66', nombre: 'Risaralda' },
+];
+const MUNICIPIOS: Record<string, Ubicacion[]> = {
+  '05': [{ codigo: '05001', nombre: 'Medellín' }],
+  '66': [
+    { codigo: '66001', nombre: 'Pereira' },
+    { codigo: '66682', nombre: 'Santa Rosa de Cabal' },
+  ],
+};
+const ubicacionesFalsas = {
+  paises: () => Promise.resolve(PAISES),
+  departamentos: () => Promise.resolve(DEPARTAMENTOS),
+  municipios: (codigo: string) => Promise.resolve(MUNICIPIOS[codigo] ?? []),
+};
 
 const usuarioRespuesta = {
   id: 'u1',
@@ -75,7 +98,8 @@ describe('Registro (asistente de 4 pasos)', () => {
 
   async function llenarPaso2(): Promise<void> {
     await escribir('#fecha-nacimiento', '14/03/1998');
-    await escribir('#lugar-nacimiento', 'Pereira, Risaralda');
+    await elegir('#departamento-nacimiento', 'Risaralda');
+    await elegir('#municipio-nacimiento', 'Pereira');
     await escribir('#direccion-facturacion', 'Cra. 7 #20-15, Pereira');
     await elegir('#genero', 'Femenino');
   }
@@ -122,7 +146,12 @@ describe('Registro (asistente de 4 pasos)', () => {
     window.turnstile = api;
 
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: UbicacionesApiService, useValue: ubicacionesFalsas },
+      ],
     });
     http = TestBed.inject(HttpTestingController);
     sesion = TestBed.inject(SesionService);
@@ -218,6 +247,19 @@ describe('Registro (asistente de 4 pasos)', () => {
       expect(titulo()).toBe('Crea tu cuenta de acceso');
     });
 
+    it('HU-1.1: el paso 2 pide País, Departamento y Municipio y no deja avanzar sin ellos', async () => {
+      await llenarPaso1();
+      await pulsar('Continuar');
+      expect(q('#lugar-nacimiento')).toBeNull();
+      expect(q('#pais-nacimiento')?.textContent).toContain('Colombia');
+      await escribir('#fecha-nacimiento', '14/03/1998');
+      await escribir('#direccion-facturacion', 'Cra. 7 #20-15, Pereira');
+      await elegir('#genero', 'Femenino');
+      await pulsar('Continuar');
+      expect(titulo()).toBe('Más sobre ti');
+      expect(el().textContent).toContain('Elige el departamento.');
+    });
+
     it('rechaza una fecha futura, una de más de 120 años y una mal escrita', async () => {
       await llenarPaso1();
       await pulsar('Continuar');
@@ -238,6 +280,17 @@ describe('Registro (asistente de 4 pasos)', () => {
       await pulsar('Continuar');
       expect(titulo()).toBe('Más sobre ti');
       expect(q('mat-error')?.textContent).toContain('dd/mm/aaaa');
+    });
+
+    it('un menor de edad sigue siendo válido para el cliente (sin edad mínima)', async () => {
+      await llenarPaso1();
+      await pulsar('Continuar');
+      await llenarPaso2();
+      const anio = new Date().getFullYear() - 10;
+      await escribir('#fecha-nacimiento', `01/01/${anio}`);
+      await pulsar('Continuar');
+      expect(titulo()).toBe('Crea tu cuenta de acceso');
+      expect(q('mat-error')).toBeNull();
     });
 
     it('un usuario reservado no deja avanzar', async () => {
@@ -264,11 +317,11 @@ describe('Registro (asistente de 4 pasos)', () => {
   });
 
   describe('paso 4 y envío (HU-1.1, 1.3, 1.5 a 1.8)', () => {
-    it('HU-1.8: avisa que documento, fecha de nacimiento y usuario no se podrán cambiar', async () => {
+    it('HU-1.8: avisa que documento, fecha, lugar de nacimiento, correo y usuario no se podrán cambiar', async () => {
       await irAlPaso4();
       const aviso = q('app-aviso');
       expect(aviso?.textContent).toContain(
-        'el documento, la fecha de nacimiento y el usuario no se podrán cambiar',
+        'el documento, la fecha de nacimiento, el lugar de nacimiento, el correo y el usuario no se podrán cambiar',
       );
       expect(aviso?.getAttribute('role')).toBe('status');
     });
@@ -315,7 +368,9 @@ describe('Registro (asistente de 4 pasos)', () => {
         nombres: 'Camila Andrea',
         apellidos: 'Rojas Gómez',
         fechaNacimiento: '1998-03-14',
-        lugarNacimiento: 'Pereira, Risaralda',
+        paisNacimiento: 'CO',
+        departamentoNacimiento: '66',
+        municipioNacimiento: '66001',
         direccionFacturacion: 'Cra. 7 #20-15, Pereira',
         genero: 'FEMENINO',
         correo: 'camila@correo.com',
@@ -345,6 +400,49 @@ describe('Registro (asistente de 4 pasos)', () => {
       expect(navegar).toHaveBeenCalledWith('/cliente');
       expect(sesion.fotoNoGuardada()).toBe(false);
       expect(api.reset).toHaveBeenCalled();
+    });
+
+    it('HU-1.3: con otro país envía solo el país, sin departamento ni municipio ni lugarNacimiento', async () => {
+      await llenarPaso1();
+      await pulsar('Continuar');
+      await llenarPaso2();
+      await elegir('#pais-nacimiento', 'España');
+      await pulsar('Continuar');
+      await llenarPaso3();
+      await pulsar('Continuar');
+      await marcarCasilla('Acepto el');
+      resolverCaptcha();
+      await pulsar('Crear cuenta');
+      const cuerpo = http.expectOne(URL_REGISTRO).request.body as FormData;
+      expect(cuerpo.get('paisNacimiento')).toBe('ES');
+      expect(cuerpo.has('departamentoNacimiento')).toBe(false);
+      expect(cuerpo.has('municipioNacimiento')).toBe(false);
+      expect(cuerpo.has('lugarNacimiento')).toBe(false);
+    });
+
+    it('HU-1.4: un error del servidor en municipioNacimiento lleva al paso 2 y se muestra', async () => {
+      await irAlPaso4();
+      await marcarCasilla('Acepto el');
+      resolverCaptcha();
+      await pulsar('Crear cuenta');
+      http.expectOne(URL_REGISTRO).flush(
+        {
+          estadoHttp: 400,
+          codigo: 'VALIDACION',
+          mensaje: 'Hay datos con un formato inválido.',
+          errores: [
+            {
+              campo: 'municipioNacimiento',
+              mensaje: 'Elige un municipio del departamento elegido.',
+            },
+          ],
+        },
+        { status: 400, statusText: 'Bad Request' },
+      );
+      await asentar();
+      expect(titulo()).toBe('Más sobre ti');
+      expect(textoPaso()).toBe('Paso 2 de 4');
+      expect(el().textContent).toContain('Elige un municipio del departamento elegido.');
     });
 
     it('sin suscripción marcada envía suscritoNoticias=false y sin foto no manda «imagen»', async () => {

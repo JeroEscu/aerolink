@@ -25,8 +25,17 @@ export class CampoTexto {
   readonly inputmode = input<string | null>(null);
   readonly maxlength = input<number | null>(null);
   readonly ayuda = input<string | null>(null);
+  /** Id de otro elemento (p. ej. un aviso) que también describe el campo. */
+  readonly descritoPor = input<string | null>(null);
   /** Para correo, usuario e identificadores: sin corrector ni mayúscula automática. */
   readonly sinCorreccion = input(false, { transform: booleanAttribute });
+
+  protected descripcion(): string | null {
+    const ids = [this.ayuda() ? `${this.idCampo()}-ayuda` : null, this.descritoPor()].filter(
+      (id) => id !== null,
+    );
+    return ids.length > 0 ? ids.join(' ') : null;
+  }
 
   protected mensaje(): string | null {
     return mensajeDeErrores(this.control().errors);

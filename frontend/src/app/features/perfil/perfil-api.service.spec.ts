@@ -13,7 +13,6 @@ const perfil: Perfil = {
   nombres: 'Camila',
   apellidos: 'Ríos',
   fechaNacimiento: '1998-04-12',
-  lugarNacimiento: 'Pereira',
   direccionFacturacion: 'Calle 1 # 2-3',
   genero: 'FEMENINO',
   generoOtro: null,

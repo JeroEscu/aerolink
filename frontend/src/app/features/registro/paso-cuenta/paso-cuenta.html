@@ -1,16 +1,24 @@
 <h1 class="paso__titulo" tabindex="-1" #titulo>Crea tu cuenta de acceso</h1>
 <form class="paso__formulario" [formGroup]="grupo()" (ngSubmit)="avanzar()" novalidate>
-  <div class="paso__fila">
-    <app-campo-texto
-      [control]="grupo().controls.correo"
-      idCampo="correo"
-      sinCorreccion
-      etiqueta="Correo electrónico"
-      tipo="email"
-      placeholder="nombre@correo.com"
-      autocompletado="email"
-      [maxlength]="254"
-    />
+  <div class="campo">
+    <div class="correo">
+      <app-campo-texto
+        [control]="grupo().controls.correo"
+        idCampo="correo"
+        sinCorreccion
+        etiqueta="Correo electrónico"
+        tipo="email"
+        placeholder="nombre@correo.com"
+        autocompletado="email"
+        [maxlength]="254"
+        descritoPor="correo-aviso"
+      />
+      <app-aviso id="correo-aviso" tipo="aviso">
+        Revisa bien tu correo: no podrás cambiarlo después de completar el registro.
+      </app-aviso>
+    </div>
+  </div>
+  <div class="campo">
     <app-campo-texto
       [control]="grupo().controls.usuario"
       idCampo="usuario"

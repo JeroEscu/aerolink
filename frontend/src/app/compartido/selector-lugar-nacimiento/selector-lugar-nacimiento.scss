@@ -1,0 +1,48 @@
+// El ancho lo da el contenedor, no la pantalla: en el registro el formulario es angosto aunque la
+// pantalla sea grande, y los textos de las listas («Elige primero el departamento») deben caber.
+:host {
+  display: block;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.lugar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+// Deshabilitada no es «apagada»: el texto («Elige primero el departamento», «No aplica») es
+// información y debe seguir siendo legible (4,5:1 como mínimo).
+mat-select {
+  --mat-select-disabled-trigger-text-color: var(--mat-sys-on-surface-variant);
+}
+
+.lugar__fallo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+// País y departamento lado a lado; el municipio ocupa la fila de abajo.
+@container (min-width: 520px) {
+  .lugar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lugar > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@container (min-width: 880px) {
+  .lugar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .lugar > :last-child {
+    grid-column: auto;
+  }
+}

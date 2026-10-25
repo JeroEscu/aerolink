@@ -11,7 +11,7 @@
     [attr.autocapitalize]="sinCorreccion() ? 'off' : null"
     [attr.inputmode]="inputmode()"
     [attr.maxlength]="maxlength()"
-    [attr.aria-describedby]="ayuda() ? idCampo() + '-ayuda' : null"
+    [attr.aria-describedby]="descripcion()"
   />
   <mat-error>
     <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>

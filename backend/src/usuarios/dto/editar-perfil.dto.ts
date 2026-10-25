@@ -3,26 +3,17 @@ import { IsBoolean, IsEnum, IsOptional, ValidateIf } from 'class-validator';
 import { Genero } from '../../common/enums/genero.enum';
 import { Cumple } from '../../common/validaciones/cumple';
 import {
-  MENSAJE_CORREO_INVALIDO,
-  esCorreoValido,
-} from '../../common/validaciones/correo';
-import {
   MENSAJE_APELLIDOS_INVALIDO,
   MENSAJE_DIRECCION_INVALIDA,
   MENSAJE_GENERO_OTRO_INVALIDO,
-  MENSAJE_LUGAR_INVALIDO,
   MENSAJE_NOMBRES_INVALIDO,
   esDireccionValida,
   esGeneroOtroValido,
-  esLugarNacimientoValido,
   esNombrePersonaValido,
 } from '../../common/validaciones/datos-personales';
 
 const recortar = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
-
-const recortarEnMinusculas = ({ value }: { value: unknown }) =>
-  typeof value === 'string' ? value.trim().toLowerCase() : value;
 
 /** En multipart todo llega como texto: "true" y "false" pasan a booleano. */
 const aBooleano = ({ value }: { value: unknown }) =>
@@ -31,9 +22,12 @@ const aBooleano = ({ value }: { value: unknown }) =>
 /**
  * Cuerpo de PUT /api/usuarios/yo/perfil (multipart/form-data; la `imagen` va
  * aparte, no se declara aquí). Solo los campos editables: el documento, la
- * fecha de nacimiento, el usuario y el estado no se declaran, así que
- * `forbidNonWhitelisted` los rechaza con 400.
+ * fecha de nacimiento, el lugar de nacimiento, el usuario y el estado no se
+ * declaran, así que `forbidNonWhitelisted` los rechaza con 400. El `correo`
+ * sí se declara, pero solo para rechazarlo con un mensaje que lo explique.
  */
+export const MENSAJE_CORREO_FIJO = 'El correo no se puede modificar.';
+
 export class EditarPerfilDto {
   @Transform(recortar)
   @Cumple(esNombrePersonaValido, MENSAJE_NOMBRES_INVALIDO)
@@ -43,13 +37,11 @@ export class EditarPerfilDto {
   @Cumple(esNombrePersonaValido, MENSAJE_APELLIDOS_INVALIDO)
   apellidos: string;
 
-  @Transform(recortar)
-  @Cumple(esLugarNacimientoValido, MENSAJE_LUGAR_INVALIDO)
-  lugarNacimiento: string;
-
+  /** Solo el cliente (y la exige); en un administrador el servicio la rechaza. */
+  @IsOptional()
   @Transform(recortar)
   @Cumple(esDireccionValida, MENSAJE_DIRECCION_INVALIDA)
-  direccionFacturacion: string;
+  direccionFacturacion?: string;
 
   @IsEnum(Genero, { message: 'Elige un género válido.' })
   genero: Genero;
@@ -60,9 +52,10 @@ export class EditarPerfilDto {
   @Cumple(esGeneroOtroValido, MENSAJE_GENERO_OTRO_INVALIDO)
   generoOtro?: string;
 
-  @Transform(recortarEnMinusculas)
-  @Cumple(esCorreoValido, MENSAJE_CORREO_INVALIDO)
-  correo: string;
+  /** El correo es fijo (CC2): presente, con cualquier valor, siempre es un error. */
+  @IsOptional()
+  @Cumple(() => false, MENSAJE_CORREO_FIJO)
+  correo?: string;
 
   /** `true` quita la imagen actual. No puede venir junto con una `imagen`. */
   @IsOptional()

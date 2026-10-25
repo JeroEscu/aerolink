@@ -114,7 +114,7 @@ export const documentoValido: ValidatorFn = (control) => {
   return mensaje === MENSAJE_OBLIGATORIO ? { required: true } : error('documento', mensaje);
 };
 
-// --- nombres, lugar, dirección, correo, género ---
+// --- nombres, dirección, correo, género ---
 
 const NOMBRE = /^[\p{L}\p{M}' ’-]+$/u;
 
@@ -139,11 +139,6 @@ export const nombrePersonaValido: ValidatorFn = (control) => {
   }
   return null;
 };
-
-export const lugarNacimientoValido: ValidatorFn = (control) =>
-  textoDe(control.value).trim() === ''
-    ? null
-    : limitesDeTexto(2, 100, 'El lugar debe tener de 2 a 100 caracteres.')(control);
 
 export const direccionValida: ValidatorFn = (control) =>
   textoDe(control.value).trim() === ''
@@ -272,6 +267,33 @@ export function fechaNacimientoValida(ahora: () => Date = () => new Date()): Val
       return error('fechaAntigua', MENSAJE_FECHA_ANTIGUA);
     }
     return null;
+  };
+}
+
+export const MENSAJE_MENOR_DE_EDAD =
+  'Debes ser mayor de edad (18 años o más) para registrarte como administrador.';
+
+/**
+ * Edad mínima del administrador (HU-7.8, R27): 18 años cumplidos hoy en Colombia. Un 29 de febrero
+ * sin equivalente se pasa al 28. Solo opina si la fecha ya es válida (ni futura ni de más de 120
+ * años): en esos casos se muestra el mensaje de `fechaNacimientoValida`.
+ */
+export function mayorDeEdad(ahora: () => Date = () => new Date()): ValidatorFn {
+  return (control: AbstractControl) => {
+    const fecha = control.value;
+    if (!(fecha instanceof Date) || Number.isNaN(fecha.getTime())) {
+      return null;
+    }
+    const dia = new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate());
+    const hoy = hoyEnColombia(ahora());
+    if (dia > hoy || dia < fechaMinimaDeNacimiento(ahora())) {
+      return null;
+    }
+    const anio = hoy.getFullYear() - 18;
+    const mes = hoy.getMonth();
+    const ultimoDia = new Date(anio, mes + 1, 0).getDate();
+    const limite = new Date(anio, mes, Math.min(hoy.getDate(), ultimoDia));
+    return dia > limite ? error('menorDeEdad', MENSAJE_MENOR_DE_EDAD) : null;
   };
 }
 

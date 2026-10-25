@@ -18,7 +18,11 @@
         placeholder="nombre@aerolink.com"
         autocompletado="off"
         [maxlength]="254"
+        descritoPor="correo-aviso"
       />
+      <app-aviso id="correo-aviso" class="alta__aviso" tipo="aviso">
+        Revisa bien el correo: no se podrá cambiar después.
+      </app-aviso>
     </div>
     <button
       mat-flat-button

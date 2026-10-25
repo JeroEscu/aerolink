@@ -30,7 +30,9 @@ const VALIDOS: Campos = {
   nombres: 'Ana María',
   apellidos: 'Pérez Gómez',
   fechaNacimiento: '1990-05-20',
-  lugarNacimiento: 'Medellín',
+  paisNacimiento: 'CO',
+  departamentoNacimiento: '66',
+  municipioNacimiento: '66682',
   direccionFacturacion: 'Calle 1 # 2-3',
   genero: 'FEMENINO',
   correo: 'ana@correo.co',
@@ -232,6 +234,140 @@ describe('Registro de cliente (e2e)', () => {
     });
   });
 
+  describe('HU-1 (CC1): lugar de nacimiento', () => {
+    interface FilaLugar {
+      pais: string | null;
+      dep: string | null;
+      mun: string | null;
+      dir: string | null;
+    }
+    const lugar = async (usuario = 'ana.p'): Promise<FilaLugar> => {
+      const filas: FilaLugar[] = await dataSource.query(
+        `SELECT codigo_pais_nacimiento AS pais, codigo_departamento_nacimiento AS dep,
+                codigo_municipio_nacimiento AS mun, direccion_facturacion AS dir
+           FROM usuario WHERE usuario = $1`,
+        [usuario],
+      );
+      return filas[0];
+    };
+    const errores = (r: { body: unknown }) =>
+      Object.fromEntries(
+        (cuerpo(r).errores ?? []).map((e) => [e.campo, e.mensaje]),
+      );
+
+    it('Colombia con departamento y municipio válidos guarda los tres códigos', async () => {
+      await registrar().expect(201);
+      expect(await lugar()).toEqual({
+        pais: 'CO',
+        dep: '66',
+        mun: '66682',
+        dir: 'Calle 1 # 2-3',
+      });
+    });
+
+    it('el país se pasa a mayúsculas', async () => {
+      await registrar({ paisNacimiento: ' co ' }).expect(201);
+      expect((await lugar()).pais).toBe('CO');
+    });
+
+    it('un país extranjero se guarda con departamento y municipio en null (también si llegan vacíos)', async () => {
+      await registrar({
+        paisNacimiento: 'ES',
+        departamentoNacimiento: '',
+        municipioNacimiento: omitir,
+      }).expect(201);
+      expect(await lugar()).toMatchObject({
+        pais: 'ES',
+        dep: null,
+        mun: null,
+      });
+    });
+
+    it('Colombia sin departamento ni municipio da 400 con los dos campos y no crea la cuenta', async () => {
+      const r = await registrar({
+        departamentoNacimiento: omitir,
+        municipioNacimiento: omitir,
+      }).expect(400);
+      expect(cuerpo(r).codigo).toBe('VALIDACION');
+      expect(errores(r)).toEqual({
+        departamentoNacimiento: 'Elige el departamento.',
+        municipioNacimiento: 'Elige el municipio.',
+      });
+      expect(await total()).toBe(0);
+    });
+
+    it('Colombia sin municipio da 400 en municipioNacimiento', async () => {
+      const r = await registrar({ municipioNacimiento: omitir }).expect(400);
+      expect(errores(r)).toEqual({
+        municipioNacimiento: 'Elige el municipio.',
+      });
+      expect(await total()).toBe(0);
+    });
+
+    it('un municipio de otro departamento da 400 y no crea la cuenta', async () => {
+      const r = await registrar({ departamentoNacimiento: '05' }).expect(400);
+      expect(errores(r)).toEqual({
+        municipioNacimiento: 'Elige un municipio del departamento elegido.',
+      });
+      expect(await total()).toBe(0);
+    });
+
+    it('un departamento o municipio con formato correcto pero inexistente da 400', async () => {
+      const r = await registrar({
+        departamentoNacimiento: '00',
+        municipioNacimiento: '00001',
+      }).expect(400);
+      expect(errores(r)).toEqual({
+        departamentoNacimiento: 'Elige un departamento de la lista.',
+        municipioNacimiento: 'Elige un municipio del departamento elegido.',
+      });
+      expect(await total()).toBe(0);
+    });
+
+    it('un país inexistente da 400 en paisNacimiento', async () => {
+      const r = await registrar({
+        paisNacimiento: 'XK',
+        departamentoNacimiento: omitir,
+        municipioNacimiento: omitir,
+      }).expect(400);
+      expect(errores(r)).toEqual({
+        paisNacimiento: 'Elige un país de la lista.',
+      });
+      expect(await total()).toBe(0);
+    });
+
+    it('sin país da 400 en paisNacimiento', async () => {
+      const r = await registrar({ paisNacimiento: omitir }).expect(400);
+      expect(errores(r).paisNacimiento).toBe('Elige un país de la lista.');
+    });
+
+    it('un extranjero con departamento o con municipio da 400 y no crea la cuenta', async () => {
+      const r = await registrar({ paisNacimiento: 'ES' }).expect(400);
+      expect(errores(r)).toEqual({
+        departamentoNacimiento:
+          'Si naciste fuera de Colombia, no elijas departamento.',
+        municipioNacimiento:
+          'Si naciste fuera de Colombia, no elijas municipio.',
+      });
+      expect(await total()).toBe(0);
+    });
+
+    it('el campo antiguo lugarNacimiento ya no se acepta', async () => {
+      const r = await registrar({ lugarNacimiento: 'Medellín' }).expect(400);
+      expect(errores(r).lugarNacimiento).toBe('Este campo no está permitido.');
+    });
+
+    it('un lugar inválido da 400 antes que 409 aunque el documento esté repetido', async () => {
+      await crearCuenta(dataSource, { dni: '1234567890' });
+      const r = await registrar({
+        paisNacimiento: 'ES',
+        departamentoNacimiento: '66',
+      }).expect(400);
+      expect(cuerpo(r).codigo).toBe('VALIDACION');
+      expect(errores(r).dni).toBeUndefined();
+    });
+  });
+
   describe('HU-1.2: CAPTCHA', () => {
     it.each([
       ['ausente', null],
@@ -351,7 +487,13 @@ describe('Registro de cliente (e2e)', () => {
         { fechaNacimiento: '20/05/1990' },
         'fechaNacimiento',
       ],
-      ['lugar', { lugarNacimiento: 'A' }, 'lugarNacimiento'],
+      ['país', { paisNacimiento: 'ABC' }, 'paisNacimiento'],
+      [
+        'departamento',
+        { departamentoNacimiento: '6' },
+        'departamentoNacimiento',
+      ],
+      ['municipio', { municipioNacimiento: '66' }, 'municipioNacimiento'],
       ['dirección', { direccionFacturacion: 'abc' }, 'direccionFacturacion'],
       ['género', { genero: 'XYZ' }, 'genero'],
       ['género otro sin texto', { genero: 'OTRO' }, 'generoOtro'],

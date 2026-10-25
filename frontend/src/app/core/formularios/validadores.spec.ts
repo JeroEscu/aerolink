@@ -12,7 +12,9 @@ import {
   fechaNacimientoValida,
   generoOtroValido,
   hoyEnColombia,
-  lugarNacimientoValido,
+  MENSAJE_FECHA_FUTURA,
+  MENSAJE_MENOR_DE_EDAD,
+  mayorDeEdad,
   mensajeDeErrores,
   nombrePersonaValido,
   normalizarDocumento,
@@ -93,9 +95,6 @@ describe('validadores de formulario', () => {
     });
 
     it.each([
-      ['lugar', lugarNacimientoValido, 'P', false],
-      ['lugar', lugarNacimientoValido, 'Pereira, Risaralda', true],
-      ['lugar', lugarNacimientoValido, 'P'.repeat(101), false],
       ['dirección', direccionValida, 'Cra 1', true],
       ['dirección', direccionValida, 'Cra.', false],
       ['dirección', direccionValida, 'D'.repeat(151), false],
@@ -212,6 +211,56 @@ describe('validadores de formulario', () => {
 
     it('sin fecha no opina (lo cubre «obligatorio»)', () => {
       expect(error(null)).toBeNull();
+    });
+
+    describe('mayorDeEdad (administrador)', () => {
+      const comprobar = (hoyUtc: string, fecha: Date | null) =>
+        mayorDeEdad(() => new Date(hoyUtc))(new FormControl(fecha));
+
+      it('acepta 18 años cumplidos hoy y rechaza un día antes', () => {
+        expect(comprobar('2026-10-18T17:00:00Z', new Date(2008, 9, 18))).toBeNull();
+        expect(comprobar('2026-10-18T17:00:00Z', new Date(2008, 9, 19))?.['menorDeEdad']).toEqual({
+          mensaje: MENSAJE_MENOR_DE_EDAD,
+        });
+        expect(comprobar('2026-10-18T17:00:00Z', new Date(2008, 9, 17))).toBeNull();
+      });
+
+      it('el mensaje es el del backend', () => {
+        expect(MENSAJE_MENOR_DE_EDAD).toBe(
+          'Debes ser mayor de edad (18 años o más) para registrarte como administrador.',
+        );
+      });
+
+      it('hoy 29 de febrero el límite es el 28 de febrero de hace 18 años', () => {
+        // 2028 es bisiesto; 2010 no.
+        const hoy = '2028-02-29T17:00:00Z';
+        expect(comprobar(hoy, new Date(2010, 1, 28))).toBeNull();
+        expect(comprobar(hoy, new Date(2010, 2, 1))?.['menorDeEdad']).toBeTruthy();
+      });
+
+      it('usa la fecha de Colombia, no la de UTC', () => {
+        // 02:00 UTC del 19 sigue siendo el 18 en Bogotá.
+        const hoy = '2026-10-19T02:00:00Z';
+        expect(comprobar(hoy, new Date(2008, 9, 18))).toBeNull();
+        expect(comprobar(hoy, new Date(2008, 9, 19))?.['menorDeEdad']).toBeTruthy();
+      });
+
+      it('no opina si la fecha ya es inválida (futura, de más de 120 años, vacía)', () => {
+        const hoy = '2026-10-18T17:00:00Z';
+        expect(comprobar(hoy, new Date(2026, 9, 19))).toBeNull();
+        expect(comprobar(hoy, new Date(1906, 9, 17))).toBeNull();
+        expect(comprobar(hoy, new Date('x'))).toBeNull();
+        expect(comprobar(hoy, null)).toBeNull();
+      });
+
+      it('con fechaNacimientoValida no hay doble error', () => {
+        const control = new FormControl<Date | null>(new Date(2026, 9, 19), [
+          fechaNacimientoValida(() => new Date('2026-10-18T17:00:00Z')),
+          mayorDeEdad(() => new Date('2026-10-18T17:00:00Z')),
+        ]);
+        expect(Object.keys(control.errors ?? {})).toEqual(['fechaFutura']);
+        expect(mensajeDeErrores(control.errors)).toBe(MENSAJE_FECHA_FUTURA);
+      });
     });
 
     it('fechaAIso usa las partes locales', () => {

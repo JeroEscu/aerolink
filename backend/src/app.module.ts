@@ -12,6 +12,7 @@ import { AlmacenamientoModule } from './almacenamiento/almacenamiento.module';
 import { AdministradoresModule } from './administradores/administradores.module';
 import { AuthModule } from './auth/auth.module';
 import { UsuariosModule } from './usuarios/usuarios.module';
+import { UbicacionesModule } from './ubicaciones/ubicaciones.module';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { UsuariosModule } from './usuarios/usuarios.module';
       }),
     }),
     UsuariosModule,
+    UbicacionesModule,
     AuthModule,
     AdministradoresModule,
     CorreoModule,

@@ -1,6 +1,9 @@
 import { Genero, TipoDocumento } from '../formularios/validadores';
 
-/** Respuesta de `GET` y `PUT /api/usuarios/yo/perfil`. `suscritoNoticias` es null en un administrador. */
+/**
+ * Respuesta de `GET` y `PUT /api/usuarios/yo/perfil`. Sin lugar de nacimiento (CC1).
+ * `suscritoNoticias` es null en un administrador.
+ */
 export interface Perfil {
   tipoDocumento: TipoDocumento;
   dni: string;
@@ -8,8 +11,8 @@ export interface Perfil {
   apellidos: string;
   /** AAAA-MM-DD */
   fechaNacimiento: string;
-  lugarNacimiento: string;
-  direccionFacturacion: string;
+  /** Solo el cliente tiene dirección de facturación: en un administrador es null (CC3). */
+  direccionFacturacion: string | null;
   genero: Genero;
   generoOtro: string | null;
   correo: string;

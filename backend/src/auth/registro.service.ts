@@ -10,6 +10,7 @@ import { ErrorApi, ErrorCampo } from '../common/errores/error-api';
 import { generarHash } from '../common/seguridad/contrasenas';
 import { Cliente } from '../usuarios/entities/cliente.entity';
 import { Usuario } from '../usuarios/entities/usuario.entity';
+import { UbicacionesService } from '../ubicaciones/ubicaciones.service';
 import { UsuariosService } from '../usuarios/usuarios.service';
 import { RegistroDto } from './dto/registro.dto';
 import { RegistroRespuestaDto } from './dto/sesion.dto';
@@ -57,6 +58,7 @@ export class RegistroService {
     private readonly almacenamiento: AlmacenamientoService,
     private readonly tokens: TokensService,
     private readonly servicioUsuarios: UsuariosService,
+    private readonly ubicaciones: UbicacionesService,
   ) {}
 
   async registrar(
@@ -83,6 +85,12 @@ export class RegistroService {
       this.almacenamiento.validarImagenPerfil(imagen);
     }
 
+    // Los 400 del lugar van antes que los 409 de unicidad.
+    await this.ubicaciones.validarLugarNacimiento(
+      dto.paisNacimiento,
+      dto.departamentoNacimiento,
+      dto.municipioNacimiento,
+    );
     await this.verificarUnicidad(dto);
 
     const contrasenaHash = await generarHash(dto.contrasena);
@@ -138,7 +146,9 @@ export class RegistroService {
             nombres: dto.nombres,
             apellidos: dto.apellidos,
             fechaNacimiento: dto.fechaNacimiento,
-            lugarNacimiento: dto.lugarNacimiento,
+            codigoPaisNacimiento: dto.paisNacimiento,
+            codigoDepartamentoNacimiento: dto.departamentoNacimiento ?? null,
+            codigoMunicipioNacimiento: dto.municipioNacimiento ?? null,
             direccionFacturacion: dto.direccionFacturacion,
             genero: dto.genero,
             generoOtro:
