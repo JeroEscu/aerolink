@@ -1,0 +1,7 @@
+export enum EstadoReserva {
+  EN_CARRITO = 'EN_CARRITO',
+  RESERVADA = 'RESERVADA',
+  PAGADA = 'PAGADA',
+  VENCIDA = 'VENCIDA',
+  CANCELADA = 'CANCELADA',
+}

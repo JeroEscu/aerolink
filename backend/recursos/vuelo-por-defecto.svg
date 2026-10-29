@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" role="img" aria-label="Ilustración de un avión sobre las nubes">
+  <title>Vuelo sin imagen</title>
+  <rect width="1200" height="675" fill="#0B2545"/>
+  <circle cx="930" cy="190" r="110" fill="#13315C"/>
+  <path d="M0 520 C150 470 260 560 420 520 C580 480 700 560 860 520 C1010 482 1110 540 1200 510 L1200 675 L0 675 Z" fill="#13315C"/>
+  <path d="M0 580 C160 540 300 610 470 575 C640 540 760 610 930 575 C1060 548 1140 590 1200 570 L1200 675 L0 675 Z" fill="#1B4079"/>
+  <g transform="translate(600 300) rotate(-12)" fill="#22D3EE">
+    <path d="M-210 0 C-210 -26 -170 -34 -110 -34 L120 -34 C190 -34 240 -14 240 0 C240 14 190 34 120 34 L-110 34 C-170 34 -210 26 -210 0 Z"/>
+    <path d="M-20 -26 L-110 -150 L-70 -150 L50 -26 Z"/>
+    <path d="M-20 26 L-110 150 L-70 150 L50 26 Z"/>
+    <path d="M-190 -20 L-240 -80 L-205 -80 L-150 -20 Z"/>
+    <path d="M-190 20 L-240 80 L-205 80 L-150 20 Z"/>
+  </g>
+</svg>

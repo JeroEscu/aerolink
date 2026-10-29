@@ -1,10 +1,16 @@
 import { DataSource } from 'typeorm';
 
-const CONSERVADAS = ['migrations', 'pais', 'departamento', 'municipio'];
+const CONSERVADAS = [
+  'migrations',
+  'pais',
+  'departamento',
+  'municipio',
+  'ciudad',
+];
 
 /**
  * Vacía las tablas de datos entre pruebas. No toca la de migraciones ni los
- * catálogos de lugares (`pais`, `departamento`, `municipio`), que siembra la migración.
+ * catálogos que siembra la migración (`pais`, `departamento`, `municipio`, `ciudad`).
  */
 export async function limpiarBase(dataSource: DataSource): Promise<void> {
   const tablas: { tablename: string }[] = await dataSource.query(

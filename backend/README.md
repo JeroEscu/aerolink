@@ -43,3 +43,6 @@ La semilla de root también corre al iniciar la aplicación. Si `ROOT_USUARIO`, 
 - `MAIL_MODE=consola` escribe los correos en la terminal; `memoria` es para las pruebas; `brevo` solo para la demo y producción.
 - `STORAGE_MODE=local` guarda las imágenes en `uploads/` y las sirve en `/archivos`.
 
+- Con `STORAGE_MODE=local` las fotos de perfil van en `uploads/perfiles/` y las imágenes de vuelo en `uploads/vuelos/`.
+- `/recursos` sirve en los dos modos los archivos versionados de `recursos/` (por ahora `vuelo-por-defecto.svg`, la ilustración de un vuelo sin imagen).
+- Con `STORAGE_MODE=supabase` hace falta, además de `SUPABASE_BUCKET_PERFILES`, la variable `SUPABASE_BUCKET_VUELOS` (bucket `vuelos`, público, creado a mano).

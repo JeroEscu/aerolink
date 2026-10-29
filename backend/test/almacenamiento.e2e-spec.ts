@@ -52,4 +52,34 @@ describe('Almacenamiento local (e2e)', () => {
       .expect(404);
     expect((respuesta.body as { codigo: string }).codigo).toBe('NO_ENCONTRADO');
   });
+
+  it('B6.1: la URL de la imagen de un vuelo guardada en local responde 200', async () => {
+    const { clave } = await almacenamiento.guardarImagenVuelo({
+      buffer: PNG,
+      size: PNG.length,
+    });
+    try {
+      const ruta = new URL(almacenamiento.urlImagenVuelo(clave)).pathname;
+      expect(ruta).toMatch(/^\/archivos\/vuelos\/[0-9a-f-]{36}\.png$/);
+      const respuesta = await request(app.getHttpServer())
+        .get(ruta)
+        .expect(200);
+      expect(respuesta.headers['content-type']).toBe('image/png');
+      expect(respuesta.headers['cross-origin-resource-policy']).toBe(
+        'cross-origin',
+      );
+    } finally {
+      await almacenamiento.borrarImagenVuelo(clave);
+    }
+  });
+
+  it('B6.4: /recursos/vuelo-por-defecto.svg responde 200 con image/svg+xml', async () => {
+    const ruta = new URL(almacenamiento.urlImagenVuelo(null)).pathname;
+    expect(ruta).toBe('/recursos/vuelo-por-defecto.svg');
+    const respuesta = await request(app.getHttpServer()).get(ruta).expect(200);
+    expect(respuesta.headers['content-type']).toContain('image/svg+xml');
+    expect(respuesta.headers['cross-origin-resource-policy']).toBe(
+      'cross-origin',
+    );
+  });
 });
