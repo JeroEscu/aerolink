@@ -1,0 +1,5 @@
+export enum EstadoVuelo {
+  PROGRAMADO = 'PROGRAMADO',
+  REALIZADO = 'REALIZADO',
+  CANCELADO = 'CANCELADO',
+}

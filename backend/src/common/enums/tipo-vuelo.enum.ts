@@ -1,0 +1,4 @@
+export enum TipoVuelo {
+  NACIONAL = 'NACIONAL',
+  INTERNACIONAL = 'INTERNACIONAL',
+}

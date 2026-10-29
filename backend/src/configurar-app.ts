@@ -2,7 +2,10 @@ import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
-import { CARPETA_UPLOADS } from './almacenamiento/almacenamiento.service';
+import {
+  CARPETA_RECURSOS,
+  CARPETA_UPLOADS,
+} from './almacenamiento/almacenamiento.service';
 import { fabricaErroresValidacion } from './common/errores/fabrica-errores-validacion';
 
 /**
@@ -16,6 +19,8 @@ export function configurarApp(app: NestExpressApplication): void {
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.setGlobalPrefix('api');
   app.enableCors({ origin: config.get<string>('FRONTEND_URL') });
+  // Archivos versionados del backend (ilustración por defecto del vuelo): en los dos modos.
+  app.useStaticAssets(CARPETA_RECURSOS, { prefix: '/recursos' });
   if (config.get<string>('STORAGE_MODE') === 'local') {
     app.useStaticAssets(CARPETA_UPLOADS, { prefix: '/archivos' });
   }

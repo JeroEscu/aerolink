@@ -19,6 +19,7 @@ function config(modo: string) {
     STORAGE_MODE: modo,
     BACKEND_URL: 'http://localhost:3000/',
     SUPABASE_BUCKET_PERFILES: 'perfiles',
+    SUPABASE_BUCKET_VUELOS: 'vuelos',
   };
   return { getOrThrow: (k: string) => valores[k] } as unknown as ConfigService;
 }
@@ -199,5 +200,175 @@ describe('AlmacenamientoService (supabase)', () => {
     });
     await servicio.borrar(url);
     expect(bucket.remove).toHaveBeenCalledWith([url.split('/').pop()]);
+  });
+});
+
+describe('AlmacenamientoService: imagen de vuelo (local)', () => {
+  const CLAVE = /^vuelos\/[0-9a-f-]{36}\.png$/;
+  let carpeta: string;
+  let servicio: AlmacenamientoService;
+
+  beforeEach(() => {
+    carpeta = mkdtempSync(join(tmpdir(), 'aerolink-uploads-'));
+    servicio = new AlmacenamientoService(config('local'), null, carpeta);
+  });
+  afterEach(() => rmSync(carpeta, { recursive: true, force: true }));
+
+  it('B6.1: guarda en uploads/vuelos y devuelve la clave relativa', async () => {
+    const { clave } = await servicio.guardarImagenVuelo({
+      buffer: PNG,
+      size: PNG.length,
+    });
+    expect(clave).toMatch(CLAVE);
+    expect(existsSync(join(carpeta, clave))).toBe(true);
+  });
+
+  it('B6.2: rechaza un archivo que no es imagen o de más de 2 MB sin escribir nada', async () => {
+    const falso = Buffer.from('<?php echo 1; ?>');
+    await expect(
+      servicio.guardarImagenVuelo({ buffer: falso, size: falso.length }),
+    ).rejects.toMatchObject({ codigo: 'ARCHIVO_INVALIDO' });
+    const grande = Buffer.concat([PNG, Buffer.alloc(TAMANO_MAXIMO_BYTES)]);
+    await expect(
+      servicio.guardarImagenVuelo({ buffer: grande, size: grande.length }),
+    ).rejects.toMatchObject({
+      codigo: 'ARCHIVO_INVALIDO',
+      message: 'La imagen no puede pesar más de 2 MB.',
+    });
+    expect(existsSync(join(carpeta, 'vuelos'))).toBe(false);
+  });
+
+  it('B6.3: la URL se arma con BACKEND_URL y la clave', async () => {
+    const { clave } = await servicio.guardarImagenVuelo({
+      buffer: PNG,
+      size: PNG.length,
+    });
+    expect(servicio.urlImagenVuelo(clave)).toBe(
+      `http://localhost:3000/archivos/${clave}`,
+    );
+  });
+
+  it('B6.4: con clave nula devuelve la ilustración por defecto', () => {
+    expect(servicio.urlImagenVuelo(null)).toBe(
+      'http://localhost:3000/recursos/vuelo-por-defecto.svg',
+    );
+  });
+
+  it('una clave con formato inválido no genera URL', () => {
+    expect(() => servicio.urlImagenVuelo('vuelos/../x.png')).toThrow();
+    expect(() => servicio.urlImagenVuelo('perfiles/a.png')).toThrow();
+  });
+
+  it('B6.5: borrar elimina el archivo y repetirlo no falla', async () => {
+    const { clave } = await servicio.guardarImagenVuelo({
+      buffer: PNG,
+      size: PNG.length,
+    });
+    await servicio.borrarImagenVuelo(clave);
+    expect(existsSync(join(carpeta, clave))).toBe(false);
+    await expect(servicio.borrarImagenVuelo(clave)).resolves.toBeUndefined();
+  });
+
+  it('B6.5: una clave con .., barras de más o nombre ajeno no borra nada', async () => {
+    const { clave } = await servicio.guardarImagenVuelo({
+      buffer: PNG,
+      size: PNG.length,
+    });
+    const nombre = clave.slice(7);
+    await servicio.borrarImagenVuelo(`vuelos/../vuelos/${nombre}`);
+    await servicio.borrarImagenVuelo(`vuelos//${nombre}`);
+    await servicio.borrarImagenVuelo('vuelos/secreto.png');
+    await servicio.borrarImagenVuelo(`../${clave}`);
+    expect(readdirSync(join(carpeta, 'vuelos'))).toHaveLength(1);
+  });
+
+  it('B6.6: la imagen de perfil sigue en su carpeta', async () => {
+    await servicio.guardarImagenPerfil({ buffer: PNG, size: PNG.length });
+    expect(readdirSync(join(carpeta, 'perfiles'))).toHaveLength(1);
+    expect(existsSync(join(carpeta, 'vuelos'))).toBe(false);
+  });
+});
+
+describe('AlmacenamientoService: imagen de vuelo (supabase)', () => {
+  function crear(subida: { error: unknown } = { error: null }) {
+    const desde = jest.fn();
+    const bucket = {
+      upload: jest.fn().mockResolvedValue(subida),
+      getPublicUrl: jest.fn((nombre: string) => ({
+        data: {
+          publicUrl: `https://x.supabase.co/storage/v1/object/public/vuelos/${nombre}`,
+        },
+      })),
+      remove: jest.fn().mockResolvedValue({ error: null }),
+    };
+    const cliente = {
+      storage: { from: desde.mockReturnValue(bucket) },
+    } as unknown as SupabaseClient;
+    return {
+      bucket,
+      desde,
+      servicio: new AlmacenamientoService(config('supabase'), cliente),
+    };
+  }
+
+  it('B6.1: sube al bucket de vuelos sin el prefijo y devuelve la clave', async () => {
+    const { servicio, bucket, desde } = crear();
+    const { clave } = await servicio.guardarImagenVuelo({
+      buffer: PNG,
+      size: PNG.length,
+    });
+    expect(desde).toHaveBeenCalledWith('vuelos');
+    const [nombre, , opciones] = bucket.upload.mock.calls[0] as [
+      string,
+      Buffer,
+      { contentType: string },
+    ];
+    expect(nombre).toMatch(NOMBRE);
+    expect(opciones.contentType).toBe('image/png');
+    expect(clave).toBe(`vuelos/${nombre}`);
+  });
+
+  it('B6.2: rechaza antes de llamar a Supabase', async () => {
+    const { servicio, bucket } = crear();
+    await expect(
+      servicio.guardarImagenVuelo({ buffer: Buffer.from('texto'), size: 5 }),
+    ).rejects.toMatchObject({ codigo: 'ARCHIVO_INVALIDO' });
+    expect(bucket.upload).not.toHaveBeenCalled();
+  });
+
+  it('un error de Supabase se propaga sin detalles', async () => {
+    const { servicio } = crear({ error: { message: 'clave-secreta' } });
+    await expect(
+      servicio.guardarImagenVuelo({ buffer: PNG, size: PNG.length }),
+    ).rejects.toThrow('No se pudo guardar la imagen en el almacenamiento.');
+  });
+
+  it('B6.3: la URL sale del bucket de vuelos con el nombre de la clave', () => {
+    const { servicio, bucket, desde } = crear();
+    const nombre = '123e4567-e89b-12d3-a456-426614174000.webp';
+    expect(servicio.urlImagenVuelo(`vuelos/${nombre}`)).toBe(
+      `https://x.supabase.co/storage/v1/object/public/vuelos/${nombre}`,
+    );
+    expect(desde).toHaveBeenCalledWith('vuelos');
+    expect(bucket.getPublicUrl).toHaveBeenCalledWith(nombre);
+  });
+
+  it('B6.4: con clave nula usa la ilustración del backend, sin tocar Supabase', () => {
+    const { servicio, desde } = crear();
+    expect(servicio.urlImagenVuelo(null)).toBe(
+      'http://localhost:3000/recursos/vuelo-por-defecto.svg',
+    );
+    expect(desde).not.toHaveBeenCalled();
+  });
+
+  it('B6.5: borrar quita el objeto por su nombre y no borra claves ajenas', async () => {
+    const { servicio, bucket } = crear();
+    const nombre = '123e4567-e89b-12d3-a456-426614174000.png';
+    await servicio.borrarImagenVuelo(`vuelos/${nombre}`);
+    expect(bucket.remove).toHaveBeenCalledWith([nombre]);
+    bucket.remove.mockClear();
+    await servicio.borrarImagenVuelo('vuelos/../x.png');
+    await servicio.borrarImagenVuelo(`perfiles/${nombre}`);
+    expect(bucket.remove).not.toHaveBeenCalled();
   });
 });

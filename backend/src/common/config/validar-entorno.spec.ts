@@ -66,8 +66,17 @@ describe('validarEntorno', () => {
         SUPABASE_URL: 'https://x.supabase.co',
         SUPABASE_SECRET_KEY: 'x',
         SUPABASE_BUCKET_PERFILES: 'perfiles',
+        SUPABASE_BUCKET_VUELOS: 'vuelos',
       }),
     ).not.toThrow();
+    expect(() =>
+      validarEntorno({
+        ...entorno,
+        SUPABASE_URL: 'https://x.supabase.co',
+        SUPABASE_SECRET_KEY: 'x',
+        SUPABASE_BUCKET_PERFILES: 'perfiles',
+      }),
+    ).toThrow('SUPABASE_BUCKET_VUELOS');
   });
 
   it.each([

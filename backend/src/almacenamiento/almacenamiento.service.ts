@@ -14,14 +14,22 @@ export const CARPETA_UPLOADS_TOKEN = 'CARPETA_UPLOADS';
 /** `backend/uploads`, igual desde `src/` (pruebas) y desde `dist/` (producción). */
 export const CARPETA_UPLOADS = join(__dirname, '..', '..', 'uploads');
 
+/** `backend/recursos`: archivos estáticos versionados (ilustración por defecto del vuelo). */
+export const CARPETA_RECURSOS = join(__dirname, '..', '..', 'recursos');
+
 export const TAMANO_MAXIMO_BYTES = 2 * 1024 * 1024;
 
 const NOMBRE_VALIDO = /^[0-9a-f-]{36}\.(jpg|png|webp)$/;
+/** Clave relativa de la imagen de un vuelo, `vuelos/<uuid>.<ext>` (la misma regla del CHECK de la base). */
+const CLAVE_VUELO = /^vuelos\/([0-9a-f-]{36}\.(jpg|png|webp))$/;
+
+export const RUTA_ILUSTRACION_VUELO = '/recursos/vuelo-por-defecto.svg';
 
 /** Guarda imágenes de perfil en disco (`local`) o en Supabase Storage (`supabase`). */
 @Injectable()
 export class AlmacenamientoService {
   private readonly carpetaPerfiles: string;
+  private readonly carpetaVuelos: string;
 
   constructor(
     private readonly config: ConfigService,
@@ -32,7 +40,9 @@ export class AlmacenamientoService {
     @Inject(CARPETA_UPLOADS_TOKEN)
     carpetaUploads?: string,
   ) {
-    this.carpetaPerfiles = join(carpetaUploads ?? CARPETA_UPLOADS, 'perfiles');
+    const raiz = carpetaUploads ?? CARPETA_UPLOADS;
+    this.carpetaPerfiles = join(raiz, 'perfiles');
+    this.carpetaVuelos = join(raiz, 'vuelos');
   }
 
   /**
@@ -106,6 +116,74 @@ export class AlmacenamientoService {
     }
   }
 
+  /**
+   * Valida y guarda la imagen de un vuelo con un nombre del servidor. Devuelve la
+   * clave relativa `vuelos/<uuid>.<ext>` (no la URL), que es lo que guarda la base.
+   */
+  async guardarImagenVuelo(archivo: {
+    buffer: Buffer;
+    size: number;
+  }): Promise<{ clave: string }> {
+    const tipo = this.validarImagenPerfil(archivo);
+    const nombre = `${randomUUID()}.${tipo.extension}`;
+
+    if (this.modo() === 'supabase') {
+      const { error } = await this.almacenVuelos().upload(
+        nombre,
+        archivo.buffer,
+        { contentType: tipo.mime, upsert: false },
+      );
+      if (error) {
+        throw new Error('No se pudo guardar la imagen en el almacenamiento.');
+      }
+    } else {
+      await mkdir(this.carpetaVuelos, { recursive: true });
+      await writeFile(join(this.carpetaVuelos, nombre), archivo.buffer);
+    }
+    return { clave: `vuelos/${nombre}` };
+  }
+
+  /**
+   * URL pública de la imagen de un vuelo. Con clave nula, la de la ilustración
+   * por defecto (la sirve el backend en `/recursos` en los dos modos).
+   */
+  urlImagenVuelo(clave: string | null): string {
+    if (clave === null) {
+      return `${this.urlBase()}${RUTA_ILUSTRACION_VUELO}`;
+    }
+    const nombre = CLAVE_VUELO.exec(clave)?.[1];
+    if (!nombre) {
+      throw new Error('La clave de la imagen del vuelo no es válida.');
+    }
+    if (this.modo() === 'supabase') {
+      return this.almacenVuelos().getPublicUrl(nombre).data.publicUrl;
+    }
+    return `${this.urlBase()}/archivos/vuelos/${nombre}`;
+  }
+
+  /** Borra la imagen por su clave. Una clave que no cumple el formato no borra nada. */
+  async borrarImagenVuelo(clave: string): Promise<void> {
+    const nombre = CLAVE_VUELO.exec(clave)?.[1];
+    if (!nombre) {
+      return;
+    }
+    if (this.modo() === 'supabase') {
+      await this.almacenVuelos().remove([nombre]);
+      return;
+    }
+    try {
+      await unlink(join(this.carpetaVuelos, nombre));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+        throw error;
+      }
+    }
+  }
+
+  private urlBase(): string {
+    return this.config.getOrThrow<string>('BACKEND_URL').replace(/\/+$/, '');
+  }
+
   private modo(): string {
     return this.config.getOrThrow<string>('STORAGE_MODE');
   }
@@ -116,6 +194,15 @@ export class AlmacenamientoService {
     }
     return this.supabase.storage.from(
       this.config.getOrThrow<string>('SUPABASE_BUCKET_PERFILES'),
+    );
+  }
+
+  private almacenVuelos() {
+    if (!this.supabase) {
+      throw new Error('El cliente de Supabase no está configurado.');
+    }
+    return this.supabase.storage.from(
+      this.config.getOrThrow<string>('SUPABASE_BUCKET_VUELOS'),
     );
   }
 

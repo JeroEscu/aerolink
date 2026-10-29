@@ -1,0 +1,5 @@
+export enum TipoResolucion {
+  REPROGRAMAR = 'REPROGRAMAR',
+  REUBICAR = 'REUBICAR',
+  REINTEGRAR = 'REINTEGRAR',
+}
