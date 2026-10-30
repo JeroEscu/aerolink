@@ -176,7 +176,35 @@ html {
   border: 1px solid var(--mat-sys-outline-variant);
 }
 
+// Los menús no llevan sombra y usan el radio de 12 px (DESIGN.md §4).
+html {
+  @include mat.menu-overrides(
+    (
+      container-shape: var(--mat-sys-corner-medium),
+      container-elevation-shadow: none,
+    )
+  );
+}
+
 // Paneles flotantes (listas, calendario) sin sombra: borde de 1 px en Línea.
+html {
+  @include mat.select-overrides(
+    (
+      container-elevation-shadow: none,
+    )
+  );
+  @include mat.datepicker-overrides(
+    (
+      calendar-container-elevation-shadow: none,
+    )
+  );
+  @include mat.autocomplete-overrides(
+    (
+      container-elevation-shadow: none,
+    )
+  );
+}
+
 .mat-mdc-select-panel,
 .mat-datepicker-content,
 .cdk-overlay-pane .mat-mdc-autocomplete-panel {

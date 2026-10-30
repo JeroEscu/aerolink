@@ -1,0 +1,30 @@
+@if (paginas() > 1) {
+  <nav class="paginador" [attr.aria-label]="etiqueta()">
+    <button mat-button type="button" [disabled]="pagina() <= 1" (click)="ir(pagina() - 1)">
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_left</mat-icon>
+      Anterior
+    </button>
+    <ul class="paginador__lista">
+      @for (n of visibles(); track n) {
+        <li>
+          <button
+            type="button"
+            class="paginador__pagina"
+            [class.paginador__pagina--actual]="n === pagina()"
+            [attr.aria-current]="n === pagina() ? 'page' : null"
+            [attr.aria-label]="'Página ' + n"
+            (click)="ir(n)"
+          >
+            {{ n }}
+          </button>
+        </li>
+      }
+    </ul>
+    <button mat-button type="button" [disabled]="pagina() >= paginas()" (click)="ir(pagina() + 1)">
+      Siguiente
+      <mat-icon iconPositionEnd fontSet="material-symbols-outlined" aria-hidden="true"
+        >chevron_right</mat-icon
+      >
+    </button>
+  </nav>
+}

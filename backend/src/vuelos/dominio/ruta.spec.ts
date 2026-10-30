@@ -1,6 +1,9 @@
 import { TipoVuelo } from '../../common/enums/tipo-vuelo.enum';
 import {
-  MENSAJE_RUTA_INVALIDA,
+  MENSAJE_CIUDAD_NO_HABILITADA,
+  MENSAJE_DOS_EXTRANJERAS,
+  MENSAJE_MISMA_CIUDAD,
+  motivoRutaInvalida,
   PuntoRuta,
   calcularDuracionMinutos,
   calcularLlegada,
@@ -95,7 +98,24 @@ describe('ruta', () => {
     });
   });
 
-  it('el mensaje de ruta inválida está en español', () => {
-    expect(MENSAJE_RUTA_INVALIDA).toMatch(/ruta/i);
+  describe('motivoRutaInvalida', () => {
+    it('misma ciudad', () => {
+      expect(motivoRutaInvalida(BOGOTA, BOGOTA)).toBe(MENSAJE_MISMA_CIUDAD);
+    });
+
+    it('dos ciudades extranjeras', () => {
+      expect(motivoRutaInvalida(MADRID, LONDRES)).toBe(MENSAJE_DOS_EXTRANJERAS);
+    });
+
+    it('ciudad colombiana no habilitada', () => {
+      expect(motivoRutaInvalida(MADRID, LETICIA)).toBe(
+        MENSAJE_CIUDAD_NO_HABILITADA,
+      );
+    });
+
+    it('rutas válidas devuelven null', () => {
+      expect(motivoRutaInvalida(BOGOTA, MADRID)).toBeNull();
+      expect(motivoRutaInvalida(PEREIRA, BOGOTA)).toBeNull();
+    });
   });
 });

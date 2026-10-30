@@ -13,6 +13,7 @@ import { AdministradoresModule } from './administradores/administradores.module'
 import { AuthModule } from './auth/auth.module';
 import { UsuariosModule } from './usuarios/usuarios.module';
 import { UbicacionesModule } from './ubicaciones/ubicaciones.module';
+import { NoticiasModule } from './noticias/noticias.module';
 import { VuelosModule } from './vuelos/vuelos.module';
 
 @Module({
@@ -38,6 +39,7 @@ import { VuelosModule } from './vuelos/vuelos.module';
     UsuariosModule,
     UbicacionesModule,
     VuelosModule,
+    NoticiasModule,
     AuthModule,
     AdministradoresModule,
     CorreoModule,

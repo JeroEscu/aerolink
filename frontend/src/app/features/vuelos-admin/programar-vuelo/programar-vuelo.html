@@ -1,0 +1,321 @@
+<section class="contenedor" [class.contenedor--resultado]="resultado()">
+  @if (resultado(); as creado) {
+    <div class="resultado">
+      <div class="resultado__marca" aria-hidden="true">
+        <mat-icon fontSet="material-symbols-outlined">check_circle</mat-icon>
+      </div>
+      <h1 class="titulo-pagina resultado__titulo" tabindex="-1" #titulo>Vuelo programado</h1>
+      <p class="resultado__texto">El vuelo quedó programado con el código</p>
+      <p class="resultado__codigo" aria-label="Código del vuelo">{{ creado.codigo }}</p>
+
+      <div class="resumen resultado__tarjeta">
+        <app-imagen-vuelo
+          class="resultado__imagen"
+          [url]="creado.imagenUrl"
+          [alt]="'Imagen del vuelo de ' + creado.origen + ' a ' + creado.destino"
+        />
+        <dl class="filas">
+          <div class="fila">
+            <dt>Ruta</dt>
+            <dd>{{ creado.origen }} → {{ creado.destino }}</dd>
+          </div>
+          <div class="fila">
+            <dt>Tipo</dt>
+            <dd>{{ tipoTexto(creado.tipo) }}</dd>
+          </div>
+          <div class="fila">
+            <dt>Salida</dt>
+            <dd>{{ horaTexto(creado.salida, true) }}</dd>
+          </div>
+          <div class="fila">
+            <dt>Llegada</dt>
+            <dd>{{ horaTexto(creado.llegada, true) }}</dd>
+          </div>
+          <div class="fila">
+            <dt>Duración</dt>
+            <dd>{{ duracion(creado.duracionMinutos) }}</dd>
+          </div>
+          <div class="fila">
+            <dt>Económica</dt>
+            <dd>{{ pesos(creado.costoEconomica) }}</dd>
+          </div>
+          <div class="fila">
+            <dt>Primera clase</dt>
+            <dd>{{ pesos(creado.costoPrimera) }}</dd>
+          </div>
+        </dl>
+      </div>
+
+      @if (creado.imagenOmitida) {
+        <app-aviso class="resultado__aviso" tipo="aviso">
+          <strong>No pudimos guardar la imagen.</strong> El vuelo se creó con la ilustración por
+          defecto. Más adelante podrás cambiarla al editar el vuelo.
+        </app-aviso>
+      }
+      <app-aviso class="resultado__aviso" tipo="informacion">
+        El vuelo ya aparece en <strong>noticias</strong> y en el <strong>inicio</strong>. Se publicó
+        la noticia «Nuevo vuelo» y se avisó por correo a los clientes suscritos.
+      </app-aviso>
+
+      <div class="resultado__acciones">
+        <a mat-flat-button [routerLink]="rutaLista">Ver en la lista</a>
+        <button mat-stroked-button type="button" (click)="programarOtro()">
+          Programar otro vuelo
+        </button>
+      </div>
+    </div>
+  } @else {
+    <a class="miga" [routerLink]="rutaLista">
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_left</mat-icon>
+      Vuelos
+    </a>
+    <h1 class="titulo-pagina" tabindex="-1" #titulo>Programar vuelo</h1>
+    <p class="subtitulo-pagina">Registra un vuelo nuevo para ponerlo a la venta.</p>
+
+    @if (resumenError(); as resumen) {
+      <app-aviso class="banda" tipo="error">
+        <strong>{{ resumen }}</strong> antes de programar el vuelo.
+      </app-aviso>
+    }
+    @if (conflicto(); as texto) {
+      <app-aviso class="banda" tipo="error">
+        <strong>No se puede programar el vuelo.</strong> {{ texto }}
+      </app-aviso>
+    }
+    @if (error(); as texto) {
+      <app-aviso class="banda" tipo="error">{{ texto }}</app-aviso>
+    }
+    @if (errorCiudades(); as texto) {
+      <div class="banda">
+        <app-aviso tipo="error">{{ texto }} No se pudo cargar la lista de ciudades.</app-aviso>
+        <button
+          mat-stroked-button
+          type="button"
+          class="banda__accion"
+          (click)="reintentarCiudades()"
+        >
+          Reintentar
+        </button>
+      </div>
+    }
+
+    <form class="programar" [formGroup]="formulario" (ngSubmit)="programar()" novalidate>
+      <div class="programar__campos">
+        <section class="seccion" aria-labelledby="seccion-ruta">
+          <h2 class="titulo-seccion" id="seccion-ruta">Ruta</h2>
+          <div class="par">
+            <div class="campo">
+              <span class="campo__etiqueta" id="origen-etiqueta">Origen</span>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-select
+                  id="origen"
+                  formControlName="idOrigen"
+                  aria-labelledby="origen-etiqueta"
+                  aria-describedby="ruta-ayuda"
+                  placeholder="Selecciona una ciudad"
+                >
+                  @for (ciudad of ciudades(); track ciudad.id) {
+                    <mat-option [value]="ciudad.id">{{ ciudad.nombre }}</mat-option>
+                  }
+                </mat-select>
+                <mat-error>
+                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+                  <span>{{ mensaje('idOrigen') }}</span>
+                </mat-error>
+              </mat-form-field>
+            </div>
+            <div class="campo">
+              <span class="campo__etiqueta" id="destino-etiqueta">Destino</span>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-select
+                  id="destino"
+                  formControlName="idDestino"
+                  aria-labelledby="destino-etiqueta"
+                  aria-describedby="ruta-ayuda"
+                  placeholder="Selecciona una ciudad"
+                >
+                  @for (ciudad of ciudades(); track ciudad.id) {
+                    <mat-option [value]="ciudad.id">{{ ciudad.nombre }}</mat-option>
+                  }
+                </mat-select>
+                <mat-error>
+                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+                  <span>{{ mensaje('idDestino') }}</span>
+                </mat-error>
+              </mat-form-field>
+            </div>
+          </div>
+          <p class="campo__ayuda" id="ruta-ayuda">
+            Nacional: dos capitales colombianas. Internacional: una ciudad habilitada de Colombia y
+            una del exterior, en cualquier sentido.
+          </p>
+        </section>
+
+        <section class="seccion" aria-labelledby="seccion-salida">
+          <h2 class="titulo-seccion" id="seccion-salida">Salida</h2>
+          <div class="par">
+            <div class="campo">
+              <label class="campo__etiqueta" for="fecha">Fecha de salida</label>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <input
+                  matInput
+                  id="fecha"
+                  formControlName="fecha"
+                  placeholder="dd/mm/aaaa"
+                  autocomplete="off"
+                  [matDatepicker]="selectorFecha"
+                />
+                <mat-datepicker-toggle
+                  matIconPrefix
+                  [for]="selectorFecha"
+                  aria-label="Abrir el calendario"
+                />
+                <mat-datepicker #selectorFecha [startAt]="hoy" />
+                <mat-error>
+                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+                  <span>{{ mensaje('fecha') }}</span>
+                </mat-error>
+              </mat-form-field>
+            </div>
+            <div class="campo">
+              <label class="campo__etiqueta" for="hora">Hora de salida</label>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-icon matIconPrefix fontSet="material-symbols-outlined" aria-hidden="true"
+                  >schedule</mat-icon
+                >
+                <input matInput id="hora" type="time" formControlName="hora" />
+                <mat-error>
+                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+                  <span>{{ mensaje('hora') }}</span>
+                </mat-error>
+              </mat-form-field>
+            </div>
+          </div>
+          <app-aviso class="seccion__aviso" tipo="informacion">
+            @if (nombreOrigen(); as ciudad) {
+              @if (zonaOrigen(); as zona) {
+                Escribe la hora de la ciudad de origen: <strong>{{ ciudad }}, {{ zona }}</strong
+                >.
+              } @else {
+                Escribe la hora de la ciudad de origen: <strong>{{ ciudad }}</strong
+                >.
+              }
+            } @else {
+              Escribe la hora de la ciudad de origen. La zona se muestra al elegir el origen.
+            }
+          </app-aviso>
+        </section>
+
+        <section class="seccion" aria-labelledby="seccion-costos">
+          <h2 class="titulo-seccion" id="seccion-costos">Costos</h2>
+          <div class="par">
+            <div class="campo">
+              <label class="campo__etiqueta" for="costo-economica">Costo clase económica</label>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <span matTextPrefix class="prefijo">$&nbsp;</span>
+                <input
+                  matInput
+                  id="costo-economica"
+                  formControlName="costoEconomica"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  placeholder="0"
+                  aria-describedby="costo-economica-ayuda"
+                  (input)="formatearCosto(formulario.controls.costoEconomica, $event)"
+                />
+                <mat-error>
+                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+                  <span>{{ mensaje('costoEconomica') }}</span>
+                </mat-error>
+              </mat-form-field>
+              @if (!mensaje('costoEconomica')) {
+                <p class="campo__ayuda" id="costo-economica-ayuda">
+                  Entero mayor que 0, máximo $ 99.999.999.
+                </p>
+              }
+            </div>
+            <div class="campo">
+              <label class="campo__etiqueta" for="costo-primera">Costo primera clase</label>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <span matTextPrefix class="prefijo">$&nbsp;</span>
+                <input
+                  matInput
+                  id="costo-primera"
+                  formControlName="costoPrimera"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  placeholder="0"
+                  aria-describedby="costo-primera-ayuda"
+                  (input)="formatearCosto(formulario.controls.costoPrimera, $event)"
+                />
+                <mat-error>
+                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+                  <span>{{ mensaje('costoPrimera') }}</span>
+                </mat-error>
+              </mat-form-field>
+              @if (!mensaje('costoPrimera')) {
+                <p class="campo__ayuda" id="costo-primera-ayuda">
+                  No puede ser menor que el de económica.
+                </p>
+              }
+            </div>
+          </div>
+        </section>
+
+        <section class="seccion" aria-labelledby="seccion-imagen">
+          <h2 class="titulo-seccion" id="seccion-imagen">Imagen (opcional)</h2>
+          <app-selector-imagen-vuelo [control]="formulario.controls.imagen" idCampo="imagen" />
+        </section>
+      </div>
+
+      <aside class="resumen programar__tarjeta" aria-labelledby="tarjeta-titulo">
+        <h2 class="resumen__titulo" id="tarjeta-titulo">Datos calculados</h2>
+        @if (calculando()) {
+          <mat-progress-bar mode="indeterminate" aria-label="Calculando datos del vuelo" />
+        }
+        <dl class="filas" aria-live="polite">
+          <div class="fila">
+            <dt>Tipo</dt>
+            <dd>
+              @if (tarjeta().tipo; as tipo) {
+                <app-insignia-tipo-vuelo [tipo]="tipo" />
+              } @else {
+                <span aria-label="Sin calcular">—</span>
+              }
+            </dd>
+          </div>
+          <div class="fila">
+            <dt>Duración</dt>
+            <dd>{{ tarjeta().duracion ?? '—' }}</dd>
+          </div>
+          <div class="fila">
+            <dt>Salida</dt>
+            <dd>{{ tarjeta().salida ?? '—' }}</dd>
+          </div>
+          <div class="fila">
+            <dt>Llegada</dt>
+            <dd>{{ tarjeta().llegada ?? '—' }}</dd>
+          </div>
+        </dl>
+        @if (errorCalculo(); as texto) {
+          <p class="campo__error">
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+            <span>{{ texto }}</span>
+          </p>
+        }
+        <p class="resumen__nota">{{ ayudaTarjeta() }}</p>
+        <p class="resumen__nota">El código del vuelo se asigna al crearlo.</p>
+      </aside>
+
+      <div class="programar__acciones">
+        <button mat-flat-button type="submit" [disabled]="enviando()" [attr.aria-busy]="enviando()">
+          @if (enviando()) {
+            <mat-spinner diameter="20" aria-hidden="true" />
+          }
+          Programar vuelo
+        </button>
+        <a mat-stroked-button [routerLink]="rutaLista">Cancelar</a>
+      </div>
+    </form>
+  }
+</section>

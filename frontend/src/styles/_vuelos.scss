@@ -1,0 +1,20 @@
+// Insignia de promoción (icono de etiqueta y «-20 %», estilo Éxito): la promoción vigente es un
+// estado, siempre con icono y texto. La usan la lista de vuelos y, más adelante, el inicio y la ficha.
+.promo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px 4px 8px;
+  border-radius: var(--mat-sys-corner-full);
+  background-color: var(--aero-exito-suave);
+  color: var(--aero-exito);
+  font: var(--mat-sys-label-large);
+  font-weight: 700;
+  white-space: nowrap;
+
+  mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+}

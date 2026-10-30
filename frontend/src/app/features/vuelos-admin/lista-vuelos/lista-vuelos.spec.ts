@@ -1,0 +1,296 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+import { vi } from 'vitest';
+import { Ciudad, FilaVuelo, FILTROS_VACIOS, PaginaVuelos } from '../../../core/modelos/vuelo';
+import { VuelosApiService } from '../../../core/vuelos/vuelos-api.service';
+import { ListaVuelos, MENSAJE_FECHAS } from './lista-vuelos';
+
+const hora = (fecha: string, h: string, zona = 'UTC-5') => ({
+  instante: '2026-11-05T10:00:00.000Z',
+  fecha,
+  hora: h,
+  ciudad: 'Bogotá',
+  zona,
+});
+
+function fila(parcial: Partial<FilaVuelo> & Pick<FilaVuelo, 'codigo'>): FilaVuelo {
+  return {
+    origen: 'Bogotá',
+    destino: 'Miami',
+    tipo: 'INTERNACIONAL',
+    salida: hora('05/11/2026', '06:50'),
+    estado: 'PROGRAMADO',
+    costoEconomica: 1290000,
+    costoPrimera: 3100000,
+    puerta: 'D3',
+    cupos: { PRIMERA: 38, ECONOMICA: 140 },
+    promocion: null,
+    ...parcial,
+  };
+}
+
+const pagina = (elementos: FilaVuelo[], total = elementos.length, numero = 1): PaginaVuelos => ({
+  elementos,
+  total,
+  pagina: numero,
+  tamano: 10,
+});
+
+const ciudades: Ciudad[] = [
+  {
+    id: 'c-bog',
+    nombre: 'Bogotá',
+    codigoPais: 'CO',
+    zonaHoraria: 'America/Bogota',
+    habilitadaInternacional: true,
+  },
+  {
+    id: 'c-per',
+    nombre: 'Pereira',
+    codigoPais: 'CO',
+    zonaHoraria: 'America/Bogota',
+    habilitadaInternacional: false,
+  },
+];
+
+const variadas = [
+  fila({ codigo: 1003, estado: 'REALIZADO', cupos: null, puerta: 'B4' }),
+  fila({ codigo: 1011, tipo: 'NACIONAL', puerta: null, cupos: { PRIMERA: 0, ECONOMICA: 125 } }),
+  fila({ codigo: 1005, promocion: 15 }),
+  fila({ codigo: 1014, estado: 'CANCELADO', cupos: null, puerta: null }),
+];
+
+describe('ListaVuelos', () => {
+  let fixture: ComponentFixture<ListaVuelos>;
+  const listar = vi.fn();
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const q = <T extends HTMLElement = HTMLElement>(s: string) => el().querySelector<T>(s);
+  const qa = <T extends HTMLElement = HTMLElement>(s: string) =>
+    Array.from(el().querySelectorAll<T>(s));
+  const texto = () => el().textContent ?? '';
+
+  async function asentar(): Promise<void> {
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  async function crear(movil = false, inicial: PaginaVuelos = pagina(variadas)) {
+    listar.mockReset();
+    listar.mockResolvedValue(inicial);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: VuelosApiService,
+          useValue: { listar, ciudades: () => Promise.resolve(ciudades) },
+        },
+        {
+          provide: BreakpointObserver,
+          useValue: { observe: () => of({ matches: movil, breakpoints: {} }) },
+        },
+      ],
+    });
+    fixture = TestBed.createComponent(ListaVuelos);
+    await asentar();
+  }
+
+  it('pide la primera página sin filtros y muestra la tabla con sus columnas', async () => {
+    await crear();
+    expect(listar).toHaveBeenCalledWith(FILTROS_VACIOS, 1);
+    const encabezados = qa('th').map((t) => t.textContent?.trim());
+    expect(encabezados).toEqual(
+      expect.arrayContaining([
+        'Código',
+        'Ruta',
+        'Salida (origen)',
+        'Estado',
+        'Costos',
+        'Puerta',
+        'Cupos libres',
+        'Promoción',
+      ]),
+    );
+    expect(qa('tr.mat-mdc-row').length).toBe(4);
+    expect(texto()).toContain('Mostrando 1–4 de 4 vuelos');
+    expect(texto()).toContain('Orden: salida ascendente');
+  });
+
+  it('el estado se dice con texto e icono, no solo con color', async () => {
+    await crear();
+    const textos = qa('app-insignia-vuelo').map((i) => i.textContent);
+    expect(textos.some((t) => t?.includes('REALIZADO'))).toBe(true);
+    expect(textos.some((t) => t?.includes('PROGRAMADO'))).toBe(true);
+    expect(textos.some((t) => t?.includes('CANCELADO'))).toBe(true);
+    expect(qa('app-insignia-vuelo mat-icon').length).toBe(4);
+  });
+
+  it('puerta: «Por asignar» si está PROGRAMADO sin puerta y «—» en los demás sin puerta', async () => {
+    await crear();
+    const filas = qa('tr.mat-mdc-row');
+    const celdaPuerta = (f: HTMLElement) =>
+      f.querySelector('td.mat-column-puerta')?.textContent?.trim();
+    expect(celdaPuerta(filas[1])).toBe('Por asignar');
+    expect(celdaPuerta(filas[3])).toBe('—');
+    expect(celdaPuerta(filas[0])).toBe('B4');
+  });
+
+  it('cupos: «—» si no está PROGRAMADO y el 0 se marca; promoción con icono y porcentaje', async () => {
+    await crear();
+    const filas = qa('tr.mat-mdc-row');
+    const cupos = (f: HTMLElement) => f.querySelector('td.mat-column-cupos');
+    expect(cupos(filas[0])?.textContent?.trim()).toBe('—');
+    expect(cupos(filas[1])?.querySelector('.sin-cupos')?.textContent).toBe('0');
+    const promo = filas[2].querySelector('td.mat-column-promocion .promo');
+    expect(promo?.textContent).toContain('-15 %');
+    expect(promo?.querySelector('mat-icon')).not.toBeNull();
+    expect(filas[0].querySelector('td.mat-column-promocion')?.textContent?.trim()).toBe('—');
+  });
+
+  it('cada fila trae un menú con nombre accesible «Acciones del vuelo N» y solo «Ver detalle»', async () => {
+    await crear();
+    const boton = q<HTMLButtonElement>('button[aria-label="Acciones del vuelo 1003"]');
+    expect(boton).not.toBeNull();
+    expect(qa('button[aria-label^="Acciones del vuelo"]').length).toBe(4);
+    boton?.click();
+    await asentar();
+    const opciones = Array.from(
+      document.querySelectorAll<HTMLElement>('.cdk-overlay-container [mat-menu-item]'),
+    );
+    expect(opciones.map((o) => o.textContent?.trim())).toEqual(['visibilityVer detalle']);
+    expect(opciones[0].getAttribute('href')).toBe('/vuelos/1003');
+    expect(q('tr.fila--activa')).not.toBeNull();
+  });
+
+  it('en móvil muestra tarjetas con código, estado, ruta, salida con zona, costos, cupos y puerta', async () => {
+    await crear(true);
+    expect(q('table')).toBeNull();
+    const tarjetas = qa('li.tarjeta');
+    expect(tarjetas.length).toBe(4);
+    expect(tarjetas[0].textContent).toContain('1003');
+    expect(tarjetas[0].textContent).toContain('05/11/2026 · 06:50 UTC-5');
+    expect(tarjetas[0].textContent).toContain('$ 1.290.000');
+    expect(tarjetas[2].textContent).toContain('-15 %');
+    expect(tarjetas[1].textContent).toContain('Por asignar');
+  });
+
+  it('con total 0 y sin filtros invita a programar el primero', async () => {
+    await crear(false, pagina([]));
+    expect(texto()).toContain('Aún no hay vuelos');
+    expect(q('.vacio a')?.textContent).toContain('Programar vuelo');
+    expect(texto()).toContain('0 vuelos');
+  });
+
+  it('aplicar filtros pide la página 1 con los filtros y muestra un chip por filtro', async () => {
+    await crear();
+    q<HTMLButtonElement>('button[aria-controls="panel-filtros"]')?.click();
+    await asentar();
+    const grupo = (
+      fixture.componentInstance as unknown as {
+        formulario: { patchValue(v: object): void };
+      }
+    ).formulario;
+    grupo.patchValue({
+      estado: 'PROGRAMADO',
+      idOrigen: 'c-per',
+      fechaDesde: new Date(2026, 11, 1),
+      fechaHasta: new Date(2026, 11, 15),
+    });
+    listar.mockResolvedValue(pagina([]));
+    q<HTMLButtonElement>('button[type="submit"]')?.click();
+    await asentar();
+    expect(listar).toHaveBeenLastCalledWith(
+      {
+        estado: 'PROGRAMADO',
+        tipo: null,
+        idOrigen: 'c-per',
+        idDestino: null,
+        fechaDesde: '2026-12-01',
+        fechaHasta: '2026-12-15',
+      },
+      1,
+    );
+    const chips = qa('mat-chip-row').map((c) => c.textContent?.replace(/\s+/g, ' ').trim());
+    expect(chips.length).toBe(3);
+    expect(chips[0]).toContain('Estado: Programado');
+    expect(chips[1]).toContain('Origen: Pereira');
+    expect(chips[2]).toContain('Fechas: 01/12/2026 – 15/12/2026');
+    expect(texto()).toContain('Filtros (3)');
+    expect(texto()).toContain('No hay vuelos con estos filtros');
+  });
+
+  it('quitar un chip vuelve a pedir la lista sin ese filtro', async () => {
+    await crear();
+    q<HTMLButtonElement>('button[aria-controls="panel-filtros"]')?.click();
+    await asentar();
+    (
+      fixture.componentInstance as unknown as { formulario: { patchValue(v: object): void } }
+    ).formulario.patchValue({ tipo: 'NACIONAL' });
+    q<HTMLButtonElement>('button[type="submit"]')?.click();
+    await asentar();
+    q<HTMLButtonElement>('button[aria-label="Quitar filtro Tipo: Nacional"]')?.click();
+    await asentar();
+    expect(listar).toHaveBeenLastCalledWith(FILTROS_VACIOS, 1);
+    expect(qa('mat-chip-row').length).toBe(0);
+  });
+
+  it('«Limpiar filtros» del estado vacío restablece la lista', async () => {
+    await crear();
+    q<HTMLButtonElement>('button[aria-controls="panel-filtros"]')?.click();
+    await asentar();
+    (
+      fixture.componentInstance as unknown as { formulario: { patchValue(v: object): void } }
+    ).formulario.patchValue({ estado: 'CANCELADO' });
+    listar.mockResolvedValue(pagina([]));
+    q<HTMLButtonElement>('button[type="submit"]')?.click();
+    await asentar();
+    listar.mockResolvedValue(pagina(variadas));
+    const limpiar = qa<HTMLButtonElement>('.vacio button').find((b) =>
+      b.textContent?.includes('Limpiar filtros'),
+    );
+    limpiar?.click();
+    await asentar();
+    expect(listar).toHaveBeenLastCalledWith(FILTROS_VACIOS, 1);
+    expect(qa('tr.mat-mdc-row').length).toBe(4);
+  });
+
+  it('un rango de fechas invertido se avisa y no consulta', async () => {
+    await crear();
+    q<HTMLButtonElement>('button[aria-controls="panel-filtros"]')?.click();
+    await asentar();
+    (
+      fixture.componentInstance as unknown as { formulario: { patchValue(v: object): void } }
+    ).formulario.patchValue({
+      fechaDesde: new Date(2026, 11, 15),
+      fechaHasta: new Date(2026, 11, 1),
+    });
+    const llamadas = listar.mock.calls.length;
+    q<HTMLButtonElement>('button[type="submit"]')?.click();
+    await asentar();
+    expect(q('#error-fechas')?.textContent).toContain(MENSAJE_FECHAS);
+    expect(q('#error-fechas mat-icon')).not.toBeNull();
+    expect(listar.mock.calls.length).toBe(llamadas);
+  });
+
+  it('el paginador numerado pide la página elegida', async () => {
+    await crear(false, pagina(variadas, 26));
+    expect(qa('.paginador__pagina').map((b) => b.textContent?.trim())).toEqual(['1', '2', '3']);
+    listar.mockResolvedValue(pagina(variadas, 26, 2));
+    qa<HTMLButtonElement>('.paginador__pagina')[1].click();
+    await asentar();
+    expect(listar).toHaveBeenLastCalledWith(FILTROS_VACIOS, 2);
+    expect(texto()).toContain('Mostrando 11–20 de 26 vuelos');
+  });
+
+  it('si falla la carga muestra el error y permite reintentar', async () => {
+    await crear();
+    listar.mockRejectedValueOnce(new Error('x'));
+    (fixture.componentInstance as unknown as { cargar(): Promise<void> }).cargar();
+    await asentar();
+    expect(q('.carga-error [role="alert"]')).not.toBeNull();
+    expect(q('.carga-error button')?.textContent).toContain('Reintentar');
+  });
+});

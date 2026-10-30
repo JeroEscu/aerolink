@@ -87,5 +87,21 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/administradores/administradores').then((m) => m.Administradores),
   },
+  {
+    path: 'admin/vuelos',
+    title: 'Vuelos · Aerolink',
+    canActivate: [rolGuard('ADMINISTRADOR')],
+    loadComponent: () =>
+      import('./features/vuelos-admin/lista-vuelos/lista-vuelos').then((m) => m.ListaVuelos),
+  },
+  {
+    path: 'admin/vuelos/nuevo',
+    title: 'Programar vuelo · Aerolink',
+    canActivate: [rolGuard('ADMINISTRADOR')],
+    loadComponent: () =>
+      import('./features/vuelos-admin/programar-vuelo/programar-vuelo').then(
+        (m) => m.ProgramarVuelo,
+      ),
+  },
   { path: '**', redirectTo: '' },
 ];

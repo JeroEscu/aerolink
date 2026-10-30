@@ -74,3 +74,27 @@ body {
     font-size: 30px;
   }
 }
+
+// Título de sección dentro de una pantalla (Subtítulo de DESIGN.md: 23 px en 700).
+.titulo-seccion {
+  margin: 0 0 16px;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+// Texto de ayuda de una página, bajo el título.
+.subtitulo-pagina {
+  margin: 0 0 32px;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 16px;
+}
+
+// Solo para lectores de pantalla.
+.solo-lectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

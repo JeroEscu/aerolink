@@ -1,0 +1,72 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import {
+  CalculoVuelo,
+  Ciudad,
+  DatosCalculo,
+  DatosProgramarVuelo,
+  FiltrosVuelos,
+  PaginaVuelos,
+  VueloProgramado,
+} from '../modelos/vuelo';
+
+/** Vuelos del administrador (HU-9, U7) y catálogo de ciudades. Propaga el error de HTTP. */
+@Injectable({ providedIn: 'root' })
+export class VuelosApiService {
+  private readonly http = inject(HttpClient);
+  private readonly base = environment.apiUrl;
+  private ciudadesGuardadas: Promise<Ciudad[]> | null = null;
+
+  /** Catálogo público de ciudades; se pide una vez y, si falla, la siguiente llamada reintenta. */
+  ciudades(): Promise<Ciudad[]> {
+    if (this.ciudadesGuardadas === null) {
+      const peticion = firstValueFrom(this.http.get<Ciudad[]>(`${this.base}/ciudades`));
+      this.ciudadesGuardadas = peticion;
+      peticion.catch(() => (this.ciudadesGuardadas = null));
+    }
+    return this.ciudadesGuardadas;
+  }
+
+  /** Datos calculados de la tarjeta; no escribe nada. */
+  calcular(datos: DatosCalculo): Promise<CalculoVuelo> {
+    let params = new HttpParams().set('idOrigen', datos.idOrigen);
+    for (const clave of ['idDestino', 'fecha', 'hora'] as const) {
+      const valor = datos[clave];
+      if (valor) {
+        params = params.set(clave, valor);
+      }
+    }
+    return firstValueFrom(
+      this.http.get<CalculoVuelo>(`${this.base}/admin/vuelos/calculo`, { params }),
+    );
+  }
+
+  /** Programa el vuelo (multipart). */
+  programar(datos: DatosProgramarVuelo): Promise<VueloProgramado> {
+    const cuerpo = new FormData();
+    cuerpo.append('idOrigen', datos.idOrigen);
+    cuerpo.append('idDestino', datos.idDestino);
+    cuerpo.append('fecha', datos.fecha);
+    cuerpo.append('hora', datos.hora);
+    cuerpo.append('costoEconomica', datos.costoEconomica);
+    cuerpo.append('costoPrimera', datos.costoPrimera);
+    if (datos.imagen !== null) {
+      cuerpo.append('imagen', datos.imagen);
+    }
+    return firstValueFrom(this.http.post<VueloProgramado>(`${this.base}/admin/vuelos`, cuerpo));
+  }
+
+  /** Una página de 10, por salida ascendente. */
+  listar(filtros: FiltrosVuelos, pagina: number): Promise<PaginaVuelos> {
+    let params = new HttpParams().set('pagina', pagina);
+    for (const clave of Object.keys(filtros) as (keyof FiltrosVuelos)[]) {
+      const valor = filtros[clave];
+      if (valor !== null) {
+        params = params.set(clave, valor);
+      }
+    }
+    return firstValueFrom(this.http.get<PaginaVuelos>(`${this.base}/admin/vuelos`, { params }));
+  }
+}

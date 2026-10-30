@@ -10,3 +10,7 @@ export const RUTA_ADMINISTRADORES = '/administradores';
 export const RUTA_COMPLETAR_REGISTRO = '/completar-registro';
 export const RUTA_PERFIL = '/perfil';
 export const RUTA_CUENTA = '/cuenta';
+export const RUTA_VUELOS_ADMIN = '/admin/vuelos';
+export const RUTA_PROGRAMAR_VUELO = '/admin/vuelos/nuevo';
+/** Ficha pública de un vuelo (la crea la parte 3 de la feature 007). */
+export const rutaFichaVuelo = (codigo: number): string => `/vuelos/${codigo}`;

@@ -1,0 +1,7 @@
+@if (fallo()) {
+  <div class="marcador" [attr.role]="alt() ? 'img' : null" [attr.aria-label]="alt() || null">
+    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">image</mat-icon>
+  </div>
+} @else {
+  <img [src]="url()" [alt]="alt()" loading="lazy" (error)="fallo.set(true)" />
+}

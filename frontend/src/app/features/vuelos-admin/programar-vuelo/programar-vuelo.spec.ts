@@ -1,0 +1,348 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { vi } from 'vitest';
+import { CalculoVuelo, Ciudad, HoraVuelo, VueloProgramado } from '../../../core/modelos/vuelo';
+import { VuelosApiService } from '../../../core/vuelos/vuelos-api.service';
+import { ProgramarVuelo } from './programar-vuelo';
+import { conMiles, costoValido, digitosDeCosto } from './validadores-vuelo';
+
+const ciudad = (id: string, nombre: string, zona: string): Ciudad => ({
+  id,
+  nombre,
+  codigoPais: 'CO',
+  zonaHoraria: zona,
+  habilitadaInternacional: true,
+});
+const ciudades = [
+  ciudad('c-med', 'Medellín', 'America/Bogota'),
+  ciudad('c-lon', 'Londres', 'Europe/London'),
+  ciudad('c-mad', 'Madrid', 'Europe/Madrid'),
+];
+
+const hora = (fecha: string, h: string, c: string, zona: string): HoraVuelo => ({
+  instante: '2026-11-21T04:45:00.000Z',
+  fecha,
+  hora: h,
+  ciudad: c,
+  zona,
+});
+
+const calculoCompleto: CalculoVuelo = {
+  zonaOrigen: 'UTC-5',
+  tipo: 'INTERNACIONAL',
+  duracionMinutos: 665,
+  salida: hora('20/11/2026', '23:45', 'Medellín', 'UTC-5'),
+  llegada: hora('21/11/2026', '15:50', 'Londres', 'UTC+0'),
+};
+
+const creado: VueloProgramado = {
+  codigo: 1018,
+  tipo: 'INTERNACIONAL',
+  origen: 'Medellín',
+  destino: 'Londres',
+  duracionMinutos: 665,
+  salida: calculoCompleto.salida!,
+  llegada: calculoCompleto.llegada!,
+  costoEconomica: 3350000,
+  costoPrimera: 7600000,
+  imagenUrl: 'http://localhost:3000/recursos/vuelo-por-defecto.svg',
+  imagenOmitida: false,
+};
+
+function error400(errores: { campo: string; mensaje: string }[]): HttpErrorResponse {
+  return new HttpErrorResponse({
+    status: 400,
+    error: { estadoHttp: 400, codigo: 'VALIDACION', mensaje: 'Datos no válidos.', errores },
+  });
+}
+
+describe('ProgramarVuelo', () => {
+  let fixture: ComponentFixture<ProgramarVuelo>;
+  const calcular = vi.fn();
+  const programar = vi.fn();
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const q = <T extends HTMLElement = HTMLElement>(s: string) => el().querySelector<T>(s);
+  const texto = () => (el().textContent ?? '').replace(/\s+/g, ' ');
+  const formulario = () =>
+    (
+      fixture.componentInstance as unknown as {
+        formulario: {
+          patchValue(v: object): void;
+          controls: Record<string, { value: unknown; errors: unknown }>;
+        };
+      }
+    ).formulario;
+
+  async function asentar(): Promise<void> {
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  /** Espera el antirrebote del cálculo (300 ms). */
+  async function esperarCalculo(): Promise<void> {
+    await new Promise((resolver) => setTimeout(resolver, 380));
+    await asentar();
+  }
+
+  const ruta = { idOrigen: 'c-med', idDestino: 'c-lon' };
+  const salida = { fecha: new Date(2026, 10, 20), hora: '23:45' };
+  const costos = { costoEconomica: '3.350.000', costoPrimera: '7.600.000' };
+
+  beforeEach(async () => {
+    calcular.mockReset();
+    programar.mockReset();
+    calcular.mockResolvedValue(calculoCompleto);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: VuelosApiService,
+          useValue: { ciudades: () => Promise.resolve(ciudades), calcular, programar },
+        },
+      ],
+    });
+    fixture = TestBed.createComponent(ProgramarVuelo);
+    await asentar();
+  });
+
+  async function enviar(): Promise<void> {
+    q<HTMLButtonElement>('button[type="submit"]')?.click();
+    await asentar();
+  }
+
+  it('vacío: «Datos calculados» sin valores y el aviso de la hora del origen sin zona', () => {
+    expect(q('h1')?.textContent).toContain('Programar vuelo');
+    expect(q('.programar__tarjeta h2')?.textContent).toContain('Datos calculados');
+    expect(texto()).toContain('Elige origen, destino y salida para ver el tipo');
+    expect(texto()).toContain('La zona se muestra al elegir el origen');
+    expect(calcular).not.toHaveBeenCalled();
+  });
+
+  it('al llenar ruta y salida pide el cálculo con la fecha como texto y muestra la tarjeta', async () => {
+    formulario().patchValue({ ...ruta, ...salida });
+    await esperarCalculo();
+    expect(calcular).toHaveBeenCalledTimes(1);
+    expect(calcular).toHaveBeenCalledWith({
+      idOrigen: 'c-med',
+      idDestino: 'c-lon',
+      fecha: '2026-11-20',
+      hora: '23:45',
+    });
+    const tarjeta = q('.programar__tarjeta')?.textContent?.replace(/\s+/g, ' ') ?? '';
+    expect(tarjeta).toContain('Internacional');
+    expect(tarjeta).toContain('11 h 05 min');
+    expect(tarjeta).toContain('23:45 · Medellín, UTC-5');
+    expect(tarjeta).toContain('21/11/2026 · 15:50 · Londres, UTC+0');
+    expect(texto()).toContain('Escribe la hora de la ciudad de origen: Medellín, UTC-5.');
+  });
+
+  it('con solo origen pide solo el origen y muestra la zona', async () => {
+    calcular.mockResolvedValue({
+      zonaOrigen: 'UTC+1',
+      tipo: null,
+      duracionMinutos: null,
+      salida: null,
+      llegada: null,
+    });
+    formulario().patchValue({ idOrigen: 'c-mad' });
+    await esperarCalculo();
+    expect(calcular).toHaveBeenCalledWith({ idOrigen: 'c-mad' });
+    expect(texto()).toContain('Madrid, UTC+1');
+  });
+
+  it('ruta no válida: el error queda en el destino y la tarjeta se vacía', async () => {
+    formulario().patchValue({ ...ruta, ...salida });
+    await esperarCalculo();
+    calcular.mockRejectedValue(
+      error400([
+        {
+          campo: 'idDestino',
+          mensaje:
+            'No hay vuelos entre dos ciudades del exterior. Elige una ciudad de Colombia como origen o destino.',
+        },
+      ]),
+    );
+    formulario().patchValue({ idOrigen: 'c-mad' });
+    await esperarCalculo();
+    expect(q('mat-error')?.textContent).toContain('No hay vuelos entre dos ciudades del exterior');
+    expect(q('mat-error mat-icon')).not.toBeNull();
+    expect(texto()).toContain('Elige una ruta válida para calcular');
+    expect(q('.programar__tarjeta')?.textContent).not.toContain('11 h 05 min');
+    expect(q('#destino')?.className).toContain('ng-invalid');
+  });
+
+  it('el error de ruta se quita al cambiar el destino', async () => {
+    calcular.mockRejectedValue(error400([{ campo: 'idDestino', mensaje: 'Ruta no válida.' }]));
+    formulario().patchValue({ idOrigen: 'c-mad', idDestino: 'c-lon' });
+    await esperarCalculo();
+    expect(formulario().controls['idDestino'].errors).not.toBeNull();
+    calcular.mockResolvedValue(calculoCompleto);
+    formulario().patchValue({ idDestino: 'c-med' });
+    await esperarCalculo();
+    expect(formulario().controls['idDestino'].errors).toBeNull();
+  });
+
+  it('enviar vacío no llama a la API y muestra un resumen con la cantidad de campos', async () => {
+    await enviar();
+    expect(programar).not.toHaveBeenCalled();
+    expect(texto()).toContain('Revisa los 6 campos marcados antes de programar el vuelo.');
+    expect(el().querySelectorAll('mat-error').length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('costo de primera menor que el de económica se marca en el campo de primera', async () => {
+    formulario().patchValue({ costoEconomica: '1.200.000', costoPrimera: '900.000' });
+    await enviar();
+    expect(texto()).toContain('El costo de primera clase no puede ser menor que el de económica.');
+    // Al subir primera, el error desaparece.
+    formulario().patchValue({ costoPrimera: '1.200.000' });
+    await asentar();
+    expect(formulario().controls['costoPrimera'].errors).toBeNull();
+  });
+
+  it('los costos se escriben con separador de miles y viajan como dígitos', async () => {
+    const entrada = q<HTMLInputElement>('#costo-economica') as HTMLInputElement;
+    entrada.value = '3350000abc';
+    entrada.dispatchEvent(new Event('input'));
+    await asentar();
+    expect(entrada.value).toBe('3.350.000');
+
+    formulario().patchValue({ ...ruta, ...salida, ...costos });
+    programar.mockResolvedValue(creado);
+    await enviar();
+    expect(programar).toHaveBeenCalledWith({
+      idOrigen: 'c-med',
+      idDestino: 'c-lon',
+      fecha: '2026-11-20',
+      hora: '23:45',
+      costoEconomica: '3350000',
+      costoPrimera: '7600000',
+      imagen: null,
+    });
+  });
+
+  it('éxito sin imagenOmitida: muestra el código, el resumen y los accesos, sin aviso de imagen', async () => {
+    formulario().patchValue({ ...ruta, ...salida, ...costos });
+    programar.mockResolvedValue(creado);
+    await enviar();
+    expect(q('h1')?.textContent).toContain('Vuelo programado');
+    expect(texto()).toContain('1018');
+    expect(texto()).toContain('Medellín → Londres');
+    expect(texto()).toContain('$ 3.350.000');
+    expect(texto()).toContain('20/11/2026 · 23:45 · Medellín, UTC-5');
+    expect(texto()).toContain('Ver en la lista');
+    expect(texto()).toContain('Programar otro vuelo');
+    expect(texto()).not.toContain('No pudimos guardar la imagen');
+    expect(texto()).toContain('se avisó por correo a los clientes suscritos');
+  });
+
+  it('éxito con imagenOmitida: avisa que se usó la ilustración por defecto', async () => {
+    formulario().patchValue({ ...ruta, ...salida, ...costos });
+    programar.mockResolvedValue({ ...creado, imagenOmitida: true });
+    await enviar();
+    expect(texto()).toContain('No pudimos guardar la imagen');
+    expect(texto()).toContain('ilustración por defecto');
+  });
+
+  it('«Programar otro vuelo» vuelve al formulario vacío', async () => {
+    formulario().patchValue({ ...ruta, ...salida, ...costos });
+    programar.mockResolvedValue(creado);
+    await enviar();
+    const otro = Array.from(el().querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.includes('Programar otro vuelo'),
+    );
+    otro?.click();
+    await asentar();
+    expect(q('h1')?.textContent).toContain('Programar vuelo');
+    expect(formulario().controls['costoEconomica'].value).toBe('');
+  });
+
+  it('varios errores del servidor: cada campo muestra el suyo y el resumen cuenta cuántos', async () => {
+    formulario().patchValue({ ...ruta, ...salida, ...costos });
+    programar.mockRejectedValue(
+      error400([
+        { campo: 'fecha', mensaje: 'La salida debe ser al menos 3 horas después de ahora.' },
+        { campo: 'costoPrimera', mensaje: 'Primera no puede ser menor.' },
+      ]),
+    );
+    await enviar();
+    expect(texto()).toContain('Revisa los 2 campos marcados');
+    expect(texto()).toContain('La salida debe ser al menos 3 horas después de ahora.');
+    expect(texto()).toContain('Primera no puede ser menor.');
+  });
+
+  it('choque (409): muestra el mensaje del vuelo existente y marca la hora', async () => {
+    formulario().patchValue({ ...ruta, ...salida, ...costos });
+    const mensaje =
+      'Ya existe el vuelo 1004 de Pereira a Bogotá con salida el 02/11/2026 a las 06:45 (UTC-5).';
+    programar.mockRejectedValue(
+      new HttpErrorResponse({
+        status: 409,
+        error: {
+          estadoHttp: 409,
+          codigo: 'CONFLICTO',
+          mensaje,
+          errores: [{ campo: 'hora', mensaje }],
+        },
+      }),
+    );
+    await enviar();
+    expect(texto()).toContain('No se puede programar el vuelo.');
+    expect(texto()).toContain('vuelo 1004');
+    expect(q('#hora')?.className).toContain('ng-invalid');
+    expect(texto()).toContain('Cambia la hora de salida.');
+  });
+
+  it('413: el error del tamaño queda en la imagen', async () => {
+    formulario().patchValue({ ...ruta, ...salida, ...costos });
+    programar.mockRejectedValue(
+      new HttpErrorResponse({
+        status: 413,
+        error: {
+          estadoHttp: 413,
+          codigo: 'CARGA_DEMASIADO_GRANDE',
+          mensaje: 'El archivo supera el tamaño máximo de 2 MB.',
+        },
+      }),
+    );
+    // El archivo llega al control como si el selector lo hubiera aceptado.
+    (formulario() as unknown as { patchValue(v: object): void }).patchValue({
+      imagen: new File(['x'], 'grande.png', { type: 'image/png' }),
+    });
+    await enviar();
+    expect(q('app-selector-imagen-vuelo [role="alert"]')?.textContent).toContain(
+      'El archivo supera el tamaño máximo de 2 MB.',
+    );
+  });
+
+  it('los textos del formulario están en español y la hora usa el campo nativo', () => {
+    expect(q<HTMLInputElement>('#hora')?.type).toBe('time');
+    expect(texto()).toContain('Costo clase económica');
+    expect(texto()).toContain('Imagen (opcional)');
+  });
+});
+
+describe('validadores de costos', () => {
+  it('conMiles y digitosDeCosto', () => {
+    expect(conMiles('3350000')).toBe('3.350.000');
+    expect(conMiles('999')).toBe('999');
+    expect(digitosDeCosto('3.350.000')).toBe('3350000');
+  });
+
+  it.each([
+    ['', 'required'],
+    ['0', 'costo'],
+    ['100.000.000', 'costo'],
+    ['99.999.999', null],
+    ['1', null],
+  ])('costoValido(%s)', (valor, clave) => {
+    const resultado = costoValido({ value: valor } as never);
+    if (clave === null) {
+      expect(resultado).toBeNull();
+    } else {
+      expect(resultado).toHaveProperty(clave);
+    }
+  });
+});
