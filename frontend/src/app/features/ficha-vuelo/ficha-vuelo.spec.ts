@@ -130,6 +130,7 @@ describe('FichaVuelo', () => {
     await abrir({ ...programado, visible: false });
     expect(texto()).toContain('Este vuelo sale muy pronto.');
     expect(texto()).not.toContain('Reservar y comprar llegan');
+    expect(el().querySelector('a.ficha__regreso')).toBeNull();
   });
 
   it('código inexistente: «No encontramos ese vuelo» con enlace al inicio', async () => {

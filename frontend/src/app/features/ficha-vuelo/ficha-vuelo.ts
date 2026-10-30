@@ -160,7 +160,11 @@ export class FichaVuelo {
     return f === null ? '' : formatoDuracion(f.duracionMinutos);
   });
 
-  protected readonly puedeBuscarRegreso = computed(() => this.ficha()?.estado === 'PROGRAMADO');
+  protected readonly puedeBuscarRegreso = computed(() => {
+    const f = this.ficha();
+    // Dentro del cierre de ventas (visible false) no se ofrece «Buscar regreso».
+    return f?.estado === 'PROGRAMADO' && f.visible;
+  });
 
   protected pesos(valor: number): string {
     return formatoPesos(valor);

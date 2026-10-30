@@ -220,3 +220,12 @@ html .mat-mdc-checkbox {
     )
   );
 }
+
+// Área táctil mínima de 44 × 44 px en botones de icono, selector de fecha incluido (DESIGN.md §9).
+html {
+  @include mat.icon-button-overrides(
+    (
+      state-layer-size: 44px,
+    )
+  );
+}

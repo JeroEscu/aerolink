@@ -13,7 +13,6 @@
           aria-labelledby="inicio-origen-etiqueta"
           placeholder="Ciudad de origen"
         >
-          <mat-option value="">Todas las ciudades</mat-option>
           @for (c of ciudades(); track c.id) {
             <mat-option [value]="c.id">{{ c.nombre }}</mat-option>
           }
@@ -28,7 +27,6 @@
           aria-labelledby="inicio-destino-etiqueta"
           placeholder="Ciudad de destino"
         >
-          <mat-option value="">Todas las ciudades</mat-option>
           @for (c of ciudades(); track c.id) {
             <mat-option [value]="c.id">{{ c.nombre }}</mat-option>
           }

@@ -273,6 +273,22 @@ describe('ProgramarVuelo', () => {
     expect(texto()).toContain('Primera no puede ser menor.');
   });
 
+  it('anticipación fuera de rango: fecha y hora quedan marcadas y el resumen cuenta dos', async () => {
+    formulario().patchValue({ ...ruta, ...salida, ...costos });
+    const mensaje = 'La salida debe ser al menos 3 horas después de ahora.';
+    programar.mockRejectedValue(
+      error400([
+        { campo: 'fecha', mensaje },
+        { campo: 'hora', mensaje },
+      ]),
+    );
+    await enviar();
+    expect(q('#fecha')?.className).toContain('ng-invalid');
+    expect(q('#hora')?.className).toContain('ng-invalid');
+    expect(el().querySelectorAll('mat-error').length).toBe(2);
+    expect(texto()).toContain('Revisa los 2 campos marcados');
+  });
+
   it('choque (409): muestra el mensaje del vuelo existente y marca la hora', async () => {
     formulario().patchValue({ ...ruta, ...salida, ...costos });
     const mensaje =

@@ -112,3 +112,10 @@ body {
     scroll-padding-bottom: 80px;
   }
 }
+
+// Un encabezado que recibe el foco por código (no es interactivo) no lleva recuadro.
+h1[tabindex='-1']:focus-visible,
+h2[tabindex='-1']:focus-visible,
+h3[tabindex='-1']:focus-visible {
+  outline: none;
+}
