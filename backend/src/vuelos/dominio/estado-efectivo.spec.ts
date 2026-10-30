@@ -68,15 +68,17 @@ describe('esVisible y visibleSegunU2 (U2)', () => {
   const ahora = new Date('2026-12-01T12:00:00Z');
   const en = (ms: number) => new Date(ahora.getTime() + ms);
 
-  it('nacional: visible desde 1 h antes de la salida; menos, oculto', () => {
+  it('nacional: visible con más de 1 h; a 1 h exacta o menos, oculto (U2)', () => {
     const v = { estado: EstadoVuelo.PROGRAMADO, tipo: TipoVuelo.NACIONAL };
-    expect(esVisible({ ...v, salida: en(H) }, ahora)).toBe(true);
+    expect(esVisible({ ...v, salida: en(H + 1) }, ahora)).toBe(true);
+    expect(esVisible({ ...v, salida: en(H) }, ahora)).toBe(false);
     expect(esVisible({ ...v, salida: en(H - 1) }, ahora)).toBe(false);
   });
 
-  it('internacional: visible desde 3 h antes; menos, oculto', () => {
+  it('internacional: visible con más de 3 h; a 3 h exacta o menos, oculto (U2)', () => {
     const v = { estado: EstadoVuelo.PROGRAMADO, tipo: TipoVuelo.INTERNACIONAL };
-    expect(esVisible({ ...v, salida: en(3 * H) }, ahora)).toBe(true);
+    expect(esVisible({ ...v, salida: en(3 * H + 1) }, ahora)).toBe(true);
+    expect(esVisible({ ...v, salida: en(3 * H) }, ahora)).toBe(false);
     expect(esVisible({ ...v, salida: en(3 * H - 1) }, ahora)).toBe(false);
   });
 
@@ -94,7 +96,7 @@ describe('esVisible y visibleSegunU2 (U2)', () => {
 
   it('el SQL sale de las constantes y rechaza alias no válidos', () => {
     expect(visibleSegunU2('v')).toBe(
-      "(v.salida >= now() + (CASE v.tipo WHEN 'NACIONAL' THEN 1 ELSE 3 END) * interval '1 hour')",
+      "(v.salida > now() + (CASE v.tipo WHEN 'NACIONAL' THEN 1 ELSE 3 END) * interval '1 hour')",
     );
     expect(() => visibleSegunU2('v; DROP')).toThrow();
   });

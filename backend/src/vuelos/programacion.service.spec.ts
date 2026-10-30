@@ -212,7 +212,7 @@ describe('ProgramacionService', () => {
           AHORA,
         ),
       );
-      expect(campos(e)).toEqual(['fecha']);
+      expect(campos(e)).toEqual(['fecha', 'hora']);
     });
 
     it('acepta la salida justo a 3 horas en nacional', async () => {

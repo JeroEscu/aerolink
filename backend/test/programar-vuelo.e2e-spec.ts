@@ -381,11 +381,11 @@ describe('Programar vuelo (e2e, HU-9)', () => {
           hora: cerca.toFormat('HH:mm'),
         }),
       ).expect(400);
-      expect(camposError(r1)).toEqual(['fecha']);
+      expect(camposError(r1)).toEqual(['fecha', 'hora']);
       const r2 = await programar(
         await cuerpoValido({ fecha: fechaEn(400, 'America/Bogota') }),
       ).expect(400);
-      expect(camposError(r2)).toEqual(['fecha']);
+      expect(camposError(r2)).toEqual(['fecha', 'hora']);
       expect(await contar('vuelo')).toBe(0);
     });
 
@@ -608,6 +608,18 @@ describe('Programar vuelo (e2e, HU-9)', () => {
         'idDestino',
         'imagen',
       ]);
+    });
+
+    it('m6: solo acepta multipart: un JSON válido da 415 y no crea nada', async () => {
+      const r = await http()
+        .post('/api/admin/vuelos')
+        .set('Authorization', `Bearer ${tokenAdmin}`)
+        .send(await cuerpoValido())
+        .expect(415);
+      expect((r.body as CuerpoError).codigo).toBe(
+        'TIPO_CONTENIDO_NO_SOPORTADO',
+      );
+      expect(await contar('vuelo')).toBe(0);
     });
 
     it('un campo no declarado se rechaza', async () => {

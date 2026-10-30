@@ -5,6 +5,7 @@ import {
   Post,
   Query,
   UploadedFile,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -18,6 +19,7 @@ import { ListarVuelosDto } from './dto/listar-vuelos.dto';
 import { PaginaVuelosDto } from './dto/pagina-vuelos.dto';
 import { ListaVuelosService } from './lista-vuelos.service';
 import { ProgramacionService } from './programacion.service';
+import { SoloMultipartGuard } from './solo-multipart.guard';
 
 /**
  * Vuelos para el administrador ACTIVO (HU-9). El guard global ya dejó fuera a
@@ -44,6 +46,7 @@ export class VuelosAdminController {
 
   /** multipart/form-data: los campos del DTO más `imagen` opcional. */
   @Post()
+  @UseGuards(SoloMultipartGuard)
   @UseInterceptors(
     FileInterceptor('imagen', {
       limits: { fileSize: TAMANO_MAXIMO_BYTES, files: 1 },

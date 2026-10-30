@@ -207,7 +207,9 @@ export class ProgramacionService {
     if (salida && tipo) {
       const motivo = validarAnticipacion(salida, tipo, ahora);
       if (motivo) {
+        // HU09-V3 marca fecha y hora con el mismo mensaje.
         agregar('fecha', motivo);
+        agregar('hora', motivo);
       }
     }
 

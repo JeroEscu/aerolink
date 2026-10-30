@@ -34,8 +34,8 @@ export function efectivamenteProgramado(alias: string): string {
 }
 
 /**
- * Fragmento SQL de visibilidad pública (U2): el vuelo se oculta a menos de
- * `VISIBILIDAD_HORAS` de la salida (1 h nacional, 3 h internacional). Se combina
+ * Fragmento SQL de visibilidad pública (U2): el vuelo se muestra con más de
+ * `VISIBILIDAD_HORAS` de anticipación y se oculta a esa hora exacta o menos (1 h nacional, 3 h internacional). Se combina
  * con `efectivamenteProgramado`. El alias lo escribe el programador (SEG-2).
  */
 export function visibleSegunU2(alias: string): string {
@@ -44,12 +44,12 @@ export function visibleSegunU2(alias: string): string {
   }
   const nacional = VISIBILIDAD_HORAS[TipoVuelo.NACIONAL];
   const internacional = VISIBILIDAD_HORAS[TipoVuelo.INTERNACIONAL];
-  return `(${alias}.salida >= now() + (CASE ${alias}.tipo WHEN '${TipoVuelo.NACIONAL}' THEN ${nacional} ELSE ${internacional} END) * interval '1 hour')`;
+  return `(${alias}.salida > now() + (CASE ${alias}.tipo WHEN '${TipoVuelo.NACIONAL}' THEN ${nacional} ELSE ${internacional} END) * interval '1 hour')`;
 }
 
 /**
  * Misma regla que `efectivamenteProgramado` + `visibleSegunU2`, en memoria:
- * PROGRAMADO, con la salida a `VISIBILIDAD_HORAS` o más de `ahora`.
+ * PROGRAMADO, con la salida a más de `VISIBILIDAD_HORAS` de `ahora`.
  */
 export function esVisible(
   vuelo: { estado: EstadoVuelo; tipo: TipoVuelo; salida: Date },
@@ -57,7 +57,7 @@ export function esVisible(
 ): boolean {
   return (
     vuelo.estado === EstadoVuelo.PROGRAMADO &&
-    vuelo.salida.getTime() - ahora.getTime() >=
+    vuelo.salida.getTime() - ahora.getTime() >
       VISIBILIDAD_HORAS[vuelo.tipo] * 3_600_000
   );
 }
