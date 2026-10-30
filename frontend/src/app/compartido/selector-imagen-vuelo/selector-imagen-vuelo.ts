@@ -51,7 +51,22 @@ export class SelectorImagenVuelo {
   /** Cambia con cada evento del control: el error del servidor se pone sin pasar por el DOM. */
   private readonly version = signal(0);
 
+  /** Controles que ya llevan el validador del rechazo local (se instala una sola vez por control). */
+  private readonly instalados = new WeakSet<FormControl<File | null>>();
+
   constructor() {
+    // El rechazo local vive también en el control: así invalida el formulario y el envío no sale.
+    effect(() => {
+      const control = this.control();
+      if (!this.instalados.has(control)) {
+        this.instalados.add(control);
+        control.addValidators(() => {
+          const mensaje = this.errorLocal();
+          return mensaje === null ? null : { imagen: { mensaje } };
+        });
+        control.updateValueAndValidity({ emitEvent: false });
+      }
+    });
     effect((alLimpiar) => {
       const suscripcion = this.control().events.subscribe(() => this.version.update((n) => n + 1));
       alLimpiar(() => suscripcion.unsubscribe());
@@ -97,11 +112,13 @@ export class SelectorImagenVuelo {
     this.aviso.set('');
     const error = errorDeImagen(archivo);
     if (error !== null) {
-      this.control().setValue(null);
       this.rechazado.set(archivo);
+      // El mensaje se fija antes de vaciar el control para que su validación ya lo vea.
       this.errorLocal.set(
         `El archivo «${archivo.name}» no se puede usar: debe ser JPG, PNG o WebP y pesar máximo 2 MB.`,
       );
+      this.control().setValue(null);
+      this.control().markAsTouched();
       return;
     }
     this.errorLocal.set(null);
@@ -119,6 +136,11 @@ export class SelectorImagenVuelo {
     this.aviso.set('Imagen quitada. Se usará la ilustración por defecto.');
     // «Quitar» desaparece: el foco pasa a «Elegir imagen» para no caer en <body>.
     afterNextRender(() => this.botonElegir()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  /** Lleva el foco al botón de la imagen (p. ej. cuando el servidor la rechaza). */
+  enfocar(): void {
+    this.botonElegir()?.nativeElement.focus();
   }
 
   private liberarVista(): void {

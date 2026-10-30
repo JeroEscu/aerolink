@@ -287,6 +287,71 @@ describe('ProgramarVuelo', () => {
     expect(q('#hora')?.className).toContain('ng-invalid');
     expect(el().querySelectorAll('mat-error').length).toBe(2);
     expect(texto()).toContain('Revisa los 2 campos marcados');
+    // HU09-V3: el mensaje se dice una sola vez, con los dos campos marcados.
+    expect(texto().split(mensaje).length - 1).toBe(1);
+  });
+
+  function elegirImagen(nombre: string, tipo: string, bytes: number): void {
+    const archivo = new File(['x'], nombre, { type: tipo });
+    Object.defineProperty(archivo, 'size', { value: bytes });
+    const entrada = q<HTMLInputElement>('#imagen') as HTMLInputElement;
+    Object.defineProperty(entrada, 'files', { value: [archivo], configurable: true });
+    entrada.dispatchEvent(new Event('change'));
+  }
+
+  describe('imagen rechazada en el navegador (F1)', () => {
+    beforeEach(() => {
+      URL.createObjectURL = vi.fn(() => 'blob:vista');
+      URL.revokeObjectURL = vi.fn();
+    });
+
+    it.each([
+      ['un GIF', 'vuelo-final.gif', 'image/gif', 1000],
+      ['un archivo de más de 2 MB', 'grande.png', 'image/png', 2 * 1024 * 1024 + 1],
+    ])(
+      '%s invalida el envío: no llama a la API y el resumen cuenta la imagen',
+      async (_n, nombre, tipo, bytes) => {
+        formulario().patchValue({ ...ruta, ...salida, ...costos });
+        elegirImagen(nombre, tipo, bytes);
+        await asentar();
+        expect(formulario().controls['imagen'].errors).not.toBeNull();
+        await enviar();
+        expect(programar).not.toHaveBeenCalled();
+        expect(q('h1')?.textContent).toContain('Programar vuelo');
+        expect(texto()).toContain('Revisa el campo marcado');
+        expect(q('app-selector-imagen-vuelo [role="alert"]')).not.toBeNull();
+        // El foco va al selector de imagen, no queda donde estaba.
+        expect(document.activeElement?.closest('app-selector-imagen-vuelo')).not.toBeNull();
+      },
+    );
+
+    it('«Quitar» limpia el error y permite programar', async () => {
+      formulario().patchValue({ ...ruta, ...salida, ...costos });
+      elegirImagen('vuelo-final.gif', 'image/gif', 1000);
+      await asentar();
+      const quitar = Array.from(
+        el().querySelectorAll<HTMLButtonElement>('app-selector-imagen-vuelo button'),
+      ).find((b) => b.textContent?.includes('Quitar'));
+      quitar?.click();
+      await asentar();
+      expect(formulario().controls['imagen'].errors).toBeNull();
+      programar.mockResolvedValue(creado);
+      await enviar();
+      expect(programar).toHaveBeenCalledTimes(1);
+      expect(programar.mock.calls[0][0].imagen).toBeNull();
+    });
+
+    it('elegir otra imagen válida limpia el error y se envía esa imagen', async () => {
+      formulario().patchValue({ ...ruta, ...salida, ...costos });
+      elegirImagen('vuelo-final.gif', 'image/gif', 1000);
+      await asentar();
+      elegirImagen('londres.png', 'image/png', 1000);
+      await asentar();
+      expect(formulario().controls['imagen'].errors).toBeNull();
+      programar.mockResolvedValue(creado);
+      await enviar();
+      expect(programar.mock.calls[0][0].imagen.name).toBe('londres.png');
+    });
   });
 
   it('choque (409): muestra el mensaje del vuelo existente y marca la hora', async () => {

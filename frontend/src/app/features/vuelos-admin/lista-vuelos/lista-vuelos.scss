@@ -94,6 +94,14 @@
     font-weight: 700;
   }
 
+  // Costos, puerta y títulos en una línea, como LV-V1.
+  th.mat-mdc-header-cell,
+  td.mat-mdc-cell {
+    padding-right: 12px;
+    padding-left: 12px;
+    white-space: nowrap;
+  }
+
   td.mat-mdc-cell {
     border-bottom-color: var(--mat-sys-outline-variant);
   }

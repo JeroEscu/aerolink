@@ -27,6 +27,10 @@
     >
       Elegir otra
     </button>
+    <button mat-button type="button" class="accion-error" (click)="quitar()">
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">delete</mat-icon>
+      Quitar
+    </button>
   </div>
   <p class="campo__error" role="alert" [id]="idCampo() + '-error'">
     <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>

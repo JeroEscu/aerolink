@@ -132,6 +132,7 @@ export class ProgramarVuelo {
   private readonly injector = inject(Injector);
   private readonly anfitrion = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly titulo = viewChild<ElementRef<HTMLElement>>('titulo');
+  private readonly selectorImagen = viewChild(SelectorImagenVuelo);
 
   protected readonly rutaLista = RUTA_VUELOS_ADMIN;
   protected readonly hoy = new Date();
@@ -446,7 +447,7 @@ export class ProgramarVuelo {
 
     if (estado === 413) {
       this.delEnvio.poner('imagen', imagen, mensajeDeError(err));
-      this.enfocarTitulo();
+      this.enfocarError();
       return;
     }
     if (estado === 409) {
@@ -457,9 +458,17 @@ export class ProgramarVuelo {
     }
     if (estado === 400 && codigoDeError(err) !== null) {
       let sinCampo = erroresDeCampo(err).length === 0;
+      // Un mismo mensaje en fecha y hora (anticipación) se dice una vez; el otro campo solo se marca.
+      const dichos = new Set<string>();
       for (const { campo, mensaje } of erroresDeCampo(err)) {
         if (campo in this.formulario.controls) {
-          this.delEnvio.poner(campo, this.formulario.controls[campo as Campo], mensaje);
+          const repetido = CAMPOS_DE_SALIDA.includes(campo as Campo) && dichos.has(mensaje);
+          dichos.add(mensaje);
+          this.delEnvio.poner(
+            campo,
+            this.formulario.controls[campo as Campo],
+            repetido ? '' : mensaje,
+          );
         } else {
           sinCampo = true;
         }
@@ -491,10 +500,20 @@ export class ProgramarVuelo {
     this.enfocarTitulo();
   }
 
+  /** Foco al primer campo inválido; si es la imagen (su input está oculto), al botón del selector. */
   private enfocarError(): void {
-    afterNextRender(() => enfocarPrimerInvalido(this.anfitrion.nativeElement), {
-      injector: this.injector,
-    });
+    afterNextRender(
+      () => {
+        const raiz = this.anfitrion.nativeElement;
+        const campo = raiz.querySelector('input.ng-invalid, mat-select.ng-invalid');
+        if (campo === null && this.formulario.controls.imagen.invalid) {
+          this.selectorImagen()?.enfocar();
+        } else {
+          enfocarPrimerInvalido(raiz);
+        }
+      },
+      { injector: this.injector },
+    );
   }
 
   private enfocarTitulo(): void {

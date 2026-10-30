@@ -172,8 +172,10 @@
                 />
                 <mat-datepicker #selectorFecha [startAt]="hoy" />
                 <mat-error>
-                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
-                  <span>{{ mensaje('fecha') }}</span>
+                  @if (mensaje('fecha')) {
+                    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon
+                    ><span>{{ mensaje('fecha') }}</span>
+                  }
                 </mat-error>
               </mat-form-field>
             </div>
@@ -185,8 +187,10 @@
                 >
                 <input matInput id="hora" type="time" formControlName="hora" />
                 <mat-error>
-                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
-                  <span>{{ mensaje('hora') }}</span>
+                  @if (mensaje('hora')) {
+                    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon
+                    ><span>{{ mensaje('hora') }}</span>
+                  }
                 </mat-error>
               </mat-form-field>
             </div>
