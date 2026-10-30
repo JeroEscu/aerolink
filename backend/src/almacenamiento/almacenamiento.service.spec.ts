@@ -77,10 +77,10 @@ describe('AlmacenamientoService (local)', () => {
     });
   });
 
-  describe('validarImagenPerfil', () => {
+  describe('validarImagenSubida', () => {
     it('devuelve el tipo real y no escribe nada', () => {
       expect(
-        servicio.validarImagenPerfil({ buffer: PNG, size: PNG.length }),
+        servicio.validarImagenSubida({ buffer: PNG, size: PNG.length }),
       ).toEqual({ extension: 'png', mime: 'image/png' });
       expect(existsSync(join(carpeta, 'perfiles'))).toBe(false);
     });
@@ -88,7 +88,7 @@ describe('AlmacenamientoService (local)', () => {
     it('rechaza un tipo no permitido sin escribir nada', () => {
       const falso = Buffer.from('GIF89a-no-permitido');
       expect(() =>
-        servicio.validarImagenPerfil({ buffer: falso, size: falso.length }),
+        servicio.validarImagenSubida({ buffer: falso, size: falso.length }),
       ).toThrow(
         expect.objectContaining({
           codigo: 'ARCHIVO_INVALIDO',
@@ -101,7 +101,7 @@ describe('AlmacenamientoService (local)', () => {
     it('rechaza más de 2 MB sin escribir nada', () => {
       const grande = Buffer.concat([PNG, Buffer.alloc(TAMANO_MAXIMO_BYTES)]);
       expect(() =>
-        servicio.validarImagenPerfil({ buffer: grande, size: grande.length }),
+        servicio.validarImagenSubida({ buffer: grande, size: grande.length }),
       ).toThrow(
         expect.objectContaining({
           codigo: 'ARCHIVO_INVALIDO',

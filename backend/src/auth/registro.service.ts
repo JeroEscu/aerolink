@@ -82,7 +82,7 @@ export class RegistroService {
 
     // Se valida antes de crear nada (CU-01, excepción 6); se sube después.
     if (imagen) {
-      this.almacenamiento.validarImagenPerfil(imagen);
+      this.almacenamiento.validarImagenSubida(imagen);
     }
 
     // Los 400 del lugar van antes que los 409 de unicidad.

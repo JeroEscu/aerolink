@@ -113,7 +113,7 @@ async function preparar(opciones: Opciones = {}) {
     }),
   };
   const almacenamiento = {
-    validarImagenPerfil: jest.fn(() => {
+    validarImagenSubida: jest.fn(() => {
       orden.push('validar-imagen');
     }),
     guardarImagenPerfil: jest.fn(() => {
@@ -342,7 +342,7 @@ describe('CompletarRegistroService (HU-7)', () => {
 
   it('una imagen inválida se rechaza antes de leer o guardar nada (HU-7.6)', async () => {
     const { servicio, almacenamiento, orden } = await preparar();
-    almacenamiento.validarImagenPerfil.mockImplementation(() => {
+    almacenamiento.validarImagenSubida.mockImplementation(() => {
       throw new ErrorApi(
         400,
         CODIGOS_ERROR.ARCHIVO_INVALIDO,

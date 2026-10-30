@@ -107,7 +107,7 @@ export class CompletarRegistroService {
   ): Promise<CompletarRegistroRespuestaDto> {
     // 1. La imagen se valida antes de guardar nada (CU-07, excepción 5).
     if (imagen) {
-      this.almacenamiento.validarImagenPerfil(imagen);
+      this.almacenamiento.validarImagenSubida(imagen);
     }
 
     // 2. Solo una cuenta pendiente completa su registro, una vez.

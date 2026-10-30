@@ -47,9 +47,9 @@ export class AlmacenamientoService {
 
   /**
    * Valida el tipo real y el tamaño sin escribir nada. Lanza ARCHIVO_INVALIDO.
-   * El registro la llama antes de crear la cuenta (CU-01, excepción 6).
+   * Sirve a la foto de perfil y a la imagen del vuelo; el registro la llama antes de crear la cuenta (CU-01, excepción 6).
    */
-  validarImagenPerfil(archivo: { buffer: Buffer; size: number }): {
+  validarImagenSubida(archivo: { buffer: Buffer; size: number }): {
     mime: string;
     extension: string;
   } {
@@ -73,7 +73,7 @@ export class AlmacenamientoService {
     buffer: Buffer;
     size: number;
   }): Promise<{ url: string }> {
-    const tipo = this.validarImagenPerfil(archivo);
+    const tipo = this.validarImagenSubida(archivo);
     const nombre = `${randomUUID()}.${tipo.extension}`;
 
     if (this.modo() === 'supabase') {
@@ -124,7 +124,7 @@ export class AlmacenamientoService {
     buffer: Buffer;
     size: number;
   }): Promise<{ clave: string }> {
-    const tipo = this.validarImagenPerfil(archivo);
+    const tipo = this.validarImagenSubida(archivo);
     const nombre = `${randomUUID()}.${tipo.extension}`;
 
     if (this.modo() === 'supabase') {
