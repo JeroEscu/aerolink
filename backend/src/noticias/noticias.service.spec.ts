@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DataSource, EntityManager } from 'typeorm';
+import { AlmacenamientoService } from '../almacenamiento/almacenamiento.service';
 import { CorreoService } from '../correo/correo.service';
 import { DatosNoticiaVuelo, NoticiasService } from './noticias.service';
 
@@ -25,6 +26,9 @@ function crear(query: jest.Mock) {
     { query } as unknown as DataSource,
     correo as unknown as CorreoService,
     config as unknown as ConfigService,
+    {
+      urlImagenVuelo: (c: string | null) => `url:${c ?? 'defecto'}`,
+    } as unknown as AlmacenamientoService,
   );
   return { servicio, correo };
 }
@@ -89,5 +93,45 @@ describe('NoticiasService', () => {
       throw new Error('boom');
     });
     await expect(servicio.notificarVueloNuevo(DATOS)).resolves.toBeUndefined();
+  });
+
+  it('listar: pagina de 10, hora de Colombia, imagen del vuelo y SQL de vigencia (B7)', async () => {
+    const query = jest
+      .fn()
+      .mockResolvedValueOnce([{ n: '12' }])
+      .mockResolvedValueOnce([
+        {
+          id_noticia: 'id-1',
+          tipo: 'VUELO',
+          titulo: 'A → B',
+          contenido: 'x\ny',
+          fecha_publicacion: new Date('2026-11-21T04:45:00Z'),
+          codigo_vuelo: 1001,
+          imagen: null,
+        },
+      ]);
+    const { servicio } = crear(query);
+    const r = await servicio.listar(2);
+    expect(r).toEqual({
+      elementos: [
+        {
+          id: 'id-1',
+          tipo: 'VUELO',
+          titulo: 'A → B',
+          contenido: 'x\ny',
+          fechaPublicacion: '20/11/2026 23:45',
+          codigoVuelo: 1001,
+          imagenUrl: 'url:defecto',
+        },
+      ],
+      total: 12,
+      pagina: 2,
+      tamano: 10,
+    });
+    const [sql, parametros] = query.mock.calls[1] as [string, unknown[]];
+    expect(sql).toContain('ORDER BY n.fecha_publicacion DESC');
+    expect(sql).toContain("n.tipo = 'CANCELACION'");
+    expect(sql).toContain('p.activa');
+    expect(parametros).toEqual([10]);
   });
 });

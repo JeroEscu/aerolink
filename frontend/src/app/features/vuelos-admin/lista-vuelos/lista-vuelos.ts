@@ -35,6 +35,7 @@ import { InsigniaVuelo } from '../../../compartido/insignia-vuelo/insignia-vuelo
 import { PaginadorNumerado } from '../../../compartido/paginador-numerado/paginador-numerado';
 import { mensajeDeError } from '../../../core/errores/error-api';
 import { AdaptadorFecha, FORMATOS_FECHA } from '../../../core/formularios/adaptador-fecha';
+import { mostrarAvisosDeSesion } from '../../../core/sesion/avisos-sesion';
 import { fechaAIso } from '../../../core/formularios/validadores';
 import {
   Ciudad,
@@ -220,6 +221,8 @@ export class ListaVuelos {
   private solicitud = 0;
 
   constructor() {
+    // Tras activar la cuenta, el administrador llega aquí: aviso de una sola vez (HU-7.1).
+    mostrarAvisosDeSesion();
     void this.cargarCiudades();
     void this.cargar();
   }

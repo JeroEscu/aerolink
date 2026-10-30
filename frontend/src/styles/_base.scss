@@ -5,9 +5,12 @@ html {
 
 // En móvil, «Guardar cambios» del perfil queda fijo abajo (unos 72 px): al enfocar con Tab, el
 // campo no debe quedar debajo de la barra (WCAG 2.4.11).
-html:has(app-perfil),
 html:has(app-completar-registro) {
   scroll-padding-bottom: 96px;
+}
+
+html:has(app-perfil) {
+  scroll-padding-bottom: 160px;
 }
 
 @media (min-width: 600px) {
@@ -97,4 +100,15 @@ body {
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+}
+
+// En móvil, la barra inferior (64 px) queda fija: el contenido reserva su alto y el foco no queda debajo.
+@media (max-width: 599px) {
+  main.con-barra-inferior {
+    padding-bottom: 64px;
+  }
+
+  html {
+    scroll-padding-bottom: 80px;
+  }
 }

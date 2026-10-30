@@ -92,6 +92,15 @@ describe('VuelosApiService', () => {
     await promesa;
   });
 
+  it('destacados() y ficha() hacen GET públicos', async () => {
+    const lista = servicio.destacados();
+    controlador.expectOne(`${environment.apiUrl}/vuelos/destacados`).flush([]);
+    expect(await lista).toEqual([]);
+    const una = servicio.ficha('1009');
+    controlador.expectOne(`${environment.apiUrl}/vuelos/1009`).flush({ codigo: 1009 });
+    expect(await una).toMatchObject({ codigo: 1009 });
+  });
+
   it('ciudades() pide el catálogo una vez y reintenta si falla', async () => {
     const primera = servicio.ciudades();
     controlador

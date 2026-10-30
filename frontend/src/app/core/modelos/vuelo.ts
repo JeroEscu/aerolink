@@ -126,3 +126,39 @@ export function formatoDuracion(minutos: number): string {
   }
   return resto === 0 ? `${horas} h` : `${horas} h ${String(resto).padStart(2, '0')} min`;
 }
+
+/** Elemento de `GET /api/vuelos/destacados` (público). La salida está en la hora del origen. */
+export interface VueloDestacado {
+  codigo: number;
+  tipo: TipoVuelo;
+  origen: string;
+  destino: string;
+  salida: HoraVuelo;
+  /** Costo base de la clase económica */
+  costoEconomica: number;
+  /** Las dos clases están en 0 cupos */
+  agotado: boolean;
+  imagenUrl: string;
+}
+
+export interface ClaseFicha {
+  costo: number;
+  cupos: number;
+}
+
+/** `GET /api/vuelos/:codigo` (público). `clases` es null en CANCELADO y REALIZADO. */
+export interface FichaVuelo {
+  codigo: number;
+  estado: EstadoVuelo;
+  tipo: TipoVuelo;
+  origen: string;
+  destino: string;
+  salida: HoraVuelo;
+  llegada: HoraVuelo;
+  duracionMinutos: number;
+  imagenUrl: string;
+  /** Solo un PROGRAMADO fuera del cierre de ventas: único caso con acción de compra */
+  visible: boolean;
+  agotado: boolean;
+  clases: { ECONOMICA: ClaseFicha; PRIMERA: ClaseFicha } | null;
+}

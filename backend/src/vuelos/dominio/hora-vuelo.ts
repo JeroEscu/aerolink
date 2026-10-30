@@ -89,3 +89,12 @@ export function horaVuelo(
 export function hoyEnZona(zona: string, ahora: Date = new Date()): string {
   return DateTime.fromJSDate(ahora, { zone: zona }).toFormat('yyyy-MM-dd');
 }
+
+const ZONA_COLOMBIA = 'America/Bogota';
+
+/** Fecha y hora de un instante en hora de Colombia, `dd/MM/aaaa HH:mm` (DAT-2). */
+export function fechaHoraColombia(instante: Date): string {
+  return DateTime.fromJSDate(instante, { zone: ZONA_COLOMBIA }).toFormat(
+    'dd/MM/yyyy HH:mm',
+  );
+}

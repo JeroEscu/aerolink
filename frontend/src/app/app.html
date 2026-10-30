@@ -1,6 +1,9 @@
 @if (!sinBarra()) {
   <app-barra-superior />
 }
-<main>
+<main [class.con-barra-inferior]="!sinBarra()">
   <router-outlet />
 </main>
+@if (!sinBarra()) {
+  <app-barra-inferior />
+}

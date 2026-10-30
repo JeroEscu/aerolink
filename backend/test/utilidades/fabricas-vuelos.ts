@@ -58,6 +58,8 @@ export interface OpcionesVuelo {
   costoEconomica?: number;
   costoPrimera?: number;
   estado?: EstadoVuelo;
+  /** Clave `vuelos/<uuid>.<ext>`; por defecto, sin imagen. */
+  imagen?: string | null;
 }
 
 export interface VueloCreado {
@@ -84,8 +86,8 @@ export async function crearVuelo(
   const llegada = calcularLlegada(salida, duracionMinutos);
   const filas: { codigo_vuelo: number }[] = await ds.query(
     `INSERT INTO vuelo (id_ciudad_origen, id_ciudad_destino, tipo, salida, duracion_minutos,
-                        llegada, costo_economica, costo_primera, estado)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                        llegada, costo_economica, costo_primera, estado, imagen)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
      RETURNING codigo_vuelo`,
     [
       origen.id,
@@ -97,6 +99,7 @@ export async function crearVuelo(
       opciones.costoEconomica ?? 100000,
       opciones.costoPrimera ?? 200000,
       opciones.estado ?? EstadoVuelo.PROGRAMADO,
+      opciones.imagen ?? null,
     ],
   );
   return {
@@ -226,4 +229,46 @@ export async function crearReserva(
     );
   }
   return { id, codigo, idsTiquete };
+}
+
+/** Crea una noticia (por defecto VUELO) de un vuelo; `fecha` permite ordenar por publicación. */
+export async function crearNoticia(
+  ds: DataSource,
+  opciones: {
+    codigoVuelo: number;
+    tipo?: 'VUELO' | 'PROMOCION' | 'CANCELACION';
+    titulo?: string;
+    contenido?: string;
+    fecha?: Date;
+    idPromocion?: string | null;
+  },
+): Promise<string> {
+  const filas: { id_noticia: string }[] = await ds.query(
+    `INSERT INTO noticia (tipo, titulo, contenido, fecha_publicacion, codigo_vuelo, id_promocion)
+     VALUES ($1, $2, $3, $4, $5, $6) RETURNING id_noticia`,
+    [
+      opciones.tipo ?? 'VUELO',
+      opciones.titulo ?? 'Pereira → Bogotá',
+      opciones.contenido ?? 'Sale pronto\nDesde $ 100.000',
+      opciones.fecha ?? new Date(),
+      opciones.codigoVuelo,
+      opciones.idPromocion ?? null,
+    ],
+  );
+  return filas[0].id_noticia;
+}
+
+/** Crea una promoción de un vuelo y devuelve su id. */
+export async function crearPromocion(
+  ds: DataSource,
+  codigoVuelo: number,
+  porcentaje = 20,
+  activa = true,
+): Promise<string> {
+  const filas: { id_promocion: string }[] = await ds.query(
+    `INSERT INTO promocion (codigo_vuelo, porcentaje_descuento, activa)
+     VALUES ($1, $2, $3) RETURNING id_promocion`,
+    [codigoVuelo, porcentaje, activa],
+  );
+  return filas[0].id_promocion;
 }

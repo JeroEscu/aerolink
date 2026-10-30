@@ -1,6 +1,18 @@
-import { aInstante, etiquetaZonaEn, hoyEnZona, horaVuelo } from './hora-vuelo';
+import {
+  aInstante,
+  etiquetaZonaEn,
+  fechaHoraColombia,
+  hoyEnZona,
+  horaVuelo,
+} from './hora-vuelo';
 
 describe('hora-vuelo', () => {
+  it('fechaHoraColombia da la hora de Colombia', () => {
+    expect(fechaHoraColombia(new Date('2026-11-21T04:45:00Z'))).toBe(
+      '20/11/2026 23:45',
+    );
+  });
+
   describe('aInstante', () => {
     it('Bogotá no cambia de hora: 23:45 local es 04:45 UTC del día siguiente', () => {
       expect(

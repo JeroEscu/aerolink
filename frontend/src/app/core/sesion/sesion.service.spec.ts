@@ -126,8 +126,8 @@ describe('SesionService', () => {
     const sesion = crear();
     expect(sesion.rutaDeInicio()).toBe('/');
     const casos: [Partial<UsuarioActual>, string][] = [
-      [{ tipo: 'CLIENTE' }, '/cliente'],
-      [{ tipo: 'ADMINISTRADOR' }, '/panel-administrador'],
+      [{ tipo: 'CLIENTE' }, '/'],
+      [{ tipo: 'ADMINISTRADOR' }, '/admin/vuelos'],
       [{ tipo: 'ROOT' }, '/administradores'],
       [
         { tipo: 'ADMINISTRADOR', estado: 'PENDIENTE_REGISTRO', usuario: null },
@@ -432,7 +432,7 @@ describe('SesionService', () => {
       async (url) => {
         const { sesion, navegar } = sinSesionEn(url);
         await otraPestanaInicia();
-        expect(navegar).toHaveBeenCalledWith('/cliente');
+        expect(navegar).toHaveBeenCalledWith('/');
         expect(sesion.motivoCierre()).toBeNull();
         expect(sesion.avisoExito()).toBeNull();
       },
@@ -441,7 +441,7 @@ describe('SesionService', () => {
     it('ignora la consulta de la URL', async () => {
       const { navegar } = sinSesionEn('/restablecer-contrasena?token=abc');
       await otraPestanaInicia();
-      expect(navegar).toHaveBeenCalledWith('/cliente');
+      expect(navegar).toHaveBeenCalledWith('/');
     });
 
     it.each(['/perfil', '/'])('en %s no navega', async (url) => {

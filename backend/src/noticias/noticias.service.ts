@@ -2,16 +2,21 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
+import { AlmacenamientoService } from '../almacenamiento/almacenamiento.service';
 import { TipoNoticia } from '../common/enums/tipo-noticia.enum';
 import { CorreoService } from '../correo/correo.service';
 import { plantillaNoticia } from '../correo/plantillas/noticia';
-import { HoraVuelo } from '../vuelos/dominio/hora-vuelo';
+import { efectivamenteProgramado } from '../vuelos/dominio/estado-efectivo';
+import { fechaHoraColombia, HoraVuelo } from '../vuelos/dominio/hora-vuelo';
+import { PaginaNoticiasDto } from './dto/pagina-noticias.dto';
 import {
   contenidoNoticiaVuelo,
   formatearPesos,
   textoSalida,
   tituloNoticiaVuelo,
 } from './plantillas-noticia';
+
+export const TAMANO_PAGINA_NOTICIAS = 10;
 
 /** Datos de un vuelo nuevo que necesitan la noticia y el correo. */
 export interface DatosNoticiaVuelo {
@@ -32,6 +37,7 @@ export class NoticiasService {
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly correo: CorreoService,
     private readonly config: ConfigService,
+    private readonly almacenamiento: AlmacenamientoService,
   ) {}
 
   /** Guarda la noticia VUELO dentro de la transacción de quien llama (B2.1, B2.2). */
@@ -83,5 +89,53 @@ export class NoticiasService {
         `No se pudo avisar por correo del vuelo ${datos.codigoVuelo}.`,
       );
     }
+  }
+
+  /**
+   * Noticias vigentes, de la más reciente a la más antigua (P6, V4). VUELO: el
+   * vuelo sigue efectivamente PROGRAMADO (sin el corte de U2). PROMOCION: la
+   * promoción sigue activa y el vuelo efectivamente PROGRAMADO. CANCELACION: siempre.
+   */
+  async listar(pagina: number): Promise<PaginaNoticiasDto> {
+    const vigente = `(
+      n.tipo = '${TipoNoticia.CANCELACION}'
+      OR (n.tipo = '${TipoNoticia.VUELO}' AND ${efectivamenteProgramado('v')})
+      OR (n.tipo = '${TipoNoticia.PROMOCION}' AND ${efectivamenteProgramado('v')}
+          AND EXISTS (SELECT 1 FROM promocion p WHERE p.id_promocion = n.id_promocion AND p.activa))
+    )`;
+    const desde = `FROM noticia n JOIN vuelo v ON v.codigo_vuelo = n.codigo_vuelo WHERE ${vigente}`;
+    const conteo: { n: string }[] = await this.dataSource.query(
+      `SELECT count(*) AS n ${desde}`,
+    );
+    const filas: {
+      id_noticia: string;
+      tipo: string;
+      titulo: string;
+      contenido: string;
+      fecha_publicacion: Date;
+      codigo_vuelo: number;
+      imagen: string | null;
+    }[] = await this.dataSource.query(
+      `SELECT n.id_noticia, n.tipo, n.titulo, n.contenido, n.fecha_publicacion,
+              n.codigo_vuelo, v.imagen
+       ${desde}
+       ORDER BY n.fecha_publicacion DESC, n.id_noticia
+       LIMIT ${TAMANO_PAGINA_NOTICIAS} OFFSET $1`,
+      [(pagina - 1) * TAMANO_PAGINA_NOTICIAS],
+    );
+    return {
+      elementos: filas.map((f) => ({
+        id: f.id_noticia,
+        tipo: f.tipo,
+        titulo: f.titulo,
+        contenido: f.contenido,
+        fechaPublicacion: fechaHoraColombia(new Date(f.fecha_publicacion)),
+        codigoVuelo: f.codigo_vuelo,
+        imagenUrl: this.almacenamiento.urlImagenVuelo(f.imagen),
+      })),
+      total: Number(conteo[0].n),
+      pagina,
+      tamano: TAMANO_PAGINA_NOTICIAS,
+    };
   }
 }

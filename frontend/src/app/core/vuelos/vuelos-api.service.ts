@@ -7,8 +7,10 @@ import {
   Ciudad,
   DatosCalculo,
   DatosProgramarVuelo,
+  FichaVuelo,
   FiltrosVuelos,
   PaginaVuelos,
+  VueloDestacado,
   VueloProgramado,
 } from '../modelos/vuelo';
 
@@ -68,5 +70,17 @@ export class VuelosApiService {
       }
     }
     return firstValueFrom(this.http.get<PaginaVuelos>(`${this.base}/admin/vuelos`, { params }));
+  }
+
+  /** Hasta 6 vuelos más recientes del inicio (público). */
+  destacados(): Promise<VueloDestacado[]> {
+    return firstValueFrom(this.http.get<VueloDestacado[]>(`${this.base}/vuelos/destacados`));
+  }
+
+  /** Ficha pública de un vuelo; 404 si no existe. */
+  ficha(codigo: string): Promise<FichaVuelo> {
+    return firstValueFrom(
+      this.http.get<FichaVuelo>(`${this.base}/vuelos/${encodeURIComponent(codigo)}`),
+    );
   }
 }

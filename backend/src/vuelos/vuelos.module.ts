@@ -10,6 +10,8 @@ import { ListaVuelosService } from './lista-vuelos.service';
 import { ProgramacionService } from './programacion.service';
 import { TareaRealizadoService } from './tarea-realizado.service';
 import { VuelosAdminController } from './vuelos-admin.controller';
+import { VuelosPublicoController } from './vuelos-publico.controller';
+import { VuelosPublicoService } from './vuelos-publico.service';
 
 @Module({
   imports: [
@@ -17,13 +19,18 @@ import { VuelosAdminController } from './vuelos-admin.controller';
     AlmacenamientoModule,
     NoticiasModule,
   ],
-  controllers: [CiudadesController, VuelosAdminController],
+  controllers: [
+    CiudadesController,
+    VuelosAdminController,
+    VuelosPublicoController,
+  ],
   providers: [
     CiudadesService,
     DisponibilidadService,
     ProgramacionService,
     ListaVuelosService,
     TareaRealizadoService,
+    VuelosPublicoService,
   ],
   exports: [CiudadesService, DisponibilidadService],
 })

@@ -1,0 +1,80 @@
+<section class="contenedor">
+  <h1 class="titulo-pagina">Noticias</h1>
+  <p class="subtitulo-pagina">
+    Nuevos vuelos, promociones y cancelaciones por fuerza mayor, de la más reciente a la más
+    antigua.
+  </p>
+
+  <h2 class="solo-lectores" tabindex="-1" #lista>Lista de noticias</h2>
+  <p class="rango" role="status">{{ rango() }}</p>
+
+  <div class="progreso">
+    @if (cargando()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Cargando noticias" />
+    }
+  </div>
+
+  @if (error(); as texto) {
+    <div class="carga-error">
+      <app-aviso tipo="error">{{ texto }}</app-aviso>
+      <button mat-flat-button type="button" (click)="cargar()">Reintentar</button>
+    </div>
+  }
+
+  @if (datos(); as d) {
+    @if (d.total === 0) {
+      <div class="vacio" role="status">
+        <div class="vacio__icono" aria-hidden="true">
+          <mat-icon fontSet="material-symbols-outlined">notifications</mat-icon>
+        </div>
+        <h2 class="vacio__titulo">Aún no hay noticias</h2>
+        <p class="vacio__texto">Aquí aparecerán los nuevos vuelos y las promociones.</p>
+      </div>
+    } @else {
+      <ul class="noticias" [class.noticias--cargando]="cargando()">
+        @for (n of d.elementos; track n.id) {
+          <li class="noticia">
+            <app-imagen-vuelo
+              class="noticia__imagen"
+              [url]="n.imagenUrl"
+              [alt]="'Imagen del vuelo ' + n.codigoVuelo"
+            />
+            <div class="noticia__cuerpo">
+              <p class="noticia__cabecera">
+                <span class="tipo tipo--{{ n.tipo.toLowerCase() }}">
+                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">{{
+                    tipo(n).icono
+                  }}</mat-icon>
+                  {{ tipo(n).texto }}
+                </span>
+                <span class="noticia__fecha">Publicada el {{ publicada(n) }}</span>
+              </p>
+              <h2 class="noticia__titulo">{{ n.titulo }}</h2>
+              @for (linea of lineas(n); track $index) {
+                <p
+                  class="noticia__linea"
+                  [class.noticia__linea--final]="n.tipo === 'VUELO' && $last && $count > 1"
+                >
+                  {{ linea }}
+                </p>
+              }
+            </div>
+            <a class="enlace-flecha noticia__ver" [routerLink]="ficha(n)">
+              Ver vuelo<span class="solo-lectores"> {{ n.codigoVuelo }}</span>
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                >chevron_right</mat-icon
+              >
+            </a>
+          </li>
+        }
+      </ul>
+      <app-paginador-numerado
+        [pagina]="d.pagina"
+        [total]="d.total"
+        [tamano]="d.tamano"
+        etiqueta="Páginas de noticias"
+        (cambio)="cambiarPagina($event)"
+      />
+    }
+  }
+</section>

@@ -231,7 +231,7 @@ describe('CompletarRegistro (HU-7)', () => {
     });
     await asentar();
     expect(sesion.pendiente()).toBe(false);
-    expect(navegar).toHaveBeenCalledWith('/panel-administrador');
+    expect(navegar).toHaveBeenCalledWith('/admin/vuelos');
   });
 
   it('HU-7.3: con otro país envía solo el país', async () => {

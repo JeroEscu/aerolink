@@ -33,11 +33,10 @@ describe('rolGuard', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([
-          { path: '', component: Pagina },
           { path: 'iniciar-sesion', component: Pagina },
-          { path: 'cliente', component: Pagina, canActivate: [rolGuard('CLIENTE')] },
+          { path: '', component: Pagina, canActivate: [rolGuard('CLIENTE')] },
           {
-            path: 'panel-administrador',
+            path: 'admin/vuelos',
             component: Pagina,
             canActivate: [rolGuard('ADMINISTRADOR')],
           },
@@ -59,26 +58,26 @@ describe('rolGuard', () => {
   afterEach(() => localStorage.clear());
 
   it('sin sesión redirige a iniciar sesión', async () => {
-    await harness.navigateByUrl('/cliente');
+    await harness.navigateByUrl('/');
     expect(TestBed.inject(Router).url).toBe('/iniciar-sesion');
   });
 
   it('deja pasar al rol autorizado', async () => {
     sesion.usuario.set(base);
-    await harness.navigateByUrl('/cliente');
-    expect(TestBed.inject(Router).url).toBe('/cliente');
+    await harness.navigateByUrl('/');
+    expect(TestBed.inject(Router).url).toBe('/');
   });
 
   it('un cliente que entra al panel del administrador va a su inicio', async () => {
     sesion.usuario.set(base);
-    await harness.navigateByUrl('/panel-administrador');
-    expect(TestBed.inject(Router).url).toBe('/cliente');
+    await harness.navigateByUrl('/admin/vuelos');
+    expect(TestBed.inject(Router).url).toBe('/');
   });
 
   it('un administrador que entra al inicio del cliente va a su panel', async () => {
     sesion.usuario.set({ ...base, tipo: 'ADMINISTRADOR' });
-    await harness.navigateByUrl('/cliente');
-    expect(TestBed.inject(Router).url).toBe('/panel-administrador');
+    await harness.navigateByUrl('/');
+    expect(TestBed.inject(Router).url).toBe('/admin/vuelos');
   });
 
   it('un administrador pendiente no entra al panel y va a completar su registro', async () => {
@@ -88,7 +87,7 @@ describe('rolGuard', () => {
       estado: 'PENDIENTE_REGISTRO',
       usuario: null,
     });
-    await harness.navigateByUrl('/panel-administrador');
+    await harness.navigateByUrl('/admin/vuelos');
     expect(TestBed.inject(Router).url).toBe('/completar-registro');
   });
 
@@ -113,7 +112,7 @@ describe('rolGuard', () => {
   it('un cliente en /cuenta va a su inicio', async () => {
     sesion.usuario.set(base);
     await harness.navigateByUrl('/cuenta');
-    expect(TestBed.inject(Router).url).toBe('/cliente');
+    expect(TestBed.inject(Router).url).toBe('/');
   });
 
   it('un administrador pendiente no entra a /perfil', async () => {

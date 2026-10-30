@@ -1,0 +1,113 @@
+:host {
+  display: block;
+}
+
+.subtitulo-pagina {
+  margin-bottom: 16px;
+}
+
+.rango {
+  min-height: 24px;
+  margin: 0 0 8px;
+  font-weight: 700;
+}
+
+.noticias {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.noticias--cargando {
+  opacity: 0.6;
+}
+
+.noticia {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px 24px;
+  padding: 16px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+}
+
+.noticia__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 8px;
+}
+
+.noticia__fecha {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+}
+
+.noticia__titulo {
+  margin: 0 0 4px;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.noticia__linea {
+  margin: 0 0 4px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.noticia__linea--final {
+  color: var(--mat-sys-on-surface);
+  font-weight: 700;
+}
+
+// Tipo de noticia: insignia con icono y texto (VUELO en Información, PROMOCION en Éxito, CANCELACION en Error).
+.tipo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px 4px 8px;
+  border-radius: var(--mat-sys-corner-full);
+  font: var(--mat-sys-label-large);
+  font-weight: 700;
+  white-space: nowrap;
+
+  mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+}
+
+.tipo--vuelo {
+  background-color: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+.tipo--promocion {
+  background-color: var(--aero-exito-suave);
+  color: var(--aero-exito);
+}
+
+.tipo--cancelacion {
+  background-color: var(--mat-sys-error-container);
+  color: var(--mat-sys-error);
+}
+
+@media (max-width: 599px) {
+  .noticia {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .noticia__imagen {
+    max-width: 240px;
+  }
+
+  .noticia__ver {
+    justify-self: start;
+  }
+}
