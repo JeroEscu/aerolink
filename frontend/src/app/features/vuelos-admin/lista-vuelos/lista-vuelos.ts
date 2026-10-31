@@ -161,10 +161,10 @@ export class ListaVuelos {
   /** Código del vuelo cuyo menú de acciones está abierto (se resalta su fila). */
   protected readonly menuAbierto = signal<number | null>(null);
 
-  /** Menos de 1200 px: tarjetas en vez de tabla (la tabla de nueve columnas, en una línea por dato, no cabe antes). */
+  /** Menos de 1024 px: tarjetas en vez de tabla (desde 1024 px la tabla cabe incluso en el peor caso). */
   protected readonly movil = toSignal(
     inject(BreakpointObserver)
-      .observe('(max-width: 1199.98px)')
+      .observe('(max-width: 1023.98px)')
       .pipe(map((estado) => estado.matches)),
     { initialValue: false },
   );
