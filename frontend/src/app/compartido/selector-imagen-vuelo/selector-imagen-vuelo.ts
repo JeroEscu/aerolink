@@ -13,12 +13,21 @@ import {
 import { FormControl } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { errorDeImagen, mensajeDeErrores } from '../../core/formularios/validadores';
+import {
+  errorDeImagen,
+  mensajeDeErrores,
+  TAMANO_MAXIMO_IMAGEN,
+} from '../../core/formularios/validadores';
 
-/** «1,2 MB», «340 KB». */
+/**
+ * «1,2 MB», «340 KB». Un archivo apenas mayor que el máximo muestra más decimales («2,001 MB») para
+ * que el tamaño explique el rechazo.
+ */
 export function tamanoLegible(bytes: number): string {
   if (bytes >= 1024 * 1024) {
-    return `${new Intl.NumberFormat('es-CO', { maximumFractionDigits: 1 }).format(bytes / (1024 * 1024))} MB`;
+    const mb = bytes / (1024 * 1024);
+    const decimales = bytes > TAMANO_MAXIMO_IMAGEN && Math.round(mb * 10) / 10 <= 2 ? 3 : 1;
+    return `${new Intl.NumberFormat('es-CO', { maximumFractionDigits: decimales }).format(mb)} MB`;
   }
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
@@ -119,6 +128,7 @@ export class SelectorImagenVuelo {
       );
       this.control().setValue(null);
       this.control().markAsTouched();
+      this.enfocarBoton();
       return;
     }
     this.errorLocal.set(null);
@@ -126,6 +136,12 @@ export class SelectorImagenVuelo {
     this.control().setValue(archivo);
     this.control().markAsTouched();
     this.vista.set(URL.createObjectURL(archivo));
+    this.enfocarBoton();
+  }
+
+  /** El botón que abrió el selector desaparece al cambiar de estado: el foco pasa al nuevo botón. */
+  private enfocarBoton(): void {
+    afterNextRender(() => this.botonElegir()?.nativeElement.focus(), { injector: this.injector });
   }
 
   protected quitar(): void {

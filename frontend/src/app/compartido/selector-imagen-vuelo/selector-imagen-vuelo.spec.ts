@@ -101,6 +101,11 @@ describe('SelectorImagenVuelo', () => {
 });
 
 describe('tamanoLegible', () => {
+  it('un archivo apenas mayor que 2 MB no se redondea a «2 MB»', () => {
+    expect(tamanoLegible(2 * 1024 * 1024 + 1024)).toBe('2,001 MB');
+    expect(tamanoLegible(Math.round(1.2 * 1024 * 1024))).toBe('1,2 MB');
+  });
+
   it('usa KB y MB', () => {
     expect(tamanoLegible(340 * 1024)).toBe('340 KB');
     expect(tamanoLegible(2 * 1024 * 1024)).toBe('2 MB');
