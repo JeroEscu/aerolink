@@ -29,6 +29,8 @@ function fila(parcial: Partial<FilaVuelo> & Pick<FilaVuelo, 'codigo'>): FilaVuel
     puerta: 'D3',
     cupos: { PRIMERA: 38, ECONOMICA: 140 },
     promocion: null,
+    tieneVentas: false,
+    version: 1,
     ...parcial,
   };
 }
@@ -154,19 +156,49 @@ describe('ListaVuelos', () => {
     expect(filas[0].querySelector('td.mat-column-promocion')?.textContent?.trim()).toBe('—');
   });
 
-  it('cada fila trae un menú con nombre accesible «Acciones del vuelo N» y solo «Ver detalle»', async () => {
-    await crear();
-    const boton = q<HTMLButtonElement>('button[aria-label="Acciones del vuelo 1003"]');
-    expect(boton).not.toBeNull();
-    expect(qa('button[aria-label^="Acciones del vuelo"]').length).toBe(4);
-    boton?.click();
+  async function opcionesDelMenu(codigo: number): Promise<HTMLElement[]> {
+    q<HTMLButtonElement>(`button[aria-label="Acciones del vuelo ${codigo}"]`)?.click();
     await asentar();
-    const opciones = Array.from(
+    return Array.from(
       document.querySelectorAll<HTMLElement>('.cdk-overlay-container [mat-menu-item]'),
     );
+  }
+
+  it('cada fila trae un menú con nombre accesible «Acciones del vuelo N»; un REALIZADO solo «Ver detalle»', async () => {
+    await crear();
+    expect(q('button[aria-label="Acciones del vuelo 1003"]')).not.toBeNull();
+    expect(qa('button[aria-label^="Acciones del vuelo"]').length).toBe(4);
+    const opciones = await opcionesDelMenu(1003);
     expect(opciones.map((o) => o.textContent?.trim())).toEqual(['visibilityVer detalle']);
     expect(opciones[0].getAttribute('href')).toBe('/vuelos/1003');
     expect(q('tr.fila--activa')).not.toBeNull();
+  });
+
+  it('PROGRAMADO sin ventas: «Editar vuelo», «Asignar puerta» (con ?foco=puerta) y «Ver detalle»', async () => {
+    await crear();
+    const opciones = await opcionesDelMenu(1011);
+    expect(opciones.map((o) => o.textContent?.replace(/^[a-z_]+/, '').trim())).toEqual([
+      'Editar vuelo',
+      'Asignar puerta',
+      'Ver detalle',
+    ]);
+    expect(opciones[0].getAttribute('href')).toBe('/admin/vuelos/1011/editar');
+    expect(opciones[1].getAttribute('href')).toBe('/admin/vuelos/1011/editar?foco=puerta');
+  });
+
+  it('PROGRAMADO con ventas: sin «Editar vuelo»', async () => {
+    await crear(false, pagina([fila({ codigo: 1020, tieneVentas: true })]));
+    const opciones = await opcionesDelMenu(1020);
+    expect(opciones.map((o) => o.textContent?.replace(/^[a-z_]+/, '').trim())).toEqual([
+      'Asignar puerta',
+      'Ver detalle',
+    ]);
+  });
+
+  it('CANCELADO: solo «Ver detalle»', async () => {
+    await crear();
+    const opciones = await opcionesDelMenu(1014);
+    expect(opciones).toHaveLength(1);
   });
 
   it('en móvil muestra tarjetas con código, estado, ruta, salida con zona, costos, cupos y puerta', async () => {

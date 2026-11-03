@@ -55,7 +55,31 @@
       </div>
     </div>
   </div>
+} @else if (imagenActual(); as actual) {
+  @if (actualVisible()) {
+    <div class="previa">
+      <img class="previa__imagen" [src]="actual.url" alt="Imagen actual del vuelo" />
+      <div class="previa__datos">
+        <p class="caja__nombre">{{ actual.nombre }}</p>
+        <p class="caja__detalle">Imagen actual del vuelo</p>
+        <div class="previa__acciones">
+          <button #elegir mat-stroked-button type="button" (click)="entrada.click()">
+            Cambiar imagen
+          </button>
+          <button mat-button type="button" class="accion-error" (click)="quitar()">
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">delete</mat-icon>
+            Quitar
+          </button>
+        </div>
+      </div>
+    </div>
+  } @else {
+    <ng-container *ngTemplateOutlet="vacia" />
+  }
 } @else {
+  <ng-container *ngTemplateOutlet="vacia" />
+}
+<ng-template #vacia>
   <div class="caja caja--vacia">
     <div class="caja__icono">
       <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">upload</mat-icon>
@@ -76,5 +100,5 @@
       Elegir imagen
     </button>
   </div>
-}
+</ng-template>
 <p class="solo-lectores" role="status">{{ aviso() }}</p>

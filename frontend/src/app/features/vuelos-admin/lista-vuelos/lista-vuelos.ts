@@ -47,7 +47,7 @@ import {
   PaginaVuelos,
   TipoVuelo,
 } from '../../../core/modelos/vuelo';
-import { RUTA_PROGRAMAR_VUELO, rutaFichaVuelo } from '../../../core/rutas';
+import { RUTA_PROGRAMAR_VUELO, rutaEditarVuelo, rutaFichaVuelo } from '../../../core/rutas';
 import { VuelosApiService } from '../../../core/vuelos/vuelos-api.service';
 
 export const MENSAJE_FECHAS = 'La fecha final no puede ser anterior a la inicial.';
@@ -74,7 +74,8 @@ function fechaLegible(iso: string): string {
 /**
  * Lista de vuelos del administrador (U7, LV-V1 a LV-V3 y LV-V6): tabla en escritorio y tarjetas
  * en móvil, filtros que se aplican con «Aplicar filtros», chips de filtros activos, estado
- * vacío y paginador numerado. En la 007 el menú de cada fila solo trae «Ver detalle».
+ * vacío y paginador numerado. El menú de cada fila depende del estado y de las ventas (008): «Editar vuelo» y «Asignar puerta» en
+ * un PROGRAMADO sin ventas, solo «Asignar puerta» con ventas, y «Ver detalle» siempre.
  */
 @Component({
   selector: 'app-lista-vuelos',
@@ -316,6 +317,10 @@ export class ListaVuelos {
 
   protected pesos(valor: number): string {
     return formatoPesos(valor);
+  }
+
+  protected editar(codigo: number): string {
+    return rutaEditarVuelo(codigo);
   }
 
   protected ficha(codigo: number): string {

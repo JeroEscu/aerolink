@@ -90,6 +90,17 @@ export class DisponibilidadService {
     return resultado;
   }
 
+  /**
+   * Deduce `tieneVentas` de los cupos de la lista, sin otra consulta: los cupos
+   * restan exactamente los tiquetes que cuentan como venta (V5), así que hay
+   * ventas si algún cupo es menor que la capacidad de su clase.
+   */
+  hayVentas(cupos: Cupos, tipo: TipoVuelo): boolean {
+    return (Object.keys(CUPOS_POR_CLASE[tipo]) as Clase[]).some(
+      (clase) => cupos[clase] < CUPOS_POR_CLASE[tipo][clase],
+    );
+  }
+
   /** @throws ErrorApi 404 si el vuelo no existe. */
   async cuposDisponibles(
     codigo: number,

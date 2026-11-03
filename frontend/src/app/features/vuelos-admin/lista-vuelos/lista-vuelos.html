@@ -210,7 +210,7 @@
                     type="button"
                     class="tarjeta__menu"
                     [matMenuTriggerFor]="menu"
-                    [matMenuTriggerData]="{ codigo: f.codigo }"
+                    [matMenuTriggerData]="{ fila: f }"
                     [attr.aria-label]="'Acciones del vuelo ' + f.codigo"
                     (menuOpened)="menuAbierto.set(f.codigo)"
                     (menuClosed)="menuAbierto.set(null)"
@@ -371,7 +371,7 @@
                     mat-icon-button
                     type="button"
                     [matMenuTriggerFor]="menu"
-                    [matMenuTriggerData]="{ codigo: f.codigo }"
+                    [matMenuTriggerData]="{ fila: f }"
                     [attr.aria-label]="'Acciones del vuelo ' + f.codigo"
                     (menuOpened)="menuAbierto.set(f.codigo)"
                     (menuClosed)="menuAbierto.set(null)"
@@ -403,8 +403,20 @@
   }
 
   <mat-menu #menu="matMenu">
-    <ng-template matMenuContent let-codigo="codigo">
-      <a mat-menu-item [routerLink]="ficha(codigo)">
+    <ng-template matMenuContent let-fila="fila">
+      @if (fila.estado === 'PROGRAMADO' && !fila.tieneVentas) {
+        <a mat-menu-item [routerLink]="editar(fila.codigo)">
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">edit</mat-icon>
+          <span>Editar vuelo</span>
+        </a>
+      }
+      @if (fila.estado === 'PROGRAMADO') {
+        <a mat-menu-item [routerLink]="editar(fila.codigo)" [queryParams]="{ foco: 'puerta' }">
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">meeting_room</mat-icon>
+          <span>Asignar puerta</span>
+        </a>
+      }
+      <a mat-menu-item [routerLink]="ficha(fila.codigo)">
         <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">visibility</mat-icon>
         <span>Ver detalle</span>
       </a>

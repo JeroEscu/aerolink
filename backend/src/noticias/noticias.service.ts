@@ -58,6 +58,26 @@ export class NoticiasService {
   }
 
   /**
+   * Actualiza título y contenido de la noticia VUELO del vuelo dentro de la
+   * transacción de quien llama. No toca `fecha_publicacion` ni envía correo.
+   */
+  async actualizarVuelo(
+    manager: EntityManager,
+    datos: DatosNoticiaVuelo,
+  ): Promise<void> {
+    await manager.query(
+      `UPDATE noticia SET titulo = $1, contenido = $2
+       WHERE codigo_vuelo = $3 AND tipo = $4`,
+      [
+        tituloNoticiaVuelo(datos.origen, datos.destino),
+        contenidoNoticiaVuelo(datos.salida, datos.costoEconomica),
+        datos.codigoVuelo,
+        TipoNoticia.VUELO,
+      ],
+    );
+  }
+
+  /**
    * Correo a cada cliente ACTIVO suscrito, uno por destinatario y en segundo
    * plano (P7). Nunca lanza: un fallo se registra y la noticia queda publicada.
    */

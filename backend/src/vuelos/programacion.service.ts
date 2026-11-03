@@ -7,11 +7,7 @@ import { CODIGOS_ERROR } from '../common/errores/codigos-error';
 import { ErrorApi, ErrorCampo } from '../common/errores/error-api';
 import { MENSAJE_VALIDACION } from '../common/errores/fabrica-errores-validacion';
 import { NoticiasService } from '../noticias/noticias.service';
-import {
-  CAPACIDAD,
-  ULTIMA_SILLA_PRIMERA,
-  VENTANA_ENTRE_VUELOS_MINUTOS,
-} from './constantes-vuelos';
+import { CAPACIDAD, ULTIMA_SILLA_PRIMERA } from './constantes-vuelos';
 import {
   aInstante,
   etiquetaZonaEn,
@@ -23,7 +19,8 @@ import {
   calcularLlegada,
   motivoRutaParaTipo,
 } from './dominio/ruta';
-import { huboChoque, validarAnticipacion } from './dominio/salida';
+import { validarAnticipacion } from './dominio/salida';
+import { bloquearRuta, verificarChoque } from './dominio/choque';
 import { CalcularVueloDto, CalculoVueloDto } from './dto/calcular-vuelo.dto';
 import { ProgramarVueloDto } from './dto/programar-vuelo.dto';
 import {
@@ -58,11 +55,6 @@ export interface ArchivoImagenVuelo {
 
 type Agregar = (campo: string, mensaje: string) => void;
 
-interface FilaChoque {
-  codigo_vuelo: number;
-  salida: Date;
-}
-
 interface DatosVuelo {
   o: Ciudad;
   d: Ciudad;
@@ -73,16 +65,6 @@ interface DatosVuelo {
   economica: number;
   primera: number;
   clave: string | null;
-}
-
-/** Mensaje del choque (HU09-V4): código, ruta y salida del vuelo existente. */
-function mensajeChoque(
-  codigo: number,
-  origen: string,
-  destino: string,
-  salida: { fecha: string; hora: string; zona: string },
-): string {
-  return `Ya existe el vuelo ${codigo} de ${origen} a ${destino} con salida el ${salida.fecha} a las ${salida.hora} (${salida.zona}). Entre dos vuelos de la misma ruta debe haber al menos ${VENTANA_ENTRE_VUELOS_MINUTOS} minutos.`;
 }
 
 /** Cálculo previo y programación de vuelos (CU-10, M2, M3, V1, V2). */
@@ -330,32 +312,12 @@ export class ProgramacionService {
     manager: EntityManager,
     v: DatosVuelo,
   ): Promise<number> {
-    await manager.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
-      `${v.o.id}:${v.d.id}`,
-    ]);
-    const cercanos: FilaChoque[] = await manager.query(
-      `SELECT codigo_vuelo, salida FROM vuelo
-       WHERE id_ciudad_origen = $1 AND id_ciudad_destino = $2
-         AND estado <> 'CANCELADO'
-         AND salida BETWEEN $3::timestamptz - make_interval(mins => $4::int)
-                        AND $3::timestamptz + make_interval(mins => $4::int)
-       ORDER BY salida`,
-      [v.o.id, v.d.id, v.salida, VENTANA_ENTRE_VUELOS_MINUTOS],
-    );
-    const choque = cercanos.find((f) =>
-      huboChoque(new Date(f.salida), v.salida),
-    );
-    if (choque) {
-      const mensaje = mensajeChoque(
-        choque.codigo_vuelo,
-        v.o.nombre,
-        v.d.nombre,
-        horaVuelo(new Date(choque.salida), v.o.zonaHoraria, v.o.nombre),
-      );
-      throw new ErrorApi(409, CODIGOS_ERROR.CONFLICTO, mensaje, [
-        { campo: 'hora', mensaje },
-      ]);
-    }
+    await bloquearRuta(manager, v.o.id, v.d.id);
+    await verificarChoque(manager, {
+      origen: v.o,
+      destino: v.d,
+      salida: v.salida,
+    });
     const filas: { codigo_vuelo: number }[] = await manager.query(
       `INSERT INTO vuelo (id_ciudad_origen, id_ciudad_destino, tipo, salida, duracion_minutos,
                           llegada, costo_economica, costo_primera, imagen)

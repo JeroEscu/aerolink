@@ -7,9 +7,11 @@ import {
   inject,
   Injector,
   input,
+  output,
   signal,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormControl } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -32,6 +34,12 @@ export function tamanoLegible(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
+/** Imagen ya guardada del vuelo, para mostrarla al editar. */
+export interface ImagenActual {
+  url: string;
+  nombre: string;
+}
+
 /**
  * Selector de la imagen opcional del vuelo (HU09-V1 a V3): caja punteada vacía, vista previa con
  * «Cambiar imagen» y «Quitar», y estado de error con el archivo rechazado y «Elegir otra». Valida
@@ -40,13 +48,18 @@ export function tamanoLegible(bytes: number): string {
  */
 @Component({
   selector: 'app-selector-imagen-vuelo',
-  imports: [MatButton, MatIcon],
+  imports: [MatButton, MatIcon, NgTemplateOutlet],
   templateUrl: './selector-imagen-vuelo.html',
   styleUrl: './selector-imagen-vuelo.scss',
 })
 export class SelectorImagenVuelo {
   readonly control = input.required<FormControl<File | null>>();
   readonly idCampo = input.required<string>();
+  /** Edición (HU-10): la imagen guardada, con «Cambiar imagen» y «Quitar». Sin ella, no cambia nada. */
+  readonly imagenActual = input<ImagenActual | null>(null);
+  /** Emite `true` cuando se quita la imagen actual. */
+  readonly quitada = output<boolean>();
+  protected readonly actualQuitada = signal(false);
 
   private readonly injector = inject(Injector);
   private readonly botonElegir = viewChild('elegir', { read: ElementRef<HTMLElement> });
@@ -88,6 +101,11 @@ export class SelectorImagenVuelo {
       }
     });
     inject(DestroyRef).onDestroy(() => this.liberarVista());
+  }
+
+  /** La imagen guardada se muestra mientras no haya archivo nuevo ni error y no se haya quitado. */
+  protected actualVisible(): boolean {
+    return this.imagenActual() !== null && !this.actualQuitada();
   }
 
   protected archivo(): File | null {
@@ -145,11 +163,24 @@ export class SelectorImagenVuelo {
   }
 
   protected quitar(): void {
+    const sobreActual =
+      this.actualVisible() && this.archivo() === null && this.archivoMostrado() === null;
+    if (sobreActual) {
+      this.actualQuitada.set(true);
+      this.quitada.emit(true);
+      this.aviso.set('Imagen quitada. Se usará la ilustración por defecto.');
+      afterNextRender(() => this.botonElegir()?.nativeElement.focus(), { injector: this.injector });
+      return;
+    }
     this.liberarVista();
     this.errorLocal.set(null);
     this.rechazado.set(null);
     this.control().setValue(null);
-    this.aviso.set('Imagen quitada. Se usará la ilustración por defecto.');
+    this.aviso.set(
+      this.actualVisible()
+        ? 'Archivo descartado. Se conserva la imagen actual.'
+        : 'Imagen quitada. Se usará la ilustración por defecto.',
+    );
     // «Quitar» desaparece: el foco pasa a «Elegir imagen» para no caer en <body>.
     afterNextRender(() => this.botonElegir()?.nativeElement.focus(), { injector: this.injector });
   }

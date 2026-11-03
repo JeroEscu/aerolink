@@ -23,6 +23,10 @@ export class FilaVueloDto {
   cupos: CuposDto | null;
   /** Mayor porcentaje de las promociones activas, o `null`. */
   promocion: number | null;
+  /** Hay tiquetes que cuentan como venta (V5); `false` si no está PROGRAMADO. */
+  tieneVentas: boolean;
+  /** Para el bloqueo optimista (V7). */
+  version: number;
 }
 
 /** Página de vuelos. Una página fuera de rango trae `elementos: []`. */

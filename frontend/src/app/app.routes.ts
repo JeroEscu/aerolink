@@ -88,6 +88,13 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'admin/vuelos/:codigo/editar',
+    title: 'Editar vuelo · Aerolink',
+    canActivate: [rolGuard('ADMINISTRADOR')],
+    loadComponent: () =>
+      import('./features/vuelos-admin/editar-vuelo/editar-vuelo').then((m) => m.EditarVuelo),
+  },
+  {
     path: 'vuelos',
     title: 'Buscar vuelos · Aerolink',
     loadComponent: () =>

@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  Param,
+  Patch,
   Post,
   Query,
   UploadedFile,
@@ -12,6 +14,13 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { TAMANO_MAXIMO_BYTES } from '../almacenamiento/almacenamiento.service';
 import { Roles } from '../auth/decoradores/roles.decorator';
 import { TipoUsuario } from '../common/enums/tipo-usuario.enum';
+import { CODIGOS_ERROR } from '../common/errores/codigos-error';
+import { ErrorApi } from '../common/errores/error-api';
+import { MENSAJE_VUELO_NO_ENCONTRADO } from './disponibilidad.service';
+import { EdicionVueloService } from './edicion-vuelo.service';
+import { EditarVueloDto } from './dto/editar-vuelo.dto';
+import { VueloEdicionDto } from './dto/vuelo-edicion.dto';
+import { VueloEditadoDto } from './dto/vuelo-editado.dto';
 import { CalcularVueloDto, CalculoVueloDto } from './dto/calcular-vuelo.dto';
 import { ProgramarVueloDto } from './dto/programar-vuelo.dto';
 import { VueloProgramadoDto } from './dto/vuelo-programado.dto';
@@ -20,6 +29,18 @@ import { PaginaVuelosDto } from './dto/pagina-vuelos.dto';
 import { ListaVuelosService } from './lista-vuelos.service';
 import { ProgramacionService } from './programacion.service';
 import { SoloMultipartGuard } from './solo-multipart.guard';
+
+/** `:codigo` debe ser un entero de hasta 9 dígitos; si no, 404 como si no existiera. */
+function codigoDeRuta(valor: string): number {
+  if (!/^\d{1,9}$/.test(valor)) {
+    throw new ErrorApi(
+      404,
+      CODIGOS_ERROR.NO_ENCONTRADO,
+      MENSAJE_VUELO_NO_ENCONTRADO,
+    );
+  }
+  return Number(valor);
+}
 
 /**
  * Vuelos para el administrador ACTIVO (HU-9). El guard global ya dejó fuera a
@@ -31,6 +52,7 @@ export class VuelosAdminController {
   constructor(
     private readonly programacion: ProgramacionService,
     private readonly lista: ListaVuelosService,
+    private readonly edicion: EdicionVueloService,
   ) {}
 
   /** Lista de U7: filtros, 10 por página, por salida ascendente. */
@@ -57,5 +79,27 @@ export class VuelosAdminController {
     @UploadedFile() imagen?: Express.Multer.File,
   ): Promise<VueloProgramadoDto> {
     return this.programacion.programar(dto, imagen);
+  }
+
+  /** Datos de la pantalla de edición (HU-10). Después de las rutas fijas. */
+  @Get(':codigo')
+  obtener(@Param('codigo') codigo: string): Promise<VueloEdicionDto> {
+    return this.edicion.obtener(codigoDeRuta(codigo));
+  }
+
+  /** multipart/form-data: campos de `EditarVueloDto` más `imagen` opcional. */
+  @Patch(':codigo')
+  @UseGuards(SoloMultipartGuard)
+  @UseInterceptors(
+    FileInterceptor('imagen', {
+      limits: { fileSize: TAMANO_MAXIMO_BYTES, files: 1 },
+    }),
+  )
+  editar(
+    @Param('codigo') codigo: string,
+    @Body() dto: EditarVueloDto,
+    @UploadedFile() imagen?: Express.Multer.File,
+  ): Promise<VueloEditadoDto> {
+    return this.edicion.editar(codigoDeRuta(codigo), dto, imagen);
   }
 }

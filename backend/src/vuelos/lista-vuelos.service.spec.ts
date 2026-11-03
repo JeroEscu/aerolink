@@ -4,6 +4,8 @@ import { ErrorApi } from '../common/errores/error-api';
 import { DisponibilidadService } from './disponibilidad.service';
 import { ListaVuelosService } from './lista-vuelos.service';
 
+const real = new DisponibilidadService(null as never);
+
 function crear(filas: Record<string, unknown>[] = [], total = filas.length) {
   const query = jest
     .fn()
@@ -14,7 +16,10 @@ function crear(filas: Record<string, unknown>[] = [], total = filas.length) {
     .mockResolvedValue(new Map([[1001, { PRIMERA: 20, ECONOMICA: 100 }]]));
   const servicio = new ListaVuelosService(
     { query } as unknown as DataSource,
-    { cuposDeVuelos } as unknown as DisponibilidadService,
+    {
+      cuposDeVuelos,
+      hayVentas: (c: never, t: never) => real.hayVentas(c, t),
+    } as unknown as DisponibilidadService,
   );
   return { servicio, query, cuposDeVuelos };
 }
@@ -31,6 +36,7 @@ const fila = (extra: Record<string, unknown> = {}) => ({
   costo_primera: '600000.00',
   puerta_embarque: null,
   promocion: 20,
+  version: 3,
   ...extra,
 });
 
@@ -57,7 +63,19 @@ describe('ListaVuelosService', () => {
       puerta: null,
       cupos: { PRIMERA: 20, ECONOMICA: 100 },
       promocion: 20,
+      tieneVentas: true,
+      version: 3,
     });
+  });
+
+  it('tieneVentas sigue a los cupos y es falso si no está PROGRAMADO', async () => {
+    const { servicio } = crear([
+      fila(),
+      fila({ codigo_vuelo: 1002, estado: EstadoVuelo.CANCELADO }),
+    ]);
+    const r = await servicio.listar({});
+    // Nacional con 20 de 25 cupos en primera: hay ventas.
+    expect(r.elementos.map((e) => e.tieneVentas)).toEqual([true, false]);
   });
 
   it('B4.2: pide los cupos de los PROGRAMADO de la página en una sola consulta', async () => {

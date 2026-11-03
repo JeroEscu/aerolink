@@ -83,6 +83,34 @@ describe('VuelosApiService', () => {
     await sin;
   });
 
+  it('obtenerParaEditar() pide el vuelo del administrador', async () => {
+    const promesa = servicio.obtenerParaEditar('1011');
+    const peticion = controlador.expectOne(`${URL}/1011`);
+    expect(peticion.request.method).toBe('GET');
+    peticion.flush({ codigo: 1011 });
+    expect(await promesa).toEqual({ codigo: 1011 });
+  });
+
+  it('editar() envía multipart solo con los campos definidos', async () => {
+    const promesa = servicio.editar('1011', {
+      version: 3,
+      puerta: '',
+      costoEconomica: '220000',
+      quitarImagen: true,
+    });
+    const peticion = controlador.expectOne(`${URL}/1011`);
+    expect(peticion.request.method).toBe('PATCH');
+    const cuerpo = peticion.request.body as FormData;
+    expect(cuerpo.get('version')).toBe('3');
+    expect(cuerpo.get('puerta')).toBe('');
+    expect(cuerpo.get('costoEconomica')).toBe('220000');
+    expect(cuerpo.get('quitarImagen')).toBe('true');
+    expect(cuerpo.has('fecha')).toBe(false);
+    expect(cuerpo.has('imagen')).toBe(false);
+    peticion.flush({ codigo: 1011 });
+    await promesa;
+  });
+
   it('listar() envía la página y los filtros elegidos', async () => {
     const promesa = servicio.listar(
       { ...FILTROS_VACIOS, estado: 'CANCELADO', fechaDesde: '2026-11-01' },

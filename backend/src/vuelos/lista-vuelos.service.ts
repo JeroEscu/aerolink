@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { EstadoVuelo } from '../common/enums/estado-vuelo.enum';
+import { TipoVuelo } from '../common/enums/tipo-vuelo.enum';
 import { CODIGOS_ERROR } from '../common/errores/codigos-error';
 import { ErrorApi } from '../common/errores/error-api';
 import { MENSAJE_VALIDACION } from '../common/errores/fabrica-errores-validacion';
@@ -27,6 +28,7 @@ interface FilaSql {
   costo_primera: string;
   puerta_embarque: string | null;
   promocion: number | null;
+  version: number;
 }
 
 /** Estado efectivo en SQL (V4). */
@@ -114,7 +116,7 @@ export class ListaVuelosService {
     const filas: FilaSql[] = await this.dataSource.query(
       `SELECT v.codigo_vuelo, o.nombre AS origen, d.nombre AS destino, v.tipo, v.salida,
               o.zona_horaria, ${ESTADO_EFECTIVO} AS estado, v.costo_economica, v.costo_primera,
-              v.puerta_embarque, promo.porcentaje AS promocion
+              v.puerta_embarque, v.version, promo.porcentaje AS promocion
        ${desde}
        LEFT JOIN LATERAL (
          SELECT max(p.porcentaje_descuento) AS porcentaje
@@ -151,6 +153,11 @@ export class ListaVuelosService {
             ? { PRIMERA: cuposVuelo.PRIMERA, ECONOMICA: cuposVuelo.ECONOMICA }
             : null,
         promocion: programado ? f.promocion : null,
+        tieneVentas:
+          programado && cuposVuelo
+            ? this.disponibilidad.hayVentas(cuposVuelo, f.tipo as TipoVuelo)
+            : false,
+        version: f.version,
       };
     });
     return { elementos, total, pagina, tamano: TAMANO_PAGINA_VUELOS };

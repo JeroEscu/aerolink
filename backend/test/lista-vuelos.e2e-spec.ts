@@ -8,6 +8,7 @@ import { EstadoUsuario } from '../src/common/enums/estado-usuario.enum';
 import { EstadoVuelo } from '../src/common/enums/estado-vuelo.enum';
 import { TipoUsuario } from '../src/common/enums/tipo-usuario.enum';
 import { CuerpoError } from '../src/common/errores/error-api';
+import { DisponibilidadService } from '../src/vuelos/disponibilidad.service';
 import { crearAppE2e } from './utilidades/crear-app-e2e';
 import { crearCuenta } from './utilidades/fabricas';
 import {
@@ -37,6 +38,8 @@ interface Fila {
   puerta: string | null;
   cupos: { PRIMERA: number; ECONOMICA: number } | null;
   promocion: number | null;
+  tieneVentas: boolean;
+  version: number;
 }
 
 interface Pagina {
@@ -121,7 +124,9 @@ describe('Lista de vuelos del administrador (e2e, HU-9)', () => {
         'promocion',
         'puerta',
         'salida',
+        'tieneVentas',
         'tipo',
+        'version',
       ].sort(),
     );
     const r2 = await lista({ pagina: '2' }).expect(200);
@@ -347,6 +352,50 @@ describe('Lista de vuelos del administrador (e2e, HU-9)', () => {
     await crearVuelo(ds);
     const r = await lista({ tipo: 'INTERNACIONAL' }).expect(200);
     expect(r.body).toEqual({ elementos: [], total: 0, pagina: 1, tamano: 10 });
+  });
+
+  it('tieneVentas y version por fila: coincide con tieneVentas() en cada estado de reserva', async () => {
+    const disponibilidad = app.get(DisponibilidadService);
+    const casos: [string, EstadoReserva, Date | undefined][] = [
+      ['PAGADA', EstadoReserva.PAGADA, undefined],
+      ['RESERVADA vigente', EstadoReserva.RESERVADA, enDias(1)],
+      ['RESERVADA vencida', EstadoReserva.RESERVADA, enDias(-1)],
+      ['EN_CARRITO', EstadoReserva.EN_CARRITO, undefined],
+      ['CANCELADA', EstadoReserva.CANCELADA, undefined],
+    ];
+    const esperado = new Map<number, boolean>();
+    const sin = await crearVuelo(ds, { salida: enDias(2) });
+    esperado.set(sin.codigo, false);
+    for (const [i, [, estado, venc]] of casos.entries()) {
+      const v = await crearVuelo(ds, { salida: enDias(3 + i) });
+      await crearReserva(ds, {
+        codigoVuelo: v.codigo,
+        idCliente: await crearCliente(ds),
+        estado,
+        fechaVencimiento: venc,
+        tiquetes: [{ clase: Clase.ECONOMICA }],
+      });
+      esperado.set(v.codigo, await disponibilidad.tieneVentas(v.codigo));
+    }
+    await ds.query(`UPDATE vuelo SET version = 5 WHERE codigo_vuelo = $1`, [
+      sin.codigo,
+    ]);
+    const r = await lista({ estado: 'PROGRAMADO' }).expect(200);
+    const filas = (r.body as Pagina).elementos;
+    expect(filas).toHaveLength(6);
+    for (const f of filas) {
+      expect([f.codigo, f.tieneVentas]).toEqual([
+        f.codigo,
+        esperado.get(f.codigo),
+      ]);
+    }
+    expect(filas.filter((f) => f.tieneVentas)).toHaveLength(2);
+    expect(filas.find((f) => f.codigo === sin.codigo)?.version).toBe(5);
+    expect(
+      filas
+        .filter((f) => f.codigo !== sin.codigo)
+        .every((f) => f.version === 1),
+    ).toBe(true);
   });
 
   it('B4.8: sin token 401; cliente, root y administrador pendiente 403', async () => {
