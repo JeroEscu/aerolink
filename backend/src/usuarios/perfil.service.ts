@@ -101,7 +101,7 @@ export class PerfilService {
 
     // Imagen: se valida antes de escribir nada.
     if (imagen) {
-      this.almacenamiento.validarImagenPerfil(imagen);
+      this.almacenamiento.validarImagenSubida(imagen);
     }
 
     const usuario = await this.cargar(actual.id);

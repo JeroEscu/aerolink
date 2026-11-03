@@ -1,0 +1,113 @@
+// Insignia de promoción (icono de etiqueta y «-20 %», estilo Éxito): la promoción vigente es un
+// estado, siempre con icono y texto. La usan la lista de vuelos y, más adelante, el inicio y la ficha.
+.promo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px 4px 8px;
+  border-radius: var(--mat-sys-corner-full);
+  background-color: var(--aero-exito-suave);
+  color: var(--aero-exito);
+  font: var(--mat-sys-label-large);
+  font-weight: 700;
+  white-space: nowrap;
+
+  mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+}
+
+// «Agotado»: las dos clases sin cupos. Estado en Error, siempre con icono y texto.
+.agotado {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px 4px 8px;
+  border-radius: var(--mat-sys-corner-full);
+  background-color: var(--mat-sys-error-container);
+  color: var(--mat-sys-error);
+  font: var(--mat-sys-label-large);
+  font-weight: 700;
+  white-space: nowrap;
+
+  mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+}
+
+// Piezas comunes de las pantallas de vuelos: carga, error de carga, estado vacío y enlace con flecha.
+.progreso {
+  height: 4px;
+  margin-bottom: 8px;
+}
+
+.carga-error {
+  display: flex;
+  max-width: 480px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.vacio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 64px 24px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+  text-align: center;
+}
+
+.vacio__icono {
+  display: flex;
+  width: 64px;
+  height: 64px;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--mat-sys-corner-full);
+  background-color: var(--mat-sys-primary-container);
+}
+
+.vacio__titulo {
+  margin: 24px 0 8px;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.vacio__texto {
+  max-width: 52ch;
+  margin: 0 0 24px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.vacio__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+@media (max-width: 599px) {
+  .vacio {
+    padding: 32px 16px;
+  }
+}
+
+.enlace-flecha {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--mat-sys-tertiary);
+  font-weight: 700;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}

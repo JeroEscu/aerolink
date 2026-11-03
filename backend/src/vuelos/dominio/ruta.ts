@@ -16,10 +16,6 @@ export interface PuntoRuta {
 
 const CODIGO_PAIS_LOCAL = 'CO';
 
-/** Mensaje en español de la ruta que V1 no permite (lo usa el error de la feature 007). */
-export const MENSAJE_RUTA_INVALIDA =
-  'La ruta no es válida: debe unir dos ciudades distintas, ya sea dos de Colombia o una de Colombia y una extranjera, y en el segundo caso las dos deben estar habilitadas para vuelos internacionales.';
-
 const aRadianes = (grados: number): number => (grados * Math.PI) / 180;
 
 /** Distancia en kilómetros sobre la esfera terrestre (fórmula de Haversine, M3). */
@@ -69,6 +65,37 @@ export function deducirTipoVuelo(a: PuntoRuta, b: PuntoRuta): TipoVuelo | null {
   }
   if (locales === 1 && a.habilitadaInternacional && b.habilitadaInternacional) {
     return TipoVuelo.INTERNACIONAL;
+  }
+  return null;
+}
+
+export const MENSAJE_MISMA_CIUDAD =
+  'El origen y el destino deben ser ciudades distintas.';
+export const MENSAJE_DOS_EXTRANJERAS =
+  'No hay vuelos entre dos ciudades del exterior. Elige una ciudad de Colombia como origen o destino.';
+export const MENSAJE_CIUDAD_NO_HABILITADA =
+  'Una de las ciudades no está habilitada para vuelos internacionales.';
+
+/**
+ * Motivo en español por el que la ruta no es válida (V1), o `null` si lo es.
+ * Coincide con `deducirTipoVuelo`: devuelve `null` si y solo si esa función
+ * devuelve un tipo.
+ */
+export function motivoRutaInvalida(a: PuntoRuta, b: PuntoRuta): string | null {
+  if (a.latitud === b.latitud && a.longitud === b.longitud) {
+    return MENSAJE_MISMA_CIUDAD;
+  }
+  const locales =
+    Number(a.codigoPais === CODIGO_PAIS_LOCAL) +
+    Number(b.codigoPais === CODIGO_PAIS_LOCAL);
+  if (locales === 0) {
+    return MENSAJE_DOS_EXTRANJERAS;
+  }
+  if (
+    locales === 1 &&
+    !(a.habilitadaInternacional && b.habilitadaInternacional)
+  ) {
+    return MENSAJE_CIUDAD_NO_HABILITADA;
   }
   return null;
 }

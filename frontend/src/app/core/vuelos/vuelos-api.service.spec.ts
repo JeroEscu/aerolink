@@ -1,0 +1,129 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { environment } from '../../../environments/environment';
+import { FILTROS_VACIOS, formatoDuracion, formatoPesos } from '../modelos/vuelo';
+import { VuelosApiService } from './vuelos-api.service';
+
+const URL = `${environment.apiUrl}/admin/vuelos`;
+
+describe('VuelosApiService', () => {
+  let servicio: VuelosApiService;
+  let controlador: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    servicio = TestBed.inject(VuelosApiService);
+    controlador = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => controlador.verify());
+
+  it('calcular() envía solo los parámetros con valor', async () => {
+    const promesa = servicio.calcular({
+      idOrigen: 'o1',
+      idDestino: 'd1',
+      fecha: '',
+      hora: '23:45',
+    });
+    const peticion = controlador.expectOne((r) => r.url === `${URL}/calculo`);
+    expect(peticion.request.params.get('idOrigen')).toBe('o1');
+    expect(peticion.request.params.get('idDestino')).toBe('d1');
+    expect(peticion.request.params.get('hora')).toBe('23:45');
+    expect(peticion.request.params.has('fecha')).toBe(false);
+    const calculo = {
+      zonaOrigen: 'UTC-5',
+      tipo: null,
+      duracionMinutos: null,
+      salida: null,
+      llegada: null,
+    };
+    peticion.flush(calculo);
+    expect(await promesa).toEqual(calculo);
+  });
+
+  it('programar() envía multipart con la imagen solo si hay', async () => {
+    const promesa = servicio.programar({
+      idOrigen: 'o1',
+      idDestino: 'd1',
+      fecha: '2026-11-20',
+      hora: '23:45',
+      costoEconomica: '3350000',
+      costoPrimera: '7600000',
+      imagen: new File(['x'], 'a.png', { type: 'image/png' }),
+    });
+    const peticion = controlador.expectOne(URL);
+    expect(peticion.request.method).toBe('POST');
+    const cuerpo = peticion.request.body as FormData;
+    expect(cuerpo.get('fecha')).toBe('2026-11-20');
+    expect(cuerpo.get('costoPrimera')).toBe('7600000');
+    expect(cuerpo.get('imagen')).toBeInstanceOf(File);
+    peticion.flush({ codigo: 1018 });
+    await promesa;
+
+    const sin = servicio.programar({
+      idOrigen: 'o1',
+      idDestino: 'd1',
+      fecha: '2026-11-20',
+      hora: '23:45',
+      costoEconomica: '1',
+      costoPrimera: '2',
+      imagen: null,
+    });
+    const segunda = controlador.expectOne(URL);
+    expect((segunda.request.body as FormData).has('imagen')).toBe(false);
+    segunda.flush({ codigo: 1019 });
+    await sin;
+  });
+
+  it('listar() envía la página y los filtros elegidos', async () => {
+    const promesa = servicio.listar(
+      { ...FILTROS_VACIOS, estado: 'CANCELADO', fechaDesde: '2026-11-01' },
+      3,
+    );
+    const peticion = controlador.expectOne((r) => r.url === URL);
+    expect(peticion.request.params.get('pagina')).toBe('3');
+    expect(peticion.request.params.get('estado')).toBe('CANCELADO');
+    expect(peticion.request.params.get('fechaDesde')).toBe('2026-11-01');
+    expect(peticion.request.params.has('tipo')).toBe(false);
+    peticion.flush({ elementos: [], total: 0, pagina: 3, tamano: 10 });
+    await promesa;
+  });
+
+  it('destacados() y ficha() hacen GET públicos', async () => {
+    const lista = servicio.destacados();
+    controlador.expectOne(`${environment.apiUrl}/vuelos/destacados`).flush([]);
+    expect(await lista).toEqual([]);
+    const una = servicio.ficha('1009');
+    controlador.expectOne(`${environment.apiUrl}/vuelos/1009`).flush({ codigo: 1009 });
+    expect(await una).toMatchObject({ codigo: 1009 });
+  });
+
+  it('ciudades() pide el catálogo una vez y reintenta si falla', async () => {
+    const primera = servicio.ciudades();
+    controlador
+      .expectOne(`${environment.apiUrl}/ciudades`)
+      .flush(null, { status: 500, statusText: 'Error' });
+    await expect(primera).rejects.toBeDefined();
+    const segunda = servicio.ciudades();
+    const tercera = servicio.ciudades();
+    controlador.expectOne(`${environment.apiUrl}/ciudades`).flush([]);
+    expect(await segunda).toEqual([]);
+    expect(await tercera).toEqual([]);
+  });
+});
+
+describe('formatos de vuelo', () => {
+  it('formatoPesos usa punto de miles', () => {
+    expect(formatoPesos(3350000)).toBe('$ 3.350.000');
+    expect(formatoPesos(190000)).toBe('$ 190.000');
+  });
+
+  it('formatoDuracion', () => {
+    expect(formatoDuracion(665)).toBe('11 h 05 min');
+    expect(formatoDuracion(45)).toBe('45 min');
+    expect(formatoDuracion(120)).toBe('2 h');
+  });
+});

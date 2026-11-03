@@ -1,14 +1,160 @@
-<section class="portada">
-  <div class="portada__contenido">
-    <h1 class="titular-hero">Vuela mejor.</h1>
-    <p class="texto-editorial">
-      Aerolink reúne la búsqueda, la reserva y la compra de tus tiquetes aéreos en un solo lugar.
-    </p>
-    @if (sesion.usuario() === null) {
-      <div class="portada__acciones">
-        <a mat-flat-button [routerLink]="rutaRegistro">Registrarse como cliente</a>
-        <a mat-stroked-button [routerLink]="rutaIniciarSesion">Iniciar sesión</a>
+<section class="contenedor">
+  <h1 class="titulo-pagina">Encuentra tu próximo vuelo</h1>
+  <p class="subtitulo-pagina">
+    Consulta vuelos nacionales e internacionales con sus precios y cupos.
+  </p>
+
+  <form class="buscador" [formGroup]="formulario" (ngSubmit)="buscar()" novalidate>
+    <div class="campo">
+      <span class="campo__etiqueta" id="inicio-origen-etiqueta">Origen</span>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-select
+          formControlName="origen"
+          aria-labelledby="inicio-origen-etiqueta"
+          placeholder="Ciudad de origen"
+        >
+          @for (c of ciudades(); track c.id) {
+            <mat-option [value]="c.id">{{ c.nombre }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
+    <div class="campo">
+      <span class="campo__etiqueta" id="inicio-destino-etiqueta">Destino</span>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-select
+          formControlName="destino"
+          aria-labelledby="inicio-destino-etiqueta"
+          placeholder="Ciudad de destino"
+        >
+          @for (c of ciudades(); track c.id) {
+            <mat-option [value]="c.id">{{ c.nombre }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
+    <div class="campo">
+      <label class="campo__etiqueta" for="inicio-fecha">Fecha desde</label>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <input
+          matInput
+          id="inicio-fecha"
+          formControlName="fecha"
+          placeholder="dd/mm/aaaa"
+          autocomplete="off"
+          [matDatepicker]="selectorFecha"
+        />
+        <mat-datepicker-toggle
+          matIconPrefix
+          [for]="selectorFecha"
+          aria-label="Abrir el calendario"
+        />
+        <mat-datepicker #selectorFecha />
+      </mat-form-field>
+    </div>
+    <div class="campo">
+      <span class="campo__etiqueta" id="inicio-pasajeros-etiqueta">Pasajeros</span>
+      <div class="pasajeros" role="group" aria-labelledby="inicio-pasajeros-etiqueta">
+        <button
+          mat-icon-button
+          type="button"
+          aria-label="Quitar un pasajero"
+          [disabled]="pasajeros() <= 1"
+          (click)="cambiarPasajeros(-1)"
+        >
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">remove</mat-icon>
+        </button>
+        <output class="pasajeros__valor" aria-live="polite">{{ pasajeros() }}</output>
+        <button
+          mat-icon-button
+          type="button"
+          aria-label="Agregar un pasajero"
+          [disabled]="pasajeros() >= maxPasajeros"
+          (click)="cambiarPasajeros(1)"
+        >
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">add</mat-icon>
+        </button>
       </div>
+    </div>
+    <button mat-flat-button type="submit" class="buscador__accion">Buscar vuelos</button>
+  </form>
+
+  <div class="destacados__cabecera">
+    <h2 class="titulo-seccion destacados__titulo">Vuelos destacados</h2>
+    <a class="enlace-flecha" [routerLink]="rutaBuscar">
+      Ver todos los vuelos
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_right</mat-icon>
+    </a>
+  </div>
+
+  <div class="progreso">
+    @if (cargando()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Cargando vuelos destacados" />
     }
+  </div>
+
+  @if (error(); as texto) {
+    <div class="carga-error">
+      <app-aviso tipo="error">{{ texto }}</app-aviso>
+      <button mat-flat-button type="button" (click)="cargar()">Reintentar</button>
+    </div>
+  }
+
+  @if (destacados(); as vuelos) {
+    @if (vuelos.length === 0) {
+      <div class="vacio" role="status">
+        <div class="vacio__icono" aria-hidden="true">
+          <mat-icon fontSet="material-symbols-outlined">flight</mat-icon>
+        </div>
+        <h3 class="vacio__titulo">Aún no hay vuelos programados</h3>
+        <p class="vacio__texto">Cuando se programen vuelos nuevos, aparecerán aquí.</p>
+      </div>
+    } @else {
+      <ul class="tarjetas">
+        @for (v of vuelos; track v.codigo) {
+          <li class="tarjeta">
+            <app-imagen-vuelo
+              [url]="v.imagenUrl"
+              [alt]="'Imagen del vuelo de ' + v.origen + ' a ' + v.destino"
+            />
+            <div class="tarjeta__cuerpo">
+              <p class="tarjeta__codigo">
+                <span>Vuelo {{ v.codigo }}</span>
+                <app-insignia-tipo-vuelo [tipo]="v.tipo" />
+              </p>
+              <h3 class="tarjeta__ruta">
+                <a class="tarjeta__enlace" [routerLink]="ficha(v.codigo)"
+                  >{{ v.origen }} → {{ v.destino
+                  }}<span class="solo-lectores"> (vuelo {{ v.codigo }})</span></a
+                >
+              </h3>
+              <p class="tarjeta__salida">
+                {{ v.salida.fecha }} · {{ v.salida.hora }} · {{ v.salida.zona }}
+              </p>
+              @if (v.agotado) {
+                <span class="agotado">
+                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">block</mat-icon>
+                  Agotado
+                </span>
+              } @else {
+                <p class="tarjeta__desde">Desde</p>
+                <p class="tarjeta__precio">{{ pesos(v.costoEconomica) }}</p>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  }
+
+  <div class="noticias">
+    <div>
+      <h2 class="noticias__titulo">Nuevos vuelos y promociones</h2>
+      <p class="noticias__texto">Entérate de lo último en las noticias de Aerolink.</p>
+    </div>
+    <a class="enlace-flecha" [routerLink]="rutaNoticias">
+      Ver noticias
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_right</mat-icon>
+    </a>
   </div>
 </section>

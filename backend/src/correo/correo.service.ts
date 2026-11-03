@@ -49,6 +49,11 @@ export class CorreoService {
     return this.enMemoria[this.enMemoria.length - 1];
   }
 
+  /** Modo `memoria`: todos los correos enviados (para las pruebas). */
+  correosEnMemoria(): readonly CorreoParaEnviar[] {
+    return this.enMemoria;
+  }
+
   /** Modo `memoria`: vacía los correos guardados. */
   limpiar(): void {
     this.enMemoria.length = 0;

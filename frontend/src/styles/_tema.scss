@@ -176,7 +176,35 @@ html {
   border: 1px solid var(--mat-sys-outline-variant);
 }
 
+// Los menús no llevan sombra y usan el radio de 12 px (DESIGN.md §4).
+html {
+  @include mat.menu-overrides(
+    (
+      container-shape: var(--mat-sys-corner-medium),
+      container-elevation-shadow: none,
+    )
+  );
+}
+
 // Paneles flotantes (listas, calendario) sin sombra: borde de 1 px en Línea.
+html {
+  @include mat.select-overrides(
+    (
+      container-elevation-shadow: none,
+    )
+  );
+  @include mat.datepicker-overrides(
+    (
+      calendar-container-elevation-shadow: none,
+    )
+  );
+  @include mat.autocomplete-overrides(
+    (
+      container-elevation-shadow: none,
+    )
+  );
+}
+
 .mat-mdc-select-panel,
 .mat-datepicker-content,
 .cdk-overlay-pane .mat-mdc-autocomplete-panel {
@@ -189,6 +217,15 @@ html .mat-mdc-checkbox {
     (
       label-text-size: 16px,
       label-text-line-height: 1.5,
+    )
+  );
+}
+
+// Área táctil mínima de 44 × 44 px en botones de icono, selector de fecha incluido (DESIGN.md §9).
+html {
+  @include mat.icon-button-overrides(
+    (
+      state-layer-size: 44px,
     )
   );
 }

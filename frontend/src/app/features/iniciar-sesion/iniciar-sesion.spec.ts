@@ -138,8 +138,8 @@ describe('IniciarSesion (HU-2)', () => {
     beforeEach(() => crear());
 
     it.each([
-      ['CLIENTE', 'ACTIVO', '/cliente'],
-      ['ADMINISTRADOR', 'ACTIVO', '/panel-administrador'],
+      ['CLIENTE', 'ACTIVO', '/'],
+      ['ADMINISTRADOR', 'ACTIVO', '/admin/vuelos'],
       ['ROOT', 'ACTIVO', '/administradores'],
       ['ADMINISTRADOR', 'PENDIENTE_REGISTRO', '/completar-registro'],
     ])('HU-2.1: %s %s va a %s', async (tipo, estado, ruta) => {

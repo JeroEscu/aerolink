@@ -1,0 +1,80 @@
+<input
+  #entrada
+  type="file"
+  hidden
+  [id]="idCampo()"
+  accept="image/jpeg,image/png,image/webp"
+  aria-label="Imagen del vuelo"
+  (change)="elegirArchivo($event)"
+/>
+@if (mensaje(); as texto) {
+  <div class="caja caja--error">
+    <div class="caja__icono caja__icono--error">
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">image</mat-icon>
+    </div>
+    <div class="caja__texto">
+      @if (archivoMostrado(); as rechazado) {
+        <p class="caja__nombre">{{ rechazado.name }}</p>
+        <p class="caja__detalle">{{ tamano(rechazado) }}</p>
+      }
+    </div>
+    <button
+      #elegir
+      mat-stroked-button
+      type="button"
+      [attr.aria-describedby]="idCampo() + '-error'"
+      (click)="entrada.click()"
+    >
+      Elegir otra
+    </button>
+    <button mat-button type="button" class="accion-error" (click)="quitar()">
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">delete</mat-icon>
+      Quitar
+    </button>
+  </div>
+  <p class="campo__error" role="alert" [id]="idCampo() + '-error'">
+    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+    <span>{{ texto }}</span>
+  </p>
+} @else if (archivo(); as elegido) {
+  <div class="previa">
+    @if (vista(); as url) {
+      <img class="previa__imagen" [src]="url" alt="Vista previa de la imagen del vuelo" />
+    }
+    <div class="previa__datos">
+      <p class="caja__nombre">{{ elegido.name }}</p>
+      <p class="caja__detalle">{{ tamano(elegido) }} · Vista previa de cómo se verá</p>
+      <div class="previa__acciones">
+        <button #elegir mat-stroked-button type="button" (click)="entrada.click()">
+          Cambiar imagen
+        </button>
+        <button mat-button type="button" class="accion-error" (click)="quitar()">
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">delete</mat-icon>
+          Quitar
+        </button>
+      </div>
+    </div>
+  </div>
+} @else {
+  <div class="caja caja--vacia">
+    <div class="caja__icono">
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">upload</mat-icon>
+    </div>
+    <div class="caja__texto">
+      <p class="caja__nombre" [id]="idCampo() + '-titulo'">Sube una imagen del destino</p>
+      <p class="caja__detalle" [id]="idCampo() + '-ayuda'">
+        JPG, PNG o WebP, máximo 2 MB. Si no subes una, se verá una ilustración por defecto.
+      </p>
+    </div>
+    <button
+      #elegir
+      mat-stroked-button
+      type="button"
+      [attr.aria-describedby]="idCampo() + '-ayuda'"
+      (click)="entrada.click()"
+    >
+      Elegir imagen
+    </button>
+  </div>
+}
+<p class="solo-lectores" role="status">{{ aviso() }}</p>

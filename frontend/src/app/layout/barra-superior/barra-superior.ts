@@ -5,13 +5,14 @@ import { MatToolbar } from '@angular/material/toolbar';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { Avatar } from '../../compartido/avatar/avatar';
 import {
-  RUTA_ADMINISTRADORES,
   RUTA_CUENTA,
+  RUTA_INICIO,
   RUTA_INICIAR_SESION,
   RUTA_PERFIL,
   RUTA_REGISTRO,
 } from '../../core/rutas';
 import { SesionService } from '../../core/sesion/sesion.service';
+import { opcionesDeMenu } from '../opciones-menu';
 
 /**
  * Barra superior según el usuario: visitante (logotipo, «Iniciar sesión» y «Registrarse»); con
@@ -28,20 +29,31 @@ export class BarraSuperior {
   protected readonly sesion = inject(SesionService);
   protected readonly rutaIniciarSesion = RUTA_INICIAR_SESION;
   protected readonly rutaRegistro = RUTA_REGISTRO;
-  protected readonly rutaAdministradores = RUTA_ADMINISTRADORES;
+
+  /** Opciones del rol para escritorio (el perfil es el chip de la derecha). */
+  protected readonly opciones = computed(() =>
+    opcionesDeMenu(this.sesion.rol(), this.sesion.pendiente()).filter((o) => !o.soloMovil),
+  );
+
+  /** El logotipo lleva siempre al inicio, salvo el administrador pendiente, que va a completar su registro. */
+  protected readonly rutaLogo = computed(() =>
+    this.sesion.pendiente() ? this.sesion.rutaDeInicio() : RUTA_INICIO,
+  );
 
   protected readonly esRoot = computed(() => this.sesion.rol() === 'ROOT');
   protected readonly rutaPerfil = computed(() => (this.esRoot() ? RUTA_CUENTA : RUTA_PERFIL));
   protected readonly etiquetaPerfil = computed(() => {
-    const accion = this.esRoot() ? 'Cambiar contraseña' : 'Editar perfil';
-    return `${accion}: ${this.nombre()}`;
+    return this.esRoot() ? 'Mi cuenta: cambiar contraseña' : `Editar perfil: ${this.nombre()}`;
   });
 
-  /** Cliente o administrador: «Camila R.» (primer nombre e inicial del primer apellido). Root: su usuario. */
+  /** Cliente o administrador: «Camila R.» (primer nombre e inicial del primer apellido). Root: «Mi cuenta». */
   protected readonly nombre = computed(() => {
     const u = this.sesion.usuario();
     if (u === null) {
       return '';
+    }
+    if (u.tipo === 'ROOT') {
+      return 'Mi cuenta';
     }
     const nombre = u.nombres?.trim().split(/\s+/)[0];
     const inicial = u.apellidos?.trim()[0];

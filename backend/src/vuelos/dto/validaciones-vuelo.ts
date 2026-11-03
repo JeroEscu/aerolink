@@ -1,0 +1,32 @@
+/** Reglas de formato compartidas por los DTO de vuelos. */
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const MENSAJE_ID_CIUDAD = 'Elige una ciudad válida.';
+export const MENSAJE_FECHA =
+  'La fecha debe ser válida, con formato AAAA-MM-DD.';
+export const MENSAJE_HORA = 'La hora debe ser válida, con formato HH:mm.';
+
+export const esIdCiudad = (valor: unknown): boolean =>
+  typeof valor === 'string' && UUID.test(valor);
+
+/** Fecha real `AAAA-MM-DD` (rechaza 2026-02-30). */
+export function esFechaIso(valor: unknown): boolean {
+  if (typeof valor !== 'string') {
+    return false;
+  }
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor);
+  if (!m) {
+    return false;
+  }
+  const [anio, mes, dia] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const f = new Date(Date.UTC(anio, mes - 1, dia));
+  return (
+    f.getUTCFullYear() === anio &&
+    f.getUTCMonth() === mes - 1 &&
+    f.getUTCDate() === dia
+  );
+}
+
+export const esHoraHHmm = (valor: unknown): boolean =>
+  typeof valor === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(valor);

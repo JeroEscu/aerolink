@@ -1,0 +1,413 @@
+<section class="contenedor">
+  <div class="cabecera">
+    <div class="cabecera__texto">
+      <h1 class="titulo-pagina">Vuelos</h1>
+      <p class="subtitulo-pagina">
+        Programa, edita y cancela vuelos. Las horas de salida se muestran en la hora de la ciudad de
+        origen.
+      </p>
+    </div>
+    <a mat-flat-button class="cabecera__accion" [routerLink]="rutaProgramar">
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">add</mat-icon>
+      Programar vuelo
+    </a>
+  </div>
+
+  <h2 class="solo-lectores" tabindex="-1" #listado>Lista de vuelos</h2>
+
+  <div class="barra">
+    <button
+      mat-stroked-button
+      type="button"
+      class="barra__filtros"
+      [class.barra__filtros--activo]="chips().length > 0"
+      aria-controls="panel-filtros"
+      [attr.aria-expanded]="panelAbierto()"
+      (click)="alternarPanel()"
+    >
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">filter_list</mat-icon>
+      Filtros{{ chips().length > 0 ? ' (' + chips().length + ')' : '' }}
+      @if (chips().length > 0) {
+        <mat-icon iconPositionEnd fontSet="material-symbols-outlined" aria-hidden="true">{{
+          panelAbierto() ? 'expand_less' : 'expand_more'
+        }}</mat-icon>
+      }
+    </button>
+    <span class="barra__orden">Orden: salida ascendente</span>
+    <span class="barra__rango" role="status">{{ rango() }}</span>
+  </div>
+
+  @if (panelAbierto()) {
+    <form
+      class="panel"
+      id="panel-filtros"
+      [formGroup]="formulario"
+      (ngSubmit)="aplicar()"
+      novalidate
+    >
+      <div class="panel__campos">
+        <div class="campo">
+          <span class="campo__etiqueta" id="filtro-estado-etiqueta">Estado</span>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-select formControlName="estado" aria-labelledby="filtro-estado-etiqueta">
+              <mat-option value="">Todos los estados</mat-option>
+              @for (e of estados; track e.valor) {
+                <mat-option [value]="e.valor">{{ e.nombre }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        </div>
+        <div class="campo">
+          <span class="campo__etiqueta" id="filtro-tipo-etiqueta">Tipo</span>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-select formControlName="tipo" aria-labelledby="filtro-tipo-etiqueta">
+              <mat-option value="">Todos los tipos</mat-option>
+              @for (t of tipos; track t.valor) {
+                <mat-option [value]="t.valor">{{ t.nombre }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        </div>
+        <div class="campo">
+          <span class="campo__etiqueta" id="filtro-origen-etiqueta">Origen</span>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-select formControlName="idOrigen" aria-labelledby="filtro-origen-etiqueta">
+              <mat-option value="">Todas las ciudades</mat-option>
+              @for (c of ciudades(); track c.id) {
+                <mat-option [value]="c.id">{{ c.nombre }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        </div>
+        <div class="campo">
+          <span class="campo__etiqueta" id="filtro-destino-etiqueta">Destino</span>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-select formControlName="idDestino" aria-labelledby="filtro-destino-etiqueta">
+              <mat-option value="">Todas las ciudades</mat-option>
+              @for (c of ciudades(); track c.id) {
+                <mat-option [value]="c.id">{{ c.nombre }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        </div>
+        <div class="campo">
+          <label class="campo__etiqueta" for="fecha-desde">Fecha desde</label>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <input
+              matInput
+              id="fecha-desde"
+              formControlName="fechaDesde"
+              placeholder="dd/mm/aaaa"
+              autocomplete="off"
+              [matDatepicker]="desde"
+            />
+            <mat-datepicker-toggle
+              matIconPrefix
+              [for]="desde"
+              aria-label="Abrir el calendario de fecha desde"
+            />
+            <mat-datepicker #desde />
+          </mat-form-field>
+        </div>
+        <div class="campo">
+          <label class="campo__etiqueta" for="fecha-hasta">Fecha hasta</label>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <input
+              matInput
+              id="fecha-hasta"
+              formControlName="fechaHasta"
+              placeholder="dd/mm/aaaa"
+              autocomplete="off"
+              [matDatepicker]="hasta"
+              [attr.aria-invalid]="errorFechas() ? 'true' : null"
+              [attr.aria-describedby]="errorFechas() ? 'error-fechas' : null"
+            />
+            <mat-datepicker-toggle
+              matIconPrefix
+              [for]="hasta"
+              aria-label="Abrir el calendario de fecha hasta"
+            />
+            <mat-datepicker #hasta />
+          </mat-form-field>
+        </div>
+      </div>
+      @if (errorFechas(); as texto) {
+        <p class="campo__error" id="error-fechas" role="alert">
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+          <span>{{ texto }}</span>
+        </p>
+      }
+      <div class="panel__acciones">
+        <button mat-flat-button type="submit">Aplicar filtros</button>
+        <button mat-stroked-button type="button" (click)="limpiar()">Limpiar filtros</button>
+      </div>
+    </form>
+  } @else if (chips().length > 0) {
+    <mat-chip-set class="chips" aria-label="Filtros activos">
+      @for (chip of chips(); track chip.clave) {
+        <mat-chip-row (removed)="quitar(chip.clave)">
+          {{ chip.texto }}
+          <button matChipRemove type="button" [attr.aria-label]="'Quitar filtro ' + chip.texto">
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+          </button>
+        </mat-chip-row>
+      }
+    </mat-chip-set>
+  }
+
+  <div class="progreso">
+    @if (cargando()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Cargando vuelos" />
+    }
+  </div>
+
+  @if (errorCarga(); as texto) {
+    <div class="carga-error">
+      <app-aviso tipo="error">{{ texto }}</app-aviso>
+      <button mat-flat-button type="button" (click)="cargar()">Reintentar</button>
+    </div>
+  }
+
+  @if (datos(); as pagina) {
+    @if (pagina.total === 0) {
+      @if (!cargando() && !errorCarga()) {
+        <div class="vacio">
+          <div class="vacio__icono" aria-hidden="true">
+            <mat-icon fontSet="material-symbols-outlined">search</mat-icon>
+          </div>
+          @if (chips().length > 0) {
+            <h2 class="vacio__titulo">No hay vuelos con estos filtros</h2>
+            <p class="vacio__texto">
+              Prueba quitando algún filtro o ampliando el rango de fechas. También puedes programar
+              un vuelo nuevo.
+            </p>
+          } @else {
+            <h2 class="vacio__titulo">Aún no hay vuelos</h2>
+            <p class="vacio__texto">Programa el primer vuelo para verlo aquí.</p>
+          }
+          <div class="vacio__acciones">
+            @if (chips().length > 0) {
+              <button mat-stroked-button type="button" (click)="limpiar()">Limpiar filtros</button>
+            }
+            <a mat-flat-button [routerLink]="rutaProgramar">
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">add</mat-icon>
+              Programar vuelo
+            </a>
+          </div>
+        </div>
+      }
+    } @else {
+      <div class="lista" [class.lista--cargando]="cargando()">
+        @if (movil()) {
+          <ul class="tarjetas">
+            @for (f of pagina.elementos; track f.codigo) {
+              <li class="tarjeta" [class.tarjeta--activa]="menuAbierto() === f.codigo">
+                <div class="tarjeta__cabecera">
+                  <span class="tarjeta__codigo">{{ f.codigo }}</span>
+                  <app-insignia-vuelo [estado]="f.estado" />
+                  <button
+                    mat-icon-button
+                    type="button"
+                    class="tarjeta__menu"
+                    [matMenuTriggerFor]="menu"
+                    [matMenuTriggerData]="{ codigo: f.codigo }"
+                    [attr.aria-label]="'Acciones del vuelo ' + f.codigo"
+                    (menuOpened)="menuAbierto.set(f.codigo)"
+                    (menuClosed)="menuAbierto.set(null)"
+                  >
+                    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                      >more_vert</mat-icon
+                    >
+                  </button>
+                </div>
+                <p class="tarjeta__ruta">
+                  {{ f.origen }} → {{ f.destino }}
+                  <span class="tenue"
+                    >· {{ f.tipo === 'NACIONAL' ? 'Nacional' : 'Internacional' }}</span
+                  >
+                </p>
+                <p class="tarjeta__salida">
+                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                    >calendar_today</mat-icon
+                  >
+                  <span class="solo-lectores">Salida: </span>
+                  {{ f.salida.fecha }} · {{ f.salida.hora }} {{ f.salida.zona }}
+                </p>
+                <dl class="tarjeta__datos">
+                  <div>
+                    <dt>Económica</dt>
+                    <dd>{{ pesos(f.costoEconomica) }}</dd>
+                  </div>
+                  <div>
+                    <dt>Primera</dt>
+                    <dd>{{ pesos(f.costoPrimera) }}</dd>
+                  </div>
+                  <div>
+                    <dt>Cupos libres</dt>
+                    <dd>
+                      @if (f.cupos; as cupos) {
+                        <span class="sin-corte"
+                          >Econ.
+                          <span [class.sin-cupos]="cupos.ECONOMICA === 0">{{
+                            cupos.ECONOMICA
+                          }}</span></span
+                        >
+                        ·
+                        <span class="sin-corte"
+                          >Prim.
+                          <span [class.sin-cupos]="cupos.PRIMERA === 0">{{
+                            cupos.PRIMERA
+                          }}</span></span
+                        >
+                      } @else {
+                        <span aria-label="No aplica">—</span>
+                      }
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Puerta</dt>
+                    <dd>
+                      @if (puerta(f); as p) {
+                        <span [class.tenue]="p === 'Por asignar'">{{ p }}</span>
+                      } @else {
+                        <span aria-label="Sin puerta">—</span>
+                      }
+                    </dd>
+                  </div>
+                </dl>
+                @if (f.promocion !== null) {
+                  <span class="promo">
+                    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">sell</mat-icon>
+                    <span class="solo-lectores">Promoción: </span>-{{ f.promocion }} %
+                  </span>
+                }
+              </li>
+            }
+          </ul>
+        } @else {
+          <div class="tabla">
+            <table mat-table [dataSource]="pagina.elementos" [trackBy]="trackFila">
+              <ng-container matColumnDef="codigo">
+                <th mat-header-cell *matHeaderCellDef scope="col">Código</th>
+                <td mat-cell *matCellDef="let f" class="celda-codigo">{{ f.codigo }}</td>
+              </ng-container>
+              <ng-container matColumnDef="ruta">
+                <th mat-header-cell *matHeaderCellDef scope="col">Ruta</th>
+                <td mat-cell *matCellDef="let f">
+                  <span class="principal">{{ f.origen }} → {{ f.destino }}</span>
+                  <span class="secundario">{{
+                    f.tipo === 'NACIONAL' ? 'Nacional' : 'Internacional'
+                  }}</span>
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="salida">
+                <th mat-header-cell *matHeaderCellDef scope="col">Salida (origen)</th>
+                <td mat-cell *matCellDef="let f">
+                  <span class="principal">{{ f.salida.fecha }}</span>
+                  <span class="secundario">{{ f.salida.hora }} · {{ f.salida.zona }}</span>
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="estado">
+                <th mat-header-cell *matHeaderCellDef scope="col">Estado</th>
+                <td mat-cell *matCellDef="let f"><app-insignia-vuelo [estado]="f.estado" /></td>
+              </ng-container>
+              <ng-container matColumnDef="costos">
+                <th mat-header-cell *matHeaderCellDef scope="col">Costos</th>
+                <td mat-cell *matCellDef="let f">
+                  <span class="principal">Econ. {{ pesos(f.costoEconomica) }}</span>
+                  <span class="secundario">Prim. {{ pesos(f.costoPrimera) }}</span>
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="puerta">
+                <th mat-header-cell *matHeaderCellDef scope="col">Puerta</th>
+                <td mat-cell *matCellDef="let f">
+                  @if (puerta(f); as p) {
+                    <span [class.tenue]="p === 'Por asignar'">{{ p }}</span>
+                  } @else {
+                    <span aria-label="Sin puerta">—</span>
+                  }
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="cupos">
+                <th mat-header-cell *matHeaderCellDef scope="col">Cupos libres</th>
+                <td mat-cell *matCellDef="let f">
+                  @if (f.cupos; as cupos) {
+                    <span class="principal"
+                      >Econ.
+                      <span [class.sin-cupos]="cupos.ECONOMICA === 0">{{
+                        cupos.ECONOMICA
+                      }}</span></span
+                    >
+                    <span class="secundario"
+                      >Prim.
+                      <span [class.sin-cupos]="cupos.PRIMERA === 0">{{ cupos.PRIMERA }}</span></span
+                    >
+                  } @else {
+                    <span aria-label="No aplica">—</span>
+                  }
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="promocion">
+                <th mat-header-cell *matHeaderCellDef scope="col">Promoción</th>
+                <td mat-cell *matCellDef="let f">
+                  @if (f.promocion !== null) {
+                    <span class="promo">
+                      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                        >sell</mat-icon
+                      >
+                      <span class="solo-lectores">Promoción: </span>-{{ f.promocion }} %
+                    </span>
+                  } @else {
+                    <span aria-label="Sin promoción">—</span>
+                  }
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="acciones">
+                <th mat-header-cell *matHeaderCellDef scope="col">
+                  <span class="solo-lectores">Acciones</span>
+                </th>
+                <td mat-cell *matCellDef="let f">
+                  <button
+                    mat-icon-button
+                    type="button"
+                    [matMenuTriggerFor]="menu"
+                    [matMenuTriggerData]="{ codigo: f.codigo }"
+                    [attr.aria-label]="'Acciones del vuelo ' + f.codigo"
+                    (menuOpened)="menuAbierto.set(f.codigo)"
+                    (menuClosed)="menuAbierto.set(null)"
+                  >
+                    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                      >more_vert</mat-icon
+                    >
+                  </button>
+                </td>
+              </ng-container>
+              <tr mat-header-row *matHeaderRowDef="columnas"></tr>
+              <tr
+                mat-row
+                *matRowDef="let fila; columns: columnas"
+                [class.fila--activa]="menuAbierto() === fila.codigo"
+              ></tr>
+            </table>
+          </div>
+        }
+      </div>
+      <app-paginador-numerado
+        [pagina]="pagina.pagina"
+        [total]="pagina.total"
+        [tamano]="pagina.tamano"
+        etiqueta="Páginas de vuelos"
+        (cambio)="cambiarPagina($event)"
+      />
+    }
+  }
+
+  <mat-menu #menu="matMenu">
+    <ng-template matMenuContent let-codigo="codigo">
+      <a mat-menu-item [routerLink]="ficha(codigo)">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">visibility</mat-icon>
+        <span>Ver detalle</span>
+      </a>
+    </ng-template>
+  </mat-menu>
+</section>

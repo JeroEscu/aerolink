@@ -46,27 +46,11 @@ export const routes: Routes = [
       ),
   },
   {
-    path: 'cliente',
-    title: 'Inicio del cliente · Aerolink',
-    canActivate: [rolGuard('CLIENTE')],
-    loadComponent: () =>
-      import('./features/inicio-cliente/inicio-cliente').then((m) => m.InicioCliente),
-  },
-  {
     path: 'completar-registro',
     title: 'Completa tu registro · Aerolink',
     canActivate: [pendienteGuard],
     loadComponent: () =>
       import('./features/completar-registro/completar-registro').then((m) => m.CompletarRegistro),
-  },
-  {
-    path: 'panel-administrador',
-    title: 'Panel del administrador · Aerolink',
-    canActivate: [rolGuard('ADMINISTRADOR')],
-    loadComponent: () =>
-      import('./features/panel-administrador/panel-administrador').then(
-        (m) => m.PanelAdministrador,
-      ),
   },
   {
     path: 'perfil',
@@ -86,6 +70,40 @@ export const routes: Routes = [
     canActivate: [rolGuard('ROOT')],
     loadComponent: () =>
       import('./features/administradores/administradores').then((m) => m.Administradores),
+  },
+  {
+    path: 'admin/vuelos',
+    title: 'Vuelos · Aerolink',
+    canActivate: [rolGuard('ADMINISTRADOR')],
+    loadComponent: () =>
+      import('./features/vuelos-admin/lista-vuelos/lista-vuelos').then((m) => m.ListaVuelos),
+  },
+  {
+    path: 'admin/vuelos/nuevo',
+    title: 'Programar vuelo · Aerolink',
+    canActivate: [rolGuard('ADMINISTRADOR')],
+    loadComponent: () =>
+      import('./features/vuelos-admin/programar-vuelo/programar-vuelo').then(
+        (m) => m.ProgramarVuelo,
+      ),
+  },
+  {
+    path: 'vuelos',
+    title: 'Buscar vuelos · Aerolink',
+    loadComponent: () =>
+      import('./features/busqueda-provisional/busqueda-provisional').then(
+        (m) => m.BusquedaProvisional,
+      ),
+  },
+  {
+    path: 'vuelos/:codigo',
+    title: 'Vuelo · Aerolink',
+    loadComponent: () => import('./features/ficha-vuelo/ficha-vuelo').then((m) => m.FichaVuelo),
+  },
+  {
+    path: 'noticias',
+    title: 'Noticias · Aerolink',
+    loadComponent: () => import('./features/noticias/noticias').then((m) => m.Noticias),
   },
   { path: '**', redirectTo: '' },
 ];

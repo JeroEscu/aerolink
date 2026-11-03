@@ -1,0 +1,17 @@
+@if (opciones().length > 0) {
+  <nav class="inferior" aria-label="Principal">
+    @for (opcion of opciones(); track opcion.ruta) {
+      <a
+        class="inferior__opcion"
+        [routerLink]="opcion.ruta"
+        routerLinkActive="inferior__opcion--activa"
+        ariaCurrentWhenActive="page"
+      >
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">{{
+          opcion.icono
+        }}</mat-icon>
+        <span>{{ opcion.etiquetaMovil }}</span>
+      </a>
+    }
+  </nav>
+}

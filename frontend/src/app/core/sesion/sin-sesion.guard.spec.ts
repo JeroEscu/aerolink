@@ -40,8 +40,8 @@ describe('sinSesionGuard', () => {
   });
 
   it.each([
-    ['cliente', {}, '/cliente'],
-    ['administrador', { tipo: 'ADMINISTRADOR' }, '/panel-administrador'],
+    ['cliente', {}, '/'],
+    ['administrador', { tipo: 'ADMINISTRADOR' }, '/admin/vuelos'],
     ['root', { tipo: 'ROOT' }, '/administradores'],
     [
       'administrador pendiente',

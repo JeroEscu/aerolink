@@ -397,7 +397,7 @@ describe('Registro (asistente de 4 pasos)', () => {
       expect(sesion.token()).toBe('jwt');
       expect(localStorage.getItem('aerolink_token')).toBe('jwt');
       expect(sesion.usuario()?.usuario).toBe('camila.rojas');
-      expect(navegar).toHaveBeenCalledWith('/cliente');
+      expect(navegar).toHaveBeenCalledWith('/');
       expect(sesion.fotoNoGuardada()).toBe(false);
       expect(api.reset).toHaveBeenCalled();
     });
@@ -601,7 +601,7 @@ describe('Registro (asistente de 4 pasos)', () => {
       });
       await asentar();
       expect(sesion.fotoNoGuardada()).toBe(true);
-      expect(navegar).toHaveBeenCalledWith('/cliente');
+      expect(navegar).toHaveBeenCalledWith('/');
     });
   });
 });

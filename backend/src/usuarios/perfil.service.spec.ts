@@ -80,7 +80,7 @@ function preparar(opciones: { usuario?: Usuario; esCliente?: boolean } = {}) {
     ),
   };
   const almacenamiento = {
-    validarImagenPerfil: jest.fn(() => {
+    validarImagenSubida: jest.fn(() => {
       orden.push('validar-imagen');
     }),
     guardarImagenPerfil: jest.fn(() => {
@@ -282,7 +282,7 @@ describe('PerfilService', () => {
 
     it('una imagen inválida no escribe nada', async () => {
       const t = preparar();
-      t.almacenamiento.validarImagenPerfil.mockImplementationOnce(() => {
+      t.almacenamiento.validarImagenSubida.mockImplementationOnce(() => {
         throw new ErrorApi(400, 'ARCHIVO_INVALIDO', 'Imagen inválida.');
       });
       const error = await capturar(

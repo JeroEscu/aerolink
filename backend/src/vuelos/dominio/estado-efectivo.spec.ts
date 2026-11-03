@@ -1,5 +1,11 @@
 import { EstadoVuelo } from '../../common/enums/estado-vuelo.enum';
-import { efectivamenteProgramado, estadoEfectivo } from './estado-efectivo';
+import { TipoVuelo } from '../../common/enums/tipo-vuelo.enum';
+import {
+  efectivamenteProgramado,
+  esVisible,
+  estadoEfectivo,
+  visibleSegunU2,
+} from './estado-efectivo';
 
 const AHORA = new Date('2026-12-01T12:00:00Z');
 const PASADA = new Date('2026-12-01T11:00:00Z');
@@ -55,4 +61,43 @@ describe('efectivamenteProgramado', () => {
       expect(() => efectivamenteProgramado(alias)).toThrow();
     },
   );
+});
+
+describe('esVisible y visibleSegunU2 (U2)', () => {
+  const H = 3_600_000;
+  const ahora = new Date('2026-12-01T12:00:00Z');
+  const en = (ms: number) => new Date(ahora.getTime() + ms);
+
+  it('nacional: visible con más de 1 h; a 1 h exacta o menos, oculto (U2)', () => {
+    const v = { estado: EstadoVuelo.PROGRAMADO, tipo: TipoVuelo.NACIONAL };
+    expect(esVisible({ ...v, salida: en(H + 1) }, ahora)).toBe(true);
+    expect(esVisible({ ...v, salida: en(H) }, ahora)).toBe(false);
+    expect(esVisible({ ...v, salida: en(H - 1) }, ahora)).toBe(false);
+  });
+
+  it('internacional: visible con más de 3 h; a 3 h exacta o menos, oculto (U2)', () => {
+    const v = { estado: EstadoVuelo.PROGRAMADO, tipo: TipoVuelo.INTERNACIONAL };
+    expect(esVisible({ ...v, salida: en(3 * H + 1) }, ahora)).toBe(true);
+    expect(esVisible({ ...v, salida: en(3 * H) }, ahora)).toBe(false);
+    expect(esVisible({ ...v, salida: en(3 * H - 1) }, ahora)).toBe(false);
+  });
+
+  it.each([EstadoVuelo.CANCELADO, EstadoVuelo.REALIZADO])(
+    'un %s nunca es visible',
+    (estado) => {
+      expect(
+        esVisible(
+          { estado, tipo: TipoVuelo.NACIONAL, salida: en(48 * H) },
+          ahora,
+        ),
+      ).toBe(false);
+    },
+  );
+
+  it('el SQL sale de las constantes y rechaza alias no válidos', () => {
+    expect(visibleSegunU2('v')).toBe(
+      "(v.salida > now() + (CASE v.tipo WHEN 'NACIONAL' THEN 1 ELSE 3 END) * interval '1 hour')",
+    );
+    expect(() => visibleSegunU2('v; DROP')).toThrow();
+  });
 });

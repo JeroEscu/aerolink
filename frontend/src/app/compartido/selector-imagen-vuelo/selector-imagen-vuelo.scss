@@ -1,0 +1,124 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.caja {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 24px;
+  border-radius: var(--mat-sys-corner-medium);
+}
+
+.caja--vacia {
+  border: 1.5px dashed var(--mat-sys-outline);
+  background-color: var(--mat-sys-surface-container);
+}
+
+.caja--error {
+  border: 2px solid var(--mat-sys-error);
+}
+
+.caja .mat-mdc-outlined-button {
+  flex: none;
+}
+
+.caja__icono {
+  display: flex;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-full);
+  background-color: var(--mat-sys-surface);
+}
+
+.caja__icono--error {
+  border-radius: var(--mat-sys-corner-medium);
+  border-color: transparent;
+  background-color: var(--mat-sys-error-container);
+  color: var(--mat-sys-error);
+}
+
+.caja__texto {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.caja__nombre {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.caja__detalle {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+  line-height: 1.43;
+}
+
+.previa {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.previa__imagen {
+  flex: none;
+  width: 240px;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+  object-fit: cover;
+}
+
+.previa__datos {
+  min-width: 0;
+}
+
+.previa__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.accion-error.mat-mdc-button {
+  --mat-button-text-label-text-color: var(--mat-sys-error);
+  --mat-button-text-state-layer-color: var(--mat-sys-error);
+  --mat-button-text-ripple-color: var(--mat-sys-error);
+}
+
+.solo-lectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 599px) {
+  .caja {
+    flex-wrap: wrap;
+    padding: 16px;
+  }
+
+  .caja__texto {
+    flex-basis: calc(100% - 64px);
+  }
+
+  .previa {
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .previa__imagen {
+    width: 100%;
+  }
+}

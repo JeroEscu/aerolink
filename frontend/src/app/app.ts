@@ -4,6 +4,7 @@ import { ActivatedRouteSnapshot, NavigationEnd, Router, RouterOutlet } from '@an
 import { filter, map } from 'rxjs';
 import { RevalidacionSesionService } from './core/sesion/revalidacion-sesion.service';
 import { InactividadService } from './core/sesion/inactividad.service';
+import { BarraInferior } from './layout/barra-inferior/barra-inferior';
 import { BarraSuperior } from './layout/barra-superior/barra-superior';
 
 /** La ruta activa más profunda (la que se ve en pantalla). */
@@ -16,7 +17,7 @@ function hojaDe(ruta: ActivatedRouteSnapshot): ActivatedRouteSnapshot {
 }
 
 @Component({
-  imports: [RouterOutlet, BarraSuperior],
+  imports: [RouterOutlet, BarraSuperior, BarraInferior],
   selector: 'app-root',
   templateUrl: './app.html',
 })

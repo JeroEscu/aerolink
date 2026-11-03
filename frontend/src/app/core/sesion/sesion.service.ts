@@ -10,8 +10,7 @@ import {
   RUTA_COMPLETAR_REGISTRO,
   RUTA_INICIAR_SESION,
   RUTA_INICIO,
-  RUTA_INICIO_CLIENTE,
-  RUTA_PANEL_ADMINISTRADOR,
+  RUTA_VUELOS_ADMIN,
   RUTA_RECUPERAR_CONTRASENA,
   RUTA_REGISTRO,
   RUTA_RESTABLECER_CONTRASENA,
@@ -253,9 +252,9 @@ export class SesionService {
     }
     switch (usuario.tipo) {
       case 'CLIENTE':
-        return RUTA_INICIO_CLIENTE;
+        return RUTA_INICIO;
       case 'ADMINISTRADOR':
-        return RUTA_PANEL_ADMINISTRADOR;
+        return RUTA_VUELOS_ADMIN;
       case 'ROOT':
         return RUTA_ADMINISTRADORES;
     }

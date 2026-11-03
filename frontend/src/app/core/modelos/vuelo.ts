@@ -1,0 +1,164 @@
+export type EstadoVuelo = 'PROGRAMADO' | 'REALIZADO' | 'CANCELADO';
+export type TipoVuelo = 'NACIONAL' | 'INTERNACIONAL';
+export type ClaseVuelo = 'PRIMERA' | 'ECONOMICA';
+
+/** `GET /api/ciudades` (público). */
+export interface Ciudad {
+  id: string;
+  nombre: string;
+  codigoPais: string;
+  zonaHoraria: string;
+  habilitadaInternacional: boolean;
+}
+
+/** Hora de un vuelo ya formateada por el backend en la zona de su ciudad. */
+export interface HoraVuelo {
+  /** ISO 8601 en UTC */
+  instante: string;
+  /** dd/MM/aaaa */
+  fecha: string;
+  /** HH:mm */
+  hora: string;
+  ciudad: string;
+  /** Por ejemplo «UTC-5» */
+  zona: string;
+}
+
+/** `GET /api/admin/vuelos/calculo`. */
+export interface CalculoVuelo {
+  zonaOrigen: string;
+  tipo: TipoVuelo | null;
+  duracionMinutos: number | null;
+  salida: HoraVuelo | null;
+  llegada: HoraVuelo | null;
+}
+
+export interface DatosCalculo {
+  idOrigen: string;
+  idDestino?: string;
+  /** AAAA-MM-DD */
+  fecha?: string;
+  /** HH:mm */
+  hora?: string;
+}
+
+/** Datos del formulario de `POST /api/admin/vuelos` (multipart). */
+export interface DatosProgramarVuelo {
+  idOrigen: string;
+  idDestino: string;
+  fecha: string;
+  hora: string;
+  /** Solo dígitos */
+  costoEconomica: string;
+  costoPrimera: string;
+  imagen: File | null;
+}
+
+/** Respuesta 201 de `POST /api/admin/vuelos`. */
+export interface VueloProgramado {
+  codigo: number;
+  tipo: TipoVuelo;
+  origen: string;
+  destino: string;
+  duracionMinutos: number;
+  salida: HoraVuelo;
+  llegada: HoraVuelo;
+  costoEconomica: number;
+  costoPrimera: number;
+  imagenUrl: string;
+  imagenOmitida: boolean;
+}
+
+export interface FilaVuelo {
+  codigo: number;
+  origen: string;
+  destino: string;
+  tipo: TipoVuelo;
+  salida: HoraVuelo;
+  estado: EstadoVuelo;
+  costoEconomica: number;
+  costoPrimera: number;
+  /** null: «Por asignar» (PROGRAMADO) o «—» */
+  puerta: string | null;
+  /** null si el vuelo no está PROGRAMADO */
+  cupos: { PRIMERA: number; ECONOMICA: number } | null;
+  /** Porcentaje de la promoción activa, o null */
+  promocion: number | null;
+}
+
+export interface PaginaVuelos {
+  elementos: FilaVuelo[];
+  total: number;
+  pagina: number;
+  tamano: number;
+}
+
+export interface FiltrosVuelos {
+  estado: EstadoVuelo | null;
+  tipo: TipoVuelo | null;
+  idOrigen: string | null;
+  idDestino: string | null;
+  /** AAAA-MM-DD */
+  fechaDesde: string | null;
+  fechaHasta: string | null;
+}
+
+export const FILTROS_VACIOS: FiltrosVuelos = {
+  estado: null,
+  tipo: null,
+  idOrigen: null,
+  idDestino: null,
+  fechaDesde: null,
+  fechaHasta: null,
+};
+
+/** Formato «$ 3.350.000» (pesos, sin decimales). */
+export function formatoPesos(valor: number): string {
+  return `$ ${new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 }).format(valor)}`;
+}
+
+/** Formato «11 h 05 min», «45 min» o «2 h». */
+export function formatoDuracion(minutos: number): string {
+  const horas = Math.floor(minutos / 60);
+  const resto = minutos % 60;
+  if (horas === 0) {
+    return `${resto} min`;
+  }
+  return resto === 0 ? `${horas} h` : `${horas} h ${String(resto).padStart(2, '0')} min`;
+}
+
+/** Elemento de `GET /api/vuelos/destacados` (público). La salida está en la hora del origen. */
+export interface VueloDestacado {
+  codigo: number;
+  tipo: TipoVuelo;
+  origen: string;
+  destino: string;
+  salida: HoraVuelo;
+  /** Costo base de la clase económica */
+  costoEconomica: number;
+  /** Las dos clases están en 0 cupos */
+  agotado: boolean;
+  imagenUrl: string;
+}
+
+export interface ClaseFicha {
+  costo: number;
+  cupos: number;
+}
+
+/** `GET /api/vuelos/:codigo` (público). `clases` es null en CANCELADO y REALIZADO. */
+export interface FichaVuelo {
+  codigo: number;
+  estado: EstadoVuelo;
+  tipo: TipoVuelo;
+  origen: string;
+  destino: string;
+  salida: HoraVuelo;
+  llegada: HoraVuelo;
+  duracionMinutos: number;
+  imagenUrl: string;
+  /** Solo un PROGRAMADO fuera del cierre de ventas: único caso con acción de compra */
+  visible: boolean;
+  agotado: boolean;
+  clases: { ECONOMICA: ClaseFicha; PRIMERA: ClaseFicha } | null;
+}

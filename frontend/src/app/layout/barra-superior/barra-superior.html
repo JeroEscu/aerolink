@@ -1,26 +1,30 @@
 <header>
   <mat-toolbar class="barra">
-    <a
-      class="barra__marca"
-      [routerLink]="sesion.rutaDeInicio()"
-      aria-label="Aerolink, ir al inicio"
-    >
+    <a class="barra__marca" [routerLink]="rutaLogo()" aria-label="Aerolink, ir al inicio">
       <img class="barra__logo" src="logo.png" alt="Aerolink" height="40" />
     </a>
-    @if (esRoot()) {
-      <a
-        class="barra__enlace"
-        [routerLink]="rutaAdministradores"
-        routerLinkActive="barra__enlace--activo"
-        ariaCurrentWhenActive="page"
-        >Administradores</a
-      >
+    @if (opciones().length > 0) {
+      <nav class="barra__menu" aria-label="Principal">
+        @for (opcion of opciones(); track opcion.ruta) {
+          <a
+            class="barra__enlace"
+            [routerLink]="opcion.ruta"
+            routerLinkActive="barra__enlace--activo"
+            ariaCurrentWhenActive="page"
+            >{{ opcion.etiqueta }}</a
+          >
+        }
+      </nav>
     }
     <span class="barra__espacio"></span>
     @if (sesion.usuario(); as usuario) {
       @if (usuario.usuario) {
         <a class="barra__perfil" [routerLink]="rutaPerfil()" [attr.aria-label]="etiquetaPerfil()">
-          <app-avatar [imagen]="usuario.imagenPerfil" [iniciales]="iniciales()" />
+          @if (esRoot()) {
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">person</mat-icon>
+          } @else {
+            <app-avatar [imagen]="usuario.imagenPerfil" [iniciales]="iniciales()" />
+          }
           <span class="barra__nombre">{{ nombre() }}</span>
         </a>
       }
@@ -29,10 +33,10 @@
         Cerrar sesión
       </button>
     } @else {
-      <a mat-stroked-button class="barra__accion" [routerLink]="rutaIniciarSesion"
-        >Iniciar sesión</a
+      <a mat-button class="barra__accion" [routerLink]="rutaIniciarSesion">Iniciar sesión</a>
+      <a mat-flat-button class="barra__accion barra__registro" [routerLink]="rutaRegistro"
+        >Registrarse</a
       >
-      <a mat-flat-button class="barra__accion" [routerLink]="rutaRegistro">Registrarse</a>
     }
   </mat-toolbar>
 </header>

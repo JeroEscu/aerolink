@@ -37,8 +37,7 @@ describe('pendienteGuard', () => {
         provideRouter([
           { path: '', component: Pagina },
           { path: 'iniciar-sesion', component: Pagina },
-          { path: 'cliente', component: Pagina },
-          { path: 'panel-administrador', component: Pagina },
+          { path: 'admin/vuelos', component: Pagina },
           { path: 'administradores', component: Pagina },
           { path: 'completar-registro', component: Pagina, canActivate: [pendienteGuard] },
         ]),
@@ -64,13 +63,13 @@ describe('pendienteGuard', () => {
   it('un administrador activo va a su panel', async () => {
     sesion.usuario.set({ ...pendiente, estado: 'ACTIVO', usuario: 'ana.p' });
     await harness.navigateByUrl('/completar-registro');
-    expect(url()).toBe('/panel-administrador');
+    expect(url()).toBe('/admin/vuelos');
   });
 
   it('un cliente va a su inicio', async () => {
     sesion.usuario.set({ ...pendiente, tipo: 'CLIENTE', estado: 'ACTIVO', usuario: 'ana.p' });
     await harness.navigateByUrl('/completar-registro');
-    expect(url()).toBe('/cliente');
+    expect(url()).toBe('/');
   });
 
   it('root va a la página de administradores', async () => {

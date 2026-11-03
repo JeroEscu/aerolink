@@ -60,7 +60,7 @@ function preparar(repetidos: Partial<Record<string, boolean>> = {}) {
     update: jest.fn().mockResolvedValue(undefined),
   };
   const almacenamiento = {
-    validarImagenPerfil: jest.fn(() => {
+    validarImagenSubida: jest.fn(() => {
       orden.push('validar-imagen');
     }),
     guardarImagenPerfil: jest.fn(() => {
@@ -308,7 +308,7 @@ describe('RegistroService', () => {
 
   it('una imagen inválida no crea la cuenta ni revisa la unicidad', async () => {
     const t = preparar();
-    t.almacenamiento.validarImagenPerfil.mockImplementation(() => {
+    t.almacenamiento.validarImagenSubida.mockImplementation(() => {
       throw new ErrorApi(400, 'ARCHIVO_INVALIDO', 'No es imagen.');
     });
     const error = await capturar(t.servicio.registrar(dtoBase(), IMAGEN));

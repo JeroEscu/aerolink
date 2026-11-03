@@ -1,0 +1,172 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+  viewChild,
+  afterNextRender,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Title } from '@angular/platform-browser';
+import { MatButton } from '@angular/material/button';
+import { MatIcon } from '@angular/material/icon';
+import { MatProgressBar } from '@angular/material/progress-bar';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Aviso, TipoAviso } from '../../compartido/aviso/aviso';
+import { ImagenVuelo } from '../../compartido/imagen-vuelo/imagen-vuelo';
+import { InsigniaTipoVuelo } from '../../compartido/insignia-tipo-vuelo/insignia-tipo-vuelo';
+import { InsigniaVuelo } from '../../compartido/insignia-vuelo/insignia-vuelo';
+import { mensajeDeError } from '../../core/errores/error-api';
+import { FichaVuelo as Ficha, formatoDuracion, formatoPesos } from '../../core/modelos/vuelo';
+import { RUTA_BUSCAR_VUELOS, RUTA_INICIO } from '../../core/rutas';
+import { VuelosApiService } from '../../core/vuelos/vuelos-api.service';
+
+export const MENSAJE_NO_ENCONTRADO = 'No encontramos ese vuelo';
+
+interface Clase {
+  nombre: string;
+  costo: number;
+  cupos: number;
+}
+
+/**
+ * Ficha pública del vuelo (U10, AP-V2A a AP-V2D): estado, salida y llegada con zona, duración y,
+ * solo si el vuelo está PROGRAMADO, los precios y cupos por clase. CANCELADO y REALIZADO no
+ * muestran precios (Clarificación 3). En la 007 nadie tiene acción de compra.
+ */
+@Component({
+  selector: 'app-ficha-vuelo',
+  imports: [
+    RouterLink,
+    MatButton,
+    MatIcon,
+    MatProgressBar,
+    Aviso,
+    ImagenVuelo,
+    InsigniaTipoVuelo,
+    InsigniaVuelo,
+  ],
+  templateUrl: './ficha-vuelo.html',
+  styleUrl: './ficha-vuelo.scss',
+})
+export class FichaVuelo {
+  private readonly api = inject(VuelosApiService);
+  private readonly titulo = inject(Title);
+  private readonly injector = inject(Injector);
+  private readonly encabezado = viewChild<ElementRef<HTMLElement>>('encabezado');
+
+  protected readonly rutaBuscar = RUTA_BUSCAR_VUELOS;
+  protected readonly rutaInicio = RUTA_INICIO;
+
+  protected readonly ficha = signal<Ficha | null>(null);
+  protected readonly cargando = signal(true);
+  protected readonly noEncontrado = signal(false);
+  protected readonly error = signal<string | null>(null);
+  private codigo = '';
+
+  constructor() {
+    inject(ActivatedRoute)
+      .paramMap.pipe(takeUntilDestroyed())
+      .subscribe((params) => {
+        this.codigo = params.get('codigo') ?? '';
+        void this.cargar();
+      });
+  }
+
+  protected async cargar(): Promise<void> {
+    this.cargando.set(true);
+    this.error.set(null);
+    this.noEncontrado.set(false);
+    this.ficha.set(null);
+    try {
+      const ficha = await this.api.ficha(this.codigo);
+      this.ficha.set(ficha);
+      this.titulo.setTitle(`Vuelo ${ficha.codigo} · Aerolink`);
+    } catch (err) {
+      if (err instanceof HttpErrorResponse && err.status === 404) {
+        this.noEncontrado.set(true);
+        this.titulo.setTitle(`${MENSAJE_NO_ENCONTRADO} · Aerolink`);
+      } else {
+        this.error.set(mensajeDeError(err));
+      }
+    } finally {
+      this.cargando.set(false);
+      afterNextRender(() => this.encabezado()?.nativeElement.focus(), { injector: this.injector });
+    }
+  }
+
+  /** Aviso del estado del vuelo: un solo mensaje, con su tipo (siempre con icono y texto). */
+  protected readonly aviso = computed<{ tipo: TipoAviso; resaltado: string; resto: string } | null>(
+    () => {
+      const f = this.ficha();
+      if (f === null) {
+        return null;
+      }
+      if (f.estado === 'CANCELADO') {
+        return {
+          tipo: 'error',
+          resaltado: 'Este vuelo fue cancelado.',
+          resto: ' No está disponible: no se puede comprar ni reservar.',
+        };
+      }
+      if (f.estado === 'REALIZADO') {
+        return {
+          tipo: 'informacion',
+          resaltado: 'Este vuelo ya se realizó.',
+          resto: ' Solo puedes consultar su información.',
+        };
+      }
+      if (!f.visible) {
+        return {
+          tipo: 'informacion',
+          resaltado: 'Este vuelo sale muy pronto.',
+          resto:
+            ' Ya no está disponible para reservar ni comprar; solo puedes consultar su información.',
+        };
+      }
+      if (f.agotado) {
+        return {
+          tipo: 'error',
+          resaltado: 'Este vuelo está agotado:',
+          resto: ' no quedan cupos en ninguna clase.',
+        };
+      }
+      return {
+        tipo: 'informacion',
+        resaltado: '',
+        resto:
+          'Reservar y comprar llegan en la siguiente iteración. Por ahora puedes consultar vuelos, precios y cupos.',
+      };
+    },
+  );
+
+  /** Las clases con precio, o null si el vuelo no los muestra (CANCELADO y REALIZADO). */
+  protected readonly clases = computed<Clase[] | null>(() => {
+    const c = this.ficha()?.clases;
+    if (!c) {
+      return null;
+    }
+    return [
+      { nombre: 'Económica', ...c.ECONOMICA },
+      { nombre: 'Primera clase', ...c.PRIMERA },
+    ];
+  });
+
+  protected readonly duracion = computed(() => {
+    const f = this.ficha();
+    return f === null ? '' : formatoDuracion(f.duracionMinutos);
+  });
+
+  protected readonly puedeBuscarRegreso = computed(() => {
+    const f = this.ficha();
+    // Dentro del cierre de ventas (visible false) no se ofrece «Buscar regreso».
+    return f?.estado === 'PROGRAMADO' && f.visible;
+  });
+
+  protected pesos(valor: number): string {
+    return formatoPesos(valor);
+  }
+}

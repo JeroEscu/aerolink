@@ -19,7 +19,12 @@
   height: 40px;
 }
 
-// Enlace de navegación de root; la página activa lleva el fondo del chip (mockup HU-06-08).
+.barra__menu {
+  display: flex;
+  gap: 8px;
+}
+
+// Opción de navegación; la sección activa lleva el fondo Cian suave (AP-V4).
 .barra__enlace {
   display: inline-flex;
   align-items: center;
@@ -27,7 +32,7 @@
   min-height: 44px;
   padding: 0 16px;
   border-radius: var(--mat-sys-corner-full);
-  color: var(--mat-sys-primary);
+  color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-title-medium);
   font-weight: 700;
   text-decoration: none;
@@ -40,14 +45,6 @@
 .barra__enlace--activo {
   background-color: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);
-}
-
-@media (max-width: 599px) {
-  // En móvil (mockup HU-06-08) la barra de root solo lleva el logotipo, el chip y «Cerrar sesión»:
-  // a 360 px no cabe el enlace. El logotipo lleva a /administradores, la página de inicio de root.
-  .barra__enlace {
-    display: none;
-  }
 }
 
 .barra__espacio {
@@ -88,19 +85,6 @@
     gap: 8px;
     padding: 0 12px;
   }
-
-  // En móvil el chip queda solo con las iniciales para que quepa «Cerrar sesión».
-  .barra__perfil {
-    padding: 6px;
-  }
-
-  .barra__nombre {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
 }
 
 .barra__accion {
@@ -112,5 +96,14 @@
   .barra__accion {
     --mat-button-filled-horizontal-padding: 16px;
     --mat-button-outlined-horizontal-padding: 16px;
+  }
+}
+
+@media (max-width: 599px) {
+  // En móvil las opciones van en la barra inferior y el perfil es su última opción.
+  .barra__menu,
+  .barra__perfil,
+  .barra__registro {
+    display: none;
   }
 }

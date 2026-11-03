@@ -1,0 +1,148 @@
+<section class="contenedor">
+  <a class="miga" [routerLink]="rutaBuscar">
+    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_left</mat-icon>
+    Volver a la búsqueda
+  </a>
+
+  <div class="progreso">
+    @if (cargando()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Cargando el vuelo" />
+    }
+  </div>
+
+  @if (noEncontrado()) {
+    <div class="vacio" role="status">
+      <div class="vacio__icono" aria-hidden="true">
+        <mat-icon fontSet="material-symbols-outlined">search_off</mat-icon>
+      </div>
+      <h1 class="vacio__titulo" tabindex="-1" #encabezado>No encontramos ese vuelo</h1>
+      <p class="vacio__texto">Revisa el código o busca otro vuelo desde el inicio.</p>
+      <div class="vacio__acciones">
+        <a mat-flat-button [routerLink]="rutaInicio">Ir al inicio</a>
+      </div>
+    </div>
+  }
+
+  @if (error(); as texto) {
+    <div class="carga-error">
+      <app-aviso tipo="error">{{ texto }}</app-aviso>
+      <button mat-flat-button type="button" (click)="cargar()">Reintentar</button>
+    </div>
+  }
+
+  @if (ficha(); as f) {
+    <div class="titulo">
+      <h1 class="titulo-pagina ficha__codigo" tabindex="-1" #encabezado>Vuelo {{ f.codigo }}</h1>
+      <app-insignia-vuelo [estado]="f.estado" />
+      <app-insignia-tipo-vuelo [tipo]="f.tipo" />
+    </div>
+    <h2 class="ficha__ruta">{{ f.origen }} → {{ f.destino }}</h2>
+
+    @if (aviso(); as a) {
+      <app-aviso class="ficha__aviso" [tipo]="a.tipo">
+        @if (a.resaltado) {
+          <strong>{{ a.resaltado }}</strong>
+        }
+        {{ a.resto }}
+      </app-aviso>
+    }
+
+    <div class="detalle">
+      <app-imagen-vuelo
+        class="detalle__imagen"
+        [url]="f.imagenUrl"
+        [alt]="'Imagen del vuelo de ' + f.origen + ' a ' + f.destino"
+      />
+      <div class="detalle__tarjeta">
+        <dl class="horas">
+          <div>
+            <dt>Sale</dt>
+            <dd class="horas__valor">{{ f.salida.fecha }} · {{ f.salida.hora }}</dd>
+            <dd class="horas__lugar">{{ f.salida.ciudad }}, {{ f.salida.zona }}</dd>
+          </div>
+          <div>
+            <dt>Llega</dt>
+            <dd class="horas__valor">{{ f.llegada.fecha }} · {{ f.llegada.hora }}</dd>
+            <dd class="horas__lugar">{{ f.llegada.ciudad }}, {{ f.llegada.zona }}</dd>
+          </div>
+        </dl>
+        <dl class="datos">
+          <div>
+            <dt>Duración</dt>
+            <dd>{{ duracion() }}</dd>
+          </div>
+          <div>
+            <dt>Tipo de vuelo</dt>
+            <dd>{{ f.tipo === 'NACIONAL' ? 'Nacional' : 'Internacional' }}</dd>
+          </div>
+        </dl>
+      </div>
+    </div>
+
+    <h2 class="titulo-seccion ficha__clases">{{ clases() ? 'Clases y precios' : 'Clases' }}</h2>
+    <div class="clases">
+      <table>
+        <caption class="solo-lectores">
+          Clases del vuelo
+          {{
+            f.codigo
+          }}
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Clase</th>
+            <th scope="col">Cupos</th>
+            @if (clases()) {
+              <th scope="col">Precio por pasajero</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @if (clases(); as lista) {
+            @for (c of lista; track c.nombre) {
+              <tr>
+                <th scope="row">{{ c.nombre }}</th>
+                <td>
+                  @if (f.agotado) {
+                    <span class="agotado">
+                      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                        >block</mat-icon
+                      >
+                      Agotado
+                    </span>
+                  } @else if (c.cupos === 0) {
+                    <span class="sin-cupos">0 cupos</span>
+                  } @else {
+                    {{ c.cupos }} {{ c.cupos === 1 ? 'cupo' : 'cupos' }}
+                  }
+                </td>
+                <td class="clases__precio">{{ pesos(c.costo) }}</td>
+              </tr>
+            }
+          } @else {
+            <tr>
+              <th scope="row">Económica</th>
+              <td class="tenue">No disponible</td>
+            </tr>
+            <tr>
+              <th scope="row">Primera clase</th>
+              <td class="tenue">No disponible</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (puedeBuscarRegreso()) {
+      <a
+        mat-stroked-button
+        class="ficha__regreso"
+        [routerLink]="rutaBuscar"
+        [queryParams]="{ regreso: f.codigo }"
+      >
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">swap_horiz</mat-icon>
+        Buscar regreso
+      </a>
+    }
+  }
+</section>
