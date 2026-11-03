@@ -11,6 +11,10 @@ import { Allow } from 'class-validator';
  * declara el campo para que la lista blanca global lo admita.
  */
 export class ProgramarVueloDto {
+  /** `NACIONAL` o `INTERNACIONAL` (V13). */
+  @Allow()
+  tipo?: string;
+
   @Allow()
   idOrigen?: string;
 

@@ -23,12 +23,14 @@ describe('VuelosApiService', () => {
 
   it('calcular() envía solo los parámetros con valor', async () => {
     const promesa = servicio.calcular({
+      tipo: 'NACIONAL',
       idOrigen: 'o1',
       idDestino: 'd1',
       fecha: '',
       hora: '23:45',
     });
     const peticion = controlador.expectOne((r) => r.url === `${URL}/calculo`);
+    expect(peticion.request.params.get('tipo')).toBe('NACIONAL');
     expect(peticion.request.params.get('idOrigen')).toBe('o1');
     expect(peticion.request.params.get('idDestino')).toBe('d1');
     expect(peticion.request.params.get('hora')).toBe('23:45');
@@ -46,6 +48,7 @@ describe('VuelosApiService', () => {
 
   it('programar() envía multipart con la imagen solo si hay', async () => {
     const promesa = servicio.programar({
+      tipo: 'INTERNACIONAL',
       idOrigen: 'o1',
       idDestino: 'd1',
       fecha: '2026-11-20',
@@ -57,6 +60,7 @@ describe('VuelosApiService', () => {
     const peticion = controlador.expectOne(URL);
     expect(peticion.request.method).toBe('POST');
     const cuerpo = peticion.request.body as FormData;
+    expect(cuerpo.get('tipo')).toBe('INTERNACIONAL');
     expect(cuerpo.get('fecha')).toBe('2026-11-20');
     expect(cuerpo.get('costoPrimera')).toBe('7600000');
     expect(cuerpo.get('imagen')).toBeInstanceOf(File);
@@ -64,6 +68,7 @@ describe('VuelosApiService', () => {
     await promesa;
 
     const sin = servicio.programar({
+      tipo: 'INTERNACIONAL',
       idOrigen: 'o1',
       idDestino: 'd1',
       fecha: '2026-11-20',

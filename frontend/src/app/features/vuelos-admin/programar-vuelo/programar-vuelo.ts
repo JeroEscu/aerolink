@@ -13,6 +13,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
+import { MatButtonToggle, MatButtonToggleGroup } from '@angular/material/button-toggle';
 import { DateAdapter, MAT_DATE_FORMATS, MAT_DATE_LOCALE } from '@angular/material/core';
 import {
   MatDatepicker,
@@ -55,9 +56,15 @@ import {
   formatoDuracion,
   formatoPesos,
   HoraVuelo,
+  TipoVuelo,
   VueloProgramado,
 } from '../../../core/modelos/vuelo';
 import { RUTA_VUELOS_ADMIN } from '../../../core/rutas';
+import {
+  ciudadesDeDestino,
+  ciudadesDeOrigen,
+  destinoSigueValido,
+} from '../../../core/vuelos/ciudades-por-tipo';
 import { VuelosApiService } from '../../../core/vuelos/vuelos-api.service';
 import {
   conMiles,
@@ -102,6 +109,8 @@ export function textoHora(h: HoraVuelo, conFecha: boolean): string {
     ReactiveFormsModule,
     RouterLink,
     MatButton,
+    MatButtonToggle,
+    MatButtonToggleGroup,
     MatDatepicker,
     MatDatepickerInput,
     MatDatepickerToggle,
@@ -142,6 +151,7 @@ export class ProgramarVuelo {
   private readonly delEnvio = new ErroresServidor();
 
   protected readonly formulario = new FormGroup({
+    tipo: new FormControl<TipoVuelo>('NACIONAL', { nonNullable: true }),
     idOrigen: new FormControl('', {
       nonNullable: true,
       validators: [
@@ -210,6 +220,20 @@ export class ProgramarVuelo {
   private readonly version = signal(0);
 
   private readonly valorOrigen = signal('');
+  private readonly valorTipo = signal<TipoVuelo>('NACIONAL');
+
+  /** Listas filtradas por el tipo elegido (V13); el backend vuelve a validar la ruta. */
+  protected readonly opcionesOrigen = computed(() =>
+    ciudadesDeOrigen(this.ciudades(), this.valorTipo()),
+  );
+  protected readonly opcionesDestino = computed(() =>
+    ciudadesDeDestino(this.ciudades(), this.valorTipo(), this.valorOrigen() || null),
+  );
+  protected readonly ayudaRuta = computed(() =>
+    this.valorTipo() === 'NACIONAL'
+      ? 'Vuelo nacional: dos capitales colombianas distintas.'
+      : 'Vuelo internacional: una ciudad habilitada de Colombia y una del exterior, en cualquier sentido.',
+  );
   protected readonly nombreOrigen = computed(
     () => this.ciudades().find((c) => c.id === this.valorOrigen())?.nombre ?? null,
   );
@@ -234,10 +258,36 @@ export class ProgramarVuelo {
     this.formulario.events.pipe(takeUntilDestroyed(destroyRef)).subscribe(() => {
       this.version.update((n) => n + 1);
       this.valorOrigen.set(this.formulario.controls.idOrigen.value);
+      this.valorTipo.set(this.formulario.controls.tipo.value);
     });
 
-    const { idOrigen, idDestino, fecha, hora, costoEconomica, costoPrimera } =
+    const { tipo, idOrigen, idDestino, fecha, hora, costoEconomica, costoPrimera } =
       this.formulario.controls;
+
+    // Al cambiar el tipo se vacían la ruta y la tarjeta; al cambiar el origen de lado
+    // (internacional), el destino deja de valer.
+    cambioReal(tipo)
+      .pipe(takeUntilDestroyed(destroyRef))
+      .subscribe(() => {
+        idOrigen.setValue('');
+        idDestino.setValue('');
+        this.dejarSinTocar(idOrigen);
+        this.dejarSinTocar(idDestino);
+        this.calculo.set(null);
+        this.zonaOrigen.set(null);
+        this.rutaInvalida.set(false);
+      });
+    cambioReal(idOrigen)
+      .pipe(takeUntilDestroyed(destroyRef))
+      .subscribe((origen) => {
+        if (
+          idDestino.value !== '' &&
+          !destinoSigueValido(this.ciudades(), tipo.value, origen || null, idDestino.value)
+        ) {
+          idDestino.setValue('');
+          this.dejarSinTocar(idDestino);
+        }
+      });
 
     // Solo cuentan los cambios de valor reales: poner o quitar un error del servidor también
     // dispara `valueChanges`, con el mismo valor.
@@ -296,6 +346,13 @@ export class ProgramarVuelo {
       });
   }
 
+  /** Un campo vaciado por la propia pantalla no debe quedar en rojo con «obligatorio». */
+  private dejarSinTocar(control: FormControl<string>): void {
+    control.markAsPristine();
+    control.markAsUntouched();
+    this.intentado.set(false);
+  }
+
   private async cargarCiudades(): Promise<void> {
     this.cargandoCiudades.set(true);
     this.errorCiudades.set(null);
@@ -313,11 +370,11 @@ export class ProgramarVuelo {
   }
 
   private datosDeCalculo(): DatosCalculo | null {
-    const { idOrigen, idDestino, fecha, hora } = this.formulario.controls;
+    const { tipo, idOrigen, idDestino, fecha, hora } = this.formulario.controls;
     if (idOrigen.value === '') {
       return null;
     }
-    const datos: DatosCalculo = { idOrigen: idOrigen.value };
+    const datos: DatosCalculo = { tipo: tipo.value, idOrigen: idOrigen.value };
     if (idDestino.value !== '') {
       datos.idDestino = idDestino.value;
     }
@@ -424,6 +481,7 @@ export class ProgramarVuelo {
     this.enviando.set(true);
     try {
       const creado = await this.api.programar({
+        tipo: v.tipo,
         idOrigen: v.idOrigen,
         idDestino: v.idDestino,
         fecha: fechaAIso(fecha),
@@ -461,7 +519,7 @@ export class ProgramarVuelo {
       // Un mismo mensaje en fecha y hora (anticipación) se dice una vez; el otro campo solo se marca.
       const dichos = new Set<string>();
       for (const { campo, mensaje } of erroresDeCampo(err)) {
-        if (campo in this.formulario.controls) {
+        if (campo in this.formulario.controls && campo !== 'tipo') {
           const repetido = CAMPOS_DE_SALIDA.includes(campo as Campo) && dichos.has(mensaje);
           dichos.add(mensaje);
           this.delEnvio.poner(
@@ -489,6 +547,7 @@ export class ProgramarVuelo {
     this.zonaOrigen.set(null);
     this.rutaInvalida.set(false);
     this.formulario.reset({
+      tipo: 'NACIONAL',
       idOrigen: '',
       idDestino: '',
       fecha: null,

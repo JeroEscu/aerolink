@@ -103,6 +103,18 @@
       <div class="programar__campos">
         <section class="seccion" aria-labelledby="seccion-ruta">
           <h2 class="titulo-seccion" id="seccion-ruta">Ruta</h2>
+          <div class="campo campo--tipo">
+            <span class="campo__etiqueta" id="tipo-etiqueta">Tipo de vuelo</span>
+            <mat-button-toggle-group
+              class="selector-tipo"
+              formControlName="tipo"
+              aria-labelledby="tipo-etiqueta"
+              hideSingleSelectionIndicator
+            >
+              <mat-button-toggle value="NACIONAL">Nacional</mat-button-toggle>
+              <mat-button-toggle value="INTERNACIONAL">Internacional</mat-button-toggle>
+            </mat-button-toggle-group>
+          </div>
           <div class="par">
             <div class="campo">
               <span class="campo__etiqueta" id="origen-etiqueta">Origen</span>
@@ -114,7 +126,7 @@
                   aria-describedby="ruta-ayuda"
                   placeholder="Selecciona una ciudad"
                 >
-                  @for (ciudad of ciudades(); track ciudad.id) {
+                  @for (ciudad of opcionesOrigen(); track ciudad.id) {
                     <mat-option [value]="ciudad.id">{{ ciudad.nombre }}</mat-option>
                   }
                 </mat-select>
@@ -134,7 +146,7 @@
                   aria-describedby="ruta-ayuda"
                   placeholder="Selecciona una ciudad"
                 >
-                  @for (ciudad of ciudades(); track ciudad.id) {
+                  @for (ciudad of opcionesDestino(); track ciudad.id) {
                     <mat-option [value]="ciudad.id">{{ ciudad.nombre }}</mat-option>
                   }
                 </mat-select>
@@ -146,8 +158,7 @@
             </div>
           </div>
           <p class="campo__ayuda" id="ruta-ayuda">
-            Nacional: dos capitales colombianas. Internacional: una ciudad habilitada de Colombia y
-            una del exterior, en cualquier sentido.
+            {{ ayudaRuta() }}
           </p>
         </section>
 
@@ -198,14 +209,14 @@
           <app-aviso class="seccion__aviso" tipo="informacion">
             @if (nombreOrigen(); as ciudad) {
               @if (zonaOrigen(); as zona) {
-                Escribe la hora de la ciudad de origen: <strong>{{ ciudad }}, {{ zona }}</strong
+                Escribe la hora de la ciudad de origen en formato de 12 horas (AM/PM): <strong>{{ ciudad }}, {{ zona }}</strong
                 >.
               } @else {
-                Escribe la hora de la ciudad de origen: <strong>{{ ciudad }}</strong
+                Escribe la hora de la ciudad de origen en formato de 12 horas (AM/PM): <strong>{{ ciudad }}</strong
                 >.
               }
             } @else {
-              Escribe la hora de la ciudad de origen. La zona se muestra al elegir el origen.
+              Escribe la hora de la ciudad de origen en formato de 12 horas (AM/PM). La zona se muestra al elegir el origen.
             }
           </app-aviso>
         </section>

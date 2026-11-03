@@ -7,17 +7,19 @@ import { VuelosApiService } from '../../../core/vuelos/vuelos-api.service';
 import { ProgramarVuelo } from './programar-vuelo';
 import { conMiles, costoValido, digitosDeCosto } from './validadores-vuelo';
 
-const ciudad = (id: string, nombre: string, zona: string): Ciudad => ({
+const ciudad = (id: string, nombre: string, zona: string, pais = 'CO'): Ciudad => ({
   id,
   nombre,
-  codigoPais: 'CO',
+  codigoPais: pais,
   zonaHoraria: zona,
   habilitadaInternacional: true,
 });
 const ciudades = [
   ciudad('c-med', 'Medellín', 'America/Bogota'),
-  ciudad('c-lon', 'Londres', 'Europe/London'),
-  ciudad('c-mad', 'Madrid', 'Europe/Madrid'),
+  ciudad('c-bog', 'Bogotá', 'America/Bogota'),
+  ciudad('c-lon', 'Londres', 'Europe/London', 'GB'),
+  ciudad('c-mad', 'Madrid', 'Europe/Madrid', 'ES'),
+  { ...ciudad('c-per', 'Pereira', 'America/Bogota'), habilitadaInternacional: false },
 ];
 
 const hora = (fecha: string, h: string, c: string, zona: string): HoraVuelo => ({
@@ -87,7 +89,7 @@ describe('ProgramarVuelo', () => {
     await asentar();
   }
 
-  const ruta = { idOrigen: 'c-med', idDestino: 'c-lon' };
+  const ruta = { tipo: 'INTERNACIONAL', idOrigen: 'c-med', idDestino: 'c-lon' };
   const salida = { fecha: new Date(2026, 10, 20), hora: '23:45' };
   const costos = { costoEconomica: '3.350.000', costoPrimera: '7.600.000' };
 
@@ -126,6 +128,7 @@ describe('ProgramarVuelo', () => {
     await esperarCalculo();
     expect(calcular).toHaveBeenCalledTimes(1);
     expect(calcular).toHaveBeenCalledWith({
+      tipo: 'INTERNACIONAL',
       idOrigen: 'c-med',
       idDestino: 'c-lon',
       fecha: '2026-11-20',
@@ -136,7 +139,7 @@ describe('ProgramarVuelo', () => {
     expect(tarjeta).toContain('11 h 05 min');
     expect(tarjeta).toContain('23:45 · Medellín, UTC-5');
     expect(tarjeta).toContain('21/11/2026 · 15:50 · Londres, UTC+0');
-    expect(texto()).toContain('Escribe la hora de la ciudad de origen: Medellín, UTC-5.');
+    expect(texto()).toContain('Escribe la hora de la ciudad de origen en formato de 12 horas (AM/PM): Medellín, UTC-5.');
   });
 
   it('con solo origen pide solo el origen y muestra la zona', async () => {
@@ -147,9 +150,9 @@ describe('ProgramarVuelo', () => {
       salida: null,
       llegada: null,
     });
-    formulario().patchValue({ idOrigen: 'c-mad' });
+    formulario().patchValue({ tipo: 'INTERNACIONAL', idOrigen: 'c-mad' });
     await esperarCalculo();
-    expect(calcular).toHaveBeenCalledWith({ idOrigen: 'c-mad' });
+    expect(calcular).toHaveBeenCalledWith({ tipo: 'INTERNACIONAL', idOrigen: 'c-mad' });
     expect(texto()).toContain('Madrid, UTC+1');
   });
 
@@ -165,7 +168,9 @@ describe('ProgramarVuelo', () => {
         },
       ]),
     );
+    // La lista ya no deja armar esta ruta; el backend la rechaza igual (ARQ-5).
     formulario().patchValue({ idOrigen: 'c-mad' });
+    formulario().patchValue({ idDestino: 'c-lon' });
     await esperarCalculo();
     expect(q('mat-error')?.textContent).toContain('No hay vuelos entre dos ciudades del exterior');
     expect(q('mat-error mat-icon')).not.toBeNull();
@@ -213,6 +218,7 @@ describe('ProgramarVuelo', () => {
     programar.mockResolvedValue(creado);
     await enviar();
     expect(programar).toHaveBeenCalledWith({
+      tipo: 'INTERNACIONAL',
       idOrigen: 'c-med',
       idDestino: 'c-lon',
       fecha: '2026-11-20',
@@ -402,6 +408,166 @@ describe('ProgramarVuelo', () => {
     expect(q<HTMLInputElement>('#hora')?.type).toBe('time');
     expect(texto()).toContain('Costo clase económica');
     expect(texto()).toContain('Imagen (opcional)');
+  });
+});
+
+describe('ProgramarVuelo: tipo de vuelo (V13)', () => {
+  let fixture: ComponentFixture<ProgramarVuelo>;
+  const calcular = vi.fn();
+  const programar = vi.fn();
+  const el = () => fixture.nativeElement as HTMLElement;
+  const formulario = () =>
+    (
+      fixture.componentInstance as unknown as {
+        formulario: {
+          patchValue(v: object): void;
+          controls: Record<string, { value: unknown }>;
+        };
+      }
+    ).formulario;
+  const asentar = async (): Promise<void> => {
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+  };
+  /** Nombres que ofrece una lista, leídos del componente (sin abrir el panel). */
+  const opciones = (lista: 'opcionesOrigen' | 'opcionesDestino'): string[] =>
+    (
+      fixture.componentInstance as unknown as Record<string, () => { nombre: string }[]>
+    )[lista]().map((c) => c.nombre);
+
+  beforeEach(async () => {
+    calcular.mockReset();
+    programar.mockReset();
+    calcular.mockResolvedValue(calculoCompleto);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: VuelosApiService,
+          useValue: { ciudades: () => Promise.resolve(ciudades), calcular, programar },
+        },
+      ],
+    });
+    fixture = TestBed.createComponent(ProgramarVuelo);
+    await asentar();
+  });
+
+  it('B0.1: el selector «Tipo de vuelo» está sobre «Ruta», con Nacional elegido', () => {
+    const grupo = el().querySelector('mat-button-toggle-group');
+    expect(grupo).not.toBeNull();
+    expect(el().querySelector('#tipo-etiqueta')?.textContent).toContain('Tipo de vuelo');
+    expect(grupo?.getAttribute('aria-labelledby')).toBe('tipo-etiqueta');
+    const botones = Array.from(el().querySelectorAll('mat-button-toggle'));
+    expect(botones.map((b) => b.textContent?.trim())).toEqual(['Nacional', 'Internacional']);
+    expect(botones[0].classList).toContain('mat-button-toggle-checked');
+    expect(formulario().controls['tipo'].value).toBe('NACIONAL');
+    expect(
+      grupo!.compareDocumentPosition(el().querySelector('#origen')!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('B0.2: nacional ofrece solo colombianas y el destino excluye el origen', async () => {
+    expect(opciones('opcionesOrigen')).toEqual(['Medellín', 'Bogotá', 'Pereira']);
+    formulario().patchValue({ idOrigen: 'c-med' });
+    await asentar();
+    expect(opciones('opcionesDestino')).toEqual(['Bogotá', 'Pereira']);
+  });
+
+  it('B0.2: internacional ofrece solo habilitadas y el destino, el otro lado', async () => {
+    formulario().patchValue({ tipo: 'INTERNACIONAL' });
+    await asentar();
+    expect(opciones('opcionesOrigen')).toEqual(['Medellín', 'Bogotá', 'Londres', 'Madrid']);
+    formulario().patchValue({ idOrigen: 'c-med' });
+    await asentar();
+    expect(opciones('opcionesDestino')).toEqual(['Londres', 'Madrid']);
+    formulario().patchValue({ idOrigen: 'c-lon' });
+    await asentar();
+    expect(opciones('opcionesDestino')).toEqual(['Medellín', 'Bogotá']);
+  });
+
+  it('B0.2: en internacional, si el origen cambia de lado, el destino se vacía', async () => {
+    formulario().patchValue({ tipo: 'INTERNACIONAL' });
+    formulario().patchValue({ idOrigen: 'c-med', idDestino: 'c-lon' });
+    await asentar();
+    formulario().patchValue({ idOrigen: 'c-bog' });
+    await asentar();
+    expect(formulario().controls['idDestino'].value).toBe('c-lon');
+    formulario().patchValue({ idOrigen: 'c-mad' });
+    await asentar();
+    expect(formulario().controls['idDestino'].value).toBe('');
+  });
+
+  it('B0.3: al cambiar el tipo se vacían origen, destino y la tarjeta', async () => {
+    formulario().patchValue({
+      idOrigen: 'c-med',
+      idDestino: 'c-bog',
+      fecha: new Date(2026, 10, 20),
+      hora: '23:45',
+    });
+    await new Promise((r) => setTimeout(r, 380));
+    await asentar();
+    expect(el().querySelector('.programar__tarjeta')?.textContent).toContain('11 h 05 min');
+    el().querySelectorAll<HTMLButtonElement>('mat-button-toggle button')[1].click();
+    await asentar();
+    expect(formulario().controls['tipo'].value).toBe('INTERNACIONAL');
+    expect(formulario().controls['idOrigen'].value).toBe('');
+    expect(formulario().controls['idDestino'].value).toBe('');
+    expect(el().querySelector('.programar__tarjeta')?.textContent).not.toContain('11 h 05 min');
+  });
+
+  it('m3: al cambiar el tipo, origen y destino quedan vacíos pero sin error ni «obligatorio»', async () => {
+    formulario().patchValue({ idOrigen: 'c-med', idDestino: 'c-bog' });
+    (formulario() as unknown as { markAllAsTouched(): void }).markAllAsTouched();
+    await asentar();
+    el().querySelectorAll<HTMLButtonElement>('mat-button-toggle button')[1].click();
+    await asentar();
+    expect(formulario().controls['idOrigen'].value).toBe('');
+    const marcados = Array.from(el().querySelectorAll('mat-select')).filter((n) =>
+      n.className.includes('ng-touched'),
+    );
+    expect(marcados).toHaveLength(0);
+    for (const id of ['origen', 'destino']) {
+      expect(el().querySelector(`#${id}`)?.closest('mat-form-field')?.className).not.toContain(
+        'mat-form-field-invalid',
+      );
+    }
+  });
+
+  it('envía el tipo elegido al programar', async () => {
+    formulario().patchValue({
+      idOrigen: 'c-med',
+      idDestino: 'c-bog',
+      fecha: new Date(2026, 10, 20),
+      hora: '23:45',
+      costoEconomica: '100.000',
+      costoPrimera: '200.000',
+    });
+    programar.mockResolvedValue(creado);
+    el().querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
+    await asentar();
+    expect(programar.mock.calls[0][0].tipo).toBe('NACIONAL');
+  });
+
+  it('«Programar otro vuelo» vuelve a Nacional', async () => {
+    formulario().patchValue({
+      tipo: 'INTERNACIONAL',
+      idOrigen: 'c-med',
+      idDestino: 'c-lon',
+      fecha: new Date(2026, 10, 20),
+      hora: '23:45',
+      costoEconomica: '100.000',
+      costoPrimera: '200.000',
+    });
+    programar.mockResolvedValue(creado);
+    el().querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
+    await asentar();
+    Array.from(el().querySelectorAll<HTMLButtonElement>('button'))
+      .find((b) => b.textContent?.includes('Programar otro vuelo'))
+      ?.click();
+    await asentar();
+    expect(formulario().controls['tipo'].value).toBe('NACIONAL');
   });
 });
 

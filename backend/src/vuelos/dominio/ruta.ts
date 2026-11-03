@@ -76,26 +76,63 @@ export const MENSAJE_DOS_EXTRANJERAS =
 export const MENSAJE_CIUDAD_NO_HABILITADA =
   'Una de las ciudades no está habilitada para vuelos internacionales.';
 
+export const MENSAJE_NACIONAL_FUERA_DE_COLOMBIA =
+  'En un vuelo nacional el origen y el destino deben ser capitales de Colombia.';
+export const MENSAJE_INTERNACIONAL_DOS_COLOMBIANAS =
+  'Un vuelo internacional une una ciudad de Colombia con una del exterior.';
+
+/** Error de ruta: campo de la ciudad señalada y mensaje en español. */
+export interface MotivoRuta {
+  campo: 'idOrigen' | 'idDestino';
+  mensaje: string;
+}
+
+const mismaCiudad = (a: PuntoRuta, b: PuntoRuta): boolean =>
+  a.latitud === b.latitud && a.longitud === b.longitud;
+
 /**
- * Motivo en español por el que la ruta no es válida (V1), o `null` si lo es.
- * Coincide con `deducirTipoVuelo`: devuelve `null` si y solo si esa función
- * devuelve un tipo.
+ * Motivo por el que la ruta no corresponde al tipo elegido (V13), o `null` si
+ * es válida. Señala el campo de la ciudad que sobra.
  */
-export function motivoRutaInvalida(a: PuntoRuta, b: PuntoRuta): string | null {
-  if (a.latitud === b.latitud && a.longitud === b.longitud) {
-    return MENSAJE_MISMA_CIUDAD;
+export function motivoRutaParaTipo(
+  tipo: TipoVuelo,
+  origen: PuntoRuta,
+  destino: PuntoRuta,
+): MotivoRuta | null {
+  if (mismaCiudad(origen, destino)) {
+    return { campo: 'idDestino', mensaje: MENSAJE_MISMA_CIUDAD };
   }
-  const locales =
-    Number(a.codigoPais === CODIGO_PAIS_LOCAL) +
-    Number(b.codigoPais === CODIGO_PAIS_LOCAL);
-  if (locales === 0) {
-    return MENSAJE_DOS_EXTRANJERAS;
+  const localOrigen = origen.codigoPais === CODIGO_PAIS_LOCAL;
+  const localDestino = destino.codigoPais === CODIGO_PAIS_LOCAL;
+  if (!localOrigen && !localDestino) {
+    return { campo: 'idDestino', mensaje: MENSAJE_DOS_EXTRANJERAS };
   }
-  if (
-    locales === 1 &&
-    !(a.habilitadaInternacional && b.habilitadaInternacional)
-  ) {
-    return MENSAJE_CIUDAD_NO_HABILITADA;
+  if (tipo === TipoVuelo.NACIONAL) {
+    if (!localOrigen) {
+      return {
+        campo: 'idOrigen',
+        mensaje: MENSAJE_NACIONAL_FUERA_DE_COLOMBIA,
+      };
+    }
+    if (!localDestino) {
+      return {
+        campo: 'idDestino',
+        mensaje: MENSAJE_NACIONAL_FUERA_DE_COLOMBIA,
+      };
+    }
+    return null;
+  }
+  if (localOrigen && localDestino) {
+    return {
+      campo: 'idDestino',
+      mensaje: MENSAJE_INTERNACIONAL_DOS_COLOMBIANAS,
+    };
+  }
+  if (!origen.habilitadaInternacional) {
+    return { campo: 'idOrigen', mensaje: MENSAJE_CIUDAD_NO_HABILITADA };
+  }
+  if (!destino.habilitadaInternacional) {
+    return { campo: 'idDestino', mensaje: MENSAJE_CIUDAD_NO_HABILITADA };
   }
   return null;
 }

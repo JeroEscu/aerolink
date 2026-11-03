@@ -34,6 +34,8 @@ export interface CalculoVuelo {
 }
 
 export interface DatosCalculo {
+  /** V13: el tipo se elige; el cálculo valida la ruta contra él */
+  tipo: TipoVuelo;
   idOrigen: string;
   idDestino?: string;
   /** AAAA-MM-DD */
@@ -44,6 +46,7 @@ export interface DatosCalculo {
 
 /** Datos del formulario de `POST /api/admin/vuelos` (multipart). */
 export interface DatosProgramarVuelo {
+  tipo: TipoVuelo;
   idOrigen: string;
   idDestino: string;
   fecha: string;

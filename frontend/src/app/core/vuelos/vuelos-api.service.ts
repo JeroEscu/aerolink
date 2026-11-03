@@ -33,7 +33,7 @@ export class VuelosApiService {
 
   /** Datos calculados de la tarjeta; no escribe nada. */
   calcular(datos: DatosCalculo): Promise<CalculoVuelo> {
-    let params = new HttpParams().set('idOrigen', datos.idOrigen);
+    let params = new HttpParams().set('tipo', datos.tipo).set('idOrigen', datos.idOrigen);
     for (const clave of ['idDestino', 'fecha', 'hora'] as const) {
       const valor = datos[clave];
       if (valor) {
@@ -48,6 +48,7 @@ export class VuelosApiService {
   /** Programa el vuelo (multipart). */
   programar(datos: DatosProgramarVuelo): Promise<VueloProgramado> {
     const cuerpo = new FormData();
+    cuerpo.append('tipo', datos.tipo);
     cuerpo.append('idOrigen', datos.idOrigen);
     cuerpo.append('idDestino', datos.idDestino);
     cuerpo.append('fecha', datos.fecha);

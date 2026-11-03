@@ -21,8 +21,7 @@ import {
 import {
   calcularDuracionMinutos,
   calcularLlegada,
-  deducirTipoVuelo,
-  motivoRutaInvalida,
+  motivoRutaParaTipo,
 } from './dominio/ruta';
 import { huboChoque, validarAnticipacion } from './dominio/salida';
 import { CalcularVueloDto, CalculoVueloDto } from './dto/calcular-vuelo.dto';
@@ -31,9 +30,11 @@ import {
   MENSAJE_FECHA,
   MENSAJE_HORA,
   MENSAJE_ID_CIUDAD,
+  MENSAJE_TIPO,
   esFechaIso,
   esHoraHHmm,
   esIdCiudad,
+  esTipoVuelo,
 } from './dto/validaciones-vuelo';
 import { VueloProgramadoDto } from './dto/vuelo-programado.dto';
 import { Ciudad } from './entities/ciudad.entity';
@@ -118,7 +119,7 @@ export class ProgramacionService {
     const referencia = aInstante(fechaZona, '12:00', zonaOrigen) ?? ahora;
     const resultado: CalculoVueloDto = {
       zonaOrigen: etiquetaZonaEn(referencia, zonaOrigen),
-      tipo: null,
+      tipo: consulta.tipo,
       duracionMinutos: null,
       salida: null,
       llegada: null,
@@ -126,11 +127,10 @@ export class ProgramacionService {
     if (!destino) {
       return resultado;
     }
-    const motivo = motivoRutaInvalida(origen, destino);
+    const motivo = motivoRutaParaTipo(consulta.tipo, origen, destino);
     if (motivo) {
-      throw this.errorValidacion([{ campo: 'idDestino', mensaje: motivo }]);
+      throw this.errorValidacion([motivo]);
     }
-    resultado.tipo = deducirTipoVuelo(origen, destino);
     resultado.duracionMinutos = calcularDuracionMinutos(origen, destino);
     if (consulta.fecha && consulta.hora) {
       const salida = aInstante(consulta.fecha, consulta.hora, zonaOrigen);
@@ -171,14 +171,22 @@ export class ProgramacionService {
       agregar,
     );
 
-    // Ruta.
+    // Tipo elegido (V13) y ruta que corresponde a él.
     let tipo: TipoVuelo | null = null;
-    if (origen && destino) {
-      const motivo = motivoRutaInvalida(origen, destino);
+    if (dto.tipo === undefined || dto.tipo === '') {
+      agregar('tipo', MENSAJE_OBLIGATORIO);
+    } else if (!esTipoVuelo(dto.tipo)) {
+      agregar('tipo', MENSAJE_TIPO);
+    } else {
+      tipo = dto.tipo as TipoVuelo;
+    }
+    let rutaValida = false;
+    if (tipo && origen && destino) {
+      const motivo = motivoRutaParaTipo(tipo, origen, destino);
       if (motivo) {
-        agregar('idDestino', motivo);
+        agregar(motivo.campo, motivo.mensaje);
       } else {
-        tipo = deducirTipoVuelo(origen, destino);
+        rutaValida = true;
       }
     }
 
@@ -239,6 +247,7 @@ export class ProgramacionService {
       !origen ||
       !destino ||
       !tipo ||
+      !rutaValida ||
       !salida ||
       economica === null ||
       primera === null
