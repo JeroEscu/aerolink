@@ -5,6 +5,7 @@ import { NoticiasModule } from '../noticias/noticias.module';
 import { CiudadesController } from './ciudades.controller';
 import { CiudadesService } from './ciudades.service';
 import { DisponibilidadService } from './disponibilidad.service';
+import { CancelacionVueloService } from './cancelacion-vuelo.service';
 import { EdicionVueloService } from './edicion-vuelo.service';
 import { Ciudad } from './entities/ciudad.entity';
 import { ListaVuelosService } from './lista-vuelos.service';
@@ -30,6 +31,7 @@ import { VuelosPublicoService } from './vuelos-publico.service';
     DisponibilidadService,
     ProgramacionService,
     EdicionVueloService,
+    CancelacionVueloService,
     ListaVuelosService,
     TareaRealizadoService,
     VuelosPublicoService,

@@ -237,3 +237,17 @@ export interface FichaVuelo {
   agotado: boolean;
   clases: { ECONOMICA: ClaseFicha; PRIMERA: ClaseFicha } | null;
 }
+
+/** Respuesta 200 de `POST /api/admin/vuelos/:codigo/cancelar` (HU-11). */
+export interface VueloCancelado {
+  codigo: number;
+  estado: EstadoVuelo;
+  version: number;
+  promocionesDesactivadas: number;
+}
+
+/** `GET /api/admin/vuelos/:codigo/ventas`: lo que impide cancelar sin más (V5). */
+export interface VentasVuelo {
+  tiquetesPagados: number;
+  reservasSinPagar: number;
+}

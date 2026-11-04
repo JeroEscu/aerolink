@@ -111,6 +111,21 @@ describe('VuelosApiService', () => {
     await promesa;
   });
 
+  it('cancelar() envía la versión por POST y ventas() consulta los conteos', async () => {
+    const cancelacion = servicio.cancelar(1011, 3);
+    const peticion = controlador.expectOne(`${URL}/1011/cancelar`);
+    expect(peticion.request.method).toBe('POST');
+    expect(peticion.request.body).toEqual({ version: 3 });
+    peticion.flush({ codigo: 1011, estado: 'CANCELADO', version: 4, promocionesDesactivadas: 0 });
+    expect((await cancelacion).estado).toBe('CANCELADO');
+
+    const ventas = servicio.ventas(1005);
+    const consulta = controlador.expectOne(`${URL}/1005/ventas`);
+    expect(consulta.request.method).toBe('GET');
+    consulta.flush({ tiquetesPagados: 175, reservasSinPagar: 6 });
+    expect(await ventas).toEqual({ tiquetesPagados: 175, reservasSinPagar: 6 });
+  });
+
   it('listar() envía la página y los filtros elegidos', async () => {
     const promesa = servicio.listar(
       { ...FILTROS_VACIOS, estado: 'CANCELADO', fechaDesde: '2026-11-01' },

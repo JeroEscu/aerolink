@@ -11,6 +11,8 @@ import {
   FichaVuelo,
   FiltrosVuelos,
   PaginaVuelos,
+  VentasVuelo,
+  VueloCancelado,
   VueloDestacado,
   VueloEditado,
   VueloEdicion,
@@ -92,6 +94,18 @@ export class VuelosApiService {
         `${this.base}/admin/vuelos/${encodeURIComponent(codigo)}`,
         cuerpo,
       ),
+    );
+  }
+
+  /** Tiquetes pagados y reservas sin pagar de un vuelo (para el diálogo de fuerza mayor). */
+  ventas(codigo: number): Promise<VentasVuelo> {
+    return firstValueFrom(this.http.get<VentasVuelo>(`${this.base}/admin/vuelos/${codigo}/ventas`));
+  }
+
+  /** Cancela un vuelo sin ventas; `version` es la de la fila (409 si cambió). */
+  cancelar(codigo: number, version: number): Promise<VueloCancelado> {
+    return firstValueFrom(
+      this.http.post<VueloCancelado>(`${this.base}/admin/vuelos/${codigo}/cancelar`, { version }),
     );
   }
 

@@ -13,6 +13,17 @@
     </a>
   </div>
 
+  @if (cancelado(); as c) {
+    <div class="resultado" tabindex="-1" #resultado>
+      <app-aviso tipo="exito">
+        <strong>Vuelo {{ c.codigo }} cancelado.</strong> Ahora aparece como CANCELADO en la lista, ya
+        no se ve en la búsqueda ni en las noticias{{
+          c.promocionesDesactivadas > 0 ? ' y sus promociones quedaron desactivadas' : ''
+        }}.
+      </app-aviso>
+    </div>
+  }
+
   <h2 class="solo-lectores" tabindex="-1" #listado>Lista de vuelos</h2>
 
   <div class="barra">
@@ -201,7 +212,7 @@
         @if (movil()) {
           <ul class="tarjetas">
             @for (f of pagina.elementos; track f.codigo) {
-              <li class="tarjeta" [class.tarjeta--activa]="menuAbierto() === f.codigo">
+              <li class="tarjeta" [class.tarjeta--activa]="menuAbierto() === f.codigo || resaltado() === f.codigo">
                 <div class="tarjeta__cabecera">
                   <span class="tarjeta__codigo">{{ f.codigo }}</span>
                   <app-insignia-vuelo [estado]="f.estado" />
@@ -386,7 +397,7 @@
               <tr
                 mat-row
                 *matRowDef="let fila; columns: columnas"
-                [class.fila--activa]="menuAbierto() === fila.codigo"
+                [class.fila--activa]="menuAbierto() === fila.codigo || resaltado() === fila.codigo"
               ></tr>
             </table>
           </div>
@@ -420,6 +431,20 @@
         <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">visibility</mat-icon>
         <span>Ver detalle</span>
       </a>
+      @if (fila.estado === 'PROGRAMADO') {
+        <mat-divider />
+        @if (fila.tieneVentas) {
+          <button mat-menu-item type="button" class="accion-peligro" (click)="cancelarPorFuerzaMayor(fila)">
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">block</mat-icon>
+            <span>Cancelar por fuerza mayor</span>
+          </button>
+        } @else {
+          <button mat-menu-item type="button" class="accion-peligro" (click)="cancelarVuelo(fila)">
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">block</mat-icon>
+            <span>Cancelar vuelo</span>
+          </button>
+        }
+      }
     </ng-template>
   </mat-menu>
 </section>

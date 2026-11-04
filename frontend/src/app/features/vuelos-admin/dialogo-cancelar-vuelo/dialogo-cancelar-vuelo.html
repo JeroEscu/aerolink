@@ -1,0 +1,59 @@
+<div class="marca" aria-hidden="true">
+  <mat-icon fontSet="material-symbols-outlined">warning</mat-icon>
+</div>
+<h2 mat-dialog-title>¿Cancelar el vuelo {{ fila.codigo }}?</h2>
+<mat-dialog-content>
+  <div class="resumen">
+    <p class="resumen__ruta">{{ fila.origen }} → {{ fila.destino }}</p>
+    <p class="resumen__detalle">
+      {{ fila.salida.fecha }} · {{ fila.salida.hora }} · {{ fila.salida.ciudad }},
+      {{ fila.salida.zona }} · Código {{ fila.codigo }}
+    </p>
+  </div>
+  <ul class="consecuencias">
+    <li>
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">check</mat-icon>
+      <span>El vuelo <strong>no se elimina</strong>: queda en la lista como CANCELADO.</span>
+    </li>
+    <li>
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">check</mat-icon>
+      <span>Deja de aparecer en la <strong>búsqueda</strong> y en las <strong>noticias</strong>.</span>
+    </li>
+    <li>
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">check</mat-icon>
+      <span>Sus <strong>promociones</strong>, si las tiene, se desactivan.</span>
+    </li>
+  </ul>
+  <p class="nota">No hace falta escribir un motivo: este vuelo no tiene ventas.</p>
+  @if (error(); as texto) {
+    <app-aviso class="error" tipo="error">
+      @if (desactualizado()) {
+        <strong>{{ texto }}</strong> Otra persona modificó este vuelo. No se canceló.
+      } @else {
+        {{ texto }}
+      }
+    </app-aviso>
+  }
+</mat-dialog-content>
+<mat-dialog-actions>
+  <button mat-stroked-button type="button" (click)="volver()" cdkFocusInitial>
+    Volver a la lista
+  </button>
+  @if (desactualizado()) {
+    <button mat-flat-button type="button" (click)="recargar()">Recargar lista</button>
+  } @else if (!debeRecargar()) {
+    <button
+      mat-flat-button
+      type="button"
+      class="accion-destructiva"
+      [disabled]="enviando()"
+      [attr.aria-busy]="enviando()"
+      (click)="cancelar()"
+    >
+      @if (enviando()) {
+        <mat-spinner diameter="20" aria-hidden="true" />
+      }
+      {{ error() ? 'Reintentar' : 'Cancelar vuelo' }}
+    </button>
+  }
+</mat-dialog-actions>

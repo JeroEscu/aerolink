@@ -130,6 +130,36 @@ export class DisponibilidadService {
   }
 
   /**
+   * Conteos para el diálogo de fuerza mayor (HU11-V2): tiquetes de reservas
+   * PAGADA y reservas RESERVADA vigentes (V5).
+   * @throws ErrorApi 404 si el vuelo no existe.
+   */
+  async resumenVentas(
+    codigo: number,
+    manager: EntityManager = this.dataSource.manager,
+  ): Promise<{ tiquetesPagados: number; reservasSinPagar: number }> {
+    const existe: unknown[] = await manager.query(
+      `SELECT 1 FROM vuelo WHERE codigo_vuelo = $1`,
+      [codigo],
+    );
+    if (existe.length === 0) {
+      throw this.noEncontrado();
+    }
+    const filas: { pagados: string; sin_pagar: string }[] = await manager.query(
+      `SELECT
+         (SELECT count(*) FROM reserva r JOIN tiquete t ON t.id_reserva = r.id_reserva
+          WHERE r.codigo_vuelo = $1 AND r.estado = 'PAGADA') AS pagados,
+         (SELECT count(*) FROM reserva r
+          WHERE r.codigo_vuelo = $1 AND r.estado = 'RESERVADA' AND r.fecha_vencimiento > now()) AS sin_pagar`,
+      [codigo],
+    );
+    return {
+      tiquetesPagados: Number(filas[0].pagados),
+      reservasSinPagar: Number(filas[0].sin_pagar),
+    };
+  }
+
+  /**
    * Bloquea la fila del vuelo (`FOR UPDATE`) dentro de la transacción de `manager`.
    * @throws ErrorApi 404 si el vuelo no existe.
    */

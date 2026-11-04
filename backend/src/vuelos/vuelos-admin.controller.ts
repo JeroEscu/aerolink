@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   Patch,
   Post,
@@ -17,6 +18,9 @@ import { TipoUsuario } from '../common/enums/tipo-usuario.enum';
 import { CODIGOS_ERROR } from '../common/errores/codigos-error';
 import { ErrorApi } from '../common/errores/error-api';
 import { MENSAJE_VUELO_NO_ENCONTRADO } from './disponibilidad.service';
+import { CancelacionVueloService } from './cancelacion-vuelo.service';
+import { CancelarVueloDto, VueloCanceladoDto } from './dto/cancelar-vuelo.dto';
+import { VentasVueloDto } from './dto/ventas-vuelo.dto';
 import { EdicionVueloService } from './edicion-vuelo.service';
 import { EditarVueloDto } from './dto/editar-vuelo.dto';
 import { VueloEdicionDto } from './dto/vuelo-edicion.dto';
@@ -53,6 +57,7 @@ export class VuelosAdminController {
     private readonly programacion: ProgramacionService,
     private readonly lista: ListaVuelosService,
     private readonly edicion: EdicionVueloService,
+    private readonly cancelacion: CancelacionVueloService,
   ) {}
 
   /** Lista de U7: filtros, 10 por página, por salida ascendente. */
@@ -101,5 +106,21 @@ export class VuelosAdminController {
     @UploadedFile() imagen?: Express.Multer.File,
   ): Promise<VueloEditadoDto> {
     return this.edicion.editar(codigoDeRuta(codigo), dto, imagen);
+  }
+
+  /** Conteos de ventas para el diálogo de fuerza mayor (HU11-V2). */
+  @Get(':codigo/ventas')
+  ventas(@Param('codigo') codigo: string): Promise<VentasVueloDto> {
+    return this.cancelacion.ventas(codigoDeRuta(codigo));
+  }
+
+  /** Cancela un vuelo sin ventas (HU-11). JSON `{ version }`. */
+  @Post(':codigo/cancelar')
+  @HttpCode(200)
+  cancelar(
+    @Param('codigo') codigo: string,
+    @Body() dto: CancelarVueloDto,
+  ): Promise<VueloCanceladoDto> {
+    return this.cancelacion.cancelar(codigoDeRuta(codigo), dto.version);
   }
 }

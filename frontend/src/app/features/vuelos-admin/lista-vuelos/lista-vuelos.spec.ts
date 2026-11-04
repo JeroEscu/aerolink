@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -69,6 +69,8 @@ const variadas = [
 describe('ListaVuelos', () => {
   let fixture: ComponentFixture<ListaVuelos>;
   const listar = vi.fn();
+  const cancelar = vi.fn();
+  const ventas = vi.fn();
 
   const el = () => fixture.nativeElement as HTMLElement;
   const q = <T extends HTMLElement = HTMLElement>(s: string) => el().querySelector<T>(s);
@@ -84,6 +86,8 @@ describe('ListaVuelos', () => {
 
   async function crear(movil = false, inicial: PaginaVuelos = pagina(variadas)) {
     listar.mockReset();
+    cancelar.mockReset();
+    ventas.mockReset();
     listar.mockResolvedValue(inicial);
     TestBed.configureTestingModule({
       providers: [
@@ -92,7 +96,7 @@ describe('ListaVuelos', () => {
         provideHttpClientTesting(),
         {
           provide: VuelosApiService,
-          useValue: { listar, ciudades: () => Promise.resolve(ciudades) },
+          useValue: { listar, cancelar, ventas, ciudades: () => Promise.resolve(ciudades) },
         },
         {
           provide: BreakpointObserver,
@@ -181,6 +185,7 @@ describe('ListaVuelos', () => {
       'Editar vuelo',
       'Asignar puerta',
       'Ver detalle',
+      'Cancelar vuelo',
     ]);
     expect(opciones[0].getAttribute('href')).toBe('/admin/vuelos/1011/editar');
     expect(opciones[1].getAttribute('href')).toBe('/admin/vuelos/1011/editar?foco=puerta');
@@ -192,7 +197,91 @@ describe('ListaVuelos', () => {
     expect(opciones.map((o) => o.textContent?.replace(/^[a-z_]+/, '').trim())).toEqual([
       'Asignar puerta',
       'Ver detalle',
+      'Cancelar por fuerza mayor',
     ]);
+  });
+
+  const clicEnOpcion = async (texto: string): Promise<void> => {
+    Array.from(
+      document.querySelectorAll<HTMLElement>('.cdk-overlay-container [mat-menu-item]'),
+    )
+      .find((o) => o.textContent?.includes(texto))
+      ?.click();
+    await asentar();
+  };
+  const enDialogo = (t: string) =>
+    Array.from(document.querySelectorAll<HTMLButtonElement>('mat-dialog-container button')).find(
+      (b) => b.textContent?.includes(t),
+    );
+  const textoDialogo = () => document.querySelector('mat-dialog-container')?.textContent ?? '';
+
+  it('B2.1: «Cancelar vuelo» abre el diálogo, envía la versión de la fila y muestra el resultado con la fila resaltada', async () => {
+    const fila1011 = fila({ codigo: 1011, version: 7, tipo: 'NACIONAL', origen: 'Pereira', destino: 'Bogotá' });
+    await crear(false, pagina([fila1011]));
+    cancelar.mockResolvedValue({
+      codigo: 1011,
+      estado: 'CANCELADO',
+      version: 8,
+      promocionesDesactivadas: 1,
+    });
+    listar.mockResolvedValue(pagina([{ ...fila1011, estado: 'CANCELADO', version: 8 }]));
+    await opcionesDelMenu(1011);
+    await clicEnOpcion('Cancelar vuelo');
+    expect(textoDialogo()).toContain('¿Cancelar el vuelo 1011?');
+    expect(textoDialogo()).toContain('Pereira → Bogotá');
+    enDialogo('Cancelar vuelo')?.click();
+    await asentar();
+    expect(cancelar).toHaveBeenCalledWith(1011, 7);
+    await new Promise((r) => setTimeout(r, 400));
+    await asentar();
+    expect(document.querySelector('mat-dialog-container')).toBeNull();
+    expect(q('.resultado')?.textContent).toContain('Vuelo 1011 cancelado.');
+    expect(q('.resultado')?.textContent).toContain('promociones quedaron desactivadas');
+    expect(q('tr.fila--activa')).not.toBeNull();
+    expect(listar).toHaveBeenCalledTimes(2);
+    expect(q('.celda-codigo')?.closest('tr')?.textContent).toContain('CANCELADO');
+  });
+
+  it('B2.3: «Volver a la lista» no cancela', async () => {
+    await crear(false, pagina([fila({ codigo: 1011 })]));
+    await opcionesDelMenu(1011);
+    await clicEnOpcion('Cancelar vuelo');
+    enDialogo('Volver a la lista')?.click();
+    await asentar();
+    expect(cancelar).not.toHaveBeenCalled();
+    expect(q('.resultado')).toBeNull();
+  });
+
+  it('B2.7: VUELO_MODIFICADO muestra «El vuelo cambió, recarga» y «Recargar lista» vuelve a cargar', async () => {
+    await crear(false, pagina([fila({ codigo: 1011 })]));
+    cancelar.mockRejectedValue(
+      new HttpErrorResponse({
+        status: 409,
+        error: { estadoHttp: 409, codigo: 'VUELO_MODIFICADO', mensaje: 'El vuelo cambió, recarga' },
+      }),
+    );
+    await opcionesDelMenu(1011);
+    await clicEnOpcion('Cancelar vuelo');
+    enDialogo('Cancelar vuelo')?.click();
+    await asentar();
+    expect(textoDialogo()).toContain('El vuelo cambió, recarga.');
+    expect(enDialogo('Cancelar vuelo')).toBeUndefined();
+    enDialogo('Recargar lista')?.click();
+    await asentar();
+    await new Promise((r) => setTimeout(r, 400));
+    await asentar();
+    expect(document.querySelector('mat-dialog-container')).toBeNull();
+    expect(listar).toHaveBeenCalledTimes(2);
+    expect(q('.resultado')).toBeNull();
+  });
+
+  it('«Cancelar por fuerza mayor» abre el diálogo informativo', async () => {
+    await crear(false, pagina([fila({ codigo: 1005, tieneVentas: true })]));
+    ventas.mockResolvedValue({ tiquetesPagados: 175, reservasSinPagar: 6 });
+    await opcionesDelMenu(1005);
+    await clicEnOpcion('Cancelar por fuerza mayor');
+    expect(ventas).toHaveBeenCalledWith(1005);
+    expect(textoDialogo()).toContain('175 tiquetes pagados');
   });
 
   it('CANCELADO: solo «Ver detalle»', async () => {
