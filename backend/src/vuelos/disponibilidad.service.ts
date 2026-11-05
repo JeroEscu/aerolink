@@ -90,6 +90,17 @@ export class DisponibilidadService {
     return resultado;
   }
 
+  /**
+   * Deduce `tieneVentas` de los cupos de la lista, sin otra consulta: los cupos
+   * restan exactamente los tiquetes que cuentan como venta (V5), así que hay
+   * ventas si algún cupo es menor que la capacidad de su clase.
+   */
+  hayVentas(cupos: Cupos, tipo: TipoVuelo): boolean {
+    return (Object.keys(CUPOS_POR_CLASE[tipo]) as Clase[]).some(
+      (clase) => cupos[clase] < CUPOS_POR_CLASE[tipo][clase],
+    );
+  }
+
   /** @throws ErrorApi 404 si el vuelo no existe. */
   async cuposDisponibles(
     codigo: number,
@@ -116,6 +127,36 @@ export class DisponibilidadService {
       [codigo],
     );
     return filas[0].existe;
+  }
+
+  /**
+   * Conteos para el diálogo de fuerza mayor (HU11-V2): tiquetes de reservas
+   * PAGADA y reservas RESERVADA vigentes (V5).
+   * @throws ErrorApi 404 si el vuelo no existe.
+   */
+  async resumenVentas(
+    codigo: number,
+    manager: EntityManager = this.dataSource.manager,
+  ): Promise<{ tiquetesPagados: number; reservasSinPagar: number }> {
+    const existe: unknown[] = await manager.query(
+      `SELECT 1 FROM vuelo WHERE codigo_vuelo = $1`,
+      [codigo],
+    );
+    if (existe.length === 0) {
+      throw this.noEncontrado();
+    }
+    const filas: { pagados: string; sin_pagar: string }[] = await manager.query(
+      `SELECT
+         (SELECT count(*) FROM reserva r JOIN tiquete t ON t.id_reserva = r.id_reserva
+          WHERE r.codigo_vuelo = $1 AND r.estado = 'PAGADA') AS pagados,
+         (SELECT count(*) FROM reserva r
+          WHERE r.codigo_vuelo = $1 AND r.estado = 'RESERVADA' AND r.fecha_vencimiento > now()) AS sin_pagar`,
+      [codigo],
+    );
+    return {
+      tiquetesPagados: Number(filas[0].pagados),
+      reservasSinPagar: Number(filas[0].sin_pagar),
+    };
   }
 
   /**

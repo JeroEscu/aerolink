@@ -34,6 +34,8 @@ export interface CalculoVuelo {
 }
 
 export interface DatosCalculo {
+  /** V13: el tipo se elige; el cálculo valida la ruta contra él */
+  tipo: TipoVuelo;
   idOrigen: string;
   idDestino?: string;
   /** AAAA-MM-DD */
@@ -44,6 +46,7 @@ export interface DatosCalculo {
 
 /** Datos del formulario de `POST /api/admin/vuelos` (multipart). */
 export interface DatosProgramarVuelo {
+  tipo: TipoVuelo;
   idOrigen: string;
   idDestino: string;
   fecha: string;
@@ -84,6 +87,78 @@ export interface FilaVuelo {
   cupos: { PRIMERA: number; ECONOMICA: number } | null;
   /** Porcentaje de la promoción activa, o null */
   promocion: number | null;
+  /** Hay tiquetes de reservas pagadas o reservas vigentes (V5): solo se puede cambiar la puerta */
+  tieneVentas: boolean;
+  /** Para el bloqueo optimista de la edición y la cancelación */
+  version: number;
+}
+
+/** Qué se puede hacer en la pantalla de edición (`GET /api/admin/vuelos/:codigo`). */
+export type ModoEdicion = 'DATOS' | 'PUERTA' | 'LECTURA';
+
+/** `GET /api/admin/vuelos/:codigo`: datos de la pantalla de edición (HU-10). */
+export interface VueloEdicion {
+  codigo: number;
+  /** Estado efectivo (V4) */
+  estado: EstadoVuelo;
+  tipo: TipoVuelo;
+  idOrigen: string;
+  origen: string;
+  idDestino: string;
+  destino: string;
+  /** AAAA-MM-DD, en el calendario del origen */
+  fecha: string;
+  /** HH:mm, en la zona del origen */
+  hora: string;
+  salida: HoraVuelo;
+  llegada: HoraVuelo;
+  duracionMinutos: number;
+  costoEconomica: number;
+  costoPrimera: number;
+  puerta: string | null;
+  imagenUrl: string;
+  tieneImagen: boolean;
+  version: number;
+  modo: ModoEdicion;
+}
+
+/** Valores de un vuelo antes o después de editarlo. */
+export interface DatosEditados {
+  salida: HoraVuelo;
+  llegada: HoraVuelo;
+  costoEconomica: number;
+  costoPrimera: number;
+  puerta: string | null;
+  imagenUrl: string;
+}
+
+/** Respuesta 200 de `PATCH /api/admin/vuelos/:codigo`. */
+export interface VueloEditado {
+  codigo: number;
+  origen: string;
+  destino: string;
+  version: number;
+  duracionMinutos: number;
+  antes: DatosEditados;
+  ahora: DatosEditados;
+  /** La imagen nueva no se pudo guardar; los demás cambios sí */
+  imagenOmitida: boolean;
+}
+
+/** Campos de `PATCH /api/admin/vuelos/:codigo` (multipart); solo viajan los definidos. */
+export interface DatosEditarVuelo {
+  version: number;
+  /** AAAA-MM-DD */
+  fecha?: string;
+  /** HH:mm */
+  hora?: string;
+  /** Solo dígitos */
+  costoEconomica?: string;
+  costoPrimera?: string;
+  /** Ya normalizada; vacía = sin puerta */
+  puerta?: string;
+  quitarImagen?: boolean;
+  imagen?: File | null;
 }
 
 export interface PaginaVuelos {
@@ -161,4 +236,18 @@ export interface FichaVuelo {
   visible: boolean;
   agotado: boolean;
   clases: { ECONOMICA: ClaseFicha; PRIMERA: ClaseFicha } | null;
+}
+
+/** Respuesta 200 de `POST /api/admin/vuelos/:codigo/cancelar` (HU-11). */
+export interface VueloCancelado {
+  codigo: number;
+  estado: EstadoVuelo;
+  version: number;
+  promocionesDesactivadas: number;
+}
+
+/** `GET /api/admin/vuelos/:codigo/ventas`: lo que impide cancelar sin más (V5). */
+export interface VentasVuelo {
+  tiquetesPagados: number;
+  reservasSinPagar: number;
 }

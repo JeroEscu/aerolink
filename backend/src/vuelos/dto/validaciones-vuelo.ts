@@ -1,3 +1,5 @@
+import { TipoVuelo } from '../../common/enums/tipo-vuelo.enum';
+
 /** Reglas de formato compartidas por los DTO de vuelos. */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -6,6 +8,11 @@ export const MENSAJE_ID_CIUDAD = 'Elige una ciudad válida.';
 export const MENSAJE_FECHA =
   'La fecha debe ser válida, con formato AAAA-MM-DD.';
 export const MENSAJE_HORA = 'La hora debe ser válida, con formato HH:mm.';
+
+export const MENSAJE_TIPO = 'Elige el tipo de vuelo: nacional o internacional.';
+
+export const esTipoVuelo = (valor: unknown): boolean =>
+  valor === TipoVuelo.NACIONAL || valor === TipoVuelo.INTERNACIONAL;
 
 export const esIdCiudad = (valor: unknown): boolean =>
   typeof valor === 'string' && UUID.test(valor);
@@ -30,3 +37,25 @@ export function esFechaIso(valor: unknown): boolean {
 
 export const esHoraHHmm = (valor: unknown): boolean =>
   typeof valor === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(valor);
+
+export const MENSAJE_PUERTA =
+  'La puerta debe tener de 1 a 10 letras o números, sin espacios ni símbolos.';
+export const MENSAJE_VERSION = 'La versión del vuelo no es válida.';
+
+/** Recorta los extremos y pasa a mayúsculas; vacía = sin puerta (`null`). */
+export function normalizarPuerta(texto: string): string | null {
+  const limpio = texto.trim().toUpperCase();
+  return limpio === '' ? null : limpio;
+}
+
+/** Puerta ya normalizada: de 1 a 10 letras o números. */
+export const esPuerta = (valor: unknown): boolean =>
+  typeof valor === 'string' && /^[A-Z0-9]{1,10}$/.test(valor);
+
+/** Entero positivo en texto (la `version` del vuelo). */
+export const esVersion = (valor: unknown): boolean =>
+  typeof valor === 'string' && /^[1-9]\d{0,8}$/.test(valor);
+
+/** Costo: entero de 1 a 99.999.999, sin separadores (DAT-3). */
+export const esCostoVuelo = (valor: unknown): boolean =>
+  typeof valor === 'string' && /^[1-9]\d{0,7}$/.test(valor);

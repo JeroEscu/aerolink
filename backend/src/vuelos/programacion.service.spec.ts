@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { DataSource, Repository } from 'typeorm';
 import { AlmacenamientoService } from '../almacenamiento/almacenamiento.service';
+import { TipoVuelo } from '../common/enums/tipo-vuelo.enum';
 import { CuerpoError, ErrorApi } from '../common/errores/error-api';
 import { NoticiasService } from '../noticias/noticias.service';
 import { Ciudad } from './entities/ciudad.entity';
@@ -90,6 +91,7 @@ function crear(opciones: { falloTransaccion?: Error } = {}) {
 }
 
 const valido = (extra: Partial<ProgramarVueloDto> = {}): ProgramarVueloDto => ({
+  tipo: 'NACIONAL',
   idOrigen: ID_PEREIRA,
   idDestino: ID_BOGOTA,
   fecha: '2026-06-10',
@@ -122,12 +124,16 @@ describe('ProgramacionService', () => {
     it('con solo el origen devuelve la zona con la fecha dada', async () => {
       const { servicio } = crear();
       const r = await servicio.calcular(
-        { idOrigen: ID_MADRID, fecha: '2026-07-01' },
+        {
+          tipo: TipoVuelo.INTERNACIONAL,
+          idOrigen: ID_MADRID,
+          fecha: '2026-07-01',
+        },
         AHORA,
       );
       expect(r).toEqual({
         zonaOrigen: 'UTC+2',
-        tipo: null,
+        tipo: 'INTERNACIONAL',
         duracionMinutos: null,
         salida: null,
         llegada: null,
@@ -136,7 +142,10 @@ describe('ProgramacionService', () => {
 
     it('sin fecha usa la de hoy en la zona del origen', async () => {
       const { servicio } = crear();
-      const r = await servicio.calcular({ idOrigen: ID_MADRID }, AHORA);
+      const r = await servicio.calcular(
+        { tipo: TipoVuelo.INTERNACIONAL, idOrigen: ID_MADRID },
+        AHORA,
+      );
       expect(r.zonaOrigen).toBe('UTC+2');
     });
 
@@ -144,6 +153,7 @@ describe('ProgramacionService', () => {
       const { servicio } = crear();
       const r = await servicio.calcular(
         {
+          tipo: TipoVuelo.INTERNACIONAL,
           idOrigen: ID_BOGOTA,
           idDestino: ID_MADRID,
           fecha: '2026-07-01',
@@ -157,10 +167,23 @@ describe('ProgramacionService', () => {
       expect(r.llegada?.zona).toBe('UTC+2');
     });
 
+    it('una ruta que no corresponde al tipo es error en la ciudad que sobra', async () => {
+      const { servicio } = crear();
+      const e = await errorDe(
+        servicio.calcular({
+          tipo: TipoVuelo.NACIONAL,
+          idOrigen: ID_PEREIRA,
+          idDestino: ID_MADRID,
+        }),
+      );
+      expect(e.errores?.[0].campo).toBe('idDestino');
+    });
+
     it('una ciudad inexistente es error de su campo', async () => {
       const { servicio } = crear();
       const e = await errorDe(
         servicio.calcular({
+          tipo: TipoVuelo.NACIONAL,
           idOrigen: ID_BOGOTA,
           idDestino: '99999999-9999-9999-9999-999999999999',
         }),
@@ -200,6 +223,61 @@ describe('ProgramacionService', () => {
       ]);
       expect(dataSource.transaction).not.toHaveBeenCalled();
       expect(almacenamiento.guardarImagenVuelo).not.toHaveBeenCalled();
+    });
+
+    it('tipo ausente o inválido es error en tipo, junto con los demás errores', async () => {
+      const { servicio, dataSource } = crear();
+      const sin = await errorDe(
+        servicio.programar(
+          valido({ tipo: undefined, costoEconomica: '0' }),
+          undefined,
+          AHORA,
+        ),
+      );
+      expect(campos(sin)).toEqual(['costoEconomica', 'tipo']);
+      const malo = await errorDe(
+        servicio.programar(valido({ tipo: 'CARGUERO' }), undefined, AHORA),
+      );
+      expect(campos(malo)).toEqual(['tipo']);
+      expect(dataSource.transaction).not.toHaveBeenCalled();
+    });
+
+    it('una ruta que no corresponde al tipo es error de la ciudad que sobra', async () => {
+      const { servicio, dataSource } = crear();
+      const nacionalConMadrid = await errorDe(
+        servicio.programar(valido({ idDestino: ID_MADRID }), undefined, AHORA),
+      );
+      expect(campos(nacionalConMadrid)).toEqual(['idDestino']);
+      const internacionalColombianas = await errorDe(
+        servicio.programar(valido({ tipo: 'INTERNACIONAL' }), undefined, AHORA),
+      );
+      expect(campos(internacionalColombianas)).toEqual(['idDestino']);
+      expect(dataSource.transaction).not.toHaveBeenCalled();
+    });
+
+    it('guarda el tipo elegido y la anticipación usa ese tipo', async () => {
+      const { servicio, manager } = crear();
+      // A 4 h: vale en nacional (3 h) pero no en internacional (6 h).
+      const internacional = valido({
+        tipo: 'INTERNACIONAL',
+        idDestino: ID_MADRID,
+        fecha: '2026-06-01',
+        hora: '16:00',
+      });
+      const e = await errorDe(
+        servicio.programar(internacional, undefined, AHORA),
+      );
+      expect(campos(e)).toEqual(['fecha', 'hora']);
+      const r = await servicio.programar(
+        { ...internacional, fecha: '2026-06-01', hora: '18:00' },
+        undefined,
+        AHORA,
+      );
+      expect(r.tipo).toBe('INTERNACIONAL');
+      const insercion = manager.query.mock.calls.find(([sql]) =>
+        String(sql).includes('INSERT INTO vuelo'),
+      ) as unknown[];
+      expect((insercion[1] as unknown[])[2]).toBe('INTERNACIONAL');
     });
 
     it('rechaza la salida a menos de la anticipación con error en la fecha', async () => {

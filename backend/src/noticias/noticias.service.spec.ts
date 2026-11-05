@@ -58,6 +58,26 @@ describe('NoticiasService', () => {
     ]);
   });
 
+  it('actualizarVuelo cambia título y contenido, no toca fecha_publicacion ni envía correo', async () => {
+    const manager = { query: jest.fn().mockResolvedValue([]) };
+    const { servicio, correo } = crear(jest.fn());
+    await servicio.actualizarVuelo(manager as unknown as EntityManager, DATOS);
+    const [sql, parametros] = manager.query.mock.calls[0] as [
+      string,
+      unknown[],
+    ];
+    expect(sql).toContain('UPDATE noticia SET titulo = $1, contenido = $2');
+    expect(sql).not.toContain('fecha_publicacion');
+    expect(sql).toContain('tipo = $4');
+    expect(parametros).toEqual([
+      'Medellín → Bogotá',
+      'Sale el 18/11/2026 a las 06:40 · Medellín, UTC-5\nDesde $ 205.000',
+      1018,
+      'VUELO',
+    ]);
+    expect(correo.enviar).not.toHaveBeenCalled();
+  });
+
   it('notificarVueloNuevo envía un correo por destinatario con los enlaces', async () => {
     const query = jest
       .fn()

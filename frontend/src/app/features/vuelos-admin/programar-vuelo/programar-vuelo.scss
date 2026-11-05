@@ -239,3 +239,54 @@
     flex: 1 1 100%;
   }
 }
+
+.campo--tipo {
+  margin-bottom: 16px;
+}
+
+// Selector segmentado en píldora (DESIGN.md §5): pista Fondo, opción activa Marino.
+.selector-tipo {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 420px;
+  padding: 6px;
+  border: 0;
+  border-radius: 1000px;
+  background-color: var(--mat-sys-surface-container);
+}
+
+.selector-tipo ::ng-deep .mat-button-toggle {
+  flex: 1 1 0;
+  border: 0;
+  border-radius: 1000px;
+  background-color: transparent;
+}
+
+.selector-tipo ::ng-deep .mat-button-toggle + .mat-button-toggle {
+  border-left: 0;
+}
+
+.selector-tipo ::ng-deep .mat-button-toggle-appearance-standard .mat-button-toggle-label-content {
+  line-height: 40px;
+}
+
+.selector-tipo ::ng-deep .mat-button-toggle .mat-button-toggle-button:focus-visible {
+  outline: 2px solid var(--mat-sys-primary);
+  outline-offset: -2px;
+  border-radius: 1000px;
+}
+
+.selector-tipo ::ng-deep .mat-button-toggle-checked .mat-button-toggle-button:focus-visible {
+  outline-color: var(--mat-sys-on-primary);
+  outline-offset: -4px;
+}
+
+.selector-tipo ::ng-deep .mat-button-toggle .mat-focus-indicator::before {
+  display: none;
+}
+
+.selector-tipo ::ng-deep .mat-button-toggle-checked {
+  background-color: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+}

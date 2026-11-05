@@ -23,12 +23,14 @@ describe('VuelosApiService', () => {
 
   it('calcular() envía solo los parámetros con valor', async () => {
     const promesa = servicio.calcular({
+      tipo: 'NACIONAL',
       idOrigen: 'o1',
       idDestino: 'd1',
       fecha: '',
       hora: '23:45',
     });
     const peticion = controlador.expectOne((r) => r.url === `${URL}/calculo`);
+    expect(peticion.request.params.get('tipo')).toBe('NACIONAL');
     expect(peticion.request.params.get('idOrigen')).toBe('o1');
     expect(peticion.request.params.get('idDestino')).toBe('d1');
     expect(peticion.request.params.get('hora')).toBe('23:45');
@@ -46,6 +48,7 @@ describe('VuelosApiService', () => {
 
   it('programar() envía multipart con la imagen solo si hay', async () => {
     const promesa = servicio.programar({
+      tipo: 'INTERNACIONAL',
       idOrigen: 'o1',
       idDestino: 'd1',
       fecha: '2026-11-20',
@@ -57,6 +60,7 @@ describe('VuelosApiService', () => {
     const peticion = controlador.expectOne(URL);
     expect(peticion.request.method).toBe('POST');
     const cuerpo = peticion.request.body as FormData;
+    expect(cuerpo.get('tipo')).toBe('INTERNACIONAL');
     expect(cuerpo.get('fecha')).toBe('2026-11-20');
     expect(cuerpo.get('costoPrimera')).toBe('7600000');
     expect(cuerpo.get('imagen')).toBeInstanceOf(File);
@@ -64,6 +68,7 @@ describe('VuelosApiService', () => {
     await promesa;
 
     const sin = servicio.programar({
+      tipo: 'INTERNACIONAL',
       idOrigen: 'o1',
       idDestino: 'd1',
       fecha: '2026-11-20',
@@ -76,6 +81,49 @@ describe('VuelosApiService', () => {
     expect((segunda.request.body as FormData).has('imagen')).toBe(false);
     segunda.flush({ codigo: 1019 });
     await sin;
+  });
+
+  it('obtenerParaEditar() pide el vuelo del administrador', async () => {
+    const promesa = servicio.obtenerParaEditar('1011');
+    const peticion = controlador.expectOne(`${URL}/1011`);
+    expect(peticion.request.method).toBe('GET');
+    peticion.flush({ codigo: 1011 });
+    expect(await promesa).toEqual({ codigo: 1011 });
+  });
+
+  it('editar() envía multipart solo con los campos definidos', async () => {
+    const promesa = servicio.editar('1011', {
+      version: 3,
+      puerta: '',
+      costoEconomica: '220000',
+      quitarImagen: true,
+    });
+    const peticion = controlador.expectOne(`${URL}/1011`);
+    expect(peticion.request.method).toBe('PATCH');
+    const cuerpo = peticion.request.body as FormData;
+    expect(cuerpo.get('version')).toBe('3');
+    expect(cuerpo.get('puerta')).toBe('');
+    expect(cuerpo.get('costoEconomica')).toBe('220000');
+    expect(cuerpo.get('quitarImagen')).toBe('true');
+    expect(cuerpo.has('fecha')).toBe(false);
+    expect(cuerpo.has('imagen')).toBe(false);
+    peticion.flush({ codigo: 1011 });
+    await promesa;
+  });
+
+  it('cancelar() envía la versión por POST y ventas() consulta los conteos', async () => {
+    const cancelacion = servicio.cancelar(1011, 3);
+    const peticion = controlador.expectOne(`${URL}/1011/cancelar`);
+    expect(peticion.request.method).toBe('POST');
+    expect(peticion.request.body).toEqual({ version: 3 });
+    peticion.flush({ codigo: 1011, estado: 'CANCELADO', version: 4, promocionesDesactivadas: 0 });
+    expect((await cancelacion).estado).toBe('CANCELADO');
+
+    const ventas = servicio.ventas(1005);
+    const consulta = controlador.expectOne(`${URL}/1005/ventas`);
+    expect(consulta.request.method).toBe('GET');
+    consulta.flush({ tiquetesPagados: 175, reservasSinPagar: 6 });
+    expect(await ventas).toEqual({ tiquetesPagados: 175, reservasSinPagar: 6 });
   });
 
   it('listar() envía la página y los filtros elegidos', async () => {

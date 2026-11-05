@@ -3,7 +3,9 @@ import {
   MENSAJE_CIUDAD_NO_HABILITADA,
   MENSAJE_DOS_EXTRANJERAS,
   MENSAJE_MISMA_CIUDAD,
-  motivoRutaInvalida,
+  MENSAJE_INTERNACIONAL_DOS_COLOMBIANAS,
+  MENSAJE_NACIONAL_FUERA_DE_COLOMBIA,
+  motivoRutaParaTipo,
   PuntoRuta,
   calcularDuracionMinutos,
   calcularLlegada,
@@ -98,24 +100,64 @@ describe('ruta', () => {
     });
   });
 
-  describe('motivoRutaInvalida', () => {
-    it('misma ciudad', () => {
-      expect(motivoRutaInvalida(BOGOTA, BOGOTA)).toBe(MENSAJE_MISMA_CIUDAD);
+  describe('motivoRutaParaTipo (B0.5)', () => {
+    const N = TipoVuelo.NACIONAL;
+    const I = TipoVuelo.INTERNACIONAL;
+
+    it('NACIONAL Pereira–Madrid señala el destino extranjero', () => {
+      expect(motivoRutaParaTipo(N, PEREIRA, MADRID)).toEqual({
+        campo: 'idDestino',
+        mensaje: MENSAJE_NACIONAL_FUERA_DE_COLOMBIA,
+      });
     });
 
-    it('dos ciudades extranjeras', () => {
-      expect(motivoRutaInvalida(MADRID, LONDRES)).toBe(MENSAJE_DOS_EXTRANJERAS);
+    it('NACIONAL Madrid–Pereira señala el origen extranjero', () => {
+      expect(motivoRutaParaTipo(N, MADRID, PEREIRA)).toEqual({
+        campo: 'idOrigen',
+        mensaje: MENSAJE_NACIONAL_FUERA_DE_COLOMBIA,
+      });
     });
 
-    it('ciudad colombiana no habilitada', () => {
-      expect(motivoRutaInvalida(MADRID, LETICIA)).toBe(
-        MENSAJE_CIUDAD_NO_HABILITADA,
-      );
+    it('INTERNACIONAL Bogotá–Medellín: dos colombianas, error en el destino', () => {
+      expect(motivoRutaParaTipo(I, BOGOTA, MEDELLIN)).toEqual({
+        campo: 'idDestino',
+        mensaje: MENSAJE_INTERNACIONAL_DOS_COLOMBIANAS,
+      });
     });
 
-    it('rutas válidas devuelven null', () => {
-      expect(motivoRutaInvalida(BOGOTA, MADRID)).toBeNull();
-      expect(motivoRutaInvalida(PEREIRA, BOGOTA)).toBeNull();
+    it('INTERNACIONAL Leticia–Madrid señala la ciudad no habilitada', () => {
+      expect(motivoRutaParaTipo(I, LETICIA, MADRID)).toEqual({
+        campo: 'idOrigen',
+        mensaje: MENSAJE_CIUDAD_NO_HABILITADA,
+      });
+      expect(motivoRutaParaTipo(I, MADRID, LETICIA)).toEqual({
+        campo: 'idDestino',
+        mensaje: MENSAJE_CIUDAD_NO_HABILITADA,
+      });
+    });
+
+    it('Madrid–Londres se rechaza con cualquier tipo', () => {
+      for (const tipo of [N, I]) {
+        expect(motivoRutaParaTipo(tipo, MADRID, LONDRES)).toEqual({
+          campo: 'idDestino',
+          mensaje: MENSAJE_DOS_EXTRANJERAS,
+        });
+      }
+    });
+
+    it('Bogotá–Bogotá se rechaza con cualquier tipo', () => {
+      for (const tipo of [N, I]) {
+        expect(motivoRutaParaTipo(tipo, BOGOTA, BOGOTA)).toEqual({
+          campo: 'idDestino',
+          mensaje: MENSAJE_MISMA_CIUDAD,
+        });
+      }
+    });
+
+    it('acepta NACIONAL Pereira→Bogotá e INTERNACIONAL Medellín↔Londres', () => {
+      expect(motivoRutaParaTipo(N, PEREIRA, BOGOTA)).toBeNull();
+      expect(motivoRutaParaTipo(I, MEDELLIN, LONDRES)).toBeNull();
+      expect(motivoRutaParaTipo(I, LONDRES, MEDELLIN)).toBeNull();
     });
   });
 });

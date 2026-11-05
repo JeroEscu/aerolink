@@ -111,3 +111,62 @@ describe('tamanoLegible', () => {
     expect(tamanoLegible(2 * 1024 * 1024)).toBe('2 MB');
   });
 });
+
+@Component({
+  imports: [SelectorImagenVuelo],
+  template: `<app-selector-imagen-vuelo
+    [control]="control"
+    idCampo="imagen"
+    [imagenActual]="actual"
+    (quitada)="quitadas.push($event)"
+  />`,
+})
+class AnfitrionConActual {
+  readonly control = new FormControl<File | null>(null);
+  readonly quitadas: boolean[] = [];
+  actual = { url: 'http://localhost/vuelos/a.jpg', nombre: 'pereira-bogota.jpg' };
+}
+
+describe('SelectorImagenVuelo con imagen actual (edición)', () => {
+  let fixture: ComponentFixture<AnfitrionConActual>;
+  let el: HTMLElement;
+  const boton = (t: string) =>
+    Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes(t));
+
+  beforeEach(() => {
+    URL.createObjectURL = vi.fn(() => 'blob:vista');
+    URL.revokeObjectURL = vi.fn();
+    fixture = TestBed.createComponent(AnfitrionConActual);
+    fixture.detectChanges();
+    el = fixture.nativeElement as HTMLElement;
+  });
+
+  it('muestra la imagen guardada con «Cambiar imagen» y «Quitar»', () => {
+    expect(el.querySelector('img')?.getAttribute('src')).toBe('http://localhost/vuelos/a.jpg');
+    expect(el.textContent).toContain('pereira-bogota.jpg');
+    expect(boton('Cambiar imagen')).toBeTruthy();
+    expect(boton('Quitar')).toBeTruthy();
+  });
+
+  it('«Quitar» emite quitada, muestra el estado vacío y no toca el control', () => {
+    boton('Quitar')!.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.quitadas).toEqual([true]);
+    expect(el.textContent).toContain('Sube una imagen del destino');
+    expect(fixture.componentInstance.control.value).toBeNull();
+  });
+
+  it('elegir un archivo nuevo muestra su vista previa y «Quitar» vuelve a la imagen actual', () => {
+    const entrada = el.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const f = archivo('nueva.png', 'image/png', 1000);
+    Object.defineProperty(entrada, 'files', { value: [f], configurable: true });
+    entrada.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(el.querySelector('img')?.getAttribute('src')).toBe('blob:vista');
+    boton('Quitar')!.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.control.value).toBeNull();
+    expect(el.querySelector('img')?.getAttribute('src')).toBe('http://localhost/vuelos/a.jpg');
+    expect(fixture.componentInstance.quitadas).toEqual([]);
+  });
+});

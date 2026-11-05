@@ -6,11 +6,16 @@ import {
   CalculoVuelo,
   Ciudad,
   DatosCalculo,
+  DatosEditarVuelo,
   DatosProgramarVuelo,
   FichaVuelo,
   FiltrosVuelos,
   PaginaVuelos,
+  VentasVuelo,
+  VueloCancelado,
   VueloDestacado,
+  VueloEditado,
+  VueloEdicion,
   VueloProgramado,
 } from '../modelos/vuelo';
 
@@ -33,7 +38,7 @@ export class VuelosApiService {
 
   /** Datos calculados de la tarjeta; no escribe nada. */
   calcular(datos: DatosCalculo): Promise<CalculoVuelo> {
-    let params = new HttpParams().set('idOrigen', datos.idOrigen);
+    let params = new HttpParams().set('tipo', datos.tipo).set('idOrigen', datos.idOrigen);
     for (const clave of ['idDestino', 'fecha', 'hora'] as const) {
       const valor = datos[clave];
       if (valor) {
@@ -48,6 +53,7 @@ export class VuelosApiService {
   /** Programa el vuelo (multipart). */
   programar(datos: DatosProgramarVuelo): Promise<VueloProgramado> {
     const cuerpo = new FormData();
+    cuerpo.append('tipo', datos.tipo);
     cuerpo.append('idOrigen', datos.idOrigen);
     cuerpo.append('idDestino', datos.idDestino);
     cuerpo.append('fecha', datos.fecha);
@@ -58,6 +64,49 @@ export class VuelosApiService {
       cuerpo.append('imagen', datos.imagen);
     }
     return firstValueFrom(this.http.post<VueloProgramado>(`${this.base}/admin/vuelos`, cuerpo));
+  }
+
+  /** Datos para la pantalla de edición; 404 si no existe. */
+  obtenerParaEditar(codigo: string): Promise<VueloEdicion> {
+    return firstValueFrom(
+      this.http.get<VueloEdicion>(`${this.base}/admin/vuelos/${encodeURIComponent(codigo)}`),
+    );
+  }
+
+  /** Edita el vuelo (multipart); solo viajan los campos definidos. */
+  editar(codigo: string, datos: DatosEditarVuelo): Promise<VueloEditado> {
+    const cuerpo = new FormData();
+    cuerpo.append('version', String(datos.version));
+    for (const clave of ['fecha', 'hora', 'costoEconomica', 'costoPrimera', 'puerta'] as const) {
+      const valor = datos[clave];
+      if (valor !== undefined) {
+        cuerpo.append(clave, valor);
+      }
+    }
+    if (datos.quitarImagen === true) {
+      cuerpo.append('quitarImagen', 'true');
+    }
+    if (datos.imagen) {
+      cuerpo.append('imagen', datos.imagen);
+    }
+    return firstValueFrom(
+      this.http.patch<VueloEditado>(
+        `${this.base}/admin/vuelos/${encodeURIComponent(codigo)}`,
+        cuerpo,
+      ),
+    );
+  }
+
+  /** Tiquetes pagados y reservas sin pagar de un vuelo (para el diálogo de fuerza mayor). */
+  ventas(codigo: number): Promise<VentasVuelo> {
+    return firstValueFrom(this.http.get<VentasVuelo>(`${this.base}/admin/vuelos/${codigo}/ventas`));
+  }
+
+  /** Cancela un vuelo sin ventas; `version` es la de la fila (409 si cambió). */
+  cancelar(codigo: number, version: number): Promise<VueloCancelado> {
+    return firstValueFrom(
+      this.http.post<VueloCancelado>(`${this.base}/admin/vuelos/${codigo}/cancelar`, { version }),
+    );
   }
 
   /** Una página de 10, por salida ascendente. */

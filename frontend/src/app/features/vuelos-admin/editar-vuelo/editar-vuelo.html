@@ -1,0 +1,459 @@
+<section class="contenedor" [class.contenedor--resultado]="resultado()">
+  @if (cargando() && vuelo() === null) {
+    <mat-progress-bar mode="indeterminate" aria-label="Cargando el vuelo" />
+  } @else if (noEncontrado()) {
+    <div>
+      <h1 class="titulo-pagina" tabindex="-1" #titulo>Vuelo no encontrado</h1>
+      <p class="subtitulo-pagina">Este vuelo no existe o ya no está disponible.</p>
+      <a mat-flat-button [routerLink]="rutaLista">Volver a la lista</a>
+    </div>
+  } @else if (errorCarga(); as texto) {
+    <div>
+      <app-aviso tipo="error">{{ texto }} No se pudo cargar el vuelo.</app-aviso>
+      <div class="vacio__acciones">
+        <button mat-stroked-button type="button" (click)="recargar()">Reintentar</button>
+        <a mat-button [routerLink]="rutaLista">Volver a la lista</a>
+      </div>
+    </div>
+  } @else if (vuelo(); as v) {
+    @if (resultado(); as listo) {
+      <div class="resultado">
+        <div class="resultado__marca" aria-hidden="true">
+          <mat-icon fontSet="material-symbols-outlined">check_circle</mat-icon>
+        </div>
+        <h1 class="titulo-pagina resultado__titulo" tabindex="-1" #titulo>
+          {{ filasCambio().length > 0 ? 'Cambios guardados' : 'Sin cambios' }}
+        </h1>
+        <p class="resultado__texto">
+          Vuelo {{ listo.codigo }} · {{ listo.origen }} → {{ listo.destino }}
+        </p>
+
+        @if (filasCambio().length > 0) {
+          <div class="resumen resultado__tarjeta">
+            <table class="cambios">
+              <caption class="solo-lectores">
+                Lo que cambió en el vuelo
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col"><span class="solo-lectores">Dato</span></th>
+                  <th scope="col">Antes</th>
+                  <th scope="col">Ahora</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (fila of filasCambio(); track fila.campo) {
+                  <tr>
+                    <th scope="row">{{ fila.campo }}</th>
+                    <td class="cambios__antes">{{ fila.antes }}</td>
+                    <td>
+                      <strong>{{ fila.ahora }}</strong>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        @if (listo.imagenOmitida) {
+          <app-aviso class="resultado__aviso" tipo="aviso">
+            <strong>No pudimos guardar la imagen nueva.</strong> Se conservó la imagen anterior; los
+            demás cambios sí se guardaron.
+          </app-aviso>
+        }
+        @if (salidaCambio()) {
+          <app-aviso class="resultado__aviso" tipo="informacion">
+            La duración se recalculó: sigue siendo de
+            <strong>{{ duracion(listo.duracionMinutos) }}</strong
+            >. Los cambios ya se ven en la lista de vuelos y en la búsqueda.
+          </app-aviso>
+        } @else if (filasCambio().length > 0) {
+          <app-aviso class="resultado__aviso" tipo="informacion">
+            Los cambios ya se ven en la lista de vuelos y en la búsqueda.
+          </app-aviso>
+        }
+
+        <div class="resultado__acciones">
+          <a mat-flat-button [routerLink]="rutaLista">Ver en la lista</a>
+          <button mat-stroked-button type="button" (click)="seguirEditando()">
+            Seguir editando
+          </button>
+        </div>
+      </div>
+    } @else {
+      <a class="miga" [routerLink]="rutaLista">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_left</mat-icon>
+        Vuelos
+      </a>
+      <div class="encabezado">
+        <h1 class="titulo-pagina encabezado__titulo" tabindex="-1" #titulo>
+          {{ v.modo === 'LECTURA' ? 'Vuelo' : 'Editar vuelo' }} {{ v.codigo }}
+        </h1>
+        <app-insignia-vuelo [estado]="v.estado" />
+      </div>
+      <p class="subtitulo-pagina">{{ v.origen }} → {{ v.destino }} · {{ tipoTexto(v.tipo) }}</p>
+
+      @if (desactualizado()) {
+        <div class="banda banda--accion" tabindex="-1" #bandaConflicto>
+          <app-aviso tipo="error">
+            <strong>El vuelo cambió, recarga.</strong> Otra persona modificó este vuelo mientras lo
+            editabas. Tus cambios no se guardaron.
+          </app-aviso>
+          <button mat-stroked-button type="button" class="banda__accion" (click)="recargar()">
+            Recargar vuelo
+          </button>
+        </div>
+      }
+      @if (resumenError(); as resumen) {
+        <app-aviso class="banda" tipo="error">
+          <strong>{{ resumen }}</strong> antes de guardar los cambios.
+        </app-aviso>
+      }
+      @if (conflicto(); as texto) {
+        <app-aviso class="banda" tipo="error">
+          <strong>No se pueden guardar los cambios.</strong> {{ texto }}
+        </app-aviso>
+      }
+      @if (error(); as texto) {
+        <app-aviso class="banda" tipo="error">{{ texto }}</app-aviso>
+      }
+      @if (avisoRecarga(); as texto) {
+        <app-aviso class="banda" tipo="error">{{ texto }}</app-aviso>
+      }
+
+      @switch (v.modo) {
+        @case ('DATOS') {
+          <app-aviso class="banda" tipo="informacion">
+            Este vuelo no tiene ventas ni reservas vigentes. Puedes cambiar la fecha, la hora, los
+            costos, la imagen y la puerta. El origen y el destino no se pueden cambiar.
+          </app-aviso>
+        }
+        @case ('PUERTA') {
+          <app-aviso class="banda" tipo="aviso">
+            Este vuelo ya tiene tiquetes vendidos o reservas vigentes. Para no afectar a los
+            clientes, solo puedes cambiar la puerta de embarque.
+          </app-aviso>
+        }
+        @default {
+          <app-aviso class="banda" tipo="informacion">
+            Este vuelo ya está {{ v.estado }}. Los vuelos realizados o cancelados son de solo
+            lectura y no se pueden modificar.
+          </app-aviso>
+        }
+      }
+
+      <form class="editar" [formGroup]="formulario" (ngSubmit)="guardar()" novalidate>
+        <div class="editar__campos">
+          <section class="seccion" aria-labelledby="seccion-ruta">
+            <h2 class="titulo-seccion" id="seccion-ruta">Ruta</h2>
+            <div class="par">
+              <div class="campo">
+                <span class="campo__etiqueta">Origen</span>
+                <p class="bloqueado">
+                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">lock</mat-icon>
+                  <span>{{ v.origen }}</span>
+                </p>
+              </div>
+              <div class="campo">
+                <span class="campo__etiqueta">Destino</span>
+                <p class="bloqueado">
+                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">lock</mat-icon>
+                  <span>{{ v.destino }}</span>
+                </p>
+              </div>
+            </div>
+            <p class="campo__ayuda">El origen y el destino no se pueden cambiar.</p>
+          </section>
+
+          <section class="seccion" aria-labelledby="seccion-salida">
+            <h2 class="titulo-seccion" id="seccion-salida">Salida</h2>
+            <div class="par">
+              <div class="campo">
+                @if (v.modo === 'DATOS') {
+                  <label class="campo__etiqueta" for="fecha">Fecha de salida</label>
+                } @else {
+                  <span class="campo__etiqueta" id="fecha-etiqueta">Fecha de salida</span>
+                }
+                @if (v.modo === 'DATOS') {
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <input
+                      matInput
+                      id="fecha"
+                      formControlName="fecha"
+                      placeholder="dd/mm/aaaa"
+                      autocomplete="off"
+                      [matDatepicker]="selectorFecha"
+                    />
+                    <mat-datepicker-toggle
+                      matIconPrefix
+                      [for]="selectorFecha"
+                      aria-label="Abrir el calendario"
+                    />
+                    <mat-datepicker #selectorFecha [startAt]="hoy" />
+                    <mat-error>
+                      @if (mensaje('fecha')) {
+                        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                          >error</mat-icon
+                        ><span>{{ mensaje('fecha') }}</span>
+                      }
+                    </mat-error>
+                  </mat-form-field>
+                } @else {
+                  <p class="bloqueado" role="group" aria-labelledby="fecha-etiqueta">
+                    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">lock</mat-icon>
+                    <span>{{ v.salida.fecha }}</span>
+                  </p>
+                }
+              </div>
+              <div class="campo">
+                @if (v.modo === 'DATOS') {
+                  <label class="campo__etiqueta" for="hora">Hora de salida</label>
+                } @else {
+                  <span class="campo__etiqueta" id="hora-etiqueta">Hora de salida</span>
+                }
+                @if (v.modo === 'DATOS') {
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-icon matIconPrefix fontSet="material-symbols-outlined" aria-hidden="true"
+                      >schedule</mat-icon
+                    >
+                    <input matInput id="hora" type="time" formControlName="hora" />
+                    <mat-error>
+                      @if (mensaje('hora')) {
+                        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                          >error</mat-icon
+                        ><span>{{ mensaje('hora') }}</span>
+                      }
+                    </mat-error>
+                  </mat-form-field>
+                } @else {
+                  <p class="bloqueado" role="group" aria-labelledby="hora-etiqueta">
+                    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">lock</mat-icon>
+                    <span>{{ v.salida.hora }}</span>
+                  </p>
+                }
+              </div>
+            </div>
+            @if (v.modo === 'DATOS') {
+              <app-aviso class="seccion__aviso" tipo="informacion">
+                Escribe la hora de la ciudad de origen:
+                <strong>{{ v.salida.ciudad }}, {{ v.salida.zona }}</strong
+                >.
+              </app-aviso>
+            }
+          </section>
+
+          <section class="seccion" aria-labelledby="seccion-costos">
+            <h2 class="titulo-seccion" id="seccion-costos">Costos</h2>
+            <div class="par">
+              <div class="campo">
+                @if (v.modo === 'DATOS') {
+                  <label class="campo__etiqueta" for="costo-economica">Costo clase económica</label>
+                } @else {
+                  <span class="campo__etiqueta" id="costo-economica-etiqueta">Costo clase económica</span>
+                }
+                @if (v.modo === 'DATOS') {
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <span matTextPrefix class="prefijo">$&nbsp;</span>
+                    <input
+                      matInput
+                      id="costo-economica"
+                      formControlName="costoEconomica"
+                      inputmode="numeric"
+                      autocomplete="off"
+                      placeholder="0"
+                      aria-describedby="costo-economica-ayuda"
+                      (input)="formatearCosto(formulario.controls.costoEconomica, $event)"
+                    />
+                    <mat-error>
+                      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                        >error</mat-icon
+                      >
+                      <span>{{ mensaje('costoEconomica') }}</span>
+                    </mat-error>
+                  </mat-form-field>
+                  @if (!mensaje('costoEconomica')) {
+                    <p class="campo__ayuda" id="costo-economica-ayuda">
+                      Entero mayor que 0, máximo $ 99.999.999.
+                    </p>
+                  }
+                } @else {
+                  <p class="bloqueado" role="group" aria-labelledby="costo-economica-etiqueta">
+                    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">lock</mat-icon>
+                    <span>{{ pesos(v.costoEconomica) }}</span>
+                  </p>
+                }
+              </div>
+              <div class="campo">
+                @if (v.modo === 'DATOS') {
+                  <label class="campo__etiqueta" for="costo-primera">Costo primera clase</label>
+                } @else {
+                  <span class="campo__etiqueta" id="costo-primera-etiqueta">Costo primera clase</span>
+                }
+                @if (v.modo === 'DATOS') {
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <span matTextPrefix class="prefijo">$&nbsp;</span>
+                    <input
+                      matInput
+                      id="costo-primera"
+                      formControlName="costoPrimera"
+                      inputmode="numeric"
+                      autocomplete="off"
+                      placeholder="0"
+                      aria-describedby="costo-primera-ayuda"
+                      (input)="formatearCosto(formulario.controls.costoPrimera, $event)"
+                    />
+                    <mat-error>
+                      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                        >error</mat-icon
+                      >
+                      <span>{{ mensaje('costoPrimera') }}</span>
+                    </mat-error>
+                  </mat-form-field>
+                  @if (!mensaje('costoPrimera')) {
+                    <p class="campo__ayuda" id="costo-primera-ayuda">
+                      No puede ser menor que el de económica.
+                    </p>
+                  }
+                } @else {
+                  <p class="bloqueado" role="group" aria-labelledby="costo-primera-etiqueta">
+                    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">lock</mat-icon>
+                    <span>{{ pesos(v.costoPrimera) }}</span>
+                  </p>
+                }
+              </div>
+            </div>
+          </section>
+
+          <section class="seccion" aria-labelledby="seccion-imagen">
+            <h2 class="titulo-seccion" id="seccion-imagen">Imagen</h2>
+            @if (v.modo === 'DATOS') {
+              <app-selector-imagen-vuelo
+                [control]="formulario.controls.imagen"
+                idCampo="imagen"
+                [imagenActual]="imagenActual()"
+                (quitada)="alQuitarImagen($event)"
+              />
+            } @else {
+              <div class="imagen-bloqueada">
+                <app-imagen-vuelo
+                  class="imagen-bloqueada__imagen"
+                  [url]="v.imagenUrl"
+                  [alt]="'Imagen del vuelo de ' + v.origen + ' a ' + v.destino"
+                />
+                <div>
+                  <strong>Imagen actual</strong>
+                  <p class="bloqueado bloqueado--texto">
+                    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">lock</mat-icon>
+                    <span>No se puede cambiar</span>
+                  </p>
+                </div>
+              </div>
+            }
+          </section>
+
+          <section class="seccion" aria-labelledby="seccion-puerta">
+            <h2 class="titulo-seccion" id="seccion-puerta">Puerta de embarque</h2>
+            <div class="par">
+            <div class="campo">
+              @if (v.modo !== 'LECTURA') {
+                  <label class="campo__etiqueta" for="puerta">Puerta de embarque</label>
+                } @else {
+                  <span class="campo__etiqueta" id="puerta-etiqueta">Puerta de embarque</span>
+                }
+              @if (v.modo !== 'LECTURA') {
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <input
+                    matInput
+                    id="puerta"
+                    formControlName="puerta"
+                    autocomplete="off"
+                    placeholder="Por asignar"
+                    aria-describedby="puerta-ayuda"
+                    (input)="puertaEnMayusculas($event)"
+                  />
+                  <mat-error>
+                    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+                    <span>{{ mensaje('puerta') }}</span>
+                  </mat-error>
+                </mat-form-field>
+              } @else {
+                <p class="bloqueado" role="group" aria-labelledby="puerta-etiqueta">
+                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">lock</mat-icon>
+                  <span>{{ v.puerta ?? 'Por asignar' }}</span>
+                </p>
+              }
+              @if (!mensaje('puerta') && v.modo !== 'LECTURA') {
+                <p class="campo__ayuda" id="puerta-ayuda">
+                  De 1 a 10 letras o números, sin espacios ni símbolos.
+                </p>
+              }
+            </div>
+            </div>
+          </section>
+        </div>
+
+        <aside class="resumen editar__tarjeta" aria-labelledby="tarjeta-titulo">
+          <h2 class="resumen__titulo" id="tarjeta-titulo">Datos calculados</h2>
+          @if (calculando()) {
+            <mat-progress-bar mode="indeterminate" aria-label="Calculando datos del vuelo" />
+          }
+          <dl class="filas" aria-live="polite">
+            <div class="fila">
+              <dt>Código</dt>
+              <dd>{{ v.codigo }}</dd>
+            </div>
+            <div class="fila">
+              <dt>Tipo</dt>
+              <dd><app-insignia-tipo-vuelo [tipo]="v.tipo" /></dd>
+            </div>
+            <div class="fila">
+              <dt>Duración</dt>
+              <dd>{{ tarjeta().duracion ?? '—' }}</dd>
+            </div>
+            <div class="fila">
+              <dt>Salida</dt>
+              <dd>{{ tarjeta().salida ?? '—' }}</dd>
+            </div>
+            <div class="fila">
+              <dt>Llegada</dt>
+              <dd>{{ tarjeta().llegada ?? '—' }}</dd>
+            </div>
+          </dl>
+          @if (errorCalculo(); as texto) {
+            <p class="campo__error">
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+              <span>{{ texto }}</span>
+            </p>
+          }
+          <p class="resumen__nota">
+            @if (v.modo === 'DATOS') {
+              La duración y la llegada se recalculan con la fecha y la hora. No se escriben.
+            } @else {
+              Estos datos no cambian.
+            }
+          </p>
+        </aside>
+
+        <div class="editar__acciones">
+          @if (v.modo === 'LECTURA') {
+            <a mat-stroked-button [routerLink]="rutaLista">Volver a la lista</a>
+          } @else {
+            <button
+              mat-flat-button
+              type="submit"
+              [disabled]="guardarInactivo()"
+              [attr.aria-busy]="enviando()"
+            >
+              @if (enviando()) {
+                <mat-spinner diameter="20" aria-hidden="true" />
+              }
+              Guardar cambios
+            </button>
+            <a mat-stroked-button [routerLink]="rutaLista">Cancelar</a>
+          }
+        </div>
+      </form>
+    }
+  }
+</section>

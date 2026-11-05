@@ -1,3 +1,4 @@
+import { TipoVuelo } from '../../common/enums/tipo-vuelo.enum';
 import { IsOptional } from 'class-validator';
 import { Cumple } from '../../common/validaciones/cumple';
 import { HoraVueloDto } from './hora-vuelo.dto';
@@ -5,13 +6,18 @@ import {
   MENSAJE_FECHA,
   MENSAJE_HORA,
   MENSAJE_ID_CIUDAD,
+  MENSAJE_TIPO,
   esFechaIso,
   esHoraHHmm,
   esIdCiudad,
+  esTipoVuelo,
 } from './validaciones-vuelo';
 
-/** Consulta de GET /api/admin/vuelos/calculo: solo `idOrigen` es obligatorio. */
+/** Consulta de GET /api/admin/vuelos/calculo: `idOrigen` y `tipo` son obligatorios. */
 export class CalcularVueloDto {
+  @Cumple(esTipoVuelo, MENSAJE_TIPO)
+  tipo: TipoVuelo;
+
   @Cumple(esIdCiudad, MENSAJE_ID_CIUDAD)
   idOrigen: string;
 

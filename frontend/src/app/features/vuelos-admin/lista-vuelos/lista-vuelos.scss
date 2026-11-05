@@ -260,3 +260,15 @@
     margin-left: 0;
   }
 }
+
+.resultado {
+  margin-bottom: 24px;
+
+  app-aviso {
+    display: flex;
+  }
+}
+
+.accion-peligro {
+  color: var(--mat-sys-error);
+}

@@ -1,0 +1,39 @@
+<div class="marca" aria-hidden="true">
+  <mat-icon fontSet="material-symbols-outlined">warning</mat-icon>
+</div>
+<h2 mat-dialog-title>Cancelar por fuerza mayor el vuelo {{ fila.codigo }}</h2>
+<mat-dialog-content>
+  <div class="resumen">
+    <p class="resumen__ruta">{{ fila.origen }} → {{ fila.destino }}</p>
+    <p class="resumen__detalle">
+      {{ fila.salida.fecha }} · {{ fila.salida.hora }} · {{ fila.salida.ciudad }},
+      {{ fila.salida.zona }} · Código {{ fila.codigo }}
+    </p>
+  </div>
+  @if (cargando()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Consultando las ventas del vuelo" />
+  } @else if (error(); as texto) {
+    <app-aviso class="bloque" tipo="error">{{ texto }} No se pudieron consultar las ventas.</app-aviso>
+    <button mat-stroked-button type="button" (click)="cargar()">Reintentar</button>
+  } @else if (ventas(); as v) {
+    <app-aviso class="bloque" tipo="aviso">
+      Este vuelo tiene ventas: <strong>{{ tiquetes(v.tiquetesPagados) }}</strong> y
+      <strong>{{ reservas(v.reservasSinPagar) }}</strong
+      >. No se puede cancelar sin más: solo se cancela por fuerza mayor.
+    </app-aviso>
+    <p>
+      En la siguiente pantalla escribirás el motivo y decidirás qué pasa con cada tiquete:
+      reprogramar, reubicar o reintegrar.
+    </p>
+    <p class="nota">El vuelo no se cancela hasta que confirmes allá.</p>
+    <app-aviso-proxima-iteracion
+      texto="Cancelar por fuerza mayor llega en la siguiente iteración. Por ahora el vuelo no se puede cancelar."
+    />
+  }
+</mat-dialog-content>
+<mat-dialog-actions>
+  <button mat-stroked-button type="button" mat-dialog-close cdkFocusInitial>
+    Volver a la lista
+  </button>
+  <button mat-flat-button type="button" disabled>Cancelar por fuerza mayor</button>
+</mat-dialog-actions>

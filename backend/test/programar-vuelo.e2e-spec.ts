@@ -72,6 +72,7 @@ describe('Programar vuelo (e2e, HU-9)', () => {
   };
 
   const cuerpoValido = async (extra: Record<string, string> = {}) => ({
+    tipo: 'NACIONAL',
     idOrigen: await idCiudad('Pereira'),
     idDestino: await idCiudad('Bogotá'),
     fecha: fechaEn(10, 'America/Bogota'),
@@ -141,12 +142,13 @@ describe('Programar vuelo (e2e, HU-9)', () => {
 
     it('B1.12: con solo el origen devuelve la zona', async () => {
       const r = await calculo({
+        tipo: 'INTERNACIONAL',
         idOrigen: await idCiudad('Madrid'),
         fecha: '2026-01-15',
       }).expect(200);
       expect(r.body).toEqual({
         zonaOrigen: 'UTC+1',
-        tipo: null,
+        tipo: 'INTERNACIONAL',
         duracionMinutos: null,
         salida: null,
         llegada: null,
@@ -155,6 +157,7 @@ describe('Programar vuelo (e2e, HU-9)', () => {
 
     it('B1.12: con la ruta completa devuelve tipo y duración', async () => {
       const r = await calculo({
+        tipo: 'NACIONAL',
         idOrigen: await idCiudad('Pereira'),
         idDestino: await idCiudad('Bogotá'),
       }).expect(200);
@@ -169,6 +172,7 @@ describe('Programar vuelo (e2e, HU-9)', () => {
 
     it('B1.12: con fecha y hora devuelve salida en el origen y llegada en el destino', async () => {
       const r = await calculo({
+        tipo: 'INTERNACIONAL',
         idOrigen: await idCiudad('Medellín'),
         idDestino: await idCiudad('Londres'),
         fecha: '2026-11-20',
@@ -198,6 +202,7 @@ describe('Programar vuelo (e2e, HU-9)', () => {
 
     it('B1.12: una ruta no válida da 400 en idDestino con el mensaje del caso', async () => {
       const r = await calculo({
+        tipo: 'INTERNACIONAL',
         idOrigen: await idCiudad('Madrid'),
         idDestino: await idCiudad('Londres'),
       }).expect(400);
@@ -212,8 +217,32 @@ describe('Programar vuelo (e2e, HU-9)', () => {
       ]);
     });
 
+    it('B0.4: sin tipo o con un tipo inválido da 400 en tipo', async () => {
+      const idOrigen = await idCiudad('Pereira');
+      for (const consulta of [{ idOrigen }, { idOrigen, tipo: 'CARGUERO' }]) {
+        const r = await calculo(consulta).expect(400);
+        expect(camposError(r)).toEqual(['tipo']);
+      }
+    });
+
+    it('B0.5: la ruta se valida contra el tipo pedido', async () => {
+      const r = await calculo({
+        tipo: 'NACIONAL',
+        idOrigen: await idCiudad('Pereira'),
+        idDestino: await idCiudad('Madrid'),
+      }).expect(400);
+      expect((r.body as CuerpoError).errores).toEqual([
+        {
+          campo: 'idDestino',
+          mensaje:
+            'En un vuelo nacional el origen y el destino deben ser capitales de Colombia.',
+        },
+      ]);
+    });
+
     it('una hora inexistente por cambio de horario da 400 en hora', async () => {
       const r = await calculo({
+        tipo: 'INTERNACIONAL',
         idOrigen: await idCiudad('Nueva York'),
         idDestino: await idCiudad('Bogotá'),
         fecha: '2026-03-08',
@@ -223,7 +252,7 @@ describe('Programar vuelo (e2e, HU-9)', () => {
     });
 
     it('un origen que no es un UUID o falta da 400', async () => {
-      await calculo({ idOrigen: 'x' }).expect(400);
+      await calculo({ tipo: 'NACIONAL', idOrigen: 'x' }).expect(400);
       await http()
         .get('/api/admin/vuelos/calculo')
         .set('Authorization', `Bearer ${tokenAdmin}`)
@@ -231,7 +260,10 @@ describe('Programar vuelo (e2e, HU-9)', () => {
     });
 
     it('B1.11: sin token 401; cliente, root y administrador pendiente 403', async () => {
-      const consulta = { idOrigen: await idCiudad('Pereira') };
+      const consulta = {
+        tipo: 'NACIONAL',
+        idOrigen: await idCiudad('Pereira'),
+      };
       await http().get('/api/admin/vuelos/calculo').query(consulta).expect(401);
       const cliente = await crearCuenta(ds);
       const root = await crearCuenta(ds, { tipo: TipoUsuario.ROOT });
@@ -308,6 +340,7 @@ describe('Programar vuelo (e2e, HU-9)', () => {
       const internacional = (
         await programar(
           await cuerpoValido({
+            tipo: 'INTERNACIONAL',
             idOrigen: await idCiudad('Medellín'),
             idDestino: await idCiudad('Londres'),
           }),
@@ -341,36 +374,87 @@ describe('Programar vuelo (e2e, HU-9)', () => {
       }
     });
 
-    it('B1.3: rechaza Madrid-Londres, Leticia-Madrid y Bogotá-Bogotá sin crear nada; acepta Medellín-Londres y Londres-Medellín', async () => {
-      const invalidas: [string, string][] = [
-        ['Madrid', 'Londres'],
-        ['Leticia', 'Madrid'],
-        ['Bogotá', 'Bogotá'],
+    it('B0.5: rechaza las rutas que no corresponden al tipo sin crear nada; acepta Pereira-Bogotá, Medellín-Londres y Londres-Medellín', async () => {
+      const invalidas: [string, string, string, string][] = [
+        ['NACIONAL', 'Pereira', 'Madrid', 'idDestino'],
+        ['INTERNACIONAL', 'Bogotá', 'Medellín', 'idDestino'],
+        ['INTERNACIONAL', 'Leticia', 'Madrid', 'idOrigen'],
+        ['NACIONAL', 'Madrid', 'Londres', 'idDestino'],
+        ['INTERNACIONAL', 'Madrid', 'Londres', 'idDestino'],
+        ['NACIONAL', 'Bogotá', 'Bogotá', 'idDestino'],
+        ['INTERNACIONAL', 'Bogotá', 'Bogotá', 'idDestino'],
       ];
-      for (const [o, d] of invalidas) {
+      for (const [tipo, o, d, campo] of invalidas) {
         const r = await programar(
           await cuerpoValido({
+            tipo,
             idOrigen: await idCiudad(o),
             idDestino: await idCiudad(d),
           }),
         ).expect(400);
-        expect(camposError(r)).toEqual(['idDestino']);
+        expect(camposError(r)).toEqual([campo]);
       }
       expect(await contar('vuelo')).toBe(0);
+      expect(await contar('silla')).toBe(0);
       expect(await contar('noticia')).toBe(0);
-      const validas: [string, string][] = [
-        ['Medellín', 'Londres'],
-        ['Londres', 'Medellín'],
+      const validas: [string, string, string][] = [
+        ['NACIONAL', 'Pereira', 'Bogotá'],
+        ['INTERNACIONAL', 'Medellín', 'Londres'],
+        ['INTERNACIONAL', 'Londres', 'Medellín'],
       ];
-      for (const [o, d] of validas) {
+      for (const [tipo, o, d] of validas) {
         const r = await programar(
           await cuerpoValido({
+            tipo,
             idOrigen: await idCiudad(o),
             idDestino: await idCiudad(d),
           }),
         ).expect(201);
-        expect((r.body as RespuestaVuelo).tipo).toBe('INTERNACIONAL');
+        expect((r.body as RespuestaVuelo).tipo).toBe(tipo);
       }
+    });
+
+    it('B0.4: sin tipo o con un tipo inválido da 400 en tipo, junto con los demás errores, y no crea nada', async () => {
+      const sinTipo: Record<string, string> = await cuerpoValido({
+        costoEconomica: '0',
+      });
+      delete sinTipo.tipo;
+      const r1 = await programar(sinTipo).expect(400);
+      expect(camposError(r1)).toEqual(['costoEconomica', 'tipo']);
+      const r2 = await programar(
+        await cuerpoValido({ tipo: 'CARGUERO' }),
+      ).expect(400);
+      expect(camposError(r2)).toEqual(['tipo']);
+      expect(await contar('vuelo')).toBe(0);
+    });
+
+    it('B0.6: el tipo guardado es el elegido y la anticipación usa ese tipo', async () => {
+      // A 4 h: vale en nacional (3 h) y no en internacional (6 h).
+      const cerca = DateTime.now().setZone('America/Bogota').plus({ hours: 4 });
+      const horaCerca = {
+        fecha: cerca.toFormat('yyyy-MM-dd'),
+        hora: cerca.toFormat('HH:mm'),
+      };
+      const rechazo = await programar(
+        await cuerpoValido({
+          tipo: 'INTERNACIONAL',
+          idOrigen: await idCiudad('Bogotá'),
+          idDestino: await idCiudad('Madrid'),
+          ...horaCerca,
+        }),
+      ).expect(400);
+      expect(camposError(rechazo)).toEqual(['fecha', 'hora']);
+      const nacional = await programar(await cuerpoValido(horaCerca)).expect(
+        201,
+      );
+      const v = nacional.body as RespuestaVuelo;
+      const filas: { tipo: string; sillas: string }[] = await ds.query(
+        `SELECT v.tipo, (SELECT count(*) FROM silla s WHERE s.codigo_vuelo = v.codigo_vuelo) AS sillas
+         FROM vuelo v WHERE v.codigo_vuelo = $1`,
+        [v.codigo],
+      );
+      expect(filas[0].tipo).toBe('NACIONAL');
+      expect(Number(filas[0].sillas)).toBe(150);
     });
 
     it('B1.4: una salida a menos de 3 h o a más de 365 días da error en la fecha', async () => {
@@ -440,6 +524,7 @@ describe('Programar vuelo (e2e, HU-9)', () => {
         .toISO();
       const r = await programar(
         await cuerpoValido({
+          tipo: 'INTERNACIONAL',
           idOrigen: await idCiudad('Madrid'),
           idDestino: await idCiudad('Bogotá'),
           fecha,
@@ -476,6 +561,7 @@ describe('Programar vuelo (e2e, HU-9)', () => {
       }
       const rr = await programar(
         await cuerpoValido({
+          tipo: 'INTERNACIONAL',
           idOrigen: await idCiudad('Nueva York'),
           idDestino: await idCiudad('Bogotá'),
           fecha: dia.toFormat('yyyy-MM-dd'),
@@ -591,6 +677,7 @@ describe('Programar vuelo (e2e, HU-9)', () => {
     it('HU09-V3: varios campos no válidos se informan a la vez', async () => {
       const r = await programar(
         {
+          tipo: 'INTERNACIONAL',
           idOrigen: await idCiudad('Madrid'),
           idDestino: await idCiudad('Londres'),
           fecha: 'ayer',

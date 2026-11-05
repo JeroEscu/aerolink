@@ -1,5 +1,14 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButton, MatIconButton } from '@angular/material/button';
@@ -11,6 +20,8 @@ import {
   MatDatepickerToggle,
 } from '@angular/material/datepicker';
 import { MatFormField, MatPrefix } from '@angular/material/form-field';
+import { MatDialog } from '@angular/material/dialog';
+import { MatDivider } from '@angular/material/divider';
 import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
 import { MatMenu, MatMenuContent, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
@@ -32,6 +43,15 @@ import { RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { Aviso } from '../../../compartido/aviso/aviso';
 import { InsigniaVuelo } from '../../../compartido/insignia-vuelo/insignia-vuelo';
+import {
+  DatosDialogoCancelarVuelo,
+  DialogoCancelarVuelo,
+  ResultadoCancelarVuelo,
+} from '../dialogo-cancelar-vuelo/dialogo-cancelar-vuelo';
+import {
+  DatosDialogoFuerzaMayor,
+  DialogoFuerzaMayor,
+} from '../dialogo-fuerza-mayor/dialogo-fuerza-mayor';
 import { PaginadorNumerado } from '../../../compartido/paginador-numerado/paginador-numerado';
 import { mensajeDeError } from '../../../core/errores/error-api';
 import { AdaptadorFecha, FORMATOS_FECHA } from '../../../core/formularios/adaptador-fecha';
@@ -46,8 +66,9 @@ import {
   formatoPesos,
   PaginaVuelos,
   TipoVuelo,
+  VueloCancelado,
 } from '../../../core/modelos/vuelo';
-import { RUTA_PROGRAMAR_VUELO, rutaFichaVuelo } from '../../../core/rutas';
+import { RUTA_PROGRAMAR_VUELO, rutaEditarVuelo, rutaFichaVuelo } from '../../../core/rutas';
 import { VuelosApiService } from '../../../core/vuelos/vuelos-api.service';
 
 export const MENSAJE_FECHAS = 'La fecha final no puede ser anterior a la inicial.';
@@ -74,7 +95,8 @@ function fechaLegible(iso: string): string {
 /**
  * Lista de vuelos del administrador (U7, LV-V1 a LV-V3 y LV-V6): tabla en escritorio y tarjetas
  * en móvil, filtros que se aplican con «Aplicar filtros», chips de filtros activos, estado
- * vacío y paginador numerado. En la 007 el menú de cada fila solo trae «Ver detalle».
+ * vacío y paginador numerado. El menú de cada fila depende del estado y de las ventas (008): «Editar vuelo» y «Asignar puerta» en
+ * un PROGRAMADO sin ventas, solo «Asignar puerta» con ventas, y «Ver detalle» siempre.
  */
 @Component({
   selector: 'app-lista-vuelos',
@@ -91,6 +113,7 @@ function fechaLegible(iso: string): string {
     MatDatepicker,
     MatDatepickerInput,
     MatDatepickerToggle,
+    MatDivider,
     MatFormField,
     MatHeaderCell,
     MatHeaderCellDef,
@@ -124,7 +147,10 @@ function fechaLegible(iso: string): string {
 })
 export class ListaVuelos {
   private readonly api = inject(VuelosApiService);
+  private readonly dialogo = inject(MatDialog);
+  private readonly injector = inject(Injector);
   private readonly titulo = viewChild<ElementRef<HTMLElement>>('listado');
+  private readonly avisoResultado = viewChild<ElementRef<HTMLElement>>('resultado');
 
   protected readonly rutaProgramar = RUTA_PROGRAMAR_VUELO;
   protected readonly estados = ESTADOS;
@@ -160,6 +186,9 @@ export class ListaVuelos {
   protected readonly errorFechas = signal<string | null>(null);
   /** Código del vuelo cuyo menú de acciones está abierto (se resalta su fila). */
   protected readonly menuAbierto = signal<number | null>(null);
+  /** Resultado de la última cancelación (HU11-V3) y la fila que se resalta. */
+  protected readonly cancelado = signal<VueloCancelado | null>(null);
+  protected readonly resaltado = signal<number | null>(null);
 
   /** Menos de 1024 px: tarjetas en vez de tabla (desde 1024 px la tabla cabe incluso en el peor caso). */
   protected readonly movil = toSignal(
@@ -314,8 +343,49 @@ export class ListaVuelos {
     }
   }
 
+  /** `HU11-V1`: confirma y cancela un vuelo sin ventas. */
+  protected cancelarVuelo(fila: FilaVuelo): void {
+    this.dialogo
+      .open<DialogoCancelarVuelo, DatosDialogoCancelarVuelo, ResultadoCancelarVuelo>(
+        DialogoCancelarVuelo,
+        { data: { fila }, width: '560px', maxWidth: '95vw', restoreFocus: false },
+      )
+      .afterClosed()
+      .subscribe((resultado) => {
+        if (resultado === undefined) {
+          return;
+        }
+        if (resultado === 'recargar') {
+          this.cancelado.set(null);
+          this.resaltado.set(null);
+          void this.cargar();
+          return;
+        }
+        this.cancelado.set(resultado);
+        this.resaltado.set(resultado.codigo);
+        void this.cargar().then(() =>
+          afterNextRender(() => this.avisoResultado()?.nativeElement.focus(), {
+            injector: this.injector,
+          }),
+        );
+      });
+  }
+
+  /** `HU11-V2` provisional: solo informa; la acción llega en la 011. */
+  protected cancelarPorFuerzaMayor(fila: FilaVuelo): void {
+    this.dialogo.open<DialogoFuerzaMayor, DatosDialogoFuerzaMayor>(DialogoFuerzaMayor, {
+      data: { fila },
+      width: '560px',
+      maxWidth: '95vw',
+    });
+  }
+
   protected pesos(valor: number): string {
     return formatoPesos(valor);
+  }
+
+  protected editar(codigo: number): string {
+    return rutaEditarVuelo(codigo);
   }
 
   protected ficha(codigo: number): string {
