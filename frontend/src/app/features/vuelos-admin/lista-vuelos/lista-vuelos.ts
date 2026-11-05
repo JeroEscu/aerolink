@@ -39,7 +39,7 @@ import {
   MatRowDef,
   MatTable,
 } from '@angular/material/table';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { Aviso } from '../../../compartido/aviso/aviso';
 import { InsigniaVuelo } from '../../../compartido/insignia-vuelo/insignia-vuelo';
@@ -48,6 +48,10 @@ import {
   DialogoCancelarVuelo,
   ResultadoCancelarVuelo,
 } from '../dialogo-cancelar-vuelo/dialogo-cancelar-vuelo';
+import {
+  DatosDialogoCrearPromocion,
+  DialogoCrearPromocion,
+} from '../dialogo-crear-promocion/dialogo-crear-promocion';
 import {
   DatosDialogoFuerzaMayor,
   DialogoFuerzaMayor,
@@ -68,7 +72,13 @@ import {
   TipoVuelo,
   VueloCancelado,
 } from '../../../core/modelos/vuelo';
-import { RUTA_PROGRAMAR_VUELO, rutaEditarVuelo, rutaFichaVuelo } from '../../../core/rutas';
+import { PromocionCreada } from '../../../core/modelos/promocion';
+import {
+  RUTA_PROGRAMAR_VUELO,
+  rutaEditarVuelo,
+  rutaFichaVuelo,
+  rutaPromocionesVuelo,
+} from '../../../core/rutas';
 import { VuelosApiService } from '../../../core/vuelos/vuelos-api.service';
 
 export const MENSAJE_FECHAS = 'La fecha final no puede ser anterior a la inicial.';
@@ -149,6 +159,8 @@ export class ListaVuelos {
   private readonly api = inject(VuelosApiService);
   private readonly dialogo = inject(MatDialog);
   private readonly injector = inject(Injector);
+  private readonly router = inject(Router);
+  private readonly anfitrion = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly titulo = viewChild<ElementRef<HTMLElement>>('listado');
   private readonly avisoResultado = viewChild<ElementRef<HTMLElement>>('resultado');
 
@@ -380,12 +392,36 @@ export class ListaVuelos {
     });
   }
 
+  /** `HU13-V1`: abre el diálogo; al crear, lleva a la página de promociones con el resultado. */
+  protected crearPromocion(fila: FilaVuelo): void {
+    this.dialogo
+      .open<DialogoCrearPromocion, DatosDialogoCrearPromocion, PromocionCreada>(
+        DialogoCrearPromocion,
+        { data: { codigo: fila.codigo }, width: '560px', maxWidth: '95vw', restoreFocus: false },
+      )
+      .afterClosed()
+      .subscribe((creada) => {
+        if (creada === undefined) {
+          // El menú que abrió el diálogo ya no existe: el foco vuelve al botón de la fila.
+          this.anfitrion.nativeElement
+            .querySelector<HTMLElement>(`[aria-label="Acciones del vuelo ${fila.codigo}"]`)
+            ?.focus();
+          return;
+        }
+        void this.router.navigate([rutaPromocionesVuelo(fila.codigo)], { state: { creada } });
+      });
+  }
+
   protected pesos(valor: number): string {
     return formatoPesos(valor);
   }
 
   protected editar(codigo: number): string {
     return rutaEditarVuelo(codigo);
+  }
+
+  protected promociones(codigo: number): string {
+    return rutaPromocionesVuelo(codigo);
   }
 
   protected ficha(codigo: number): string {

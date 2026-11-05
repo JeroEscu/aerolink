@@ -49,6 +49,14 @@
                 </span>
                 <span class="noticia__fecha">Publicada el {{ publicada(n) }}</span>
               </p>
+              @if (n.tipo === 'PROMOCION' && n.porcentaje !== null) {
+                <p class="noticia__descuento">
+                  <span class="promo">
+                    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">sell</mat-icon>
+                    <span class="solo-lectores">Descuento de </span>-{{ n.porcentaje }} %
+                  </span>
+                </p>
+              }
               <h2 class="noticia__titulo">{{ n.titulo }}</h2>
               @for (linea of lineas(n); track $index) {
                 <p

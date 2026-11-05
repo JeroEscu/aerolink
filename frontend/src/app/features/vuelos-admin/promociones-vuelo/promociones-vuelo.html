@@ -1,0 +1,319 @@
+<section class="contenedor">
+  @if (creada(); as c) {
+    <div class="resultado">
+      <div class="resultado__marca" aria-hidden="true">
+        <mat-icon fontSet="material-symbols-outlined">check_circle</mat-icon>
+      </div>
+      <h1 class="titulo-pagina resultado__titulo" tabindex="-1" #titulo>Promoción creada</h1>
+      <p class="resultado__texto">
+        El vuelo {{ c.codigo }} tiene un descuento del {{ c.porcentaje }} %.
+      </p>
+
+      <dl class="resultado__tarjeta filas">
+        <div class="fila">
+          <dt>Vuelo</dt>
+          <dd>{{ c.codigo }} · {{ c.origen }} → {{ c.destino }}</dd>
+        </div>
+        <div class="fila">
+          <dt>Salida</dt>
+          <dd>
+            {{ c.salida.fecha }} · {{ c.salida.hora }} · {{ c.salida.ciudad }}, {{ c.salida.zona }}
+          </dd>
+        </div>
+        <div class="fila">
+          <dt>Descuento</dt>
+          <dd>{{ c.porcentaje }} %</dd>
+        </div>
+        <div class="fila">
+          <dt>Económica</dt>
+          <dd>
+            <app-precio-promocion
+              [costo]="c.costoEconomica"
+              [precio]="c.precio.ECONOMICA"
+              [porcentaje]="c.precio.porcentaje"
+            />
+          </dd>
+        </div>
+        <div class="fila">
+          <dt>Primera clase</dt>
+          <dd>
+            <app-precio-promocion
+              [costo]="c.costoPrimera"
+              [precio]="c.precio.PRIMERA"
+              [porcentaje]="c.precio.porcentaje"
+            />
+          </dd>
+        </div>
+      </dl>
+
+      @if (!c.aplica) {
+        <app-aviso class="resultado__aviso" tipo="aviso">
+          <strong>Esta promoción no tiene efecto por ahora.</strong> Ya hay una activa del
+          {{ c.precio.porcentaje }} %, que es la que ven los clientes. Los precios de arriba son los
+          vigentes.
+        </app-aviso>
+      }
+      <app-aviso class="resultado__aviso" tipo="informacion">
+        La promoción <strong>ya aparece en noticias</strong>. Aplica solo a compras nuevas, no a
+        reservas anteriores.
+      </app-aviso>
+
+      <div class="resultado__acciones">
+        <button mat-flat-button type="button" (click)="verPromociones()">
+          Ver promociones del vuelo
+        </button>
+        <a mat-stroked-button [routerLink]="rutaLista">Volver a la lista</a>
+      </div>
+    </div>
+  } @else if (cargando() && datos() === null) {
+    <mat-progress-bar mode="indeterminate" aria-label="Cargando las promociones" />
+  } @else if (noEncontrado()) {
+    <div class="vacio" role="status">
+      <div class="vacio__icono" aria-hidden="true">
+        <mat-icon fontSet="material-symbols-outlined">search_off</mat-icon>
+      </div>
+      <h1 class="vacio__titulo" tabindex="-1" #titulo>No encontramos ese vuelo</h1>
+      <p class="vacio__texto">Revisa el código o vuelve a la lista de vuelos.</p>
+      <div class="vacio__acciones">
+        <a mat-flat-button [routerLink]="rutaLista">Volver a la lista</a>
+      </div>
+    </div>
+  } @else if (error(); as texto) {
+    <div class="carga-error">
+      <app-aviso tipo="error">{{ texto }}</app-aviso>
+      <div class="vacio__acciones">
+        <button mat-flat-button type="button" (click)="cargar()">Reintentar</button>
+        <a mat-button [routerLink]="rutaLista">Volver a la lista</a>
+      </div>
+    </div>
+  } @else if (datos(); as d) {
+    <a class="miga" [routerLink]="rutaLista">
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_left</mat-icon>
+      Vuelos
+    </a>
+    <div class="cabecera">
+      <div class="cabecera__texto">
+        <div class="encabezado">
+          <h1 class="titulo-pagina" tabindex="-1" #titulo>Promociones del vuelo {{ d.codigo }}</h1>
+          @if (!programado()) {
+            <app-insignia-vuelo [estado]="d.estado" />
+          }
+        </div>
+        <p class="subtitulo-pagina">
+          {{ d.origen }} → {{ d.destino }} · {{ d.salida.fecha }} · {{ d.salida.hora }} ·
+          {{ d.salida.ciudad }}, {{ d.salida.zona }}
+        </p>
+      </div>
+      @if (programado()) {
+        <button
+          mat-flat-button
+          type="button"
+          class="cabecera__accion"
+          (click)="crearPromocion($event)"
+        >
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">add</mat-icon>
+          Crear promoción
+        </button>
+      }
+    </div>
+
+    @if (desactivada(); as listo) {
+      <div class="exito" tabindex="-1" #exito>
+        <app-aviso tipo="exito">
+          <strong>Promoción del {{ listo.porcentaje }} % desactivada.</strong>
+          @if (listo.precio.porcentaje === null) {
+            El vuelo quedó sin promoción.
+          } @else {
+            Ahora aplica la del {{ listo.precio.porcentaje }} %.
+          }
+        </app-aviso>
+      </div>
+    }
+
+    @if (!programado()) {
+      <app-aviso class="bloque" tipo="informacion">
+        <strong>Este vuelo ya no está programado.</strong> Solo puedes consultar sus promociones: no
+        se pueden crear ni desactivar.
+      </app-aviso>
+    } @else if (d.precio; as precio) {
+      <section class="precio" aria-labelledby="precio-titulo">
+        <h2 class="precio__titulo" id="precio-titulo">Precio que ve hoy un cliente</h2>
+        <dl class="precio__clases">
+          <div>
+            <dt>Económica</dt>
+            <dd>
+              <app-precio-promocion
+                [costo]="d.costoEconomica"
+                [precio]="precio.ECONOMICA"
+                [porcentaje]="precio.porcentaje"
+              />
+            </dd>
+          </div>
+          <div>
+            <dt>Primera clase</dt>
+            <dd>
+              <app-precio-promocion
+                [costo]="d.costoPrimera"
+                [precio]="precio.PRIMERA"
+                [porcentaje]="precio.porcentaje"
+              />
+            </dd>
+          </div>
+        </dl>
+      </section>
+      <app-aviso class="bloque" tipo="informacion">
+        Si un vuelo tiene varias promociones activas, se aplica
+        <strong>la de mayor porcentaje</strong>. Una promoción desactivada
+        <strong>no se puede reactivar</strong>.
+      </app-aviso>
+    }
+
+    <h2 class="titulo-seccion lista__titulo">Promociones</h2>
+    <div class="progreso">
+      @if (cargando()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Actualizando las promociones" />
+      }
+    </div>
+
+    @if (d.promociones.length === 0) {
+      <div class="vacio" role="status">
+        <div class="vacio__icono" aria-hidden="true">
+          <mat-icon fontSet="material-symbols-outlined">sell</mat-icon>
+        </div>
+        <h3 class="vacio__titulo">Este vuelo aún no tiene promociones</h3>
+        @if (programado()) {
+          <p class="vacio__texto">Crea la primera para motivar la compra.</p>
+          <div class="vacio__acciones">
+            <button mat-flat-button type="button" (click)="crearPromocion($event)">
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">add</mat-icon>
+              Crear promoción
+            </button>
+          </div>
+        } @else {
+          <p class="vacio__texto">No hay nada que mostrar.</p>
+        }
+      </div>
+    } @else if (movil()) {
+      <ul class="tarjetas">
+        @for (p of d.promociones; track p.id) {
+          <li class="tarjeta">
+            <div class="tarjeta__cabecera">
+              <span class="tarjeta__porcentaje"
+                ><span class="solo-lectores">Descuento de </span>-{{ p.porcentaje }} %</span
+              >
+              @if (activa(p)) {
+                <span class="estado estado--activa">
+                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                    >check_circle</mat-icon
+                  >
+                  Activa
+                </span>
+              } @else {
+                <span class="estado estado--desactivada">
+                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">block</mat-icon>
+                  Desactivada
+                </span>
+              }
+            </div>
+            <p class="tarjeta__efecto">
+              @if (p.efecto === 'APLICA') {
+                <span class="estado estado--activa">
+                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                    >check_circle</mat-icon
+                  >
+                  {{ efecto(p) }}
+                </span>
+              } @else {
+                <span class="tenue">{{ efecto(p) }}</span>
+              }
+            </p>
+            <p class="tarjeta__creada"><span class="tenue">Creada:</span> {{ creadaEn(p) }}</p>
+            @if (puedeDesactivar(p)) {
+              <button
+                mat-stroked-button
+                type="button"
+                [attr.aria-label]="
+                  'Desactivar la promoción del ' + p.porcentaje + ' % del vuelo ' + d.codigo
+                "
+                (click)="desactivar(p, $event)"
+              >
+                Desactivar
+              </button>
+            }
+          </li>
+        }
+      </ul>
+    } @else {
+      <div class="tabla">
+        <table mat-table [dataSource]="d.promociones">
+          <ng-container matColumnDef="porcentaje">
+            <th mat-header-cell *matHeaderCellDef scope="col">Porcentaje</th>
+            <td mat-cell *matCellDef="let p" class="celda-porcentaje">
+              <span class="solo-lectores">Descuento de </span>-{{ p.porcentaje }} %
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="estado">
+            <th mat-header-cell *matHeaderCellDef scope="col">Estado</th>
+            <td mat-cell *matCellDef="let p">
+              @if (activa(p)) {
+                <span class="estado estado--activa">
+                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                    >check_circle</mat-icon
+                  >
+                  Activa
+                </span>
+              } @else {
+                <span class="estado estado--desactivada">
+                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">block</mat-icon>
+                  Desactivada
+                </span>
+              }
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="efecto">
+            <th mat-header-cell *matHeaderCellDef scope="col">Efecto</th>
+            <td mat-cell *matCellDef="let p">
+              @if (p.efecto === 'APLICA') {
+                <span class="estado estado--activa">
+                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                    >check_circle</mat-icon
+                  >
+                  {{ efecto(p) }}
+                </span>
+              } @else {
+                <span class="tenue">{{ efecto(p) }}</span>
+              }
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="creada">
+            <th mat-header-cell *matHeaderCellDef scope="col">Creada</th>
+            <td mat-cell *matCellDef="let p">{{ creadaEn(p) }}</td>
+          </ng-container>
+          <ng-container matColumnDef="accion">
+            <th mat-header-cell *matHeaderCellDef scope="col">
+              <span class="solo-lectores">Acción</span>
+            </th>
+            <td mat-cell *matCellDef="let p">
+              @if (puedeDesactivar(p)) {
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [attr.aria-label]="
+                    'Desactivar la promoción del ' + p.porcentaje + ' % del vuelo ' + d.codigo
+                  "
+                  (click)="desactivar(p, $event)"
+                >
+                  Desactivar
+                </button>
+              } @else {
+                <span class="tenue" aria-label="Sin acción">—</span>
+              }
+            </td>
+          </ng-container>
+          <tr mat-header-row *matHeaderRowDef="columnas"></tr>
+          <tr mat-row *matRowDef="let fila; columns: columnas"></tr>
+        </table>
+      </div>
+    }
+  }
+</section>

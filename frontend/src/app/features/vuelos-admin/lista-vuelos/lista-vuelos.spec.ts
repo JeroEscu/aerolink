@@ -2,10 +2,12 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
+import { PromocionesVuelo } from '../../../core/modelos/promocion';
 import { Ciudad, FilaVuelo, FILTROS_VACIOS, PaginaVuelos } from '../../../core/modelos/vuelo';
+import { PromocionesApiService } from '../../../core/vuelos/promociones-api.service';
 import { VuelosApiService } from '../../../core/vuelos/vuelos-api.service';
 import { ListaVuelos, MENSAJE_FECHAS } from './lista-vuelos';
 
@@ -71,6 +73,8 @@ describe('ListaVuelos', () => {
   const listar = vi.fn();
   const cancelar = vi.fn();
   const ventas = vi.fn();
+  const obtenerPromociones = vi.fn();
+  const crearPromocion = vi.fn();
 
   const el = () => fixture.nativeElement as HTMLElement;
   const q = <T extends HTMLElement = HTMLElement>(s: string) => el().querySelector<T>(s);
@@ -97,6 +101,10 @@ describe('ListaVuelos', () => {
         {
           provide: VuelosApiService,
           useValue: { listar, cancelar, ventas, ciudades: () => Promise.resolve(ciudades) },
+        },
+        {
+          provide: PromocionesApiService,
+          useValue: { obtener: obtenerPromociones, crear: crearPromocion },
         },
         {
           provide: BreakpointObserver,
@@ -175,36 +183,40 @@ describe('ListaVuelos', () => {
     const opciones = await opcionesDelMenu(1003);
     expect(opciones.map((o) => o.textContent?.trim())).toEqual(['visibilityVer detalle']);
     expect(opciones[0].getAttribute('href')).toBe('/vuelos/1003');
+    expect(texto()).not.toContain('Crear promoción');
     expect(q('tr.fila--activa')).not.toBeNull();
   });
 
-  it('PROGRAMADO sin ventas: «Editar vuelo», «Asignar puerta» (con ?foco=puerta) y «Ver detalle»', async () => {
+  it('C1: PROGRAMADO sin ventas: «Editar vuelo», «Asignar puerta» (con ?foco=puerta), «Crear promoción», «Ver promociones» y «Ver detalle»', async () => {
     await crear();
     const opciones = await opcionesDelMenu(1011);
     expect(opciones.map((o) => o.textContent?.replace(/^[a-z_]+/, '').trim())).toEqual([
       'Editar vuelo',
       'Asignar puerta',
+      'Crear promoción',
+      'Ver promociones',
       'Ver detalle',
       'Cancelar vuelo',
     ]);
     expect(opciones[0].getAttribute('href')).toBe('/admin/vuelos/1011/editar');
     expect(opciones[1].getAttribute('href')).toBe('/admin/vuelos/1011/editar?foco=puerta');
+    expect(opciones[3].getAttribute('href')).toBe('/admin/vuelos/1011/promociones');
   });
 
-  it('PROGRAMADO con ventas: sin «Editar vuelo»', async () => {
+  it('C1: PROGRAMADO con ventas: sin «Editar vuelo», con «Crear promoción» y «Ver promociones»', async () => {
     await crear(false, pagina([fila({ codigo: 1020, tieneVentas: true })]));
     const opciones = await opcionesDelMenu(1020);
     expect(opciones.map((o) => o.textContent?.replace(/^[a-z_]+/, '').trim())).toEqual([
       'Asignar puerta',
+      'Crear promoción',
+      'Ver promociones',
       'Ver detalle',
       'Cancelar por fuerza mayor',
     ]);
   });
 
   const clicEnOpcion = async (texto: string): Promise<void> => {
-    Array.from(
-      document.querySelectorAll<HTMLElement>('.cdk-overlay-container [mat-menu-item]'),
-    )
+    Array.from(document.querySelectorAll<HTMLElement>('.cdk-overlay-container [mat-menu-item]'))
       .find((o) => o.textContent?.includes(texto))
       ?.click();
     await asentar();
@@ -216,7 +228,13 @@ describe('ListaVuelos', () => {
   const textoDialogo = () => document.querySelector('mat-dialog-container')?.textContent ?? '';
 
   it('B2.1: «Cancelar vuelo» abre el diálogo, envía la versión de la fila y muestra el resultado con la fila resaltada', async () => {
-    const fila1011 = fila({ codigo: 1011, version: 7, tipo: 'NACIONAL', origen: 'Pereira', destino: 'Bogotá' });
+    const fila1011 = fila({
+      codigo: 1011,
+      version: 7,
+      tipo: 'NACIONAL',
+      origen: 'Pereira',
+      destino: 'Bogotá',
+    });
     await crear(false, pagina([fila1011]));
     cancelar.mockResolvedValue({
       codigo: 1011,
@@ -288,6 +306,62 @@ describe('ListaVuelos', () => {
     await crear();
     const opciones = await opcionesDelMenu(1014);
     expect(opciones).toHaveLength(1);
+    expect(opciones[0].textContent).toContain('Ver detalle');
+  });
+
+  it('C1: la insignia «-X %» de la tabla es un enlace a las promociones del vuelo, con nombre accesible', async () => {
+    await crear();
+    const enlace = qa('tr.mat-mdc-row')[2].querySelector<HTMLAnchorElement>('a.promo-enlace');
+    expect(enlace?.getAttribute('href')).toBe('/admin/vuelos/1005/promociones');
+    expect(enlace?.getAttribute('aria-label')).toBe('Ver promociones del vuelo 1005 (-15 %)');
+    expect(enlace?.querySelector('.promo mat-icon')).not.toBeNull();
+    expect(qa('tr.mat-mdc-row')[1].querySelector('a.promo-enlace')).toBeNull();
+  });
+
+  it('C1: en las tarjetas móviles la insignia también es un enlace', async () => {
+    await crear(true);
+    const enlace = qa('li.tarjeta')[2].querySelector<HTMLAnchorElement>('a.promo-enlace');
+    expect(enlace?.getAttribute('href')).toBe('/admin/vuelos/1005/promociones');
+    expect(enlace?.getAttribute('aria-label')).toBe('Ver promociones del vuelo 1005 (-15 %)');
+  });
+
+  it('criterio 1: «Crear promoción» abre el diálogo del vuelo y, al crear, navega con el resultado', async () => {
+    const vuelo: PromocionesVuelo = {
+      codigo: 1011,
+      estado: 'PROGRAMADO',
+      tipo: 'NACIONAL',
+      origen: 'Bogotá',
+      destino: 'Miami',
+      salida: hora('05/11/2026', '06:50'),
+      costoEconomica: 210000,
+      costoPrimera: 480000,
+      agotado: false,
+      precio: { porcentaje: null, ECONOMICA: 210000, PRIMERA: 480000 },
+      promociones: [],
+    };
+    const creada = { id: 'p', codigo: 1011, porcentaje: 25, aplica: true };
+    await crear();
+    obtenerPromociones.mockResolvedValue(vuelo);
+    crearPromocion.mockResolvedValue(creada);
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await opcionesDelMenu(1011);
+    await clicEnOpcion('Crear promoción');
+    await new Promise((r) => setTimeout(r, 0));
+    await asentar();
+    expect(obtenerPromociones).toHaveBeenCalledWith(1011);
+    const campo = document.querySelector<HTMLInputElement>('mat-dialog-container input')!;
+    expect(document.querySelector('mat-dialog-container h2')?.textContent).toContain('vuelo 1011');
+    campo.value = '25';
+    campo.dispatchEvent(new Event('input'));
+    await asentar();
+    enDialogo('Crear promoción')?.click();
+    await new Promise((r) => setTimeout(r, 0));
+    await asentar();
+    expect(crearPromocion).toHaveBeenCalledWith(1011, 25);
+    await vi.waitFor(() => expect(navegar).toHaveBeenCalled());
+    expect(navegar).toHaveBeenCalledWith(['/admin/vuelos/1011/promociones'], {
+      state: { creada },
+    });
   });
 
   it('en móvil muestra tarjetas con código, estado, ruta, salida con zona, costos, cupos y puerta', async () => {

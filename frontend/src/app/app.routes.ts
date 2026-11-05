@@ -95,6 +95,15 @@ export const routes: Routes = [
       import('./features/vuelos-admin/editar-vuelo/editar-vuelo').then((m) => m.EditarVuelo),
   },
   {
+    path: 'admin/vuelos/:codigo/promociones',
+    title: 'Promociones del vuelo · Aerolink',
+    canActivate: [rolGuard('ADMINISTRADOR')],
+    loadComponent: () =>
+      import('./features/vuelos-admin/promociones-vuelo/promociones-vuelo').then(
+        (m) => m.PaginaPromociones,
+      ),
+  },
+  {
     path: 'vuelos',
     title: 'Buscar vuelos · Aerolink',
     loadComponent: () =>

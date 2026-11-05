@@ -23,3 +23,23 @@ export function contenidoNoticiaVuelo(
 ): string {
   return `${textoSalida(salida)}\nDesde ${formatearPesos(costoEconomica)}`;
 }
+
+/** Título de la noticia de una promoción: la ruta, como la del vuelo (P5). */
+export function tituloNoticiaPromocion(
+  origen: string,
+  destino: string,
+): string {
+  return tituloNoticiaVuelo(origen, destino);
+}
+
+/**
+ * Contenido de la noticia de una promoción (P5): el porcentaje, el vuelo y la
+ * salida con zona. No lleva precio final.
+ */
+export function contenidoNoticiaPromocion(
+  porcentaje: number,
+  codigoVuelo: number,
+  salida: HoraVuelo,
+): string {
+  return `${porcentaje} % de descuento en las dos clases\nVuelo ${codigoVuelo} · ${textoSalida(salida)}`;
+}

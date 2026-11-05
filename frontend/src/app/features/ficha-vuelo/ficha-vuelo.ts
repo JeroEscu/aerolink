@@ -16,11 +16,12 @@ import { MatIcon } from '@angular/material/icon';
 import { MatProgressBar } from '@angular/material/progress-bar';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Aviso, TipoAviso } from '../../compartido/aviso/aviso';
+import { PrecioPromocion } from '../../compartido/precio-promocion/precio-promocion';
 import { ImagenVuelo } from '../../compartido/imagen-vuelo/imagen-vuelo';
 import { InsigniaTipoVuelo } from '../../compartido/insignia-tipo-vuelo/insignia-tipo-vuelo';
 import { InsigniaVuelo } from '../../compartido/insignia-vuelo/insignia-vuelo';
 import { mensajeDeError } from '../../core/errores/error-api';
-import { FichaVuelo as Ficha, formatoDuracion, formatoPesos } from '../../core/modelos/vuelo';
+import { FichaVuelo as Ficha, formatoDuracion } from '../../core/modelos/vuelo';
 import { RUTA_BUSCAR_VUELOS, RUTA_INICIO } from '../../core/rutas';
 import { VuelosApiService } from '../../core/vuelos/vuelos-api.service';
 
@@ -29,6 +30,7 @@ export const MENSAJE_NO_ENCONTRADO = 'No encontramos ese vuelo';
 interface Clase {
   nombre: string;
   costo: number;
+  precio: number;
   cupos: number;
 }
 
@@ -48,6 +50,7 @@ interface Clase {
     ImagenVuelo,
     InsigniaTipoVuelo,
     InsigniaVuelo,
+    PrecioPromocion,
   ],
   templateUrl: './ficha-vuelo.html',
   styleUrl: './ficha-vuelo.scss',
@@ -165,8 +168,4 @@ export class FichaVuelo {
     // Dentro del cierre de ventas (visible false) no se ofrece «Buscar regreso».
     return f?.estado === 'PROGRAMADO' && f.visible;
   });
-
-  protected pesos(valor: number): string {
-    return formatoPesos(valor);
-  }
 }

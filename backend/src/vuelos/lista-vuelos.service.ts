@@ -9,6 +9,7 @@ import { MENSAJE_VALIDACION } from '../common/errores/fabrica-errores-validacion
 import { DisponibilidadService } from './disponibilidad.service';
 import { efectivamenteProgramado } from './dominio/estado-efectivo';
 import { horaVuelo } from './dominio/hora-vuelo';
+import { porcentajeVigenteSql } from './dominio/precio';
 import { ListarVuelosDto } from './dto/listar-vuelos.dto';
 import { FilaVueloDto, PaginaVuelosDto } from './dto/pagina-vuelos.dto';
 
@@ -116,13 +117,8 @@ export class ListaVuelosService {
     const filas: FilaSql[] = await this.dataSource.query(
       `SELECT v.codigo_vuelo, o.nombre AS origen, d.nombre AS destino, v.tipo, v.salida,
               o.zona_horaria, ${ESTADO_EFECTIVO} AS estado, v.costo_economica, v.costo_primera,
-              v.puerta_embarque, v.version, promo.porcentaje AS promocion
+              v.puerta_embarque, v.version, ${porcentajeVigenteSql('v')} AS promocion
        ${desde}
-       LEFT JOIN LATERAL (
-         SELECT max(p.porcentaje_descuento) AS porcentaje
-         FROM promocion p
-         WHERE p.codigo_vuelo = v.codigo_vuelo AND p.activa
-       ) promo ON true
        WHERE ${donde}
        ORDER BY v.salida ASC, v.codigo_vuelo ASC
        LIMIT ${TAMANO_PAGINA_VUELOS} OFFSET ${posicion}`,

@@ -15,11 +15,12 @@ import { MatOption, MatSelect } from '@angular/material/select';
 import { Router, RouterLink } from '@angular/router';
 import { Aviso } from '../../compartido/aviso/aviso';
 import { ImagenVuelo } from '../../compartido/imagen-vuelo/imagen-vuelo';
+import { PrecioPromocion } from '../../compartido/precio-promocion/precio-promocion';
 import { InsigniaTipoVuelo } from '../../compartido/insignia-tipo-vuelo/insignia-tipo-vuelo';
 import { mensajeDeError } from '../../core/errores/error-api';
 import { AdaptadorFecha, FORMATOS_FECHA } from '../../core/formularios/adaptador-fecha';
 import { fechaAIso } from '../../core/formularios/validadores';
-import { Ciudad, formatoPesos, VueloDestacado } from '../../core/modelos/vuelo';
+import { Ciudad, VueloDestacado } from '../../core/modelos/vuelo';
 import { RUTA_BUSCAR_VUELOS, RUTA_NOTICIAS, rutaFichaVuelo } from '../../core/rutas';
 import { mostrarAvisosDeSesion } from '../../core/sesion/avisos-sesion';
 import { VuelosApiService } from '../../core/vuelos/vuelos-api.service';
@@ -51,6 +52,7 @@ export const MAX_PASAJEROS = 5;
     Aviso,
     ImagenVuelo,
     InsigniaTipoVuelo,
+    PrecioPromocion,
   ],
   providers: [
     { provide: MAT_DATE_LOCALE, useValue: 'es-CO' },
@@ -125,9 +127,5 @@ export class Inicio {
 
   protected ficha(codigo: number): string {
     return rutaFichaVuelo(codigo);
-  }
-
-  protected pesos(valor: number): string {
-    return formatoPesos(valor);
   }
 }

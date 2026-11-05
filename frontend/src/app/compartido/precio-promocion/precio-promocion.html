@@ -1,0 +1,14 @@
+@if (porcentaje(); as p) {
+  <span class="solo-lectores"
+    >Antes {{ original() }}, ahora {{ final() }}, descuento {{ p }} %</span
+  >
+  <span class="visual" aria-hidden="true">
+    <s class="visual__original">{{ original() }}</s>
+    <span class="promo">
+      <mat-icon fontSet="material-symbols-outlined">sell</mat-icon>-{{ p }} %
+    </span>
+    <strong class="visual__final">{{ final() }}</strong>
+  </span>
+} @else {
+  <strong class="visual__final">{{ final() }}</strong>
+}

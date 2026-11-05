@@ -1,7 +1,10 @@
 import { HoraVueloDto } from './hora-vuelo.dto';
 
 export class ClaseFichaDto {
+  /** Costo base. */
   costo: number;
+  /** Precio final con la promoción vigente (igual al costo si no hay). */
+  precio: number;
   cupos: number;
 }
 
@@ -21,6 +24,8 @@ export class FichaVueloDto {
   visible: boolean;
   /** PROGRAMADO con las dos clases sin cupos. */
   agotado: boolean;
+  /** Porcentaje de la mayor promoción vigente; `null` si no hay y en CANCELADO y REALIZADO. */
+  promocion: number | null;
   /** `null` en CANCELADO y REALIZADO: no se envían costos ni cupos. */
   clases: { ECONOMICA: ClaseFichaDto; PRIMERA: ClaseFichaDto } | null;
 }

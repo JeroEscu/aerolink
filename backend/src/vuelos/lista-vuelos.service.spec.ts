@@ -2,6 +2,7 @@ import { DataSource } from 'typeorm';
 import { EstadoVuelo } from '../common/enums/estado-vuelo.enum';
 import { ErrorApi } from '../common/errores/error-api';
 import { DisponibilidadService } from './disponibilidad.service';
+import { porcentajeVigenteSql } from './dominio/precio';
 import { ListaVuelosService } from './lista-vuelos.service';
 
 const real = new DisponibilidadService(null as never);
@@ -66,6 +67,14 @@ describe('ListaVuelosService', () => {
       tieneVentas: true,
       version: 3,
     });
+  });
+
+  it('HU-13: el porcentaje sale del fragmento único de precio.ts, sin subconsulta propia', async () => {
+    const { servicio, query } = crear([fila()]);
+    await servicio.listar({});
+    const sql = (query.mock.calls[1] as [string])[0];
+    expect(sql).toContain(`${porcentajeVigenteSql('v')} AS promocion`);
+    expect(sql).not.toContain('LATERAL');
   });
 
   it('tieneVentas sigue a los cupos y es falso si no está PROGRAMADO', async () => {

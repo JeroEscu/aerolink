@@ -272,3 +272,15 @@
 .accion-peligro {
   color: var(--mat-sys-error);
 }
+
+// La insignia de promoción es un enlace a la página de promociones; el área de toque llega a 44 px.
+.promo-enlace {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  text-decoration: none;
+
+  &:hover .promo {
+    text-decoration: underline;
+  }
+}

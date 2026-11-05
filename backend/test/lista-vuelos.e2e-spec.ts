@@ -198,6 +198,21 @@ describe('Lista de vuelos del administrador (e2e, HU-9)', () => {
     expect(porCodigo.get(cancelado.codigo)?.cupos).toBeNull();
   });
 
+  it('HU-13 (criterio 7): un PROGRAMADO con salida pasada y la promoción marcada sale REALIZADO y sin promoción', async () => {
+    const pasado = await crearVuelo(ds, {
+      salida: new Date(Date.now() - HORA_MS),
+    });
+    await ds.query(
+      `INSERT INTO promocion (codigo_vuelo, porcentaje_descuento) VALUES ($1, 30)`,
+      [pasado.codigo],
+    );
+    const r = await lista({ estado: 'REALIZADO' }).expect(200);
+    const f = (r.body as Pagina).elementos.find(
+      (e) => e.codigo === pasado.codigo,
+    );
+    expect(f).toMatchObject({ estado: 'REALIZADO', promocion: null });
+  });
+
   it('B4.4: cada filtro y su combinación dejan solo los vuelos que cumplen', async () => {
     const pereiraBogota = await crearVuelo(ds, { salida: enDias(3) });
     const bogotaMedellin = await crearVuelo(ds, {

@@ -22,6 +22,8 @@ function vuelo(parcial: Partial<VueloDestacado> & Pick<VueloDestacado, 'codigo'>
     destino: 'Bogotá',
     salida: salida('21/11/2026', '13:00'),
     costoEconomica: 205000,
+    promocion: null,
+    precioEconomica: 205000,
     agotado: false,
     imagenUrl: 'http://localhost:3000/recursos/vuelo-por-defecto.svg',
     ...parcial,
@@ -96,6 +98,7 @@ describe('Inicio', () => {
         origen: 'Cartagena',
         destino: 'Miami',
         costoEconomica: 1150000,
+        precioEconomica: 1150000,
         salida: salida('24/11/2026', '08:05'),
       }),
     ]);
@@ -110,6 +113,22 @@ describe('Inicio', () => {
     expect(tarjetas[1].textContent).toContain('Internacional');
     expect(tarjetas[1].textContent).toContain('$ 1.150.000');
     expect(tarjetas[0].querySelector('a')?.getAttribute('href')).toBe('/vuelos/1029');
+  });
+
+  it('con promoción muestra el costo base tachado, el porcentaje y el precio final (C2)', async () => {
+    await crear([
+      vuelo({ codigo: 1011, costoEconomica: 210000, promocion: 25, precioEconomica: 157500 }),
+      vuelo({ codigo: 1012 }),
+    ]);
+    const tarjetas = Array.from(el().querySelectorAll('li.tarjeta'));
+    expect(tarjetas[0].querySelector('s')?.textContent).toContain('$ 210.000');
+    expect(tarjetas[0].querySelector('.promo')?.textContent).toContain('-25 %');
+    expect(tarjetas[0].querySelector('.tarjeta__precio strong')?.textContent).toContain(
+      '$ 157.500',
+    );
+    expect(tarjetas[0].querySelector('.solo-lectores + .visual')).not.toBeNull();
+    expect(tarjetas[1].querySelector('s')).toBeNull();
+    expect(tarjetas[1].querySelector('.promo')).toBeNull();
   });
 
   it('un vuelo agotado muestra «Agotado» con icono y no el precio', async () => {

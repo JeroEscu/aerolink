@@ -1,0 +1,55 @@
+<div class="marca" aria-hidden="true">
+  <mat-icon fontSet="material-symbols-outlined">warning</mat-icon>
+</div>
+<h2 mat-dialog-title>
+  ¿Desactivar la promoción del {{ promocion.porcentaje }} % del vuelo {{ vuelo.codigo }}?
+</h2>
+<mat-dialog-content>
+  <p class="texto">
+    Dejará de aplicarse a las compras nuevas y <strong>no se podrá reactivar</strong>.
+  </p>
+  @if (consecuencia(); as c) {
+    @if (c.tipo === 'siguiente') {
+      <app-aviso tipo="informacion" class="bloque">
+        Quedará activa la promoción del <strong>{{ c.porcentaje }} %</strong>, que pasa a ser la que
+        aplica: económica <strong>{{ c.economica }}</strong> y primera clase
+        <strong>{{ c.primera }}</strong
+        >.
+      </app-aviso>
+    } @else if (c.tipo === 'sin-promocion') {
+      <app-aviso tipo="informacion" class="bloque">
+        <strong>El vuelo queda sin promoción</strong>: los clientes verán el costo base.
+      </app-aviso>
+    } @else {
+      <app-aviso tipo="informacion" class="bloque">
+        Esta promoción no tiene efecto ahora: el precio que ven los clientes no cambia.
+      </app-aviso>
+    }
+  }
+  <p class="nota">Las reservas y compras anteriores no cambian.</p>
+  @if (error(); as texto) {
+    <app-aviso class="bloque" tipo="error">{{ texto }}</app-aviso>
+  }
+</mat-dialog-content>
+<mat-dialog-actions>
+  <button mat-stroked-button type="button" (click)="volver()" cdkFocusInitial>
+    {{ debeRecargar() ? 'Cerrar' : 'No desactivar' }}
+  </button>
+  @if (debeRecargar()) {
+    <button mat-flat-button type="button" (click)="recargar()">Recargar página</button>
+  } @else {
+    <button
+      mat-flat-button
+      type="button"
+      class="accion-destructiva"
+      [disabled]="enviando()"
+      [attr.aria-busy]="enviando()"
+      (click)="desactivar()"
+    >
+      @if (enviando()) {
+        <mat-spinner diameter="20" aria-hidden="true" />
+      }
+      {{ error() ? 'Reintentar' : 'Sí, desactivar' }}
+    </button>
+  }
+</mat-dialog-actions>

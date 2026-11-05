@@ -1,0 +1,146 @@
+<div class="marca" [class.marca--error]="bloqueo() !== null" aria-hidden="true">
+  <mat-icon fontSet="material-symbols-outlined">sell</mat-icon>
+</div>
+<h2 mat-dialog-title>Crear promoción del vuelo {{ codigo }}</h2>
+<mat-dialog-content>
+  @switch (fase()) {
+    @case ('cargando') {
+      <mat-progress-bar mode="indeterminate" aria-label="Cargando el vuelo" />
+    }
+    @case ('error') {
+      <app-aviso tipo="error">{{ errorCarga() }}</app-aviso>
+    }
+    @case ('listo') {
+      @if (vuelo(); as v) {
+        <div class="resumen">
+          <p class="resumen__ruta">
+            <span>{{ v.origen }} → {{ v.destino }}</span>
+            <app-insignia-vuelo [estado]="v.estado" />
+            @if (v.agotado) {
+              <span class="agotado">
+                <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">block</mat-icon>
+                Agotado
+              </span>
+            }
+          </p>
+          <p class="resumen__detalle">
+            {{ v.salida.fecha }} · {{ v.salida.hora }} · {{ v.salida.ciudad }},
+            {{ v.salida.zona }} · Código {{ v.codigo }}
+          </p>
+        </div>
+
+        @if (bloqueo(); as mensaje) {
+          <app-aviso class="bloque" tipo="error">
+            @let partes = partir(mensaje);
+            @if (partes.inicio) {
+              <strong>{{ partes.inicio }}</strong>
+            }
+            {{ partes.resto }}
+          </app-aviso>
+        } @else if (v.agotado) {
+          <app-aviso class="bloque" tipo="aviso">
+            Este vuelo está <strong>agotado</strong>: no tiene cupos en ninguna clase. Puedes crear
+            la promoción de todos modos.
+          </app-aviso>
+        }
+
+        <div class="campo-porcentaje">
+          <label class="campo__etiqueta" for="porcentaje">Porcentaje de descuento</label>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="porcentaje">
+            <input
+              matInput
+              #campo
+              id="porcentaje"
+              inputmode="numeric"
+              autocomplete="off"
+              [formControl]="control"
+              [attr.aria-describedby]="
+                conError() ? 'porcentaje-error porcentaje-ayuda' : 'porcentaje-ayuda'
+              "
+              (keydown.enter)="crear()"
+            />
+            <span matTextSuffix class="sufijo" aria-hidden="true">%</span>
+          </mat-form-field>
+          @if (conError()) {
+            <p class="campo__error" id="porcentaje-error" role="alert">
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+              <span>{{ mensajePorcentaje }}</span>
+            </p>
+          }
+          <p class="campo__ayuda" id="porcentaje-ayuda">
+            Número entero de 1 a 90. Aplica a las dos clases.
+          </p>
+        </div>
+
+        @if (bloqueo() === null) {
+          <section class="vista" aria-labelledby="vista-titulo" aria-live="polite">
+            <h3 class="vista__titulo" id="vista-titulo">Así lo verán los clientes</h3>
+            @if (clases().length > 0) {
+              <p class="vista__nota">Precio final redondeado al peso.</p>
+              <dl class="vista__clases">
+                @for (c of clases(); track c.nombre) {
+                  <div class="vista__clase">
+                    <dt>{{ c.nombre }}</dt>
+                    <dd>
+                      <app-precio-promocion
+                        [costo]="c.costo"
+                        [precio]="c.precio"
+                        [porcentaje]="aplicado()"
+                      />
+                    </dd>
+                  </div>
+                }
+              </dl>
+            } @else {
+              <p class="vista__nota">Escribe un porcentaje válido para ver los precios.</p>
+            }
+          </section>
+
+          @if (sinEfecto()) {
+            <app-aviso class="bloque" tipo="aviso">
+              Ya hay una promoción activa del <strong>{{ mayorActiva() }} %</strong>: esta no tendrá
+              efecto mientras siga activa.
+            </app-aviso>
+          }
+
+          <ul class="info">
+            <li>
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">info</mat-icon>
+              <span>Se publica en <strong>noticias</strong> al crearla.</span>
+            </li>
+            <li>
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">info</mat-icon>
+              <span>Solo aplica a <strong>compras nuevas</strong>, no a reservas anteriores.</span>
+            </li>
+          </ul>
+        }
+
+        @if (errorCrear(); as texto) {
+          <app-aviso class="bloque" tipo="error">{{ texto }}</app-aviso>
+        }
+      }
+    }
+  }
+</mat-dialog-content>
+<mat-dialog-actions>
+  @if (fase() === 'error') {
+    <button mat-stroked-button type="button" mat-dialog-close>Cerrar</button>
+    <button mat-flat-button type="button" (click)="cargar()">Reintentar</button>
+  } @else {
+    <button mat-stroked-button type="button" mat-dialog-close>
+      {{ bloqueo() !== null ? 'Cerrar' : 'Cancelar' }}
+    </button>
+    <button
+      mat-flat-button
+      type="button"
+      [disabled]="!puedeCrear()"
+      [attr.aria-busy]="enviando()"
+      (click)="crear()"
+    >
+      @if (enviando()) {
+        <mat-spinner diameter="20" aria-hidden="true" />
+      }
+      Crear promoción
+    </button>
+  }
+</mat-dialog-actions>

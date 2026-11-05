@@ -13,6 +13,7 @@ function noticia(parcial: Partial<Noticia> & Pick<Noticia, 'id'>): Noticia {
     fechaPublicacion: '28/10/2026 09:40',
     codigoVuelo: 1028,
     imagenUrl: 'http://localhost:3000/recursos/vuelo-por-defecto.svg',
+    porcentaje: null,
     ...parcial,
   };
 }
@@ -57,6 +58,7 @@ describe('Noticias', () => {
           titulo: '-10 % Bogotá → Miami',
           contenido: 'Vuelo 1009',
           codigoVuelo: 1009,
+          porcentaje: 10,
         }),
         noticia({
           id: 'c',
@@ -79,6 +81,24 @@ describe('Noticias', () => {
     expect(items[0].querySelector('.tipo mat-icon')).not.toBeNull();
     expect(items[0].querySelector('img')?.getAttribute('src')).toContain('vuelo-por-defecto.svg');
     expect(items[1].querySelector('a')?.getAttribute('href')).toBe('/vuelos/1009');
+  });
+
+  it('en PROMOCION muestra la insignia «-X %» antes del título; en las demás no (AP-V3)', async () => {
+    await abrir(
+      pagina([
+        noticia({ id: 'a' }),
+        noticia({ id: 'b', tipo: 'PROMOCION', porcentaje: 25, titulo: 'Pereira → Bogotá' }),
+      ]),
+    );
+    const items = Array.from(el().querySelectorAll('li.noticia'));
+    expect(items[0].querySelector('.noticia__descuento')).toBeNull();
+    const descuento = items[1].querySelector('.noticia__descuento .promo');
+    expect(descuento?.textContent?.replace(/\s+/g, ' ')).toContain('Descuento de -25 %');
+    expect(descuento?.querySelector('mat-icon')).not.toBeNull();
+    const titulo = items[1].querySelector('.noticia__titulo')!;
+    expect(
+      descuento!.compareDocumentPosition(titulo) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('en las de nuevo vuelo, la última línea del contenido va en 700', async () => {
