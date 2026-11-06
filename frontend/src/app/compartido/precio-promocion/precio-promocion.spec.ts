@@ -19,10 +19,10 @@ describe('PrecioPromocion', () => {
     expect(el.querySelector('strong')?.textContent).toContain('$ 157.500');
   });
 
-  it('con promoción, los lectores oyen «Antes, ahora, descuento» y no la parte visual', () => {
+  it('con promoción, los lectores oyen «Precio original, Precio con promoción» y no la parte visual', () => {
     const el = mostrar(210000, 157500, 25);
     expect(el.querySelector('.solo-lectores')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      'Antes $ 210.000, ahora $ 157.500, descuento 25 %',
+      'Precio original $ 210.000. Precio con promoción $ 157.500, descuento 25 %.',
     );
     expect(el.querySelector('.visual')?.getAttribute('aria-hidden')).toBe('true');
   });

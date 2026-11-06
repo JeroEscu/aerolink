@@ -180,7 +180,9 @@
         <div class="vacio__icono" aria-hidden="true">
           <mat-icon fontSet="material-symbols-outlined">sell</mat-icon>
         </div>
-        <h3 class="vacio__titulo">Este vuelo aún no tiene promociones</h3>
+        <h3 class="vacio__titulo">
+          {{ programado() ? 'Este vuelo aún no tiene promociones' : 'Este vuelo no tiene promociones' }}
+        </h3>
         @if (programado()) {
           <p class="vacio__texto">Crea la primera para motivar la compra.</p>
           <div class="vacio__acciones">

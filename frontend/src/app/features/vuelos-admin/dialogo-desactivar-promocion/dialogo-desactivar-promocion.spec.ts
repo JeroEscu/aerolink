@@ -68,8 +68,11 @@ describe('DialogoDesactivarPromocion', () => {
   const cinco = p('b', 5, 'SIN_EFECTO');
 
   it('HU13-V6: título, que no se reactiva y cuál pasa a aplicar con sus precios', () => {
-    const { texto } = abrir(vueloCon([diez, cinco]), diez);
+    const { texto, el } = abrir(vueloCon([diez, cinco]), diez);
     expect(texto()).toContain('¿Desactivar la promoción del 10 % del vuelo 1009?');
+    expect(el.querySelector('h2')?.textContent).toBe(
+      '¿Desactivar la promoción del 10 % del vuelo 1009?',
+    );
     expect(texto()).toContain('no se podrá reactivar');
     expect(texto()).toContain('Quedará activa la promoción del 5 %');
     expect(texto()).toContain('económica $ 1.225.500');

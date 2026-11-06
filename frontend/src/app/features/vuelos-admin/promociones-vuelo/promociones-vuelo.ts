@@ -251,6 +251,7 @@ export class PaginaPromociones {
         width: '560px',
         maxWidth: '95vw',
         restoreFocus: false,
+        disableClose: true,
       })
       .afterClosed()
       .subscribe((resultado) => {

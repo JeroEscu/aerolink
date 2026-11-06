@@ -174,6 +174,13 @@ describe('PaginaPromociones', () => {
     expect(boton('Crear promoción')).toBeDefined();
   });
 
+  it('m3: un vuelo no programado sin promociones no dice «aún»', async () => {
+    await abrir({ ...vuelo, estado: 'CANCELADO', precio: null, promociones: [] });
+    expect(texto()).toContain('Este vuelo no tiene promociones');
+    expect(texto()).not.toContain('aún');
+    expect(boton('Crear promoción')).toBeUndefined();
+  });
+
   it('Pregunta 3: un vuelo no programado es de solo lectura', async () => {
     await abrir({
       ...vuelo,
@@ -276,6 +283,7 @@ describe('PaginaPromociones', () => {
     const datos = abrirDialogo.mock.calls[0][1].data;
     expect(datos.promocion.id).toBe('a');
     expect(datos.vuelo.codigo).toBe(1009);
+    expect(abrirDialogo.mock.calls[0][1].disableClose).toBe(true);
     expect(obtener).toHaveBeenCalledTimes(2);
     expect(texto()).toContain('Promoción del 10 % desactivada.');
     expect(texto()).toContain('Ahora aplica la del 5 %.');
