@@ -15,6 +15,7 @@ import {
   visibleSegunU2,
 } from './dominio/estado-efectivo';
 import { horaVuelo } from './dominio/hora-vuelo';
+import { precioVueloSql } from './dominio/precio';
 import { FichaVueloDto } from './dto/ficha-vuelo.dto';
 import { VueloDestacadoDto } from './dto/vuelo-destacado.dto';
 
@@ -38,6 +39,9 @@ interface FilaVuelo {
   destino: string;
   zona_destino: string;
   visible?: boolean;
+  promocion: number | null;
+  precio_economica: string;
+  precio_primera: string;
 }
 
 const DESDE = `FROM vuelo v
@@ -47,7 +51,8 @@ const DESDE = `FROM vuelo v
 const COLUMNAS = `v.codigo_vuelo, v.tipo, v.estado, v.salida, v.llegada, v.duracion_minutos,
   v.costo_economica, v.costo_primera, v.imagen,
   o.nombre AS origen, o.zona_horaria AS zona_origen,
-  d.nombre AS destino, d.zona_horaria AS zona_destino`;
+  d.nombre AS destino, d.zona_horaria AS zona_destino,
+  ${precioVueloSql('v')}`;
 
 /** Consultas públicas de vuelos: inicio y ficha (RF-38, U2, U10, V4). */
 @Injectable()
@@ -78,6 +83,8 @@ export class VuelosPublicoService {
         destino: f.destino,
         salida: horaVuelo(new Date(f.salida), f.zona_origen, f.origen),
         costoEconomica: Number(f.costo_economica),
+        promocion: f.promocion,
+        precioEconomica: Number(f.precio_economica),
         agotado: !!c && c[Clase.PRIMERA] <= 0 && c[Clase.ECONOMICA] <= 0,
         imagenUrl: this.almacenamiento.urlImagenVuelo(f.imagen),
       };
@@ -117,10 +124,12 @@ export class VuelosPublicoService {
       clases = {
         ECONOMICA: {
           costo: Number(f.costo_economica),
+          precio: Number(f.precio_economica),
           cupos: cupos[Clase.ECONOMICA],
         },
         PRIMERA: {
           costo: Number(f.costo_primera),
+          precio: Number(f.precio_primera),
           cupos: cupos[Clase.PRIMERA],
         },
       };
@@ -138,6 +147,7 @@ export class VuelosPublicoService {
       imagenUrl: this.almacenamiento.urlImagenVuelo(f.imagen),
       visible: programado && f.visible === true,
       agotado,
+      promocion: programado ? f.promocion : null,
       clases,
     };
   }

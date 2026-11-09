@@ -10,6 +10,8 @@ export class NoticiaDto {
   codigoVuelo: number;
   /** Imagen del vuelo o ilustración por defecto. */
   imagenUrl: string;
+  /** Porcentaje de descuento de una noticia PROMOCION; `null` en VUELO y CANCELACION. */
+  porcentaje: number | null;
 }
 
 /** Página de noticias. Una página fuera de rango trae `elementos: []`. */

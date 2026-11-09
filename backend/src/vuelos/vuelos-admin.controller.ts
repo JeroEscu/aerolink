@@ -15,10 +15,8 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { TAMANO_MAXIMO_BYTES } from '../almacenamiento/almacenamiento.service';
 import { Roles } from '../auth/decoradores/roles.decorator';
 import { TipoUsuario } from '../common/enums/tipo-usuario.enum';
-import { CODIGOS_ERROR } from '../common/errores/codigos-error';
-import { ErrorApi } from '../common/errores/error-api';
-import { MENSAJE_VUELO_NO_ENCONTRADO } from './disponibilidad.service';
 import { CancelacionVueloService } from './cancelacion-vuelo.service';
+import { codigoDeRuta } from './dominio/codigo-ruta';
 import { CancelarVueloDto, VueloCanceladoDto } from './dto/cancelar-vuelo.dto';
 import { VentasVueloDto } from './dto/ventas-vuelo.dto';
 import { EdicionVueloService } from './edicion-vuelo.service';
@@ -33,18 +31,6 @@ import { PaginaVuelosDto } from './dto/pagina-vuelos.dto';
 import { ListaVuelosService } from './lista-vuelos.service';
 import { ProgramacionService } from './programacion.service';
 import { SoloMultipartGuard } from './solo-multipart.guard';
-
-/** `:codigo` debe ser un entero de hasta 9 dígitos; si no, 404 como si no existiera. */
-function codigoDeRuta(valor: string): number {
-  if (!/^\d{1,9}$/.test(valor)) {
-    throw new ErrorApi(
-      404,
-      CODIGOS_ERROR.NO_ENCONTRADO,
-      MENSAJE_VUELO_NO_ENCONTRADO,
-    );
-  }
-  return Number(valor);
-}
 
 /**
  * Vuelos para el administrador ACTIVO (HU-9). El guard global ya dejó fuera a

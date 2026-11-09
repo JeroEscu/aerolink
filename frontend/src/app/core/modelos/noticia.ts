@@ -11,6 +11,8 @@ export interface Noticia {
   fechaPublicacion: string;
   codigoVuelo: number;
   imagenUrl: string;
+  /** Porcentaje de descuento de una noticia PROMOCION; null en VUELO y CANCELACION */
+  porcentaje: number | null;
 }
 
 export interface PaginaNoticias {

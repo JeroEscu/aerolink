@@ -11,6 +11,7 @@ import { crearAppE2e } from './utilidades/crear-app-e2e';
 import { crearCuenta } from './utilidades/fabricas';
 import {
   crearCliente,
+  crearPromocion,
   crearReserva,
   crearVuelo,
 } from './utilidades/fabricas-vuelos';
@@ -32,6 +33,8 @@ interface Destacado {
   destino: string;
   salida: Hora;
   costoEconomica: number;
+  promocion: number | null;
+  precioEconomica: number;
   agotado: boolean;
   imagenUrl: string;
 }
@@ -48,9 +51,10 @@ interface Ficha {
   imagenUrl: string;
   visible: boolean;
   agotado: boolean;
+  promocion: number | null;
   clases: {
-    ECONOMICA: { costo: number; cupos: number };
-    PRIMERA: { costo: number; cupos: number };
+    ECONOMICA: { costo: number; precio: number; cupos: number };
+    PRIMERA: { costo: number; precio: number; cupos: number };
   } | null;
 }
 
@@ -213,6 +217,8 @@ describe('Vuelos públicos: inicio y ficha (e2e, RF-38)', () => {
         origen: 'Medellín',
         destino: 'Londres',
         costoEconomica: 3350000,
+        promocion: null,
+        precioEconomica: 3350000,
         agotado: false,
       });
       expect(t.salida).toMatchObject({ ciudad: 'Medellín', zona: 'UTC-5' });
@@ -225,10 +231,64 @@ describe('Vuelos públicos: inicio y ficha (e2e, RF-38)', () => {
           'destino',
           'imagenUrl',
           'origen',
+          'precioEconomica',
+          'promocion',
           'salida',
           'tipo',
         ].sort(),
       );
+    });
+
+    it('HU-13 (C2): con 10 % y 25 % activas muestra solo 25 %: costo base, porcentaje y precio final', async () => {
+      const v = await crearVuelo(ds, {
+        salida: dentroDe(3 * DIA),
+        costoEconomica: 210000,
+        costoPrimera: 480000,
+      });
+      await crearPromocion(ds, v.codigo, 10);
+      await crearPromocion(ds, v.codigo, 25);
+      await crearPromocion(ds, v.codigo, 60, false);
+      const [t] = (await destacados().expect(200)).body as Destacado[];
+      expect(t).toMatchObject({
+        costoEconomica: 210000,
+        promocion: 25,
+        precioEconomica: 157500,
+      });
+    });
+
+    it('HU-13 (C2): sin promoción el precio final es el costo base; el redondeo sube el .5', async () => {
+      const sin = await crearVuelo(ds, {
+        costoEconomica: 210000,
+        costoPrimera: 480000,
+        costoEconomica: 210000,
+      });
+      const redondeo = await crearVuelo(ds, {
+        salida: dentroDe(4 * DIA),
+        costoEconomica: 1000010,
+        costoPrimera: 2000020,
+      });
+      await crearPromocion(ds, redondeo.codigo, 15);
+      const r = (await destacados().expect(200)).body as Destacado[];
+      const por = new Map(r.map((t) => [t.codigo, t]));
+      expect(por.get(sin.codigo)).toMatchObject({
+        promocion: null,
+        precioEconomica: 210000,
+      });
+      expect(por.get(redondeo.codigo)).toMatchObject({
+        promocion: 15,
+        precioEconomica: 850009,
+      });
+    });
+
+    it('HU-13 (criterio 7): un vuelo cancelado o con la salida pasada no aparece aunque tenga la promoción marcada', async () => {
+      const cancelado = await crearVuelo(ds, {
+        salida: dentroDe(3 * DIA),
+        estado: EstadoVuelo.CANCELADO,
+      });
+      const pasado = await crearVuelo(ds, { salida: dentroDe(-HORA) });
+      await crearPromocion(ds, cancelado.codigo, 30);
+      await crearPromocion(ds, pasado.codigo, 30);
+      expect(codigos(await destacados().expect(200))).toEqual([]);
     });
 
     it('B5.7: sin vuelos visibles devuelve una lista vacía', async () => {
@@ -262,14 +322,93 @@ describe('Vuelos públicos: inicio y ficha (e2e, RF-38)', () => {
         visible: true,
         agotado: false,
         clases: {
-          ECONOMICA: { costo: 1290000, cupos: 200 },
-          PRIMERA: { costo: 3100000, cupos: 50 },
+          ECONOMICA: { costo: 1290000, precio: 1290000, cupos: 200 },
+          PRIMERA: { costo: 3100000, precio: 3100000, cupos: 50 },
         },
+        promocion: null,
       });
       expect(f.salida).toMatchObject({ ciudad: 'Bogotá', zona: 'UTC-5' });
       expect(f.llegada.ciudad).toBe('Miami');
       expect(f.llegada.instante).toBe(v.llegada.toISOString());
       expect(f.imagenUrl).toContain('/archivos/vuelos/');
+    });
+
+    it('HU-13 (C2): la ficha con promoción trae el porcentaje y, por clase, costo base y precio final', async () => {
+      const v = await crearVuelo(ds, {
+        salida: dentroDe(3 * DIA),
+        costoEconomica: 210000,
+        costoPrimera: 480000,
+      });
+      await crearPromocion(ds, v.codigo, 10);
+      await crearPromocion(ds, v.codigo, 25);
+      const f = (await ficha(v.codigo).expect(200)).body as Ficha;
+      expect(f.promocion).toBe(25);
+      expect(f.clases).toMatchObject({
+        ECONOMICA: { costo: 210000, precio: 157500 },
+        PRIMERA: { costo: 480000, precio: 360000 },
+      });
+    });
+
+    it('HU-13 (C2): 205.001 con 15 % cuesta 174.251; sin promoción el precio es el costo', async () => {
+      const con = await crearVuelo(ds, {
+        salida: dentroDe(3 * DIA),
+        costoEconomica: 205001,
+        costoPrimera: 1000010,
+      });
+      await crearPromocion(ds, con.codigo, 15);
+      const sin = await crearVuelo(ds, { salida: dentroDe(4 * DIA) });
+      const a = (await ficha(con.codigo).expect(200)).body as Ficha;
+      expect(a.clases).toMatchObject({
+        ECONOMICA: { precio: 174251 },
+        PRIMERA: { precio: 850009 },
+      });
+      const b = (await ficha(sin.codigo).expect(200)).body as Ficha;
+      expect(b.promocion).toBeNull();
+      expect(b.clases).toMatchObject({
+        ECONOMICA: { costo: 100000, precio: 100000 },
+        PRIMERA: { costo: 200000, precio: 200000 },
+      });
+    });
+
+    it('HU-13: una promoción desactivada no cambia el precio', async () => {
+      const v = await crearVuelo(ds, { salida: dentroDe(3 * DIA) });
+      await crearPromocion(ds, v.codigo, 40, false);
+      const f = (await ficha(v.codigo).expect(200)).body as Ficha;
+      expect(f.promocion).toBeNull();
+      expect(f.clases?.ECONOMICA.precio).toBe(100000);
+    });
+
+    it('HU-13 (criterio 7): CANCELADO, REALIZADO y PROGRAMADO con salida pasada, aunque tengan promoción marcada, no traen precios ni promoción', async () => {
+      const casos = [
+        await crearVuelo(ds, {
+          salida: dentroDe(3 * DIA),
+          estado: EstadoVuelo.CANCELADO,
+        }),
+        await crearVuelo(ds, {
+          salida: dentroDe(-DIA),
+          estado: EstadoVuelo.REALIZADO,
+        }),
+        await crearVuelo(ds, { salida: dentroDe(-HORA) }),
+      ];
+      for (const { codigo } of casos) {
+        await crearPromocion(ds, codigo, 30);
+        const r = await ficha(codigo).expect(200);
+        const f = r.body as Ficha;
+        expect(f.promocion).toBeNull();
+        expect(f.clases).toBeNull();
+        expect(JSON.stringify(r.body)).not.toMatch(/costo|cupos|precio/i);
+      }
+    });
+
+    it('HU-13: dentro del cierre de U2 la ficha sigue mostrando el precio con promoción', async () => {
+      const v = await crearVuelo(ds, {
+        salida: dentroDe(30 * MIN),
+        costoEconomica: 200000,
+      });
+      await crearPromocion(ds, v.codigo, 50);
+      const f = (await ficha(v.codigo).expect(200)).body as Ficha;
+      expect(f).toMatchObject({ visible: false, promocion: 50 });
+      expect(f.clases?.ECONOMICA.precio).toBe(100000);
     });
 
     it('B6.2: con las dos clases en 0 marca agotado y cupos 0', async () => {
@@ -346,6 +485,7 @@ describe('Vuelos públicos: inicio y ficha (e2e, RF-38)', () => {
           'imagenUrl',
           'llegada',
           'origen',
+          'promocion',
           'salida',
           'tipo',
           'visible',

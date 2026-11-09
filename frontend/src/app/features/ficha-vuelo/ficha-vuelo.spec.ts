@@ -27,9 +27,10 @@ const programado: Ficha = {
   imagenUrl: 'http://localhost:3000/recursos/vuelo-por-defecto.svg',
   visible: true,
   agotado: false,
+  promocion: null,
   clases: {
-    ECONOMICA: { costo: 1290000, cupos: 140 },
-    PRIMERA: { costo: 3100000, cupos: 38 },
+    ECONOMICA: { costo: 1290000, precio: 1290000, cupos: 140 },
+    PRIMERA: { costo: 3100000, precio: 3100000, cupos: 38 },
   },
 };
 
@@ -83,11 +84,37 @@ describe('FichaVuelo', () => {
     expect(el().querySelector('button[type="submit"]')).toBeNull();
   });
 
+  it('con promoción muestra por clase el costo base tachado, el porcentaje y el precio final (C2)', async () => {
+    await abrir({
+      ...programado,
+      promocion: 10,
+      clases: {
+        ECONOMICA: { costo: 1290000, precio: 1161000, cupos: 140 },
+        PRIMERA: { costo: 3100000, precio: 2790000, cupos: 38 },
+      },
+    });
+    const filas = Array.from(el().querySelectorAll('tbody tr'));
+    expect(filas[0].querySelector('s')?.textContent).toContain('$ 1.290.000');
+    expect(filas[0].querySelector('strong')?.textContent).toContain('$ 1.161.000');
+    expect(filas[1].querySelector('s')?.textContent).toContain('$ 3.100.000');
+    expect(filas[1].querySelector('strong')?.textContent).toContain('$ 2.790.000');
+    expect(filas[0].querySelector('.promo')?.textContent).toContain('-10 %');
+  });
+
+  it('sin promoción solo muestra el costo base, sin tachado (C2)', async () => {
+    await abrir(programado);
+    expect(el().querySelector('tbody s')).toBeNull();
+    expect(el().querySelector('tbody .promo')).toBeNull();
+  });
+
   it('agotado: aviso y «Agotado» en cada clase, sin acción de compra', async () => {
     await abrir({
       ...programado,
       agotado: true,
-      clases: { ECONOMICA: { costo: 240000, cupos: 0 }, PRIMERA: { costo: 520000, cupos: 0 } },
+      clases: {
+        ECONOMICA: { costo: 240000, precio: 240000, cupos: 0 },
+        PRIMERA: { costo: 520000, precio: 520000, cupos: 0 },
+      },
     });
     expect(texto()).toContain('Este vuelo está agotado: no quedan cupos en ninguna clase.');
     expect(el().querySelectorAll('td .agotado').length).toBe(2);
@@ -97,7 +124,10 @@ describe('FichaVuelo', () => {
   it('una sola clase en 0 muestra «0 cupos» y la otra conserva sus cupos', async () => {
     await abrir({
       ...programado,
-      clases: { ECONOMICA: { costo: 1, cupos: 5 }, PRIMERA: { costo: 2, cupos: 0 } },
+      clases: {
+        ECONOMICA: { costo: 1, precio: 1, cupos: 5 },
+        PRIMERA: { costo: 2, precio: 2, cupos: 0 },
+      },
     });
     expect(el().querySelectorAll('td .agotado').length).toBe(0);
     expect(el().querySelector('.sin-cupos')?.textContent).toBe('0 cupos');

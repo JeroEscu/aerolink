@@ -211,13 +211,20 @@ export interface VueloDestacado {
   salida: HoraVuelo;
   /** Costo base de la clase económica */
   costoEconomica: number;
+  /** Porcentaje de la mayor promoción vigente, o null */
+  promocion: number | null;
+  /** Precio final de económica con la promoción (igual al costo si no hay) */
+  precioEconomica: number;
   /** Las dos clases están en 0 cupos */
   agotado: boolean;
   imagenUrl: string;
 }
 
 export interface ClaseFicha {
+  /** Costo base */
   costo: number;
+  /** Precio final con la promoción vigente (igual al costo si no hay) */
+  precio: number;
   cupos: number;
 }
 
@@ -235,6 +242,8 @@ export interface FichaVuelo {
   /** Solo un PROGRAMADO fuera del cierre de ventas: único caso con acción de compra */
   visible: boolean;
   agotado: boolean;
+  /** Porcentaje de la mayor promoción vigente; null si no hay y en CANCELADO y REALIZADO */
+  promocion: number | null;
   clases: { ECONOMICA: ClaseFicha; PRIMERA: ClaseFicha } | null;
 }
 

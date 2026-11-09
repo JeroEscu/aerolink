@@ -3,7 +3,11 @@ import { ConfigService } from '@nestjs/config';
 import { DataSource, EntityManager } from 'typeorm';
 import { AlmacenamientoService } from '../almacenamiento/almacenamiento.service';
 import { CorreoService } from '../correo/correo.service';
-import { DatosNoticiaVuelo, NoticiasService } from './noticias.service';
+import {
+  DatosNoticiaPromocion,
+  DatosNoticiaVuelo,
+  NoticiasService,
+} from './noticias.service';
 
 const DATOS: DatosNoticiaVuelo = {
   codigoVuelo: 1018,
@@ -17,6 +21,21 @@ const DATOS: DatosNoticiaVuelo = {
     zona: 'UTC-5',
   },
   costoEconomica: '205000',
+};
+
+const PROMOCION: DatosNoticiaPromocion = {
+  idPromocion: 'promo-1',
+  codigoVuelo: 1009,
+  origen: 'Bogotá',
+  destino: 'Miami',
+  salida: {
+    instante: '2026-11-05T11:50:00.000Z',
+    fecha: '05/11/2026',
+    hora: '06:50',
+    ciudad: 'Bogotá',
+    zona: 'UTC-5',
+  },
+  porcentaje: 10,
 };
 
 function crear(query: jest.Mock) {
@@ -78,6 +97,66 @@ describe('NoticiasService', () => {
     expect(correo.enviar).not.toHaveBeenCalled();
   });
 
+  it('publicarPromocion inserta la noticia PROMOCION con el id de la promoción, sin precio', async () => {
+    const manager = { query: jest.fn().mockResolvedValue([]) };
+    const { servicio, correo } = crear(jest.fn());
+    await servicio.publicarPromocion(
+      manager as unknown as EntityManager,
+      PROMOCION,
+    );
+    const [sql, parametros] = manager.query.mock.calls[0] as [
+      string,
+      unknown[],
+    ];
+    expect(sql).toContain('INSERT INTO noticia');
+    expect(sql).toContain('id_promocion');
+    expect(parametros).toEqual([
+      'PROMOCION',
+      'Bogotá → Miami',
+      '10 % de descuento en las dos clases\nVuelo 1009 · Sale el 05/11/2026 a las 06:50 · Bogotá, UTC-5',
+      1009,
+      'promo-1',
+    ]);
+    expect(correo.enviar).not.toHaveBeenCalled();
+  });
+
+  it('notificarPromocion envía un correo por suscrito ACTIVO con asunto, ruta y enlaces', async () => {
+    const query = jest
+      .fn()
+      .mockResolvedValue([{ correo: 'a@x.co' }, { correo: 'b@x.co' }]);
+    const { servicio, correo } = crear(query);
+    await servicio.notificarPromocion(PROMOCION);
+    expect(correo.enviar).toHaveBeenCalledTimes(2);
+    const primero = (
+      correo.enviar.mock.calls as [
+        { para: string; asunto: string; html: string },
+      ][]
+    )[0][0];
+    expect(primero.para).toBe('a@x.co');
+    expect(primero.asunto).toBe('Promoción del 10 %: Bogotá → Miami');
+    expect(primero.html).toContain('http://localhost:4200/vuelos/1009');
+    expect(primero.html).toContain('http://localhost:4200/perfil');
+    const sql = (query.mock.calls[0] as [string])[0];
+    expect(sql).toContain("u.estado = 'ACTIVO'");
+    expect(sql).toContain('suscrito_noticias = true');
+  });
+
+  it('notificarPromocion no propaga el fallo de la consulta ni del envío', async () => {
+    const falla = crear(jest.fn().mockRejectedValue(new Error('base caída')));
+    await expect(
+      falla.servicio.notificarPromocion(PROMOCION),
+    ).resolves.toBeUndefined();
+    expect(logError).toHaveBeenCalled();
+
+    const envio = crear(jest.fn().mockResolvedValue([{ correo: 'a@x.co' }]));
+    envio.correo.enviar.mockImplementation(() => {
+      throw new Error('boom');
+    });
+    await expect(
+      envio.servicio.notificarPromocion(PROMOCION),
+    ).resolves.toBeUndefined();
+  });
+
   it('notificarVueloNuevo envía un correo por destinatario con los enlaces', async () => {
     const query = jest
       .fn()
@@ -128,6 +207,17 @@ describe('NoticiasService', () => {
           fecha_publicacion: new Date('2026-11-21T04:45:00Z'),
           codigo_vuelo: 1001,
           imagen: null,
+          porcentaje_descuento: null,
+        },
+        {
+          id_noticia: 'id-2',
+          tipo: 'PROMOCION',
+          titulo: 'C → D',
+          contenido: 'z',
+          fecha_publicacion: new Date('2026-11-21T04:45:00Z'),
+          codigo_vuelo: 1002,
+          imagen: null,
+          porcentaje_descuento: 25,
         },
       ]);
     const { servicio } = crear(query);
@@ -142,6 +232,17 @@ describe('NoticiasService', () => {
           fechaPublicacion: '20/11/2026 23:45',
           codigoVuelo: 1001,
           imagenUrl: 'url:defecto',
+          porcentaje: null,
+        },
+        {
+          id: 'id-2',
+          tipo: 'PROMOCION',
+          titulo: 'C → D',
+          contenido: 'z',
+          fechaPublicacion: '20/11/2026 23:45',
+          codigoVuelo: 1002,
+          imagenUrl: 'url:defecto',
+          porcentaje: 25,
         },
       ],
       total: 12,
@@ -152,6 +253,7 @@ describe('NoticiasService', () => {
     expect(sql).toContain('ORDER BY n.fecha_publicacion DESC');
     expect(sql).toContain("n.tipo = 'CANCELACION'");
     expect(sql).toContain('p.activa');
+    expect(sql).toContain('pr.porcentaje_descuento');
     expect(parametros).toEqual([10]);
   });
 });

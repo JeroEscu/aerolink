@@ -23,6 +23,7 @@ interface Noticia {
   fechaPublicacion: string;
   codigoVuelo: number;
   imagenUrl: string;
+  porcentaje: number | null;
 }
 
 interface Pagina {
@@ -91,6 +92,7 @@ describe('Noticias (e2e, CU-28)', () => {
         'fechaPublicacion',
         'id',
         'imagenUrl',
+        'porcentaje',
         'tipo',
         'titulo',
       ].sort(),
@@ -195,6 +197,39 @@ describe('Noticias (e2e, CU-28)', () => {
     expect(n.contenido).toBe(
       'Sale el 18/11/2026 a las 06:40 · Medellín, UTC-5\nDesde $ 205.000',
     );
+  });
+
+  it('HU-13: PROMOCION trae el porcentaje de su promoción; VUELO y CANCELACION, null', async () => {
+    const vuelo = await crearVuelo(ds, { salida: dentroDe(2 * DIA) });
+    const conPromocion = await crearVuelo(ds, { salida: dentroDe(3 * DIA) });
+    const cancelado = await crearVuelo(ds, {
+      salida: dentroDe(4 * DIA),
+      estado: EstadoVuelo.CANCELADO,
+    });
+    await crearNoticia(ds, {
+      codigoVuelo: vuelo.codigo,
+      fecha: dentroDe(-3 * HORA),
+    });
+    await crearNoticia(ds, {
+      codigoVuelo: conPromocion.codigo,
+      tipo: 'PROMOCION',
+      idPromocion: await crearPromocion(ds, conPromocion.codigo, 35),
+      fecha: dentroDe(-2 * HORA),
+    });
+    await crearNoticia(ds, {
+      codigoVuelo: cancelado.codigo,
+      tipo: 'CANCELACION',
+      fecha: dentroDe(-HORA),
+    });
+    const r = await noticias().expect(200);
+    const porcentajes = Object.fromEntries(
+      (r.body as Pagina).elementos.map((n) => [n.tipo, n.porcentaje]),
+    );
+    expect(porcentajes).toEqual({
+      CANCELACION: null,
+      PROMOCION: 35,
+      VUELO: null,
+    });
   });
 
   it('B7.6: sin noticias vigentes devuelve la página vacía', async () => {

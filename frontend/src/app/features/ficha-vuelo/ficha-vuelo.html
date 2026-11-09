@@ -116,7 +116,13 @@
                     {{ c.cupos }} {{ c.cupos === 1 ? 'cupo' : 'cupos' }}
                   }
                 </td>
-                <td class="clases__precio">{{ pesos(c.costo) }}</td>
+                <td class="clases__precio">
+                  <app-precio-promocion
+                    [costo]="c.costo"
+                    [precio]="c.precio"
+                    [porcentaje]="f.promocion"
+                  />
+                </td>
               </tr>
             }
           } @else {

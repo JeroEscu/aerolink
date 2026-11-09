@@ -16,8 +16,8 @@
   @if (cancelado(); as c) {
     <div class="resultado" tabindex="-1" #resultado>
       <app-aviso tipo="exito">
-        <strong>Vuelo {{ c.codigo }} cancelado.</strong> Ahora aparece como CANCELADO en la lista, ya
-        no se ve en la búsqueda ni en las noticias{{
+        <strong>Vuelo {{ c.codigo }} cancelado.</strong> Ahora aparece como CANCELADO en la lista,
+        ya no se ve en la búsqueda ni en las noticias{{
           c.promocionesDesactivadas > 0 ? ' y sus promociones quedaron desactivadas' : ''
         }}.
       </app-aviso>
@@ -212,7 +212,10 @@
         @if (movil()) {
           <ul class="tarjetas">
             @for (f of pagina.elementos; track f.codigo) {
-              <li class="tarjeta" [class.tarjeta--activa]="menuAbierto() === f.codigo || resaltado() === f.codigo">
+              <li
+                class="tarjeta"
+                [class.tarjeta--activa]="menuAbierto() === f.codigo || resaltado() === f.codigo"
+              >
                 <div class="tarjeta__cabecera">
                   <span class="tarjeta__codigo">{{ f.codigo }}</span>
                   <app-insignia-vuelo [estado]="f.estado" />
@@ -287,10 +290,20 @@
                   </div>
                 </dl>
                 @if (f.promocion !== null) {
-                  <span class="promo">
-                    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">sell</mat-icon>
-                    <span class="solo-lectores">Promoción: </span>-{{ f.promocion }} %
-                  </span>
+                  <a
+                    class="promo-enlace"
+                    [routerLink]="promociones(f.codigo)"
+                    [attr.aria-label]="
+                      'Ver promociones del vuelo ' + f.codigo + ' (-' + f.promocion + ' %)'
+                    "
+                  >
+                    <span class="promo">
+                      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                        >sell</mat-icon
+                      >
+                      -{{ f.promocion }} %
+                    </span>
+                  </a>
                 }
               </li>
             }
@@ -362,12 +375,20 @@
                 <th mat-header-cell *matHeaderCellDef scope="col">Promoción</th>
                 <td mat-cell *matCellDef="let f">
                   @if (f.promocion !== null) {
-                    <span class="promo">
-                      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
-                        >sell</mat-icon
-                      >
-                      <span class="solo-lectores">Promoción: </span>-{{ f.promocion }} %
-                    </span>
+                    <a
+                      class="promo-enlace"
+                      [routerLink]="promociones(f.codigo)"
+                      [attr.aria-label]="
+                        'Ver promociones del vuelo ' + f.codigo + ' (-' + f.promocion + ' %)'
+                      "
+                    >
+                      <span class="promo">
+                        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                          >sell</mat-icon
+                        >
+                        -{{ f.promocion }} %
+                      </span>
+                    </a>
                   } @else {
                     <span aria-label="Sin promoción">—</span>
                   }
@@ -427,6 +448,16 @@
           <span>Asignar puerta</span>
         </a>
       }
+      @if (fila.estado === 'PROGRAMADO') {
+        <button mat-menu-item type="button" (click)="crearPromocion(fila)">
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">sell</mat-icon>
+          <span>Crear promoción</span>
+        </button>
+        <a mat-menu-item [routerLink]="promociones(fila.codigo)">
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">list_alt</mat-icon>
+          <span>Ver promociones</span>
+        </a>
+      }
       <a mat-menu-item [routerLink]="ficha(fila.codigo)">
         <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">visibility</mat-icon>
         <span>Ver detalle</span>
@@ -434,7 +465,12 @@
       @if (fila.estado === 'PROGRAMADO') {
         <mat-divider />
         @if (fila.tieneVentas) {
-          <button mat-menu-item type="button" class="accion-peligro" (click)="cancelarPorFuerzaMayor(fila)">
+          <button
+            mat-menu-item
+            type="button"
+            class="accion-peligro"
+            (click)="cancelarPorFuerzaMayor(fila)"
+          >
             <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">block</mat-icon>
             <span>Cancelar por fuerza mayor</span>
           </button>

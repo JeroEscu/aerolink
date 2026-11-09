@@ -138,7 +138,13 @@
                 </span>
               } @else {
                 <p class="tarjeta__desde">Desde</p>
-                <p class="tarjeta__precio">{{ pesos(v.costoEconomica) }}</p>
+                <p class="tarjeta__precio">
+                  <app-precio-promocion
+                    [costo]="v.costoEconomica"
+                    [precio]="v.precioEconomica"
+                    [porcentaje]="v.promocion"
+                  />
+                </p>
               }
             </div>
           </li>

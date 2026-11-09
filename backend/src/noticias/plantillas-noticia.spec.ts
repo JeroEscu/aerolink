@@ -1,8 +1,10 @@
 import { HoraVuelo } from '../vuelos/dominio/hora-vuelo';
 import {
+  contenidoNoticiaPromocion,
   contenidoNoticiaVuelo,
   formatearPesos,
   textoSalida,
+  tituloNoticiaPromocion,
   tituloNoticiaVuelo,
 } from './plantillas-noticia';
 
@@ -35,5 +37,24 @@ describe('plantillas de noticia (B2.1)', () => {
     expect(textoSalida(SALIDA)).toBe(
       'Sale el 18/11/2026 a las 06:40 · Medellín, UTC-5',
     );
+  });
+});
+
+describe('plantillas de noticia de promoción (P5)', () => {
+  it('el título es la ruta', () => {
+    expect(tituloNoticiaPromocion('Bogotá', 'Miami')).toBe('Bogotá → Miami');
+  });
+
+  it('el contenido lleva el porcentaje, el vuelo y la salida con zona, sin precio', () => {
+    const contenido = contenidoNoticiaPromocion(10, 1009, {
+      ...SALIDA,
+      fecha: '05/11/2026',
+      hora: '06:50',
+      ciudad: 'Bogotá',
+    });
+    expect(contenido).toBe(
+      '10 % de descuento en las dos clases\nVuelo 1009 · Sale el 05/11/2026 a las 06:50 · Bogotá, UTC-5',
+    );
+    expect(contenido).not.toContain('$');
   });
 });
