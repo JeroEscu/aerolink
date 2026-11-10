@@ -107,9 +107,7 @@ export const routes: Routes = [
     path: 'vuelos',
     title: 'Buscar vuelos · Aerolink',
     loadComponent: () =>
-      import('./features/busqueda-provisional/busqueda-provisional').then(
-        (m) => m.BusquedaProvisional,
-      ),
+      import('./features/busqueda-vuelos/busqueda-vuelos').then((m) => m.BusquedaVuelos),
   },
   {
     path: 'vuelos/:codigo',

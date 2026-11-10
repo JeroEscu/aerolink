@@ -7,6 +7,7 @@ import { CODIGOS_ERROR } from '../../common/errores/codigos-error';
 import { ErrorApi } from '../../common/errores/error-api';
 import { EstadoUsuario } from '../../common/enums/estado-usuario.enum';
 import { Usuario } from '../../usuarios/entities/usuario.entity';
+import { IDENTIDAD_OPCIONAL } from '../decoradores/identidad-opcional.decorator';
 import { ES_PUBLICO } from '../decoradores/publico.decorator';
 import { PERMITIR_PENDIENTE } from '../decoradores/permitir-pendiente.decorator';
 import { PeticionAutenticada } from '../usuario-autenticado';
@@ -29,6 +30,13 @@ export class AutenticacionGuard implements CanActivate {
   async canActivate(contexto: ExecutionContext): Promise<boolean> {
     const objetivos = [contexto.getHandler(), contexto.getClass()];
     if (this.reflector.getAllAndOverride<boolean>(ES_PUBLICO, objetivos)) {
+      if (
+        this.reflector.getAllAndOverride<boolean>(IDENTIDAD_OPCIONAL, objetivos)
+      ) {
+        await this.identificarSiPuede(
+          contexto.switchToHttp().getRequest<PeticionAutenticada>(),
+        );
+      }
       return true;
     }
 
@@ -70,6 +78,34 @@ export class AutenticacionGuard implements CanActivate {
       estado: usuario.estado,
     };
     return true;
+  }
+
+  /**
+   * Ruta pública con identidad opcional: pone `peticion.usuario` solo si el
+   * token es válido y la cuenta está ACTIVO y no eliminada. Cualquier otro caso
+   * (sin token, vencido, bloqueada, pendiente, error al leer) queda como
+   * visitante; nunca lanza.
+   */
+  private async identificarSiPuede(
+    peticion: PeticionAutenticada,
+  ): Promise<void> {
+    try {
+      const id = await this.leerId(peticion);
+      const usuario = await this.usuarios.findOne({ where: { idUsuario: id } });
+      if (
+        usuario &&
+        !usuario.eliminado &&
+        usuario.estado === EstadoUsuario.ACTIVO
+      ) {
+        peticion.usuario = {
+          id: usuario.idUsuario,
+          tipo: usuario.tipo,
+          estado: usuario.estado,
+        };
+      }
+    } catch {
+      // Visitante: la búsqueda pública no responde 401 por un token inservible.
+    }
   }
 
   private async leerId(peticion: PeticionAutenticada): Promise<string> {

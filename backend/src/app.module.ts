@@ -4,6 +4,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
+import { opcionesTypeOrm } from './database/opciones-typeorm';
 import { validarEntorno } from './common/config/validar-entorno';
 import { CaptchaModule } from './captcha/captcha.module';
 import { CorreoModule } from './correo/correo.module';
@@ -21,20 +22,7 @@ import { VuelosModule } from './vuelos/vuelos.module';
     ConfigModule.forRoot({ isGlobal: true, validate: validarEntorno }),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        type: 'postgres' as const,
-        host: config.getOrThrow<string>('DB_HOST'),
-        port: Number(config.getOrThrow('DB_PORT')),
-        username: config.getOrThrow<string>('DB_USER'),
-        password: config.getOrThrow<string>('DB_PASSWORD'),
-        database: config.getOrThrow<string>('DB_NAME'),
-        ssl:
-          config.getOrThrow<string>('DB_SSL') === 'true'
-            ? { rejectUnauthorized: false }
-            : false,
-        autoLoadEntities: true,
-        synchronize: false, // el esquema solo cambia con migraciones
-      }),
+      useFactory: (config: ConfigService) => opcionesTypeOrm(config),
     }),
     UsuariosModule,
     UbicacionesModule,

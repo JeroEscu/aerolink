@@ -54,3 +54,14 @@ export const VISIBILIDAD_HORAS = {
 export const PERIODO_TAREA_REALIZADO_MINUTOS = 5;
 /** Horas antes de la salida en que abre el check-in (RF-49). */
 export const APERTURA_CHECKIN_HORAS = 24;
+
+/** Resultados por página de la búsqueda pública (U1, U5). */
+export const TAMANO_PAGINA_BUSQUEDA = 10;
+/** Máximo de resultados por página que admite la búsqueda. */
+export const TAMANO_MAXIMO_BUSQUEDA = 50;
+/** Solicitudes por minuto y por IP a la búsqueda pública (U5). */
+export const LIMITE_BUSQUEDA_POR_MINUTO = 60;
+/** Máximo de pasajeros de una búsqueda (1 a 5). */
+export const MAX_PASAJEROS = 5;
+/** Duración máxima que se puede pedir, en horas enteras (Clarificación 7). */
+export const DURACION_MAXIMA_HORAS = 24;

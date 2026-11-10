@@ -1,0 +1,71 @@
+<article class="tarjeta">
+  <app-imagen-vuelo
+    class="tarjeta__imagen"
+    [url]="vuelo().imagenUrl"
+    [alt]="'Imagen del vuelo de ' + vuelo().origen + ' a ' + vuelo().destino"
+  />
+
+  <div class="tarjeta__datos">
+    <p class="tarjeta__codigo">
+      <span class="tarjeta__numero">Vuelo {{ vuelo().codigo }}</span>
+      <app-insignia-tipo-vuelo [tipo]="vuelo().tipo" />
+      <span class="tarjeta__duracion">Duración {{ duracion() }}</span>
+    </p>
+    <h2 class="tarjeta__ruta">{{ vuelo().origen }} → {{ vuelo().destino }}</h2>
+    <div class="tarjeta__horas">
+      <div>
+        <p class="tarjeta__etiqueta">Sale</p>
+        <p class="tarjeta__valor">{{ vuelo().salida.fecha }} · {{ vuelo().salida.hora }}</p>
+        <p class="tarjeta__zona">{{ vuelo().salida.ciudad }}, {{ vuelo().salida.zona }}</p>
+      </div>
+      <div>
+        <p class="tarjeta__etiqueta">Llega</p>
+        <p class="tarjeta__valor">{{ vuelo().llegada.fecha }} · {{ vuelo().llegada.hora }}</p>
+        <p class="tarjeta__zona">{{ vuelo().llegada.ciudad }}, {{ vuelo().llegada.zona }}</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="tarjeta__precios">
+    @for (c of clases(); track c.clase) {
+      <div class="clase" [attr.data-clase]="c.clase">
+        <p class="clase__titulo">
+          {{ c.nombre }} ·
+          <span class="clase__cupos" [class.clase__cupos--agotado]="c.sinCupos">
+            @if (c.sinCupos) {
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">block</mat-icon>
+            }
+            {{ c.textoCupos }}
+          </span>
+        </p>
+        <p class="clase__precio">
+          <app-precio-promocion
+            [costo]="c.costo"
+            [precio]="c.precio"
+            [porcentaje]="vuelo().promocion"
+          />
+        </p>
+      </div>
+    }
+  </div>
+
+  <div class="tarjeta__acciones">
+    <button
+      mat-button
+      type="button"
+      class="tarjeta__regreso"
+      [attr.aria-label]="'Buscar regreso del vuelo ' + vuelo().codigo"
+      (click)="buscarRegreso.emit(vuelo().codigo)"
+    >
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">swap_horiz</mat-icon>
+      Buscar regreso
+    </button>
+    <a
+      mat-stroked-button
+      class="tarjeta__detalle"
+      [routerLink]="ficha()"
+      [attr.aria-label]="'Ver detalle del vuelo ' + vuelo().codigo"
+      >Ver detalle</a
+    >
+  </div>
+</article>

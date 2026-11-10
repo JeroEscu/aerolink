@@ -1,0 +1,60 @@
+<div class="filtro" [class.filtro--aplicado]="valor() !== null" [class.filtro--abierto]="abierto()">
+  <button
+    #boton
+    type="button"
+    class="filtro__boton"
+    cdkOverlayOrigin
+    #origen="cdkOverlayOrigin"
+    aria-haspopup="dialog"
+    [attr.aria-expanded]="abierto()"
+    (click)="alternar()"
+  >
+    <span class="filtro__texto">{{ valor() ?? etiqueta() }}</span>
+    @if (valor() === null) {
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">expand_more</mat-icon>
+    }
+  </button>
+  @if (valor() !== null) {
+    <button
+      type="button"
+      class="filtro__quitar"
+      [attr.aria-label]="'Quitar el filtro de ' + etiqueta()"
+      (click)="alQuitar()"
+    >
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+    </button>
+  }
+</div>
+
+<ng-template
+  cdkConnectedOverlay
+  [cdkConnectedOverlayOrigin]="origen"
+  [cdkConnectedOverlayOpen]="abierto()"
+  [cdkConnectedOverlayPositions]="posiciones"
+  [cdkConnectedOverlayViewportMargin]="16"
+  [cdkConnectedOverlayPush]="true"
+  (overlayOutsideClick)="alClicFuera($event)"
+  (detach)="alCerrar()"
+>
+  <form
+    class="filtro__panel"
+    role="dialog"
+    cdkTrapFocus
+    [cdkTrapFocusAutoCapture]="true"
+    [attr.aria-label]="'Filtrar por ' + etiqueta()"
+    (submit)="enviar($event)"
+  >
+    <p class="filtro__titulo">{{ etiqueta() }}</p>
+    <ng-content />
+    @if (error(); as mensaje) {
+      <p class="campo__error" role="alert">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+        {{ mensaje }}
+      </p>
+    }
+    <div class="filtro__acciones">
+      <button mat-button type="button" (click)="limpiar.emit()">Limpiar</button>
+      <button mat-flat-button type="submit">Aplicar</button>
+    </div>
+  </form>
+</ng-template>

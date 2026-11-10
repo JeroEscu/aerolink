@@ -12,6 +12,7 @@ const ID = '11111111-1111-4111-8111-111111111111';
 
 function preparar(opciones: {
   publico?: boolean;
+  identidadOpcional?: boolean;
   pendientePermitido?: boolean;
   usuario?: Partial<Usuario> | null;
   verificar?: () => Promise<unknown>;
@@ -26,9 +27,11 @@ function preparar(opciones: {
     switchToHttp: () => ({ getRequest: () => peticion }),
   } as unknown as ExecutionContext;
   const reflector = {
-    getAllAndOverride: jest.fn((clave: string) =>
-      clave === 'es_publico' ? opciones.publico : opciones.pendientePermitido,
-    ),
+    getAllAndOverride: jest.fn((clave: string) => {
+      if (clave === 'es_publico') return opciones.publico;
+      if (clave === 'identidad_opcional') return opciones.identidadOpcional;
+      return opciones.pendientePermitido;
+    }),
   } as unknown as Reflector;
   const jwt = {
     verifyAsync: jest.fn(
@@ -116,5 +119,72 @@ describe('AutenticacionGuard', () => {
       usuario: { ...activo, estado: EstadoUsuario.PENDIENTE_REGISTRO },
     });
     await expect(guard.canActivate(contexto)).resolves.toBe(true);
+  });
+
+  describe('@Publico() con @IdentidadOpcional()', () => {
+    const opcional = { publico: true, identidadOpcional: true };
+
+    it('sin token pasa como visitante', async () => {
+      const { guard, contexto, peticion, repo } = preparar({
+        ...opcional,
+        autorizacion: '',
+      });
+      await expect(guard.canActivate(contexto)).resolves.toBe(true);
+      expect(peticion.usuario).toBeUndefined();
+      expect(repo.findOne).not.toHaveBeenCalled();
+    });
+
+    it('un token inválido o vencido pasa como visitante, sin lanzar', async () => {
+      const { guard, contexto, peticion } = preparar({
+        ...opcional,
+        verificar: () => Promise.reject(new Error('expirado')),
+      });
+      await expect(guard.canActivate(contexto)).resolves.toBe(true);
+      expect(peticion.usuario).toBeUndefined();
+    });
+
+    it('un cliente ACTIVO queda identificado con datos de la base', async () => {
+      const { guard, contexto, peticion } = preparar({
+        ...opcional,
+        usuario: activo,
+      });
+      await expect(guard.canActivate(contexto)).resolves.toBe(true);
+      expect(peticion.usuario).toEqual({
+        id: ID,
+        tipo: TipoUsuario.CLIENTE,
+        estado: EstadoUsuario.ACTIVO,
+      });
+    });
+
+    it.each([
+      ['bloqueada', { ...activo, estado: EstadoUsuario.BLOQUEADO }],
+      ['desactivada', { ...activo, estado: EstadoUsuario.DESACTIVADO }],
+      [
+        'pendiente de registro',
+        { ...activo, estado: EstadoUsuario.PENDIENTE_REGISTRO },
+      ],
+      ['eliminada', { ...activo, eliminado: true }],
+      ['inexistente', null],
+    ])('una cuenta %s pasa como visitante, sin lanzar', async (_n, usuario) => {
+      const { guard, contexto, peticion } = preparar({ ...opcional, usuario });
+      await expect(guard.canActivate(contexto)).resolves.toBe(true);
+      expect(peticion.usuario).toBeUndefined();
+    });
+
+    it('un error al leer la cuenta pasa como visitante', async () => {
+      const { guard, contexto, peticion, repo } = preparar(opcional);
+      repo.findOne.mockRejectedValue(new Error('base caída'));
+      await expect(guard.canActivate(contexto)).resolves.toBe(true);
+      expect(peticion.usuario).toBeUndefined();
+    });
+
+    it('una ruta pública sin @IdentidadOpcional() no consulta nada aunque haya token', async () => {
+      const { guard, contexto, repo } = preparar({
+        publico: true,
+        usuario: activo,
+      });
+      await guard.canActivate(contexto);
+      expect(repo.findOne).not.toHaveBeenCalled();
+    });
   });
 });

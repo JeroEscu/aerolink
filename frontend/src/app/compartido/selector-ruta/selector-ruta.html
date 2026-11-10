@@ -1,0 +1,32 @@
+<div class="campo">
+  <span class="campo__etiqueta" [id]="prefijo() + '-origen-etiqueta'">Origen</span>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-select
+      [id]="prefijo() + '-origen'"
+      [value]="origen()"
+      [attr.aria-labelledby]="prefijo() + '-origen-etiqueta'"
+      (selectionChange)="elegirOrigen($event)"
+    >
+      <mat-option value="">Cualquier origen</mat-option>
+      @for (c of ciudades(); track c.id) {
+        <mat-option [value]="c.id">{{ c.nombre }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+</div>
+<div class="campo">
+  <span class="campo__etiqueta" [id]="prefijo() + '-destino-etiqueta'">Destino</span>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-select
+      [id]="prefijo() + '-destino'"
+      [value]="destino()"
+      [attr.aria-labelledby]="prefijo() + '-destino-etiqueta'"
+      (selectionChange)="elegirDestino($event)"
+    >
+      <mat-option value="">Cualquier destino</mat-option>
+      @for (c of destinos(); track c.id) {
+        <mat-option [value]="c.id">{{ c.nombre }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+</div>

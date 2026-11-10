@@ -1,5 +1,11 @@
 import { Ciudad } from '../modelos/vuelo';
-import { ciudadesDeDestino, ciudadesDeOrigen, destinoSigueValido } from './ciudades-por-tipo';
+import {
+  ciudadesDeDestino,
+  ciudadesDeOrigen,
+  destinoSigueValido,
+  destinoValidoDeBusqueda,
+  destinosDeBusqueda,
+} from './ciudades-por-tipo';
 
 const colombianas = Array.from({ length: 32 }, (_, i) => `Colombia ${i + 1}`);
 const ciudades: Ciudad[] = [
@@ -56,5 +62,39 @@ describe('ciudades por tipo', () => {
     expect(destinoSigueValido(ciudades, 'INTERNACIONAL', 'ex-1', 'ex-0')).toBe(false);
     expect(destinoSigueValido(ciudades, 'NACIONAL', 'co-0', 'co-0')).toBe(false);
     expect(destinoSigueValido(ciudades, 'NACIONAL', 'co-0', 'co-9')).toBe(true);
+  });
+
+  describe('destinosDeBusqueda (B5.2)', () => {
+    // co-0..co-4 habilitadas (como Pereira); co-20 no lo está (como Leticia); ex-* es el exterior.
+    it('origen colombiano habilitado: las otras 31 colombianas y las 5 del exterior', () => {
+      const destinos = destinosDeBusqueda(ciudades, 'co-0');
+      expect(destinos).toHaveLength(36);
+      expect(destinos.some((c) => c.id === 'co-0')).toBe(false);
+      expect(destinos.filter((c) => c.codigoPais !== 'CO')).toHaveLength(5);
+    });
+
+    it('origen colombiano no habilitado: solo las otras 31 colombianas', () => {
+      const destinos = destinosDeBusqueda(ciudades, 'co-20');
+      expect(destinos).toHaveLength(31);
+      expect(destinos.every((c) => c.codigoPais === 'CO' && c.id !== 'co-20')).toBe(true);
+    });
+
+    it('origen del exterior: solo las 5 colombianas habilitadas', () => {
+      const destinos = destinosDeBusqueda(ciudades, 'ex-0');
+      expect(destinos).toHaveLength(5);
+      expect(destinos.every((c) => c.codigoPais === 'CO' && c.habilitadaInternacional)).toBe(true);
+    });
+
+    it('sin origen: todas las ciudades', () => {
+      expect(destinosDeBusqueda(ciudades, null)).toHaveLength(37);
+    });
+
+    it('destinoValidoDeBusqueda: el destino deja de valer al cambiar de origen (B5.3)', () => {
+      expect(destinoValidoDeBusqueda(ciudades, 'co-0', 'ex-0')).toBe(true);
+      expect(destinoValidoDeBusqueda(ciudades, 'co-20', 'ex-0')).toBe(false);
+      expect(destinoValidoDeBusqueda(ciudades, 'ex-1', 'ex-0')).toBe(false);
+      expect(destinoValidoDeBusqueda(ciudades, 'co-0', 'co-0')).toBe(false);
+      expect(destinoValidoDeBusqueda(ciudades, null, 'co-9')).toBe(true);
+    });
   });
 });
