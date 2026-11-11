@@ -11,11 +11,11 @@ import { MatFormField, MatPrefix } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
 import { MatProgressBar } from '@angular/material/progress-bar';
-import { MatOption, MatSelect } from '@angular/material/select';
 import { Router, RouterLink } from '@angular/router';
 import { Aviso } from '../../compartido/aviso/aviso';
 import { ImagenVuelo } from '../../compartido/imagen-vuelo/imagen-vuelo';
 import { PrecioPromocion } from '../../compartido/precio-promocion/precio-promocion';
+import { SelectorRuta } from '../../compartido/selector-ruta/selector-ruta';
 import { InsigniaTipoVuelo } from '../../compartido/insignia-tipo-vuelo/insignia-tipo-vuelo';
 import { mensajeDeError } from '../../core/errores/error-api';
 import { AdaptadorFecha, FORMATOS_FECHA } from '../../core/formularios/adaptador-fecha';
@@ -28,9 +28,9 @@ import { VuelosApiService } from '../../core/vuelos/vuelos-api.service';
 export const MAX_PASAJEROS = 5;
 
 /**
- * Inicio público (AP-V1): buscador compacto, los 6 vuelos más recientes y enlaces a la búsqueda y a
+ * Inicio público (AP-V1): buscador compacto (con «Cualquier origen» y «Cualquier destino»), los 6 vuelos más recientes y enlaces a la búsqueda y a
  * las noticias. Es el mismo para todos los roles. El buscador lleva a `/vuelos` con sus parámetros
- * (la pantalla real llega en la feature 010).
+ * .
  */
 @Component({
   selector: 'app-inicio',
@@ -45,14 +45,13 @@ export const MAX_PASAJEROS = 5;
     MatIcon,
     MatIconButton,
     MatInput,
-    MatOption,
     MatPrefix,
     MatProgressBar,
-    MatSelect,
     Aviso,
     ImagenVuelo,
     InsigniaTipoVuelo,
     PrecioPromocion,
+    SelectorRuta,
   ],
   providers: [
     { provide: MAT_DATE_LOCALE, useValue: 'es-CO' },
@@ -71,10 +70,11 @@ export class Inicio {
   protected readonly maxPasajeros = MAX_PASAJEROS;
 
   protected readonly formulario = new FormGroup({
-    origen: new FormControl('', { nonNullable: true }),
-    destino: new FormControl('', { nonNullable: true }),
     fecha: new FormControl<Date | null>(null),
   });
+  /** Id de ciudad; vacío = «Cualquier origen» / «Cualquier destino». */
+  protected readonly origen = signal('');
+  protected readonly destino = signal('');
   protected readonly pasajeros = signal(1);
 
   protected readonly ciudades = signal<Ciudad[]>([]);
@@ -108,18 +108,22 @@ export class Inicio {
     this.pasajeros.update((n) => Math.min(MAX_PASAJEROS, Math.max(1, n + delta)));
   }
 
-  /** Lleva a `/vuelos` con los criterios elegidos en la URL (`origen`, `destino`, `fecha`, `pasajeros`). */
+  /**
+   * Lleva a `/vuelos` con los criterios en la URL. La fecha del inicio es un día exacto: viaja como
+   * `fechaDesde` y `fechaHasta` iguales (Clarificación 3).
+   */
   protected buscar(): void {
-    const { origen, destino, fecha } = this.formulario.getRawValue();
+    const { fecha } = this.formulario.getRawValue();
     const queryParams: Record<string, string> = {};
-    if (origen !== '') {
-      queryParams['origen'] = origen;
+    if (this.origen() !== '') {
+      queryParams['origen'] = this.origen();
     }
-    if (destino !== '') {
-      queryParams['destino'] = destino;
+    if (this.destino() !== '') {
+      queryParams['destino'] = this.destino();
     }
     if (fecha instanceof Date && !Number.isNaN(fecha.getTime())) {
-      queryParams['fecha'] = fechaAIso(fecha);
+      queryParams['fechaDesde'] = fechaAIso(fecha);
+      queryParams['fechaHasta'] = queryParams['fechaDesde'];
     }
     queryParams['pasajeros'] = String(this.pasajeros());
     void this.router.navigate([RUTA_BUSCAR_VUELOS], { queryParams });

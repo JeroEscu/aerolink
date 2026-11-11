@@ -5,34 +5,12 @@
   </p>
 
   <form class="buscador" [formGroup]="formulario" (ngSubmit)="buscar()" novalidate>
-    <div class="campo">
-      <span class="campo__etiqueta" id="inicio-origen-etiqueta">Origen</span>
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-select
-          formControlName="origen"
-          aria-labelledby="inicio-origen-etiqueta"
-          placeholder="Ciudad de origen"
-        >
-          @for (c of ciudades(); track c.id) {
-            <mat-option [value]="c.id">{{ c.nombre }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
-    </div>
-    <div class="campo">
-      <span class="campo__etiqueta" id="inicio-destino-etiqueta">Destino</span>
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <mat-select
-          formControlName="destino"
-          aria-labelledby="inicio-destino-etiqueta"
-          placeholder="Ciudad de destino"
-        >
-          @for (c of ciudades(); track c.id) {
-            <mat-option [value]="c.id">{{ c.nombre }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
-    </div>
+    <app-selector-ruta
+      prefijo="inicio"
+      [ciudades]="ciudades()"
+      [(origen)]="origen"
+      [(destino)]="destino"
+    />
     <div class="campo">
       <label class="campo__etiqueta" for="inicio-fecha">Fecha desde</label>
       <mat-form-field appearance="outline" subscriptSizing="dynamic">

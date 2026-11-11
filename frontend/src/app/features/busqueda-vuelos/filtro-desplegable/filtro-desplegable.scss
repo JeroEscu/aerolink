@@ -1,0 +1,87 @@
+:host {
+  display: inline-block;
+}
+
+// Píldora: borde Acero; con valor, Cian suave con borde Marino (DESIGN.md §5, filtros desplegables).
+.filtro {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border: 1px solid var(--mat-sys-outline);
+  border-radius: var(--mat-sys-corner-full);
+  background-color: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+
+  &:has(button:focus-visible) {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+  }
+}
+
+.filtro--aplicado,
+.filtro--abierto {
+  border-color: var(--mat-sys-primary);
+}
+
+.filtro--aplicado {
+  background-color: var(--mat-sys-primary-container);
+}
+
+.filtro__boton,
+.filtro__quitar {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: var(--mat-sys-label-large);
+  font-weight: 700;
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.filtro__boton {
+  padding: 0 12px 0 20px;
+  border-radius: var(--mat-sys-corner-full);
+}
+
+.filtro--aplicado .filtro__boton {
+  padding-right: 4px;
+}
+
+.filtro__quitar {
+  width: 42px;
+  justify-content: center;
+  border-radius: var(--mat-sys-corner-full);
+}
+
+// Panel en el overlay: borde en vez de sombra (DESIGN.md §4).
+.filtro__panel {
+  width: 360px;
+  max-width: calc(100vw - 32px);
+  padding: 16px;
+  border: 1px solid var(--mat-sys-primary);
+  border-radius: var(--mat-sys-corner-medium);
+  background-color: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  box-sizing: border-box;
+}
+
+.filtro__titulo {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.filtro__acciones {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}

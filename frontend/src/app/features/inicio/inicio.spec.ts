@@ -2,6 +2,8 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { MatSelectHarness } from '@angular/material/select/testing';
 import { vi } from 'vitest';
 import { Ciudad, VueloDestacado } from '../../core/modelos/vuelo';
 import { VuelosApiService } from '../../core/vuelos/vuelos-api.service';
@@ -182,17 +184,45 @@ describe('Inicio', () => {
   it('«Buscar vuelos» navega a /vuelos con los parámetros del buscador', async () => {
     await crear([]);
     const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    (
-      fixture.componentInstance as unknown as { formulario: { patchValue(v: object): void } }
-    ).formulario.patchValue({
-      origen: 'c-med',
-      destino: 'c-bog',
-      fecha: new Date(2026, 10, 20),
-    });
+    const componente = fixture.componentInstance as unknown as {
+      formulario: { patchValue(v: object): void };
+      origen: { set(v: string): void };
+      destino: { set(v: string): void };
+    };
+    componente.origen.set('c-med');
+    componente.destino.set('c-bog');
+    componente.formulario.patchValue({ fecha: new Date(2026, 10, 20) });
     el().querySelector<HTMLButtonElement>('button.buscador__accion')?.click();
     expect(navegar).toHaveBeenCalledWith(['/vuelos'], {
-      queryParams: { origen: 'c-med', destino: 'c-bog', fecha: '2026-11-20', pasajeros: '1' },
+      queryParams: {
+        origen: 'c-med',
+        destino: 'c-bog',
+        fechaDesde: '2026-11-20',
+        fechaHasta: '2026-11-20',
+        pasajeros: '1',
+      },
     });
+  });
+
+  it('B5.1: con «Cualquier origen» y «Cualquier destino» no envía origen ni destino', async () => {
+    await crear([]);
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const selectores =
+      await TestbedHarnessEnvironment.loader(fixture).getAllHarnesses(MatSelectHarness);
+    await selectores[0].clickOptions({ text: 'Medellín' });
+    await selectores[1].clickOptions({ text: 'Bogotá' });
+    await selectores[0].clickOptions({ text: 'Cualquier origen' });
+    await selectores[1].clickOptions({ text: 'Cualquier destino' });
+    el().querySelector<HTMLButtonElement>('button.buscador__accion')?.click();
+    expect(navegar).toHaveBeenCalledWith(['/vuelos'], { queryParams: { pasajeros: '1' } });
+  });
+
+  it('B5.4: sin fecha no envía fechas y con 2 pasajeros los envía', async () => {
+    await crear([]);
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    el().querySelector<HTMLButtonElement>('button[aria-label="Agregar un pasajero"]')?.click();
+    el().querySelector<HTMLButtonElement>('button.buscador__accion')?.click();
+    expect(navegar).toHaveBeenCalledWith(['/vuelos'], { queryParams: { pasajeros: '2' } });
   });
 
   it('carga las ciudades del catálogo en el buscador', async () => {

@@ -1,0 +1,128 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { ResultadoBusqueda } from '../../../core/modelos/busqueda';
+import { TarjetaResultado } from './tarjeta-resultado';
+
+const hora = (fecha: string, h: string, ciudad: string, zona = 'UTC-5') => ({
+  instante: '2026-11-21T04:45:00.000Z',
+  fecha,
+  hora: h,
+  ciudad,
+  zona,
+});
+
+function resultado(parcial: Partial<ResultadoBusqueda> = {}): ResultadoBusqueda {
+  return {
+    codigo: 1005,
+    tipo: 'NACIONAL',
+    origen: 'Bogotá',
+    destino: 'Medellín',
+    salida: hora('31/10/2026', '14:20', 'Bogotá'),
+    llegada: hora('31/10/2026', '15:10', 'Medellín'),
+    duracionMinutos: 90,
+    imagenUrl: 'http://localhost:3000/recursos/vuelo-por-defecto.svg',
+    promocion: null,
+    clases: {
+      ECONOMICA: { costo: 185000, precio: 185000, cupos: 61 },
+      PRIMERA: { costo: 410000, precio: 410000, cupos: 14 },
+    },
+    ...parcial,
+  };
+}
+
+describe('TarjetaResultado', () => {
+  let fixture: ComponentFixture<TarjetaResultado>;
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const texto = (e: Element = el()) => (e.textContent ?? '').replace(/\s+/g, ' ');
+
+  async function crear(datos: ResultadoBusqueda): Promise<void> {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    fixture = TestBed.createComponent(TarjetaResultado);
+    fixture.componentRef.setInput('vuelo', datos);
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  it('B2.2: muestra código, tipo, duración, ruta, salida y llegada con su zona, precios y cupos', async () => {
+    await crear(resultado());
+    const t = texto();
+    expect(t).toContain('Vuelo 1005');
+    expect(t).toContain('Nacional');
+    expect(t).toContain('Duración 1 h 30 min');
+    expect(t).toContain('Bogotá → Medellín');
+    expect(texto(el().querySelector('.tarjeta__horas > div:first-child')!)).toBe(
+      'Sale31/10/2026 · 14:20Bogotá, UTC-5',
+    );
+    expect(texto(el().querySelector('.tarjeta__horas > div:last-child')!)).toBe(
+      'Llega31/10/2026 · 15:10Medellín, UTC-5',
+    );
+    expect(t).toContain('Económica · 61 cupos');
+    expect(t).toContain('$ 185.000');
+    expect(t).toContain('Primera clase · 14 cupos');
+    expect(t).toContain('$ 410.000');
+    expect(el().querySelector('img')?.getAttribute('src')).toContain('vuelo-por-defecto.svg');
+  });
+
+  it('B2.2: con promoción muestra el costo tachado, el porcentaje y el precio final por clase', async () => {
+    await crear(
+      resultado({
+        promocion: 15,
+        clases: {
+          ECONOMICA: { costo: 185000, precio: 157250, cupos: 61 },
+          PRIMERA: { costo: 410000, precio: 348500, cupos: 14 },
+        },
+      }),
+    );
+    expect(el().querySelectorAll('s').length).toBe(2);
+    expect(texto(el().querySelector('s')!)).toContain('$ 185.000');
+    expect(el().querySelectorAll('.promo').length).toBe(2);
+    expect(texto(el().querySelector('.promo')!)).toContain('-15 %');
+    const finales = Array.from(el().querySelectorAll('.clase__precio strong')).map((e) => texto(e));
+    expect(finales).toEqual(['$ 157.250', '$ 348.500']);
+  });
+
+  it('B2.3: una clase en 0 dice «0 cupos» en Error con icono, conserva su precio y no hay «Agotado»', async () => {
+    await crear(
+      resultado({
+        clases: {
+          ECONOMICA: { costo: 265000, precio: 265000, cupos: 2 },
+          PRIMERA: { costo: 590000, precio: 590000, cupos: 0 },
+        },
+      }),
+    );
+    const primera = el().querySelector('[data-clase="PRIMERA"]')!;
+    const cupos = primera.querySelector('.clase__cupos--agotado')!;
+    expect(texto(cupos)).toContain('0 cupos');
+    expect(cupos.querySelector('mat-icon')).not.toBeNull();
+    expect(texto(primera)).toContain('$ 590.000');
+    expect(el().querySelector('[data-clase="ECONOMICA"] .clase__cupos--agotado')).toBeNull();
+    expect(texto()).not.toContain('Agotado');
+  });
+
+  it('«Ver detalle» lleva a la ficha y «Buscar regreso» avisa con el código', async () => {
+    await crear(resultado());
+    const detalle = el().querySelector('a.tarjeta__detalle')!;
+    expect(detalle.getAttribute('href')).toBe('/vuelos/1005');
+    expect(detalle.getAttribute('aria-label')).toBe('Ver detalle del vuelo 1005');
+    const emitidos: number[] = [];
+    fixture.componentInstance.buscarRegreso.subscribe((c) => emitidos.push(c));
+    const regreso = el().querySelector<HTMLButtonElement>('button.tarjeta__regreso')!;
+    expect(regreso.getAttribute('aria-label')).toBe('Buscar regreso del vuelo 1005');
+    regreso.click();
+    expect(emitidos).toEqual([1005]);
+  });
+
+  it('no tiene acciones de compra y usa «1 cupo» en singular', async () => {
+    await crear(
+      resultado({
+        clases: {
+          ECONOMICA: { costo: 1, precio: 1, cupos: 1 },
+          PRIMERA: { costo: 2, precio: 2, cupos: 5 },
+        },
+      }),
+    );
+    expect(texto()).toContain('Económica · 1 cupo');
+    expect(texto().toLowerCase()).not.toMatch(/reservar|comprar/);
+  });
+});

@@ -4,6 +4,7 @@ import { Clase } from '../src/common/enums/clase.enum';
 import { EstadoReserva } from '../src/common/enums/estado-reserva.enum';
 import { EstadoVuelo } from '../src/common/enums/estado-vuelo.enum';
 import { DisponibilidadService } from '../src/vuelos/disponibilidad.service';
+import { cuposClaseSql } from '../src/vuelos/dominio/cupos';
 import { efectivamenteProgramado } from '../src/vuelos/dominio/estado-efectivo';
 import { crearAppE2e } from './utilidades/crear-app-e2e';
 import {
@@ -175,6 +176,55 @@ describe('Disponibilidad de vuelos (e2e)', () => {
     expect(cupos.get(b.codigo)).toEqual({ PRIMERA: 47, ECONOMICA: 200 });
     expect(cupos.has(99999)).toBe(false);
     expect((await servicio.cuposDeVuelos([])).size).toBe(0);
+  });
+
+  it('cuposClaseSql da los mismos cupos que cuposDeVuelos (fuente única)', async () => {
+    const a = await crearVuelo(ds);
+    const b = await crearVuelo(ds, { origen: 'Bogotá', destino: 'Madrid' });
+    const idCliente = await crearCliente(ds);
+    await crearReserva(ds, {
+      codigoVuelo: a.codigo,
+      idCliente,
+      estado: EstadoReserva.PAGADA,
+      tiquetes: [
+        ...tiquetes(Clase.ECONOMICA, 3),
+        ...tiquetes(Clase.PRIMERA, 2),
+      ],
+    });
+    await crearReserva(ds, {
+      codigoVuelo: b.codigo,
+      idCliente,
+      estado: EstadoReserva.RESERVADA,
+      fechaVencimiento: futuro(),
+      tiquetes: tiquetes(Clase.PRIMERA, 4),
+    });
+    await crearReserva(ds, {
+      codigoVuelo: b.codigo,
+      idCliente,
+      estado: EstadoReserva.RESERVADA,
+      fechaVencimiento: pasado(),
+      tiquetes: tiquetes(Clase.ECONOMICA, 5),
+    });
+    const filas: {
+      codigo_vuelo: number;
+      cupos_economica: number;
+      cupos_primera: number;
+    }[] = await ds.query(
+      `SELECT v.codigo_vuelo,
+              ${cuposClaseSql('v', Clase.ECONOMICA)} AS cupos_economica,
+              ${cuposClaseSql('v', Clase.PRIMERA)} AS cupos_primera
+       FROM vuelo v ORDER BY v.codigo_vuelo`,
+    );
+    const cupos = await servicio.cuposDeVuelos([a.codigo, b.codigo]);
+    expect(filas).toHaveLength(2);
+    for (const f of filas) {
+      expect(cupos.get(f.codigo_vuelo)).toEqual({
+        ECONOMICA: f.cupos_economica,
+        PRIMERA: f.cupos_primera,
+      });
+    }
+    expect(filas[0]).toMatchObject({ cupos_economica: 122, cupos_primera: 23 });
+    expect(filas[1]).toMatchObject({ cupos_economica: 200, cupos_primera: 46 });
   });
 
   it('un vuelo que no existe responde 404 NO_ENCONTRADO', async () => {

@@ -7,6 +7,7 @@ import { TipoVuelo } from '../common/enums/tipo-vuelo.enum';
 import { CODIGOS_ERROR } from '../common/errores/codigos-error';
 import { ErrorApi } from '../common/errores/error-api';
 import { CUPOS_POR_CLASE } from './constantes-vuelos';
+import { CUENTA_COMO_VENTA, cuposClaseSql } from './dominio/cupos';
 
 export const MENSAJE_VUELO_NO_ENCONTRADO = 'No encontramos ese vuelo.';
 
@@ -20,14 +21,6 @@ export interface VueloBloqueado {
   salida: Date;
   version: number;
 }
-
-/**
- * Una reserva cuenta como venta si está PAGADA o RESERVADA con vencimiento
- * futuro (V5). EN_CARRITO, VENCIDA y CANCELADA no cuentan. Es SQL fijo, sin
- * datos del usuario.
- */
-const CUENTA_COMO_VENTA = (r: string) =>
-  `(${r}.estado = 'PAGADA' OR (${r}.estado = 'RESERVADA' AND ${r}.fecha_vencimiento > now()))`;
 
 interface FilaVuelo {
   codigo_vuelo: number;
@@ -65,27 +58,21 @@ export class DisponibilidadService {
     }
     const filas: {
       codigo_vuelo: number;
-      tipo: TipoVuelo;
-      clase: Clase | null;
-      vendidos: string;
+      cupos_economica: number;
+      cupos_primera: number;
     }[] = await manager.query(
-      `SELECT v.codigo_vuelo, v.tipo, t.clase, count(t.id_tiquete) AS vendidos
+      `SELECT v.codigo_vuelo,
+              ${cuposClaseSql('v', Clase.ECONOMICA)} AS cupos_economica,
+              ${cuposClaseSql('v', Clase.PRIMERA)} AS cupos_primera
        FROM vuelo v
-       LEFT JOIN reserva r ON r.codigo_vuelo = v.codigo_vuelo AND ${CUENTA_COMO_VENTA('r')}
-       LEFT JOIN tiquete t ON t.id_reserva = r.id_reserva
-       WHERE v.codigo_vuelo = ANY($1)
-       GROUP BY v.codigo_vuelo, v.tipo, t.clase`,
+       WHERE v.codigo_vuelo = ANY($1)`,
       [codigos],
     );
     for (const f of filas) {
-      let cupos = resultado.get(f.codigo_vuelo);
-      if (!cupos) {
-        cupos = { ...CUPOS_POR_CLASE[f.tipo] };
-        resultado.set(f.codigo_vuelo, cupos);
-      }
-      if (f.clase) {
-        cupos[f.clase] -= Number(f.vendidos);
-      }
+      resultado.set(f.codigo_vuelo, {
+        [Clase.ECONOMICA]: f.cupos_economica,
+        [Clase.PRIMERA]: f.cupos_primera,
+      });
     }
     return resultado;
   }
