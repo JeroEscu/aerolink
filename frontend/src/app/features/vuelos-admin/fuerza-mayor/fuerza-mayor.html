@@ -10,7 +10,7 @@
       <div class="vacio__icono" aria-hidden="true">
         <mat-icon fontSet="material-symbols-outlined">search_off</mat-icon>
       </div>
-      <h1 class="vacio__titulo" tabindex="-1" #titulo>No encontramos ese vuelo</h1>
+      <h1 class="vacio__titulo" tabindex="-1">No encontramos ese vuelo</h1>
       <p class="vacio__texto">Revisa el código o vuelve a la lista de vuelos.</p>
       <div class="vacio__acciones">
         <a mat-flat-button [routerLink]="rutaLista">Volver a la lista</a>
@@ -18,7 +18,7 @@
     </div>
   } @else if (cerrado(); as mensaje) {
     <div class="carga-error">
-      <h1 class="titulo-pagina" tabindex="-1" #titulo>Cancelar vuelo por fuerza mayor</h1>
+      <h1 class="titulo-pagina" tabindex="-1">Cancelar vuelo por fuerza mayor</h1>
       <app-aviso tipo="aviso">{{ mensaje }}</app-aviso>
       <div class="vacio__acciones">
         <a mat-flat-button [routerLink]="rutaLista">Volver a la lista</a>
@@ -26,7 +26,7 @@
     </div>
   } @else if (errorCarga(); as texto) {
     <div class="carga-error">
-      <h1 class="titulo-pagina" tabindex="-1" #titulo>Cancelar vuelo por fuerza mayor</h1>
+      <h1 class="titulo-pagina" tabindex="-1">Cancelar vuelo por fuerza mayor</h1>
       <app-aviso tipo="error">{{ texto }}</app-aviso>
       <div class="vacio__acciones">
         <button mat-flat-button type="button" (click)="cargar()">Reintentar</button>
@@ -38,7 +38,7 @@
       <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_left</mat-icon>
       Vuelos
     </a>
-    <h1 class="titulo-pagina" tabindex="-1" #titulo>Cancelar vuelo por fuerza mayor</h1>
+    <h1 class="titulo-pagina" tabindex="-1">Cancelar vuelo por fuerza mayor</h1>
     <p class="subtitulo-pagina">
       @if (reservas().length > 0) {
         Indica el motivo y elige qué pasa con cada tiquete pagado. Todo se confirma en esta misma
@@ -93,7 +93,7 @@
           <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
           <p>
             <strong>{{ texto }}</strong>:
-            @for (p of puntos(); track p.punto; let i = $index) {<span>{{ separador(i, puntos().length) }}</span><a role="button" tabindex="0" class="enlace" (click)="irAPunto(p.punto)" (keydown.enter)="irAPunto(p.punto)" (keydown.space)="$event.preventDefault(); irAPunto(p.punto)">{{ p.etiqueta }}</a>}.
+            @for (p of puntos(); track p.punto; let i = $index) {<span>{{ separador(i, puntos().length) }}</span><button type="button" class="enlace" (click)="irAPunto(p.punto)">{{ p.etiqueta }}</button>}.
           </p>
         </div>
       }
@@ -242,7 +242,7 @@
                     <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">info</mat-icon>
                     <span>
                       {{ plural(razonesDeClase(clase), 'tiquete no se pudo', 'tiquetes no se pudieron') }}
-                      asignar a este vuelo y quedaron sin solución. La razón está en cada uno.
+                      asignar a este vuelo y {{ razonesDeClase(clase) === 1 ? 'quedó' : 'quedaron' }} sin solución. {{ razonesDeClase(clase) === 1 ? 'La razón está en el tiquete.' : 'La razón está en cada uno.' }}
                     </span>
                   </p>
                 }

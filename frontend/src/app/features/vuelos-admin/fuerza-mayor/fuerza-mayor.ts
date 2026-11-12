@@ -8,7 +8,6 @@ import {
   inject,
   Injector,
   signal,
-  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -126,7 +125,6 @@ export class FuerzaMayor {
   private readonly dialogo = inject(MatDialog);
   private readonly injector = inject(Injector);
   private readonly anfitrion = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly titulo = viewChild<ElementRef<HTMLElement>>('titulo');
 
   protected readonly rutaLista = RUTA_VUELOS_ADMIN;
   protected readonly clases = CLASES;

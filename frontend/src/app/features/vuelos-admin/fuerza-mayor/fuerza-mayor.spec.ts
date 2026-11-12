@@ -311,12 +311,27 @@ describe('FuerzaMayor (HU12)', () => {
   it('B1.3 (RF-26): la acción por clase deja sin solución al viajero repetido y muestra la razón', async () => {
     await abrir(pantalla());
     await aplicarClase('Económica', 'Reubicar', /1009/);
-    expect(texto()).toContain('1 tiquete no se pudo asignar a este vuelo');
+    expect(texto()).toContain('1 tiquete no se pudo asignar a este vuelo y quedó sin solución.');
+    expect(texto()).not.toContain('1 tiquete no se pudo asignar a este vuelo y quedaron');
     expect(texto()).toContain('Este viajero ya viaja en el vuelo 1009 con el mismo comprador.');
     expect(texto()).toContain('Revisa el punto marcado antes de confirmar');
     const s = await select('Solución para Laura Gómez');
     expect(await s.getValueText()).toContain('Elige una solución');
     expect(confirmarBtn().disabled).toBe(true);
+  });
+
+  it('concordancia: con varios tiquetes sin solución el aviso va en plural', async () => {
+    await abrir(
+      pantalla({
+        ocupacion: [
+          { idCliente: 'c1', codigoVuelo: 1009, tiquetesPagados: 1, idViajeros: ['v1'] },
+          { idCliente: 'c4', codigoVuelo: 1009, tiquetesPagados: 1, idViajeros: ['v6'] },
+        ],
+      }),
+    );
+    await aplicarClase('Económica', 'Reubicar', /1009/);
+    expect(texto()).toContain('2 tiquetes no se pudieron asignar a este vuelo y quedaron sin solución.');
+    expect(texto()).toContain('La razón está en cada uno.');
   });
 
   it('B1.3 (RF-26): el selector por tiquete no ofrece el vuelo donde ya viaja ese viajero', async () => {
@@ -389,7 +404,13 @@ describe('FuerzaMayor (HU12)', () => {
     pagina(2)?.click();
     await asentar();
     expect(texto()).toContain('Mostrando 6–8 de 8 reservas');
-    const enlace = el().querySelector<HTMLElement>('.revisa a')!;
+    expect(el().querySelectorAll('.revisa a').length).toBe(0);
+    const botones = el().querySelectorAll<HTMLButtonElement>('.revisa button.enlace');
+    expect(botones.length).toBeGreaterThan(0);
+    botones.forEach((b) => expect(b.type).toBe('button'));
+    const enlace = botones[0];
+    enlace.focus();
+    expect(document.activeElement).toBe(enlace);
     enlace.click();
     await asentar();
     expect(texto()).toContain('Mostrando 1–5 de 8 reservas');
@@ -660,7 +681,7 @@ describe('FuerzaMayor (HU12)', () => {
     it('un punto marcado despliega su reserva', async () => {
       await abrir(pantalla(), { movil: true });
       await aplicarClase('Económica', 'Reubicar', /1009/);
-      qa('.revisa a')[0].click();
+      qa('.revisa button.enlace')[0].click();
       await asentar();
       expect(qa('.tiquete').length).toBeGreaterThan(0);
       expect(texto()).toContain('Este viajero ya viaja en el vuelo 1009 con el mismo comprador.');
