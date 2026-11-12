@@ -4,6 +4,7 @@ import { DataSource, EntityManager } from 'typeorm';
 import { AlmacenamientoService } from '../almacenamiento/almacenamiento.service';
 import { CorreoService } from '../correo/correo.service';
 import {
+  DatosNoticiaCancelacion,
   DatosNoticiaPromocion,
   DatosNoticiaVuelo,
   NoticiasService,
@@ -36,6 +37,14 @@ const PROMOCION: DatosNoticiaPromocion = {
     zona: 'UTC-5',
   },
   porcentaje: 10,
+};
+
+const CANCELACION: DatosNoticiaCancelacion = {
+  codigoVuelo: 1019,
+  origen: 'Medellín',
+  destino: 'Bogotá',
+  salida: DATOS.salida,
+  motivo: 'Tormenta en la ruta',
 };
 
 function crear(query: jest.Mock) {
@@ -118,6 +127,52 @@ describe('NoticiasService', () => {
       'promo-1',
     ]);
     expect(correo.enviar).not.toHaveBeenCalled();
+  });
+
+  it('publicarCancelacion inserta la noticia CANCELACION con el código del vuelo y el motivo', async () => {
+    const manager = { query: jest.fn().mockResolvedValue([]) };
+    const { servicio, correo } = crear(jest.fn());
+    await servicio.publicarCancelacion(
+      manager as unknown as EntityManager,
+      CANCELACION,
+    );
+    const [sql, parametros] = manager.query.mock.calls[0] as [
+      string,
+      unknown[],
+    ];
+    expect(sql).toContain('INSERT INTO noticia');
+    expect(parametros).toEqual([
+      'CANCELACION',
+      'Vuelo 1019 cancelado por fuerza mayor',
+      'Medellín → Bogotá\nSale el 18/11/2026 a las 06:40 · Medellín, UTC-5\nMotivo: Tormenta en la ruta',
+      1019,
+    ]);
+    expect(correo.enviar).not.toHaveBeenCalled();
+  });
+
+  it('notificarCancelacion envía solo a suscritos ACTIVOS y no propaga fallos', async () => {
+    const query = jest
+      .fn()
+      .mockResolvedValue([{ correo: 'a@x.co' }, { correo: 'b@x.co' }]);
+    const { servicio, correo } = crear(query);
+    await servicio.notificarCancelacion(CANCELACION);
+    expect(correo.enviar).toHaveBeenCalledTimes(2);
+    const primero = (
+      correo.enviar.mock.calls as [
+        { para: string; asunto: string; html: string },
+      ][]
+    )[0][0];
+    expect(primero.asunto).toBe('Vuelo 1019 cancelado por fuerza mayor');
+    expect(primero.html).toContain('Motivo: Tormenta en la ruta');
+    const sql = (query.mock.calls[0] as [string])[0];
+    expect(sql).toContain("u.estado = 'ACTIVO'");
+    expect(sql).toContain('suscrito_noticias = true');
+
+    const falla = crear(jest.fn().mockRejectedValue(new Error('caída')));
+    await expect(
+      falla.servicio.notificarCancelacion(CANCELACION),
+    ).resolves.toBeUndefined();
+    expect(logError).toHaveBeenCalled();
   });
 
   it('notificarPromocion envía un correo por suscrito ACTIVO con asunto, ruta y enlaces', async () => {

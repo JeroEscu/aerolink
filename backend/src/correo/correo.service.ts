@@ -71,6 +71,11 @@ export class CorreoService {
         );
         return;
       default:
+        if (correo.para.trim().toLowerCase().endsWith('@example.test')) {
+          // Direcciones de prueba (seed:demo): no se envían y no se registran.
+          this.logger.log('Correo omitido: dominio de prueba');
+          return;
+        }
         await this.enviarPorBrevo(correo);
     }
   }

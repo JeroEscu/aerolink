@@ -26,14 +26,19 @@
       reprogramar, reubicar o reintegrar.
     </p>
     <p class="nota">El vuelo no se cancela hasta que confirmes allá.</p>
-    <app-aviso-proxima-iteracion
-      texto="Cancelar por fuerza mayor llega en la siguiente iteración. Por ahora el vuelo no se puede cancelar."
-    />
   }
 </mat-dialog-content>
 <mat-dialog-actions>
   <button mat-stroked-button type="button" mat-dialog-close cdkFocusInitial>
     Volver a la lista
   </button>
-  <button mat-flat-button type="button" disabled>Cancelar por fuerza mayor</button>
+  <button
+    mat-flat-button
+    type="button"
+    class="accion-destructiva"
+    [disabled]="ventas() === null"
+    [mat-dialog-close]="fila.codigo"
+  >
+    Cancelar por fuerza mayor
+  </button>
 </mat-dialog-actions>

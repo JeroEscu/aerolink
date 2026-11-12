@@ -65,3 +65,6 @@ export const LIMITE_BUSQUEDA_POR_MINUTO = 60;
 export const MAX_PASAJEROS = 5;
 /** Duración máxima que se puede pedir, en horas enteras (Clarificación 7). */
 export const DURACION_MAXIMA_HORAS = 24;
+
+/** Máximo de tiquetes PAGADOS de un mismo cliente en un mismo vuelo (RF-20). */
+export const MAX_TIQUETES_POR_CLIENTE_Y_VUELO = 5;

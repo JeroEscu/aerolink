@@ -293,13 +293,41 @@ describe('ListaVuelos', () => {
     expect(q('.resultado')).toBeNull();
   });
 
-  it('«Cancelar por fuerza mayor» abre el diálogo informativo', async () => {
+  it('B4.1: «Cancelar por fuerza mayor» abre el diálogo con los conteos y sin aviso de iteración', async () => {
     await crear(false, pagina([fila({ codigo: 1005, tieneVentas: true })]));
     ventas.mockResolvedValue({ tiquetesPagados: 175, reservasSinPagar: 6 });
     await opcionesDelMenu(1005);
     await clicEnOpcion('Cancelar por fuerza mayor');
     expect(ventas).toHaveBeenCalledWith(1005);
-    expect(textoDialogo()).toContain('175 tiquetes pagados');
+    await vi.waitFor(() => expect(textoDialogo()).toContain('175 tiquetes pagados'));
+    expect(textoDialogo()).not.toContain('siguiente iteración');
+    expect(enDialogo('Cancelar por fuerza mayor')?.disabled).toBe(false);
+  });
+
+  it('B4.2: «Cancelar por fuerza mayor» del diálogo lleva a la pantalla de resoluciones', async () => {
+    await crear(false, pagina([fila({ codigo: 1005, tieneVentas: true })]));
+    ventas.mockResolvedValue({ tiquetesPagados: 175, reservasSinPagar: 6 });
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await opcionesDelMenu(1005);
+    await clicEnOpcion('Cancelar por fuerza mayor');
+    await vi.waitFor(() => expect(textoDialogo()).toContain('175 tiquetes pagados'));
+    enDialogo('Cancelar por fuerza mayor')?.click();
+    await vi.waitFor(() =>
+      expect(navegar).toHaveBeenCalledWith(['/admin/vuelos/1005/cancelar-fuerza-mayor']),
+    );
+  });
+
+  it('B4.2: «Volver a la lista» no navega ni cambia nada', async () => {
+    await crear(false, pagina([fila({ codigo: 1005, tieneVentas: true })]));
+    ventas.mockResolvedValue({ tiquetesPagados: 175, reservasSinPagar: 6 });
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await opcionesDelMenu(1005);
+    await clicEnOpcion('Cancelar por fuerza mayor');
+    await vi.waitFor(() => expect(textoDialogo()).toContain('175 tiquetes pagados'));
+    enDialogo('Volver a la lista')?.click();
+    await new Promise((r) => setTimeout(r, 500));
+    expect(navegar).not.toHaveBeenCalled();
+    expect(document.querySelector('mat-dialog-container')).toBeNull();
   });
 
   it('CANCELADO: solo «Ver detalle»', async () => {

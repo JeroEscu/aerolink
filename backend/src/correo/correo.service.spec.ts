@@ -85,6 +85,32 @@ describe('CorreoService', () => {
     });
   });
 
+  it('con brevo no envía a @example.test (sin distinguir mayúsculas) y no registra la dirección', async () => {
+    const lineas: string[] = [];
+    jest
+      .spyOn(Logger.prototype, 'log')
+      .mockImplementation((...args: unknown[]) => {
+        lineas.push(args.map(String).join(' '));
+      });
+    fetchSimulado.mockResolvedValue({ ok: true, status: 201 });
+    const servicio = crear('brevo');
+    servicio.enviar({ ...CORREO, para: 'Comprador001.Demo@EXAMPLE.test' });
+    await servicio.esperarPendientes();
+    expect(fetchSimulado).not.toHaveBeenCalled();
+    expect(lineas).toEqual(['Correo omitido: dominio de prueba']);
+
+    servicio.enviar(CORREO);
+    await servicio.esperarPendientes();
+    expect(fetchSimulado).toHaveBeenCalledTimes(1);
+  });
+
+  it('en memoria y consola @example.test sigue su curso normal', async () => {
+    const memoria = crear('memoria');
+    memoria.enviar({ ...CORREO, para: 'x@example.test' });
+    await memoria.esperarPendientes();
+    expect(memoria.ultimoCorreo()?.para).toBe('x@example.test');
+  });
+
   it('si Brevo falla, reintenta hasta 4 intentos y registra el error sin la clave', async () => {
     fetchSimulado.mockResolvedValue({ ok: false, status: 503 });
     const servicio = crear('brevo');

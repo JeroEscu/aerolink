@@ -1,0 +1,101 @@
+<div class="resultado">
+  <div class="resultado__marca" aria-hidden="true">
+    <mat-icon fontSet="material-symbols-outlined">check_circle</mat-icon>
+  </div>
+  <h1 class="titulo-pagina resultado__titulo" tabindex="-1">Vuelo cancelado por fuerza mayor</h1>
+  <p class="resultado__texto">
+    @if (resueltos() > 0) {
+      Todas las soluciones quedaron aplicadas.
+    } @else {
+      El vuelo quedó cancelado.
+    }
+  </p>
+  <dl class="resultado__tarjeta">
+    <div class="fila">
+      <dt>Vuelo</dt>
+      <dd>
+        {{ vuelo().codigo }} · {{ vuelo().origen }} → {{ vuelo().destino }} ·
+        {{ vuelo().salida.fecha }} · {{ vuelo().salida.hora }} {{ vuelo().salida.zona }}
+      </dd>
+    </div>
+    <div class="fila">
+      <dt>Estado</dt>
+      <dd><app-insignia-vuelo [estado]="resultado().estado" /></dd>
+    </div>
+    <div class="fila">
+      <dt>Motivo</dt>
+      <dd>{{ resultado().motivo }}</dd>
+    </div>
+    @if (resueltos() > 0) {
+      <div class="fila">
+        <dt>Tiquetes pagados</dt>
+        <dd>
+          {{ resueltos() }} resueltos: {{ resultado().reprogramados }} reprogramados,
+          {{ resultado().reubicados }} reubicados, {{ resultado().reintegrados }} reintegrados
+        </dd>
+      </div>
+    }
+    @if (resultado().reintegrados > 0) {
+      <div class="fila">
+        <dt>Total reintegrado</dt>
+        <dd>
+          <strong>{{ total() }}</strong> a la tarjeta con que se pagó
+        </dd>
+      </div>
+    }
+    @if (resultado().cuposUsados.length > 0) {
+      <div class="fila">
+        <dt>Cupos en vuelos nuevos</dt>
+        <dd>
+          @for (u of resultado().cuposUsados; track u.codigo; let i = $index) {
+            @if (i > 0) {
+              ·
+            }
+            Vuelo {{ u.codigo }}:
+            @if (u.ECONOMICA > 0) {
+              {{ u.ECONOMICA }} económica
+            }
+            @if (u.ECONOMICA > 0 && u.PRIMERA > 0) {
+              y
+            }
+            @if (u.PRIMERA > 0) {
+              {{ u.PRIMERA }} primera
+            }
+          }
+        </dd>
+      </div>
+    }
+    <div class="fila">
+      <dt>Reservas sin pagar</dt>
+      <dd>
+        @if (resultado().reservasSinPagarCanceladas === 0) {
+          Ninguna
+        } @else {
+          {{ resultado().reservasSinPagarCanceladas }}
+          {{ resultado().reservasSinPagarCanceladas === 1 ? 'cancelada' : 'canceladas' }}, con aviso a
+          quien las hizo
+        }
+      </dd>
+    </div>
+    @if (resultado().promocionesDesactivadas > 0) {
+      <div class="fila">
+        <dt>Promociones</dt>
+        <dd>
+          {{ resultado().promocionesDesactivadas }}
+          {{ resultado().promocionesDesactivadas === 1 ? 'desactivada' : 'desactivadas' }}
+        </dd>
+      </div>
+    }
+    <div class="fila">
+      <dt>Notificaciones</dt>
+      <dd>Los correos se están enviando a cada comprador y viajero afectado con su solución</dd>
+    </div>
+    <div class="fila">
+      <dt>Noticias</dt>
+      <dd>Publicada «{{ resultado().tituloNoticia }}»</dd>
+    </div>
+  </dl>
+  <div class="resultado__acciones">
+    <a mat-flat-button [routerLink]="rutaLista">Volver a la lista</a>
+  </div>
+</div>

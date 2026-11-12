@@ -19,3 +19,6 @@ export const rutaEditarVuelo = (codigo: number): string => `/admin/vuelos/${codi
 /** Promociones de un vuelo (HU-13). */
 export const rutaPromocionesVuelo = (codigo: number): string =>
   `/admin/vuelos/${codigo}/promociones`;
+/** Cancelación por fuerza mayor de un vuelo con ventas (HU-12). */
+export const rutaFuerzaMayorVuelo = (codigo: number): string =>
+  `/admin/vuelos/${codigo}/cancelar-fuerza-mayor`;

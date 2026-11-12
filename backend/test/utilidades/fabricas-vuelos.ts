@@ -126,21 +126,24 @@ export async function crearViajero(
     nombres: string;
     apellidos: string;
     idCliente: string | null;
+    fechaNacimiento: string;
+    correo: string;
   }> = {},
 ): Promise<string> {
   contadorViajero += 1;
   const filas: { id_viajero: string }[] = await ds.query(
     `INSERT INTO viajero (documento, nombres, apellidos, fecha_nacimiento, genero, telefono,
                           correo, nombre_contacto, telefono_contacto, id_cliente)
-     VALUES ($1, $2, $3, '1990-05-20', 'FEMENINO', '3001234567', $4, 'Luis Pérez',
+     VALUES ($1, $2, $3, $6, 'FEMENINO', '3001234567', $4, 'Luis Pérez',
              '3007654321', $5)
      RETURNING id_viajero`,
     [
       datos.documento ?? `V${String(contadorViajero).padStart(8, '0')}`,
       datos.nombres ?? 'Ana',
       datos.apellidos ?? 'Pérez',
-      `viajero${contadorViajero}@correo.co`,
+      datos.correo ?? `viajero${contadorViajero}@correo.co`,
       datos.idCliente ?? null,
+      datos.fechaNacimiento ?? '1990-05-20',
     ],
   );
   return filas[0].id_viajero;
@@ -179,6 +182,10 @@ export interface OpcionesReserva {
   tiquetes: TiquetePrueba[];
   /** Con PAGADA, registra un movimiento PAGO de esta tarjeta por el total. */
   idTarjeta?: string;
+  /** Reserva derivada de otra (011): lleva `id_reserva_origen` y no tiene PAGO propio. */
+  idReservaOrigen?: string;
+  /** Datos del viajero de cada tiquete, en el mismo orden (por defecto, uno nuevo). */
+  idsViajero?: string[];
 }
 
 export interface ReservaCreada {
@@ -194,26 +201,34 @@ export async function crearReserva(
 ): Promise<ReservaCreada> {
   const codigo = await siguienteCodigoReserva(ds.manager);
   const filas: { id_reserva: string }[] = await ds.query(
-    `INSERT INTO reserva (codigo_reserva, id_cliente, codigo_vuelo, estado, fecha_vencimiento)
-     VALUES ($1, $2, $3, $4, $5) RETURNING id_reserva`,
+    `INSERT INTO reserva (codigo_reserva, id_cliente, codigo_vuelo, estado, fecha_vencimiento,
+                          id_reserva_origen)
+     VALUES ($1, $2, $3, $4, $5, $6) RETURNING id_reserva`,
     [
       codigo,
       opciones.idCliente,
       opciones.codigoVuelo,
       opciones.estado,
       opciones.fechaVencimiento ?? null,
+      opciones.idReservaOrigen ?? null,
     ],
   );
   const id = filas[0].id_reserva;
   const idsTiquete: string[] = [];
   let total = 0;
-  for (const t of opciones.tiquetes) {
+  for (const [i, t] of opciones.tiquetes.entries()) {
     const precio = t.precioPagado ?? 100000;
     total += precio;
     const tiquete: { id_tiquete: string }[] = await ds.query(
       `INSERT INTO tiquete (id_reserva, id_viajero, clase, precio_pagado, id_silla)
        VALUES ($1, $2, $3, $4, $5) RETURNING id_tiquete`,
-      [id, await crearViajero(ds), t.clase, precio, t.idSilla ?? null],
+      [
+        id,
+        opciones.idsViajero?.[i] ?? (await crearViajero(ds)),
+        t.clase,
+        precio,
+        t.idSilla ?? null,
+      ],
     );
     idsTiquete.push(tiquete[0].id_tiquete);
   }

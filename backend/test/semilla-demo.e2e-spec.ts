@@ -11,10 +11,17 @@ import { CaptchaService } from '../src/captcha/captcha.service';
 import { Clase } from '../src/common/enums/clase.enum';
 import { TipoUsuario } from '../src/common/enums/tipo-usuario.enum';
 import { CorreoService } from '../src/correo/correo.service';
+import { NoticiasService } from '../src/noticias/noticias.service';
+import { DisponibilidadService } from '../src/vuelos/disponibilidad.service';
+import { tarjetaDeTiquetesSql } from '../src/vuelos/dominio/cadena-reserva';
+import { FuerzaMayorService } from '../src/vuelos/fuerza-mayor.service';
+import { ConfirmarFuerzaMayorDto } from '../src/vuelos/dto/fuerza-mayor.dto';
 import {
   CLIENTES_DEMO,
+  SALDO_TARJETA_DEMO,
   VUELOS_DEMO,
-  lotesDeReservas,
+  compradoresDemo,
+  reservasDemo,
 } from '../src/demo/datos-demo';
 import { SemillaDemoModule } from '../src/demo/semilla-demo.module';
 import {
@@ -145,7 +152,8 @@ describe('seed:demo (e2e, B6)', () => {
     expect(await contar(`noticia WHERE tipo = 'PROMOCION'`)).toBe(
       VUELOS_DEMO.reduce((s, v) => s + v.promociones.length, 0),
     );
-    expect(await contar(`noticia WHERE tipo = 'CANCELACION'`)).toBe(0);
+    // Solo la de la cancelación por fuerza mayor ya sembrada (vuelo 4), sin correo.
+    expect(await contar(`noticia WHERE tipo = 'CANCELACION'`)).toBe(1);
     expect(correo.correosEnMemoria()).toHaveLength(0);
 
     // Salidas relativas a la ejecución: ningún PROGRAMADO queda en el pasado.
@@ -276,28 +284,27 @@ describe('seed:demo (e2e, B6)', () => {
     );
   });
 
-  it('B6.4: clientes @example.test que inician sesión con DEMO_CONTRASENA y ventas PAGADAS con tarjeta y movimiento PAGO', async () => {
+  it('B6.4: clientes @example.test que inician sesión con DEMO_CONTRASENA, un comprador por reserva, y ventas PAGADAS con tarjeta y movimiento PAGO', async () => {
     await sembrar();
-    const clientes: {
-      usuario: string;
-      correo: string;
-      tipo: string;
-      estado: string;
-    }[] = await ds.query(
-      `SELECT usuario, correo, tipo, estado FROM usuario WHERE tipo = 'CLIENTE' ORDER BY usuario`,
-    );
+    const reservas = reservasDemo();
+    const esperados = [...CLIENTES_DEMO, ...compradoresDemo(reservas)];
+    const clientes: { usuario: string; correo: string; estado: string }[] =
+      await ds.query(
+        `SELECT usuario, correo, estado FROM usuario WHERE tipo = 'CLIENTE' ORDER BY usuario`,
+      );
     expect(clientes).toEqual(
-      [...CLIENTES_DEMO]
+      esperados
         .map((c) => ({
           usuario: c.usuario,
           correo: c.correo,
-          tipo: 'CLIENTE',
           estado: 'ACTIVO',
         }))
         .sort((a, b) => a.usuario.localeCompare(b.usuario)),
     );
-    for (const c of CLIENTES_DEMO) {
-      expect(c.correo.endsWith('@example.test')).toBe(true);
+    expect(clientes.every((c) => c.correo.endsWith('@example.test'))).toBe(
+      true,
+    );
+    for (const c of [CLIENTES_DEMO[0], CLIENTES_DEMO[1], esperados[2]]) {
       const r = await http()
         .post('/api/auth/iniciar-sesion')
         .set('X-Turnstile-Token', 'valido')
@@ -305,35 +312,51 @@ describe('seed:demo (e2e, B6)', () => {
         .expect(200);
       expect(JSON.stringify(r.body)).not.toContain('contrasena_hash');
     }
-    // Una tarjeta de crédito con saldo 50.000.000 cada uno y suscripción apagada.
+    // Una sola cadena de hash para todos.
+    expect(
+      await contar(
+        `(SELECT DISTINCT contrasena_hash FROM usuario WHERE tipo = 'CLIENTE') h`,
+      ),
+    ).toBe(1);
+    // Una tarjeta de crédito por cliente, con saldo 500.000.000, y suscripción apagada.
     const tarjetas: { tipo: string; saldo: string }[] = await ds.query(
       `SELECT tipo, saldo FROM tarjeta_simulada`,
     );
-    expect(tarjetas).toHaveLength(2);
+    expect(tarjetas).toHaveLength(esperados.length);
     for (const t of tarjetas) {
-      expect(t).toEqual({ tipo: 'CREDITO', saldo: '50000000.00' });
+      expect(t).toEqual({ tipo: 'CREDITO', saldo: `${SALDO_TARJETA_DEMO}.00` });
     }
     expect(await contar(`cliente WHERE suscrito_noticias = true`)).toBe(0);
 
-    // Ventas: PAGADAS, de andres.demo, con tiquetes y un PAGO por el total.
-    const lotes = lotesDeReservas();
-    expect(await contar('reserva')).toBe(lotes.length);
-    expect(await contar(`reserva WHERE estado <> 'PAGADA'`)).toBe(0);
+    // Reservas: las de la tabla, con su estado y un solo comprador por reserva original.
+    expect(await contar('reserva')).toBe(reservas.length);
+    expect(await contar(`reserva WHERE estado = 'PAGADA'`)).toBe(
+      reservas.filter((r) => r.estado === 'PAGADA').length,
+    );
     expect(
       await contar(
-        `reserva r JOIN usuario u ON u.id_usuario = r.id_cliente WHERE u.usuario <> 'andres.demo'`,
+        `reserva WHERE estado = 'RESERVADA' AND fecha_vencimiento > now()`,
       ),
-    ).toBe(0);
+    ).toBe(reservas.filter((r) => r.estado === 'RESERVADA').length);
     expect(await contar('tiquete')).toBe(
-      lotes.reduce((s, l) => s + l.cantidad, 0),
+      reservas.reduce((s, r) => s + r.tiquetes.length, 0),
     );
-    expect(await contar('viajero')).toBe(await contar('tiquete'));
+    expect(await contar('viajero')).toBe(
+      new Set(reservas.flatMap((r) => r.tiquetes.map((t) => t.documento))).size,
+    );
+    // Cada reserva PAGADA original tiene su PAGO por el total; las derivadas, ninguno.
     const sinPago: { n: string }[] = await ds.query(
       `SELECT count(*) AS n FROM reserva r
        LEFT JOIN movimiento_financiero m ON m.id_reserva = r.id_reserva AND m.tipo = 'PAGO'
-       WHERE m.id_movimiento IS NULL`,
+       WHERE r.estado = 'PAGADA' AND r.id_reserva_origen IS NULL AND m.id_movimiento IS NULL`,
     );
     expect(Number(sinPago[0].n)).toBe(0);
+    const conPagoSinDeber: { n: string }[] = await ds.query(
+      `SELECT count(*) AS n FROM movimiento_financiero m
+       JOIN reserva r ON r.id_reserva = m.id_reserva
+       WHERE r.estado <> 'PAGADA' OR r.id_reserva_origen IS NOT NULL`,
+    );
+    expect(Number(conPagoSinDeber[0].n)).toBe(0);
     const descuadre: { n: string }[] = await ds.query(
       `SELECT count(*) AS n FROM movimiento_financiero m
        WHERE m.monto <> (SELECT sum(t.precio_pagado) FROM tiquete t WHERE t.id_reserva = m.id_reserva)`,
@@ -341,19 +364,34 @@ describe('seed:demo (e2e, B6)', () => {
     expect(Number(descuadre[0].n)).toBe(0);
     expect(await contar(`movimiento_financiero WHERE tipo <> 'PAGO'`)).toBe(0);
 
-    // El precio pagado es el costo de la clase (sin promoción en los vuelos vendidos).
-    const precios: { clase: string; precio_pagado: string; vuelo: number }[] =
-      await ds.query(
-        `SELECT t.clase, t.precio_pagado, r.codigo_vuelo AS vuelo
-         FROM tiquete t JOIN reserva r ON r.id_reserva = t.id_reserva
-         GROUP BY t.clase, t.precio_pagado, r.codigo_vuelo`,
-      );
+    // El saldo NO se descuenta con las ventas sembradas (B5.1).
+    expect(
+      await contar(`tarjeta_simulada WHERE saldo <> ${SALDO_TARJETA_DEMO}`),
+    ).toBe(0);
+
+    // El precio pagado es el precio final de la clase al sembrar (con la promoción vigente);
+    // las reservas derivadas copian el de su origen.
+    const precios: {
+      clase: string;
+      precio_pagado: string;
+      vuelo: number;
+      promocion: number | null;
+    }[] = await ds.query(
+      `SELECT t.clase, t.precio_pagado, r.codigo_vuelo AS vuelo,
+              (SELECT max(p.porcentaje_descuento) FROM promocion p
+               WHERE p.codigo_vuelo = r.codigo_vuelo AND p.activa) AS promocion
+       FROM tiquete t JOIN reserva r ON r.id_reserva = t.id_reserva
+       WHERE r.id_reserva_origen IS NULL
+       GROUP BY t.clase, t.precio_pagado, r.codigo_vuelo`,
+    );
     expect(precios.length).toBeGreaterThan(0);
     const cod = await codigos();
     for (const p of precios) {
       const demo = VUELOS_DEMO.find((v) => cod[v.numero - 1] === p.vuelo)!;
+      const costo =
+        p.clase === 'PRIMERA' ? demo.costoPrimera : demo.costoEconomica;
       expect(Number(p.precio_pagado)).toBe(
-        p.clase === 'PRIMERA' ? demo.costoPrimera : demo.costoEconomica,
+        Math.round((costo * (100 - (p.promocion ?? 0))) / 100),
       );
     }
     // El vuelo agotado: 150 tiquetes en 30 reservas.
@@ -364,7 +402,7 @@ describe('seed:demo (e2e, B6)', () => {
       [cod[24]],
     );
     expect(agotado[0]).toEqual({ reservas: '30', tiquetes: '150' });
-    // Los códigos de reserva son consecutivos y válidos.
+    // Los códigos de reserva son válidos.
     const codigosReserva: { codigo_reserva: string }[] = await ds.query(
       `SELECT codigo_reserva FROM reserva ORDER BY codigo_reserva`,
     );
@@ -412,12 +450,14 @@ describe('seed:demo (e2e, B6)', () => {
     expect(await contar(`viajero WHERE documento NOT LIKE 'DEMO%'`)).toBe(0);
     expect(await contar('busqueda')).toBe(0);
     // Un solo juego de clientes de prueba, con las mismas cuentas.
+    const totalClientes =
+      CLIENTES_DEMO.length + compradoresDemo(reservasDemo()).length;
     expect(
       await contar(
         `usuario WHERE tipo = 'CLIENTE' AND correo LIKE '%@example.test'`,
       ),
-    ).toBe(2);
-    expect(await contar('tarjeta_simulada')).toBe(2);
+    ).toBe(totalClientes);
+    expect(await contar('tarjeta_simulada')).toBe(totalClientes);
     // El administrador no se toca.
     const sobrevive: { id_usuario: string }[] = await ds.query(
       `SELECT id_usuario FROM usuario WHERE usuario = 'admin.demo'`,
@@ -493,6 +533,241 @@ describe('seed:demo (e2e, B6)', () => {
       expect(await contar('noticia')).toBe(0);
       expect(await claves()).toEqual([IMAGEN_PREVIA]);
       expect(archivosDeVuelos()).toHaveLength(0);
+    });
+  });
+
+  describe('011: datos para presentar la cancelación por fuerza mayor (B5)', () => {
+    /** Servicio de fuerza mayor con correo en modo brevo simulado (sin red): omite @example.test. */
+    const fuerzaMayorConBrevo = () => {
+      const valores: Record<string, string> = {
+        MAIL_MODE: 'brevo',
+        BREVO_API_KEY: 'clave-de-prueba',
+        BREVO_SENDER_EMAIL: 'no-responder@aerolink.test',
+        BREVO_SENDER_NAME: 'Aerolink',
+        FRONTEND_URL: 'http://localhost:4200',
+      };
+      const config = {
+        getOrThrow: (k: string) => valores[k],
+        get: (k: string) => valores[k],
+      } as unknown as ConfigService;
+      const correoBrevo = new CorreoService(config, [0, 0, 0]);
+      const noticias = new NoticiasService(
+        ds,
+        correoBrevo,
+        config,
+        almacenamiento,
+      );
+      return {
+        correoBrevo,
+        servicio: new FuerzaMayorService(
+          ds,
+          app.get(DisponibilidadService),
+          noticias,
+          correoBrevo,
+        ),
+      };
+    };
+
+    it('B5.2: dos vuelos con pagados y reservados en ambas clases, candidatos para reprogramar y reubicar, uno sin cupo y una reserva con un menor', async () => {
+      await sembrar();
+      const cod = await codigos();
+      const { servicio } = fuerzaMayorConBrevo();
+
+      const v24 = await servicio.obtener(cod[23]);
+      expect(v24.conteos.economica).toBeGreaterThan(0);
+      expect(v24.conteos.primera).toBeGreaterThan(0);
+      expect(v24.conteos.reservasSinPagar).toBe(3);
+      const porAccion = (a: string) =>
+        v24.candidatos.filter((c) => c.accion === a).map((c) => c.codigo);
+      expect(porAccion('REPROGRAMAR')).toEqual([cod[18], cod[19]]);
+      expect(porAccion('REUBICAR')).toEqual(
+        expect.arrayContaining([cod[5], cod[22]]),
+      );
+      // El 19 tiene la primera llena: candidato sin cupo en esa clase.
+      const c19 = v24.candidatos.find((c) => c.codigo === cod[18])!;
+      expect(c19.cupos).toEqual({ ECONOMICA: 125, PRIMERA: 0 });
+      // Una reserva con un adulto en primera y un menor de 9 años en económica.
+      const mixta = v24.reservas.find((r) => r.incluyeMenor)!;
+      expect(
+        mixta.tiquetes
+          .map((t) => [t.clase, t.viajero.menor, t.viajero.edad])
+          .sort(),
+      ).toEqual([
+        ['ECONOMICA', true, 9],
+        ['PRIMERA', false, expect.any(Number) as number],
+      ]);
+
+      const v11 = await servicio.obtener(cod[10]);
+      expect(v11.conteos.economica).toBeGreaterThan(0);
+      expect(v11.conteos.primera).toBeGreaterThan(0);
+      expect(v11.conteos.reservasSinPagar).toBe(2);
+      const c25 = v11.candidatos.find((c) => c.codigo === cod[24])!;
+      expect(c25.accion).toBe('REPROGRAMAR');
+      expect(c25.cupos).toEqual({ ECONOMICA: 0, PRIMERA: 0 });
+      expect(v11.candidatos.map((c) => c.codigo)).toEqual(
+        expect.arrayContaining([cod[9], cod[0], cod[4], cod[11]]),
+      );
+
+      // Vuelo 15: solo reservas sin pagar (HU12-V7).
+      const v15 = await servicio.obtener(cod[14]);
+      expect(v15.reservas).toEqual([]);
+      expect(v15.conteos.reservasSinPagar).toBe(2);
+    });
+
+    it('B5.3: los datos sembrados cumplen RF-20, RF-26 y RF-27', async () => {
+      await sembrar();
+      const exceso: { n: string }[] = await ds.query(
+        `SELECT count(*) AS n FROM (
+           SELECT r.id_cliente, r.codigo_vuelo
+           FROM reserva r JOIN tiquete t ON t.id_reserva = r.id_reserva
+           WHERE r.estado = 'PAGADA'
+           GROUP BY r.id_cliente, r.codigo_vuelo HAVING count(*) > 5) x`,
+      );
+      expect(Number(exceso[0].n)).toBe(0);
+      const repetidos: { n: string }[] = await ds.query(
+        `SELECT count(*) AS n FROM (
+           SELECT r.id_cliente, r.codigo_vuelo, t.id_viajero
+           FROM reserva r JOIN tiquete t ON t.id_reserva = r.id_reserva
+           WHERE r.estado IN ('PAGADA', 'RESERVADA')
+           GROUP BY r.id_cliente, r.codigo_vuelo, t.id_viajero HAVING count(*) > 1) x`,
+      );
+      expect(Number(repetidos[0].n)).toBe(0);
+      const soloMenores: { n: string }[] = await ds.query(
+        `SELECT count(*) AS n FROM reserva r
+         WHERE EXISTS (SELECT 1 FROM tiquete t JOIN viajero v ON v.id_viajero = t.id_viajero
+                       WHERE t.id_reserva = r.id_reserva
+                         AND v.fecha_nacimiento > current_date - interval '18 years')
+           AND NOT EXISTS (SELECT 1 FROM tiquete t JOIN viajero v ON v.id_viajero = t.id_viajero
+                           WHERE t.id_reserva = r.id_reserva
+                             AND v.fecha_nacimiento <= current_date - interval '18 years')`,
+      );
+      expect(Number(soloMenores[0].n)).toBe(0);
+      expect(
+        await contar(
+          `viajero WHERE fecha_nacimiento > current_date - interval '18 years'`,
+        ),
+      ).toBe(1);
+    });
+
+    it('la cancelación sembrada: vuelo 4 CANCELADO con su noticia, reserva reubicada y una derivada cuya tarjeta se halla por la cadena', async () => {
+      await sembrar();
+      const cod = await codigos();
+      const noticia: { titulo: string; contenido: string }[] = await ds.query(
+        `SELECT titulo, contenido FROM noticia WHERE tipo = 'CANCELACION' AND codigo_vuelo = $1`,
+        [cod[3]],
+      );
+      expect(noticia).toHaveLength(1);
+      expect(noticia[0].titulo).toBe(
+        `Vuelo ${cod[3]} cancelado por fuerza mayor`,
+      );
+      expect(noticia[0].contenido).toContain('Pereira → Cartagena');
+      expect(noticia[0].contenido).toContain('Motivo: Cierre del aeropuerto');
+      const resoluciones: { tipo: string; codigo_vuelo_nuevo: number }[] =
+        await ds.query(
+          `SELECT tipo, codigo_vuelo_nuevo FROM resolucion_afectacion`,
+        );
+      expect(resoluciones).toEqual([
+        { tipo: 'REUBICAR', codigo_vuelo_nuevo: cod[0] },
+        { tipo: 'REUBICAR', codigo_vuelo_nuevo: cod[0] },
+      ]);
+      const derivada: { id_reserva: string; estado: string }[] = await ds.query(
+        `SELECT id_reserva, estado FROM reserva
+         WHERE codigo_vuelo = $1 AND id_reserva_origen IS NOT NULL`,
+        [cod[0]],
+      );
+      expect(derivada).toHaveLength(1);
+      expect(derivada[0].estado).toBe('PAGADA');
+      expect(
+        await contar(
+          `movimiento_financiero WHERE id_reserva = '${derivada[0].id_reserva}'`,
+        ),
+      ).toBe(0);
+      // La cadena llega al PAGO de la reserva de origen: la tarjeta de andres.demo.
+      const tiquetes: { id_tiquete: string }[] = await ds.query(
+        `SELECT id_tiquete FROM tiquete WHERE id_reserva = $1`,
+        [derivada[0].id_reserva],
+      );
+      const tarjeta: { ultimos4: string }[] = await ds.query(
+        tarjetaDeTiquetesSql(),
+        [tiquetes.map((t) => t.id_tiquete)],
+      );
+      expect(tarjeta.map((t) => t.ultimos4)).toEqual(['0002', '0002']);
+      // Cancelar el vuelo 1 muestra el reintegro por la cadena, a esa tarjeta.
+      const { servicio } = fuerzaMayorConBrevo();
+      const pantalla = await servicio.obtener(cod[0]);
+      const delTPrima = pantalla.reservas.find((r) =>
+        r.tiquetes.some((t) => t.tarjetaUltimos4 === '0002'),
+      );
+      expect(delTPrima).toBeDefined();
+    });
+
+    it('B5.4: cancelar el vuelo 24 con las tres soluciones se completa y, con brevo simulado, no se envía ningún correo a @example.test', async () => {
+      await sembrar();
+      const cod = await codigos();
+      const { servicio, correoBrevo } = fuerzaMayorConBrevo();
+      const fetchSimulado = jest
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValue({ ok: true, status: 201 } as Response);
+      try {
+        const antes = await servicio.obtener(cod[23]);
+        const saldosAntes: { s: string }[] = await ds.query(
+          `SELECT sum(saldo)::text AS s FROM tarjeta_simulada`,
+        );
+        const resoluciones: ConfirmarFuerzaMayorDto['resoluciones'] = [];
+        let economicas = 0;
+        for (const reserva of antes.reservas) {
+          for (const t of reserva.tiquetes) {
+            if (reserva.incluyeMenor || t.clase === 'PRIMERA') {
+              // La reserva con el menor va unida al mismo vuelo (V9); primera, a Miami.
+              resoluciones.push({
+                idTiquete: t.idTiquete,
+                tipo: 'REUBICAR',
+                codigoVueloNuevo: cod[22],
+              } as ConfirmarFuerzaMayorDto['resoluciones'][number]);
+            } else if (economicas++ % 2 === 0) {
+              resoluciones.push({
+                idTiquete: t.idTiquete,
+                tipo: 'REPROGRAMAR',
+                codigoVueloNuevo: cod[19],
+              } as ConfirmarFuerzaMayorDto['resoluciones'][number]);
+            } else {
+              resoluciones.push({
+                idTiquete: t.idTiquete,
+                tipo: 'REINTEGRAR',
+              } as ConfirmarFuerzaMayorDto['resoluciones'][number]);
+            }
+          }
+        }
+        const resultado = await servicio.confirmar(cod[23], {
+          version: antes.vuelo.version,
+          motivo: 'Cierre del aeropuerto por tormenta eléctrica',
+          resoluciones,
+        });
+        await correoBrevo.esperarPendientes();
+
+        expect(resultado.estado).toBe('CANCELADO');
+        expect(resultado.reprogramados).toBeGreaterThan(0);
+        expect(resultado.reubicados).toBeGreaterThan(0);
+        expect(resultado.reintegrados).toBeGreaterThan(0);
+        expect(resultado.reservasSinPagarCanceladas).toBe(3);
+        expect(
+          await contar(
+            `resolucion_afectacion WHERE codigo_vuelo_nuevo IS NULL`,
+          ),
+        ).toBe(resultado.reintegrados);
+        // Todos los destinatarios son @example.test: no se llamó a Brevo.
+        expect(fetchSimulado).not.toHaveBeenCalled();
+        expect(correo.correosEnMemoria()).toHaveLength(0);
+        // Los saldos suben exactamente por los reintegros.
+        const saldosDespues: { s: string }[] = await ds.query(
+          `SELECT sum(saldo)::text AS s FROM tarjeta_simulada`,
+        );
+        expect(Number(saldosDespues[0].s) - Number(saldosAntes[0].s)).toBe(
+          Number(resultado.totalReintegrado),
+        );
+      } finally {
+        fetchSimulado.mockRestore();
+      }
     });
   });
 

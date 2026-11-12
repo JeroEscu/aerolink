@@ -6,15 +6,18 @@ import { AlmacenamientoService } from '../almacenamiento/almacenamiento.service'
 import { TipoNoticia } from '../common/enums/tipo-noticia.enum';
 import { CorreoService } from '../correo/correo.service';
 import { plantillaNoticia } from '../correo/plantillas/noticia';
+import { plantillaNoticiaCancelacion } from '../correo/plantillas/noticia-cancelacion';
 import { plantillaNoticiaPromocion } from '../correo/plantillas/noticia-promocion';
 import { efectivamenteProgramado } from '../vuelos/dominio/estado-efectivo';
 import { fechaHoraColombia, HoraVuelo } from '../vuelos/dominio/hora-vuelo';
 import { PaginaNoticiasDto } from './dto/pagina-noticias.dto';
 import {
+  contenidoNoticiaCancelacion,
   contenidoNoticiaPromocion,
   contenidoNoticiaVuelo,
   formatearPesos,
   textoSalida,
+  tituloNoticiaCancelacion,
   tituloNoticiaPromocion,
   tituloNoticiaVuelo,
 } from './plantillas-noticia';
@@ -39,6 +42,16 @@ export interface DatosNoticiaPromocion {
   destino: string;
   salida: HoraVuelo;
   porcentaje: number;
+}
+
+/** Datos de una cancelación por fuerza mayor que necesitan la noticia y el correo. */
+export interface DatosNoticiaCancelacion {
+  codigoVuelo: number;
+  origen: string;
+  destino: string;
+  salida: HoraVuelo;
+  /** Motivo ya recortado (10 a 300 caracteres). */
+  motivo: string;
 }
 
 /** Publicación de noticias (P5) y aviso por correo a los suscritos (P7). */
@@ -88,6 +101,28 @@ export class NoticiasService {
         ),
         datos.codigoVuelo,
         datos.idPromocion,
+      ],
+    );
+  }
+
+  /** Guarda la noticia CANCELACION dentro de la transacción de quien llama (P5). */
+  async publicarCancelacion(
+    manager: EntityManager,
+    datos: DatosNoticiaCancelacion,
+  ): Promise<void> {
+    await manager.query(
+      `INSERT INTO noticia (tipo, titulo, contenido, codigo_vuelo)
+       VALUES ($1, $2, $3, $4)`,
+      [
+        TipoNoticia.CANCELACION,
+        tituloNoticiaCancelacion(datos.codigoVuelo),
+        contenidoNoticiaCancelacion(
+          datos.origen,
+          datos.destino,
+          datos.salida,
+          datos.motivo,
+        ),
+        datos.codigoVuelo,
       ],
     );
   }
@@ -160,6 +195,35 @@ export class NoticiasService {
     } catch {
       this.logger.error(
         `No se pudo avisar por correo de la promoción del vuelo ${datos.codigoVuelo}.`,
+      );
+    }
+  }
+
+  /**
+   * Correo de la cancelación a cada cliente ACTIVO suscrito (P7). Nunca lanza:
+   * la cancelación ya está confirmada.
+   */
+  async notificarCancelacion(datos: DatosNoticiaCancelacion): Promise<void> {
+    try {
+      const destinatarios = await this.destinatarios();
+      const base = this.config
+        .getOrThrow<string>('FRONTEND_URL')
+        .replace(/\/+$/, '');
+      const { asunto, html } = plantillaNoticiaCancelacion({
+        codigoVuelo: datos.codigoVuelo,
+        origen: datos.origen,
+        destino: datos.destino,
+        salida: textoSalida(datos.salida),
+        motivo: datos.motivo,
+        urlNoticias: `${base}/noticias`,
+        urlPerfil: `${base}/perfil`,
+      });
+      for (const correo of destinatarios) {
+        this.correo.enviar({ para: correo, asunto, html });
+      }
+    } catch {
+      this.logger.error(
+        `No se pudo avisar por correo de la cancelación del vuelo ${datos.codigoVuelo}.`,
       );
     }
   }
