@@ -661,6 +661,31 @@ describe('FuerzaMayor (HU12)', () => {
     });
   });
 
+  describe('botón siempre visible (B4.4)', () => {
+    it('«Confirmar cancelación» y «Faltan» van en un pie fuera del cuerpo desplazable, después del resumen', async () => {
+      await abrir(pantalla());
+      const resumen = qa('aside.resumen')[0];
+      const cuerpo = resumen.querySelector('.resumen__cuerpo')!;
+      const pie = resumen.querySelector('.resumen__pie')!;
+      const boton = pie.querySelector('button.confirmar');
+      expect(boton?.textContent).toContain('Confirmar cancelación');
+      expect(pie.querySelector('.resumen__faltan')?.textContent).toContain('Faltan');
+      expect(cuerpo.contains(boton)).toBe(false);
+      expect(cuerpo.querySelector('button.confirmar, .resumen__faltan')).toBeNull();
+      expect(cuerpo.compareDocumentPosition(pie) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(cuerpo.textContent).toContain('Cupos en vuelos nuevos');
+    });
+
+    it('el resumen va después del trabajo en el DOM, para que el foco llegue al botón al final', async () => {
+      await abrir(pantalla());
+      const principal = qa('.trabajo__principal')[0];
+      const resumen = qa('aside.resumen')[0];
+      expect(principal.compareDocumentPosition(resumen) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(principal.querySelector('#punto-motivo-campo')).not.toBeNull();
+      expect(principal.querySelector('h1')).not.toBeNull();
+    });
+  });
+
   describe('móvil (HU12-V*-M)', () => {
     it('cada reserva es una tarjeta que se despliega, con «Sin resolver» y el menor marcado', async () => {
       await abrir(pantalla(), { movil: true });

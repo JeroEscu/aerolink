@@ -129,9 +129,10 @@ dd {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 32px;
-  margin-top: 24px;
 }
 
+// Escritorio: el resumen queda fijo a la derecha, desde arriba. Su alto máximo es la pantalla
+// menos el encabezado y el relleno de la página; el cuerpo se desplaza y el botón queda abajo.
 @media (min-width: 1024px) {
   .trabajo {
     grid-template-columns: minmax(0, 1fr) 360px;
@@ -141,10 +142,25 @@ dd {
   .resumen {
     position: sticky;
     top: 16px;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - var(--mat-toolbar-standard-height, 64px) - 64px);
+  }
+
+  .resumen__cuerpo {
+    overflow-y: auto;
+  }
+
+  .resumen__pie {
+    border-top: 1px solid var(--mat-sys-outline-variant);
   }
 }
 
 /* ---------- Motivo ---------- */
+
+.motivo {
+  margin-top: 24px;
+}
 
 .motivo__pie {
   display: flex;
@@ -419,9 +435,20 @@ dd {
 /* ---------- Resumen del lote ---------- */
 
 .resumen {
-  padding: 24px;
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: var(--mat-sys-corner-medium);
+}
+
+.resumen__cuerpo {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 24px;
+}
+
+.resumen__pie {
+  flex: none;
+  padding: 16px 24px 24px;
+  background-color: var(--mat-sys-surface);
 }
 
 .resumen__titulo {
@@ -512,7 +539,6 @@ dd {
 
 .confirmar {
   width: 100%;
-  margin-top: 16px;
   --mat-button-filled-container-color: var(--mat-sys-error);
   --mat-button-filled-label-text-color: var(--mat-sys-on-error);
 }
@@ -531,6 +557,19 @@ dd {
 /* ---------- Tableta: la fila de clase se parte en dos ---------- */
 
 @media (max-width: 1023px) {
+  // Barra inferior con el botón; el resumen reserva su alto para que no tape el final.
+  .resumen {
+    margin-bottom: 144px;
+  }
+
+  .resumen__pie {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 1;
+    padding: 12px 16px;
+    border-top: 1px solid var(--mat-sys-outline-variant);
+  }
+
   .clase {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -601,7 +640,12 @@ dd {
     gap: 8px;
   }
 
-  .resumen {
+  .resumen__cuerpo {
     padding: 16px;
+  }
+
+  // Sobre la barra de navegación (64 px).
+  .resumen__pie {
+    bottom: 64px;
   }
 }

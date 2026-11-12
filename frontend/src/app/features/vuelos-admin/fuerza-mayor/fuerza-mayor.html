@@ -34,6 +34,8 @@
       </div>
     </div>
   } @else if (datos(); as d) {
+    <div class="trabajo">
+    <div class="trabajo__principal">
     <a class="miga" [routerLink]="rutaLista">
       <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_left</mat-icon>
       Vuelos
@@ -135,8 +137,6 @@
     </div>
     <p class="solo-lectores" role="status">{{ anuncio() }}</p>
 
-    <div class="trabajo">
-      <div class="trabajo__principal">
         <!-- Motivo -->
         <div class="motivo">
           <label class="campo__etiqueta" for="punto-motivo-campo">Motivo de la cancelación</label>
@@ -495,6 +495,7 @@
 
       <!-- Resumen del lote -->
       <aside class="resumen" aria-labelledby="resumen-titulo">
+        <div class="resumen__cuerpo">
         <h2 class="resumen__titulo" id="resumen-titulo">Resumen del lote</h2>
         @if (reservas().length > 0) {
           <div class="resumen__avance">
@@ -559,6 +560,8 @@
             </span>
           </p>
         }
+        </div>
+        <div class="resumen__pie">
         <button
           mat-flat-button
           type="button"
@@ -575,6 +578,7 @@
         @if (faltan(); as texto) {
           <p class="resumen__faltan" role="status">{{ texto }}</p>
         }
+        </div>
       </aside>
     </div>
   }
