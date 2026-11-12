@@ -33,7 +33,7 @@ describe('lote: misma tabla de casos que el backend', () => {
       expect(validacion).toEqual(caso.esperado.validacion);
       expect(cupo).toEqual(caso.esperado.cupo);
       if (caso.esperado.resumen) {
-        expect(resumirLote(datos.reservas, resoluciones)).toEqual(caso.esperado.resumen);
+        expect(resumirLote(datos, resoluciones)).toEqual(caso.esperado.resumen);
       }
     });
   }

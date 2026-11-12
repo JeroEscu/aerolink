@@ -67,6 +67,11 @@ html .mat-mdc-form-field-error .mat-icon {
   }
 }
 
+// Mantiene un paréntesis pegado al enlace que abre o cierra.
+.sin-corte {
+  white-space: nowrap;
+}
+
 a.enlace,
 [role='button'].enlace {
   color: var(--mat-sys-tertiary);

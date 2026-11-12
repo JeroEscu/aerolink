@@ -475,7 +475,10 @@ export class FuerzaMayorService {
           canceladas: canceladas[0],
         });
 
-        const resumen = resumirLote(reservas, resoluciones);
+        const resumen = resumirLote(
+          { reservas, candidatos, ocupacion },
+          resoluciones,
+        );
         const resultado: ResultadoFuerzaMayorDto = {
           codigo,
           estado: EstadoVuelo.CANCELADO,

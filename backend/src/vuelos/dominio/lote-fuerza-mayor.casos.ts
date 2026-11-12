@@ -44,8 +44,15 @@ export interface CasoLote {
   esperado: {
     validacion: { campo: string; mensaje: string }[];
     cupo: { campo: string; mensaje: string }[];
-    /** Solo en los casos sin errores en los que importa el resumen. */
+    /**
+     * Resumen del lote (`resumirLote`), solo en los casos en los que importa.
+     * Cuenta como resuelto el tiquete con solución válida y reserva sin conflicto.
+     */
     resumen?: {
+      total: number;
+      resueltos: number;
+      pendientes: number;
+      reservasPorCorregir: string[];
       reprogramados: number;
       reubicados: number;
       reintegrados: number;
@@ -102,6 +109,12 @@ const RESERVAS: CasoLote['datos']['reservas'] = [
   },
 ];
 
+/** Igual que RESERVAS, pero la reserva con el menor es R000127. */
+const RESERVAS_R127: CasoLote['datos']['reservas'] = [
+  RESERVAS[0],
+  { ...RESERVAS[1], codigoReserva: 'R000127' },
+];
+
 /** 1020 misma ruta (REPROGRAMAR), 1031 otra ruta con origen o destino común (REUBICAR). */
 const CANDIDATOS: CasoLote['datos']['candidatos'] = [
   { codigo: 1020, accion: 'REPROGRAMAR', cupos: { ECONOMICA: 10, PRIMERA: 2 } },
@@ -127,6 +140,10 @@ export const CASOS_LOTE: CasoLote[] = [
     esperado: {
       ...SIN_ERRORES,
       resumen: {
+        total: 4,
+        resueltos: 4,
+        pendientes: 0,
+        reservasPorCorregir: [],
         reprogramados: 1,
         reubicados: 1,
         reintegrados: 2,
@@ -151,6 +168,10 @@ export const CASOS_LOTE: CasoLote[] = [
     esperado: {
       ...SIN_ERRORES,
       resumen: {
+        total: 4,
+        resueltos: 4,
+        pendientes: 0,
+        reservasPorCorregir: [],
         reprogramados: 2,
         reubicados: 0,
         reintegrados: 2,
@@ -169,7 +190,21 @@ export const CASOS_LOTE: CasoLote[] = [
       { idTiquete: 't3', tipo: 'REPROGRAMAR', codigoVueloNuevo: 1020 },
       { idTiquete: 't4', tipo: 'REPROGRAMAR', codigoVueloNuevo: 1020 },
     ],
-    esperado: SIN_ERRORES,
+    esperado: {
+      ...SIN_ERRORES,
+      resumen: {
+        total: 4,
+        resueltos: 4,
+        pendientes: 0,
+        reservasPorCorregir: [],
+        reprogramados: 2,
+        reubicados: 0,
+        reintegrados: 2,
+        totalReintegrado: '400000',
+        cuposUsados: [{ codigo: 1020, ECONOMICA: 2, PRIMERA: 0 }],
+        reservasNuevas: 1,
+      },
+    },
   },
   {
     nombre: 'vuelo nuevo que no es candidato',
@@ -259,6 +294,51 @@ export const CASOS_LOTE: CasoLote[] = [
         },
       ],
       cupo: [],
+      resumen: {
+        total: 4,
+        resueltos: 2,
+        pendientes: 2,
+        reservasPorCorregir: ['R000002'],
+        reprogramados: 0,
+        reubicados: 0,
+        reintegrados: 2,
+        totalReintegrado: '400000',
+        cuposUsados: [],
+        reservasNuevas: 0,
+      },
+    },
+  },
+  {
+    nombre:
+      'reserva R000127 con un menor y soluciones distintas: resumen no completo y 1 reserva por corregir',
+    datos: { reservas: RESERVAS_R127, candidatos: CANDIDATOS, ocupacion: [] },
+    resoluciones: [
+      { idTiquete: 't1', tipo: 'REPROGRAMAR', codigoVueloNuevo: 1020 },
+      { idTiquete: 't2', tipo: 'REINTEGRAR' },
+      { idTiquete: 't3', tipo: 'REINTEGRAR' },
+      { idTiquete: 't4', tipo: 'REPROGRAMAR', codigoVueloNuevo: 1020 },
+    ],
+    esperado: {
+      validacion: [
+        {
+          campo: 'reserva:R2',
+          mensaje:
+            'La reserva R000127 incluye un menor: todos sus tiquetes deben tener la misma solución y el mismo vuelo.',
+        },
+      ],
+      cupo: [],
+      resumen: {
+        total: 4,
+        resueltos: 2,
+        pendientes: 2,
+        reservasPorCorregir: ['R000127'],
+        reprogramados: 1,
+        reubicados: 0,
+        reintegrados: 1,
+        totalReintegrado: '300000',
+        cuposUsados: [{ codigo: 1020, ECONOMICA: 1, PRIMERA: 0 }],
+        reservasNuevas: 1,
+      },
     },
   },
   {
@@ -279,6 +359,18 @@ export const CASOS_LOTE: CasoLote[] = [
         },
       ],
       cupo: [],
+      resumen: {
+        total: 4,
+        resueltos: 2,
+        pendientes: 2,
+        reservasPorCorregir: ['R000002'],
+        reprogramados: 0,
+        reubicados: 0,
+        reintegrados: 2,
+        totalReintegrado: '400000',
+        cuposUsados: [],
+        reservasNuevas: 0,
+      },
     },
   },
   {
@@ -337,6 +429,49 @@ export const CASOS_LOTE: CasoLote[] = [
       ...REINTEGRAR_R2,
     ],
     esperado: SIN_ERRORES,
+  },
+  {
+    nombre:
+      'RF-20: con 5 tiquetes del cliente ya en el vuelo, el tiquete queda sin solución y es pendiente',
+    datos: {
+      reservas: RESERVAS,
+      candidatos: CANDIDATOS,
+      ocupacion: [
+        {
+          idCliente: 'C1',
+          codigoVuelo: 1020,
+          tiquetesPagados: 5,
+          idViajeros: ['x1'],
+        },
+      ],
+    },
+    resoluciones: [
+      { idTiquete: 't1', tipo: 'REPROGRAMAR', codigoVueloNuevo: 1020 },
+      { idTiquete: 't2', tipo: 'REINTEGRAR' },
+      ...REINTEGRAR_R2,
+    ],
+    esperado: {
+      validacion: [
+        {
+          campo: 'resoluciones[0]',
+          mensaje:
+            'El comprador ya tendría más de 5 tiquetes en el vuelo 1020.',
+        },
+      ],
+      cupo: [],
+      resumen: {
+        total: 4,
+        resueltos: 3,
+        pendientes: 1,
+        reservasPorCorregir: [],
+        reprogramados: 0,
+        reubicados: 0,
+        reintegrados: 3,
+        totalReintegrado: '600000',
+        cuposUsados: [],
+        reservasNuevas: 0,
+      },
+    },
   },
   {
     nombre:

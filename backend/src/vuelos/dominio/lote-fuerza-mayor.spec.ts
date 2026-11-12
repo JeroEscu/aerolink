@@ -25,10 +25,7 @@ describe('lote de fuerza mayor: tabla de casos (compartida con el frontend)', ()
     expect(errores.cupo).toEqual(caso.esperado.cupo);
     if (caso.esperado.resumen) {
       expect(
-        resumirLote(
-          comoDatos(caso.datos).reservas,
-          comoResoluciones(caso.resoluciones),
-        ),
+        resumirLote(comoDatos(caso.datos), comoResoluciones(caso.resoluciones)),
       ).toEqual(caso.esperado.resumen);
     }
   });
@@ -134,9 +131,8 @@ describe('dinero en cadena de dígitos (DAT-3)', () => {
   });
 
   it('el total reintegrado suma los precios pagados', () => {
-    const { reservas } = comoDatos(CASOS_LOTE[0].datos);
     const resumen = resumirLote(
-      reservas,
+      comoDatos(CASOS_LOTE[0].datos),
       comoResoluciones([
         { idTiquete: 't1', tipo: 'REINTEGRAR' },
         { idTiquete: 't2', tipo: 'REINTEGRAR' },
@@ -146,5 +142,19 @@ describe('dinero en cadena de dígitos (DAT-3)', () => {
     expect(resumen.reintegrados).toBe(2);
     expect(resumen.cuposUsados).toEqual([]);
     expect(resumen.reservasNuevas).toBe(0);
+  });
+});
+
+describe('resumirLote: pendientes (B1.5b)', () => {
+  it('un tiquete sin solución es pendiente y no suma', () => {
+    const resumen = resumirLote(
+      comoDatos(CASOS_LOTE[0].datos),
+      comoResoluciones([{ idTiquete: 't1', tipo: 'REINTEGRAR' }]),
+    );
+    expect(resumen.total).toBe(4);
+    expect(resumen.resueltos).toBe(1);
+    expect(resumen.pendientes).toBe(3);
+    expect(resumen.reservasPorCorregir).toEqual([]);
+    expect(resumen.totalReintegrado).toBe('100000');
   });
 });

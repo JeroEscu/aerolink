@@ -68,6 +68,14 @@ export interface ErroresLote {
 }
 
 export interface ResumenLote {
+  /** Tiquetes por resolver (N). */
+  total: number;
+  /** Con solución válida y reserva sin conflicto (X). */
+  resueltos: number;
+  /** `total - resueltos`. */
+  pendientes: number;
+  /** Códigos de las reservas con un menor sin unificar, en el orden recibido. */
+  reservasPorCorregir: string[];
   reprogramados: number;
   reubicados: number;
   reintegrados: number;
@@ -261,27 +269,46 @@ export function validarLote(datos: DatosLote, resoluciones: ResolucionLote[]): E
   return { validacion, cupo };
 }
 
-/** Conteos, total a reintegrar (en dígitos), cupos usados por vuelo nuevo y reservas nuevas. */
-export function resumirLote(reservas: ReservaLote[], resoluciones: ResolucionLote[]): ResumenLote {
+/**
+ * Resumen del lote. Un tiquete está «resuelto» si tiene una solución válida y su reserva no está
+ * en conflicto; los demás son pendientes y no suman a conteos, total a reintegrar, cupos ni
+ * reservas nuevas. Pendiente es: sin solución, con una solución que `validarLote` rechaza para ese
+ * tiquete (vuelo sin elegir o no candidato, acción equivocada, RF-20, RF-26) o de una reserva con
+ * un menor sin unificar (V9, RF-27). Los errores de cupo acumulado no hacen pendiente a nadie.
+ */
+export function resumirLote(datos: DatosLote, resoluciones: ResolucionLote[]): ResumenLote {
+  const { reservas } = datos;
   const tiquetes = indicarTiquetes(reservas);
+  const { validacion } = validarLote(datos, resoluciones);
+  const invalidas = new Set<number>();
+  const enConflicto = new Set<string>();
+  for (const e of validacion) {
+    const indice = /^resoluciones\[(\d+)\]$/.exec(e.campo);
+    if (indice) {
+      invalidas.add(Number(indice[1]));
+    } else if (e.campo.startsWith('reserva:')) {
+      enConflicto.add(e.campo.slice('reserva:'.length));
+    }
+  }
+
   const montos: string[] = [];
   const usados = new Map<number, { ECONOMICA: number; PRIMERA: number }>();
   const reservasNuevas = new Set<string>();
   let reprogramados = 0;
   let reubicados = 0;
   let reintegrados = 0;
-  for (const r of resoluciones) {
+  resoluciones.forEach((r, i) => {
     const t = tiquetes.get(r.idTiquete);
-    if (!t) {
-      continue;
+    if (!t || invalidas.has(i) || enConflicto.has(t.reserva.idReserva)) {
+      return;
     }
     if (r.tipo === 'REINTEGRAR') {
       reintegrados += 1;
       montos.push(t.tiquete.precioPagado);
-      continue;
+      return;
     }
     if (r.codigoVueloNuevo === undefined || r.codigoVueloNuevo === null) {
-      continue;
+      return;
     }
     if (r.tipo === 'REPROGRAMAR') {
       reprogramados += 1;
@@ -292,8 +319,17 @@ export function resumirLote(reservas: ReservaLote[], resoluciones: ResolucionLot
     fila[t.tiquete.clase] += 1;
     usados.set(r.codigoVueloNuevo, fila);
     reservasNuevas.add(`${t.reserva.idReserva}|${r.codigoVueloNuevo}`);
-  }
+  });
+
+  const total = tiquetes.size;
+  const resueltos = reprogramados + reubicados + reintegrados;
   return {
+    total,
+    resueltos,
+    pendientes: total - resueltos,
+    reservasPorCorregir: reservas
+      .filter((r) => enConflicto.has(r.idReserva))
+      .map((r) => r.codigoReserva),
     reprogramados,
     reubicados,
     reintegrados,

@@ -500,7 +500,7 @@
         @if (reservas().length > 0) {
           <div class="resumen__avance">
             <p class="resumen__avance-texto">
-              <strong>{{ resueltos() }} de {{ totalTiquetes() }} tiquetes resueltos</strong>
+              <strong>Resueltos {{ resueltos() }} de {{ totalTiquetes() }}</strong>
               <span class="tenue">{{ porcentaje() }} %</span>
             </p>
             <mat-progress-bar
@@ -511,6 +511,15 @@
           </div>
         } @else {
           <p class="resumen__avance-texto"><strong>Sin tiquetes pagados por resolver</strong></p>
+        }
+        @if (porCorregir().length > 0) {
+          <div class="revisa bloque" role="status">
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+            <p>
+              <strong>Por corregir: {{ plural(porCorregir().length, 'reserva', 'reservas') }}</strong>
+              &ngsp;@for (r of porCorregir(); track r.idReserva; let i = $index) {<span>{{ separador(i, porCorregir().length) }}</span><span class="sin-corte">{{ i === 0 ? '(' : '' }}<button type="button" class="enlace" (click)="irAPunto('reserva:' + r.idReserva)">{{ r.codigoReserva }}</button>{{ i === porCorregir().length - 1 ? ')' : '' }}</span>}
+            </p>
+          </div>
         }
         <dl class="resumen__filas">
           <div><dt>Reprogramados</dt><dd>{{ resumen().reprogramados }}</dd></div>

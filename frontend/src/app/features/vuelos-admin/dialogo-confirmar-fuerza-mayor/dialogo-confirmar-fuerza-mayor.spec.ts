@@ -17,6 +17,10 @@ const datos: DatosDialogoConfirmarFuerzaMayor = {
     version: 2,
   },
   resumen: {
+    total: 175,
+    resueltos: 175,
+    pendientes: 0,
+    reservasPorCorregir: [],
     reprogramados: 150,
     reubicados: 19,
     reintegrados: 6,

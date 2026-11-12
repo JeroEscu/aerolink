@@ -261,7 +261,7 @@ describe('FuerzaMayor (HU12)', () => {
     expect(qa('.clase')).toHaveLength(2);
     expect(texto()).toContain('Mostrando 1–5 de 8 reservas');
     expect(qa('section.reserva')).toHaveLength(5);
-    expect(texto()).toContain('0 de 10 tiquetes resueltos');
+    expect(texto()).toContain('Resueltos 0 de 10');
     expect(fila('Sin resolver')).toBe('10');
     expect(texto()).toContain('Aún no hay vuelos nuevos elegidos.');
     expect(confirmarBtn().disabled).toBe(true);
@@ -296,7 +296,7 @@ describe('FuerzaMayor (HU12)', () => {
     await abrir(pantalla());
     await aplicarClase('Económica', 'Reprogramar', /1020/);
     expect(texto()).toContain('Aplicado');
-    expect(texto()).toContain('9 de 10 tiquetes resueltos');
+    expect(texto()).toContain('Resueltos 9 de 10');
     expect(fila('Reprogramados')).toBe('9');
     expect(fila('Sin resolver')).toBe('1');
     expect(texto()).toContain('9 económica de 150 libres');
@@ -366,6 +366,32 @@ describe('FuerzaMayor (HU12)', () => {
     await elegir('Solución de la reserva R000002', /^Reintegrar$/);
     expect(texto()).not.toContain('incluye un menor: todos sus tiquetes deben tener');
     expect(qa('.reserva--error')).toHaveLength(0);
+  });
+
+  it('B1.5b: la reserva con un menor y soluciones distintas no cuenta como resuelta, sale en «Por corregir» y no deja confirmar', async () => {
+    await abrir(pantalla());
+    escribirMotivo('Cierre del aeropuerto por clima adverso');
+    await aplicarClase('Primera clase', 'Reintegrar');
+    await aplicarClase('Económica', 'Reprogramar', /1020/);
+    // 10 tiquetes; los 2 de la reserva R000002 quedan pendientes.
+    expect(texto()).toContain('Resueltos 8 de 10');
+    expect(fila('Reprogramados')).toBe('8');
+    expect(fila('Reintegrados')).toBe('0');
+    expect(fila('Total a reintegrar')).toBe('$ 0');
+    expect(texto()).toContain('8 económica de 150 libres');
+    const linea = qa('.resumen .revisa')[0];
+    expect(linea.textContent?.replace(/\s+/g, ' ')).toContain('Por corregir: 1 reserva (R000002)');
+    expect(texto()).not.toContain('Faltan:');
+    expect(confirmarBtn().disabled).toBe(true);
+    // El salto de la línea enfoca la reserva.
+    linea.querySelector<HTMLButtonElement>('button.enlace')!.click();
+    await asentar();
+    await vi.waitFor(() => expect(document.activeElement?.id).toBe('punto-reserva-r2'));
+    // Al unificar, el avance llega al 100 % y el botón se activa.
+    await elegir('Solución de la reserva R000002', /^Reintegrar$/);
+    expect(texto()).toContain('Resueltos 10 de 10');
+    expect(texto()).not.toContain('Por corregir');
+    expect(confirmarBtn().disabled).toBe(false);
   });
 
   it('B1.6 (HU12-V5): motivo corto, cupo insuficiente y un tiquete sin solución se marcan y no dejan confirmar', async () => {
@@ -619,7 +645,7 @@ describe('FuerzaMayor (HU12)', () => {
       boton('Recargar')?.click();
       await asentar();
       expect(obtener).toHaveBeenCalledTimes(2);
-      expect(texto()).toContain('0 de 10 tiquetes resueltos');
+      expect(texto()).toContain('Resueltos 0 de 10');
       expect(el().querySelector<HTMLTextAreaElement>('textarea')?.value).toBe('');
       expect(texto()).not.toContain('El vuelo cambió, recarga.');
     });

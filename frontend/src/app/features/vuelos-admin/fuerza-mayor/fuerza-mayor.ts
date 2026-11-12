@@ -208,8 +208,14 @@ export class FuerzaMayor {
   protected readonly resoluciones = computed(() =>
     resolucionesDe(this.reservas(), this.soluciones()),
   );
-  protected readonly resumen = computed(() => resumirLote(this.reservas(), this.resoluciones()));
-  protected readonly resueltos = computed(() => this.resoluciones().length);
+  protected readonly resumen = computed(() => resumirLote({ reservas: this.reservas(), candidatos: this.datos()?.candidatos ?? [], ocupacion: this.datos()?.ocupacion ?? [] }, this.resoluciones()));
+  protected readonly resueltos = computed(() => this.resumen().resueltos);
+  /** Reservas con un menor sin unificar: código para mostrar e id para saltar. */
+  protected readonly porCorregir = computed(() => {
+    const codigos = new Set(this.resumen().reservasPorCorregir);
+    return this.reservas().filter((r) => codigos.has(r.codigoReserva));
+  });
+  protected readonly completo = computed(() => this.resumen().pendientes === 0);
   protected readonly porcentaje = computed(() => {
     const total = this.totalTiquetes();
     return total === 0 ? 0 : Math.round((this.resueltos() / total) * 100);
@@ -238,6 +244,8 @@ export class FuerzaMayor {
       this.datos() !== null &&
       !this.enviando() &&
       this.faltan() === null &&
+      this.completo() &&
+      this.porCorregir().length === 0 &&
       this.errores().length === 0,
   );
   /** Cupos de los vuelos nuevos elegidos: usados contra libres por clase. */
