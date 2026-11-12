@@ -1,0 +1,651 @@
+:host {
+  display: block;
+}
+
+.miga {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0 0 8px;
+  color: var(--mat-sys-tertiary);
+  font-weight: 700;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.tenue {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.bloque {
+  display: flex;
+  margin: 24px 0 0;
+}
+
+h1,
+h2,
+h3,
+p,
+dd {
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Encabezado del vuelo ---------- */
+
+.vuelo {
+  padding: 24px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+}
+
+.vuelo__titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.vuelo__nombre {
+  margin: 0;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.vuelo__detalle {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.conteos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 24px;
+  margin: 24px 0 0;
+
+  dt {
+    color: var(--mat-sys-on-surface-variant);
+    font-size: 14px;
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.conteos__valor {
+  margin-top: 4px;
+  font-size: 37px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.conteos__nota {
+  margin-top: 4px;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+}
+
+/* ---------- Revisión y avisos ---------- */
+
+.revisa {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--mat-sys-corner-medium);
+  background-color: var(--mat-sys-error-container);
+  color: var(--mat-sys-error);
+
+  mat-icon {
+    flex: none;
+  }
+
+  p {
+    min-width: 0;
+    margin: 0;
+  }
+}
+
+.revisa .enlace {
+  min-height: 24px;
+  color: var(--mat-sys-tertiary);
+  text-decoration: underline;
+}
+
+.aviso__acciones {
+  margin-top: 12px;
+
+  &:empty {
+    display: none;
+  }
+}
+
+/* ---------- Disposición: trabajo a la izquierda, resumen a la derecha ---------- */
+
+.trabajo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+}
+
+// Escritorio: el resumen queda fijo a la derecha, desde arriba. Su alto máximo es la pantalla
+// menos el encabezado y el relleno de la página; el cuerpo se desplaza y el botón queda abajo.
+@media (min-width: 1024px) {
+  .trabajo {
+    grid-template-columns: minmax(0, 1fr) 360px;
+    align-items: start;
+  }
+
+  .resumen {
+    position: sticky;
+    top: 16px;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - var(--mat-toolbar-standard-height, 64px) - 64px);
+  }
+
+  .resumen__cuerpo {
+    overflow-y: auto;
+  }
+
+  .resumen__pie {
+    border-top: 1px solid var(--mat-sys-outline-variant);
+  }
+}
+
+/* ---------- Motivo ---------- */
+
+.motivo {
+  margin-top: 24px;
+}
+
+.motivo__pie {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+
+  .campo__ayuda {
+    margin: 4px 0 0;
+  }
+}
+
+.motivo__contador {
+  flex: none;
+  white-space: nowrap;
+}
+
+.motivo textarea {
+  resize: vertical;
+}
+
+/* ---------- Solución por clase ---------- */
+
+.trabajo__principal .titulo-seccion {
+  margin: 32px 0 16px;
+}
+
+.clases {
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+}
+
+.clases__ayuda,
+.clase__nota,
+.reserva__menor,
+.resumen__nota {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+
+  mat-icon {
+    flex: none;
+    color: var(--mat-sys-tertiary);
+  }
+}
+
+.clases__ayuda {
+  padding: 16px;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.clase {
+  display: grid;
+  grid-template-columns: 112px minmax(168px, 0.8fr) minmax(190px, 1.2fr) 176px;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 16px;
+
+  &:not(:last-child) {
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+  }
+}
+
+.clase__nombre {
+  display: flex;
+  flex-direction: column;
+}
+
+.clase__accion {
+  display: flex;
+  justify-content: flex-end;
+
+  button {
+    width: 100%;
+    white-space: nowrap;
+  }
+}
+
+.clase__nota,
+.clase__error {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.aplicado {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px 4px 8px;
+  border-radius: var(--mat-sys-corner-full);
+  background-color: var(--aero-exito-suave);
+  color: var(--aero-exito);
+  font: var(--mat-sys-label-large);
+  font-weight: 700;
+
+  mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+}
+
+/* ---------- Reservas ---------- */
+
+.reservas__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 32px;
+
+  .titulo-seccion {
+    margin: 0 0 16px;
+  }
+
+  p {
+    margin: 0 0 16px;
+  }
+}
+
+.reservas {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.reserva {
+  overflow: hidden;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+}
+
+.reserva--error {
+  border-color: var(--mat-sys-error);
+  border-width: 2px;
+}
+
+.reserva__cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  background-color: var(--mat-sys-surface-container);
+}
+
+.reserva__titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-width: 0;
+
+  h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+  }
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 12px 2px 8px;
+  border-radius: var(--mat-sys-corner-full);
+  font: var(--mat-sys-label-large);
+  font-weight: 700;
+
+  mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+}
+
+.chip--aviso {
+  background-color: var(--aero-aviso-suave);
+  color: var(--aero-aviso);
+}
+
+.reserva__menor {
+  padding: 12px 16px 0;
+}
+
+.reserva__solucion {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr) minmax(0, 1.4fr);
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 16px;
+}
+
+.reserva__solucion-etiqueta {
+  font-weight: 700;
+}
+
+.reserva__error {
+  margin: 0;
+  padding: 0 16px 12px;
+}
+
+.columnas,
+.tiquete {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.7fr) minmax(184px, 1.2fr) minmax(0, 1.4fr);
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 16px;
+}
+
+.columnas {
+  border-top: 1px solid var(--mat-sys-outline-variant);
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.tiquetes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tiquete {
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+.tiquete__pasajero,
+.tiquete__clase {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tiquete__error {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.tarjeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+
+  mat-icon {
+    flex: none;
+    color: var(--mat-sys-primary);
+  }
+}
+
+.opcion {
+  display: flex;
+  flex-direction: column;
+}
+
+.opcion__ruta {
+  font-weight: 700;
+}
+
+.opcion__detalle {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+}
+
+.sin-cupo {
+  color: var(--mat-sys-error);
+  font-weight: 700;
+}
+
+/* ---------- Resumen del lote ---------- */
+
+.resumen {
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+}
+
+.resumen__cuerpo {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 24px;
+}
+
+.resumen__pie {
+  flex: none;
+  padding: 16px 24px 24px;
+  background-color: var(--mat-sys-surface);
+}
+
+.resumen__titulo {
+  margin: 0 0 16px;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.resumen__avance-texto {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+
+.resumen__filas {
+  margin: 16px 0 0;
+
+  > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 0;
+    border-top: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  dt {
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.resumen__total {
+  font-weight: 700;
+}
+
+.resumen__subtitulo {
+  margin: 24px 0 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.resumen__vacio {
+  margin: 12px 0 0;
+}
+
+.cupos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+  }
+}
+
+.cupos__linea {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.cupos__linea--error {
+  color: var(--mat-sys-error);
+
+  mat-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
+    font-size: 18px;
+  }
+}
+
+.resumen__nota {
+  margin-top: 16px;
+}
+
+.confirmar {
+  width: 100%;
+  --mat-button-filled-container-color: var(--mat-sys-error);
+  --mat-button-filled-label-text-color: var(--mat-sys-on-error);
+}
+
+.resumen__faltan {
+  margin: 8px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+  text-align: center;
+}
+
+.vacio--interno {
+  margin-top: 32px;
+}
+
+/* ---------- Tableta: la fila de clase se parte en dos ---------- */
+
+@media (max-width: 1023px) {
+  // Barra inferior con el botón; el resumen reserva su alto para que no tape el final.
+  .resumen {
+    margin-bottom: 144px;
+  }
+
+  .resumen__pie {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 1;
+    padding: 12px 16px;
+    border-top: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  .clase {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .clase__nombre,
+  .clase__accion {
+    grid-column: 1 / -1;
+  }
+
+  .clase__nombre {
+    flex-direction: row;
+    justify-content: space-between;
+  }
+}
+
+/* ---------- Móvil (HU12-V*-M) ---------- */
+
+@media (max-width: 599px) {
+  .vuelo {
+    padding: 16px;
+  }
+
+  .vuelo__nombre {
+    font-size: 20px;
+  }
+
+  .conteos {
+    gap: 8px 12px;
+
+    dt {
+      font-size: 13px;
+    }
+  }
+
+  .conteos__valor {
+    font-size: 30px;
+  }
+
+  .conteos__nota {
+    display: none;
+  }
+
+  .clase {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .clase__nombre {
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .reserva__solucion {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .columnas {
+    display: none;
+  }
+
+  .tiquete {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .tiquete__clase {
+    flex-direction: row;
+    gap: 8px;
+  }
+
+  .resumen__cuerpo {
+    padding: 16px;
+  }
+
+  // Sobre la barra de navegación (64 px).
+  .resumen__pie {
+    bottom: 64px;
+  }
+}

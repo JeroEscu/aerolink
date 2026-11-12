@@ -1,9 +1,11 @@
 import { HoraVuelo } from '../vuelos/dominio/hora-vuelo';
 import {
+  contenidoNoticiaCancelacion,
   contenidoNoticiaPromocion,
   contenidoNoticiaVuelo,
   formatearPesos,
   textoSalida,
+  tituloNoticiaCancelacion,
   tituloNoticiaPromocion,
   tituloNoticiaVuelo,
 } from './plantillas-noticia';
@@ -56,5 +58,36 @@ describe('plantillas de noticia de promoción (P5)', () => {
       '10 % de descuento en las dos clases\nVuelo 1009 · Sale el 05/11/2026 a las 06:50 · Bogotá, UTC-5',
     );
     expect(contenido).not.toContain('$');
+  });
+});
+
+describe('plantillas de la noticia de cancelación (P5)', () => {
+  it('el título nombra el vuelo', () => {
+    expect(tituloNoticiaCancelacion(1019)).toBe(
+      'Vuelo 1019 cancelado por fuerza mayor',
+    );
+  });
+
+  it('el contenido lleva ruta, salida con zona y motivo', () => {
+    expect(
+      contenidoNoticiaCancelacion(
+        'Medellín',
+        'Bogotá',
+        SALIDA,
+        'Cierre del aeropuerto por tormenta',
+      ),
+    ).toBe(
+      'Medellín → Bogotá\nSale el 18/11/2026 a las 06:40 · Medellín, UTC-5\nMotivo: Cierre del aeropuerto por tormenta',
+    );
+  });
+
+  it('con el motivo más largo (300) cabe en la columna de 1000', () => {
+    const texto = contenidoNoticiaCancelacion(
+      'Barranquilla',
+      'San Andrés',
+      SALIDA,
+      'x'.repeat(300),
+    );
+    expect(texto.length).toBeLessThanOrEqual(1000);
   });
 });

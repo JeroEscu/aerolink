@@ -3,12 +3,15 @@ import { EstadoVuelo } from '../common/enums/estado-vuelo.enum';
 import {
   CIUDADES_DEMO,
   CLIENTES_DEMO,
+  CLIENTE_COMPRADOR_DEMO,
   DOMINIO_DEMO,
   IMAGENES_DEMO,
+  SALDO_TARJETA_DEMO,
   TIQUETES_POR_RESERVA,
   VUELOS_DEMO,
+  compradoresDemo,
   documentoDemo,
-  lotesDeReservas,
+  reservasDemo,
   salidaDemo,
 } from './datos-demo';
 
@@ -81,7 +84,8 @@ describe('datos de seed:demo', () => {
     ).toBeGreaterThanOrEqual(5);
     // Ventas.
     expect(vuelo(10).ventas).toEqual({ economica: 4, primera: 2 });
-    expect(vuelo(11).ventas).toEqual({ economica: 125 - 3, primera: 25 - 2 });
+    // 120 + 22 pagados y 2 + 1 reservados dejan 3 y 2 cupos (los de la 010).
+    expect(vuelo(11).ventas).toEqual({ economica: 120, primera: 22 });
     expect(vuelo(22).ventas).toEqual({ economica: 0, primera: 25 });
     expect(vuelo(25).ventas).toEqual({ economica: 125, primera: 25 });
   });
@@ -119,36 +123,197 @@ describe('datos de seed:demo', () => {
     expect(new Set(CLIENTES_DEMO.map((c) => c.numeroTarjeta)).size).toBe(2);
   });
 
-  describe('lotesDeReservas', () => {
-    const lotes = lotesDeReservas();
-    const deVuelo = (n: number) => lotes.filter((l) => l.numeroVuelo === n);
-    const tiquetes = (n: number, clase?: Clase) =>
-      deVuelo(n)
-        .filter((l) => !clase || l.clase === clase)
-        .reduce((s, l) => s + l.cantidad, 0);
+  describe('reservasDemo (011)', () => {
+    const reservas = reservasDemo();
+    const deVuelo = (n: number, estado?: 'PAGADA' | 'RESERVADA') =>
+      reservas.filter(
+        (r) =>
+          r.numeroVuelo === n &&
+          r.indiceOrigen === undefined &&
+          (!estado || r.estado === estado),
+      );
+    const tiquetes = (
+      n: number,
+      estado: 'PAGADA' | 'RESERVADA',
+      clase?: Clase,
+    ) =>
+      deVuelo(n, estado)
+        .flatMap((r) => r.tiquetes)
+        .filter((t) => !clase || t.clase === clase).length;
 
-    it('el vuelo agotado reparte 150 tiquetes en 30 reservas', () => {
-      expect(deVuelo(25)).toHaveLength(30);
-      expect(tiquetes(25)).toBe(150);
+    it('el saldo de las tarjetas es de 500.000.000', () => {
+      expect(SALDO_TARJETA_DEMO).toBe(500_000_000);
     });
 
-    it('cada reserva tiene de 1 a 5 tiquetes de una sola clase', () => {
-      for (const l of lotes) {
-        expect(l.cantidad).toBeGreaterThanOrEqual(1);
-        expect(l.cantidad).toBeLessThanOrEqual(TIQUETES_POR_RESERVA);
+    it('el vuelo agotado reparte 150 tiquetes en 30 reservas, un comprador cada una', () => {
+      expect(deVuelo(25, 'PAGADA')).toHaveLength(30);
+      expect(tiquetes(25, 'PAGADA')).toBe(150);
+      expect(new Set(deVuelo(25).map((r) => r.comprador)).size).toBe(30);
+    });
+
+    it('cada reserva de venta tiene de 1 a 5 tiquetes de una sola clase', () => {
+      for (const r of reservas.filter((x) => x.tiquetes.length > 0)) {
+        expect(r.tiquetes.length).toBeLessThanOrEqual(TIQUETES_POR_RESERVA);
+      }
+      for (const n of [10, 11, 19, 22, 25]) {
+        for (const r of deVuelo(n, 'PAGADA')) {
+          expect(new Set(r.tiquetes.map((t) => t.clase)).size).toBe(1);
+        }
       }
     });
 
-    it('reproduce las ventas de cada vuelo y solo ellas', () => {
-      expect(tiquetes(10, Clase.ECONOMICA)).toBe(4);
-      expect(tiquetes(10, Clase.PRIMERA)).toBe(2);
-      expect(tiquetes(11, Clase.ECONOMICA)).toBe(122);
-      expect(tiquetes(11, Clase.PRIMERA)).toBe(23);
-      expect(tiquetes(22, Clase.ECONOMICA)).toBe(0);
-      expect(tiquetes(22, Clase.PRIMERA)).toBe(25);
-      expect(new Set(lotes.map((l) => l.numeroVuelo))).toEqual(
-        new Set([10, 11, 22, 25]),
+    it('reproduce las ventas de cada vuelo', () => {
+      expect(tiquetes(10, 'PAGADA', Clase.ECONOMICA)).toBe(4);
+      expect(tiquetes(10, 'PAGADA', Clase.PRIMERA)).toBe(2);
+      // 11: ocupados 122 y 23 entre pagados y reservados (cupos 3 y 2).
+      expect(
+        tiquetes(11, 'PAGADA', Clase.ECONOMICA) +
+          tiquetes(11, 'RESERVADA', Clase.ECONOMICA),
+      ).toBe(122);
+      expect(
+        tiquetes(11, 'PAGADA', Clase.PRIMERA) +
+          tiquetes(11, 'RESERVADA', Clase.PRIMERA),
+      ).toBe(23);
+      expect(tiquetes(22, 'PAGADA', Clase.PRIMERA)).toBe(25);
+      expect(tiquetes(22, 'PAGADA', Clase.ECONOMICA)).toBe(0);
+    });
+
+    it('T5 / HU-12: al menos dos vuelos con pagados y reservados vigentes en ambas clases', () => {
+      for (const n of [11, 24]) {
+        for (const estado of ['PAGADA', 'RESERVADA'] as const) {
+          expect(tiquetes(n, estado, Clase.ECONOMICA)).toBeGreaterThan(0);
+          expect(tiquetes(n, estado, Clase.PRIMERA)).toBeGreaterThan(0);
+        }
+      }
+      expect(deVuelo(24, 'RESERVADA')).toHaveLength(3);
+    });
+
+    it('T5 / HU-12: el vuelo 19 tiene la primera llena (candidato sin cupo) y el 25 está lleno', () => {
+      expect(tiquetes(19, 'PAGADA', Clase.PRIMERA)).toBe(25);
+      expect(tiquetes(25, 'PAGADA', Clase.PRIMERA)).toBe(25);
+      expect(tiquetes(25, 'PAGADA', Clase.ECONOMICA)).toBe(125);
+    });
+
+    it('HU12-V7: el vuelo 15 solo tiene dos reservas RESERVADA', () => {
+      expect(deVuelo(15)).toHaveLength(2);
+      expect(deVuelo(15).every((r) => r.estado === 'RESERVADA')).toBe(true);
+    });
+
+    it('HU12-V3: una reserva con un adulto en primera y un menor en económica', () => {
+      const mixta = deVuelo(24, 'PAGADA').find((r) =>
+        r.tiquetes.some((t) => t.menor),
+      )!;
+      expect(mixta.tiquetes.map((t) => [t.clase, t.menor])).toEqual([
+        [Clase.PRIMERA, false],
+        [Clase.ECONOMICA, true],
+      ]);
+    });
+
+    it('la cancelación sembrada del vuelo 4: reserva de origen reubicada al 1 y reserva derivada con los mismos viajeros', () => {
+      const origen = reservas.findIndex(
+        (r) => r.numeroVuelo === 4 && r.estado === 'PAGADA',
       );
+      expect(origen).toBeGreaterThanOrEqual(0);
+      expect(reservas[origen]).toMatchObject({
+        comprador: CLIENTE_COMPRADOR_DEMO,
+        reubicadaAVuelo: 1,
+      });
+      expect(reservas[origen].tiquetes).toHaveLength(2);
+      const derivada = reservas.find((r) => r.indiceOrigen === origen)!;
+      expect(derivada).toMatchObject({
+        numeroVuelo: 1,
+        estado: 'PAGADA',
+        comprador: CLIENTE_COMPRADOR_DEMO,
+      });
+      expect(derivada.tiquetes.map((t) => t.documento)).toEqual(
+        reservas[origen].tiquetes.map((t) => t.documento),
+      );
+      // Vuelo 4: CANCELADO, con ruta que comparte origen con el 1.
+      expect(vuelo(4).origen).toBe(vuelo(1).origen);
+      expect(vuelo(4).destino).not.toBe(vuelo(1).destino);
+    });
+
+    it('candidatos de T5 para el vuelo 24: 19 y 20 para reprogramar, 6 y 23 para reubicar', () => {
+      const v24 = vuelo(24);
+      for (const n of [19, 20]) {
+        expect([vuelo(n).origen, vuelo(n).destino]).toEqual([
+          v24.origen,
+          v24.destino,
+        ]);
+      }
+      expect(vuelo(6).destino).toBe(v24.destino);
+      expect(vuelo(23).origen).toBe(v24.origen);
+      expect(vuelo(6).origen).not.toBe(v24.origen);
+      expect(vuelo(23).destino).not.toBe(v24.destino);
+    });
+
+    describe('RF-20, RF-26 y RF-27 (Clarificación 2)', () => {
+      it('RF-20: ningún cliente pasa de 5 tiquetes PAGADOS en un mismo vuelo', () => {
+        const cuenta = new Map<string, number>();
+        for (const r of reservas.filter((x) => x.estado === 'PAGADA')) {
+          const llave = `${r.comprador}|${r.numeroVuelo}`;
+          cuenta.set(llave, (cuenta.get(llave) ?? 0) + r.tiquetes.length);
+        }
+        expect(Math.max(...cuenta.values())).toBeLessThanOrEqual(5);
+      });
+
+      it('RF-26: ningún viajero se repite en un vuelo para un mismo cliente', () => {
+        const vistos = new Set<string>();
+        for (const r of reservas) {
+          for (const t of r.tiquetes) {
+            const llave = `${r.comprador}|${r.numeroVuelo}|${t.documento}`;
+            expect(vistos.has(llave)).toBe(false);
+            vistos.add(llave);
+          }
+        }
+      });
+
+      it('RF-27: ningún menor viaja sin un adulto en su reserva', () => {
+        const conMenor = reservas.filter((r) =>
+          r.tiquetes.some((t) => t.menor),
+        );
+        expect(conMenor.length).toBeGreaterThan(0);
+        for (const r of conMenor) {
+          expect(r.tiquetes.some((t) => !t.menor)).toBe(true);
+        }
+      });
+
+      it('cada reserva sin origen tiene su propio comprador y los compradores generados son únicos', () => {
+        const originales = reservas.filter(
+          (r) =>
+            r.indiceOrigen === undefined &&
+            r.comprador !== CLIENTE_COMPRADOR_DEMO,
+        );
+        expect(new Set(originales.map((r) => r.comprador)).size).toBe(
+          originales.length,
+        );
+        const compradores = compradoresDemo(reservas);
+        expect(compradores).toHaveLength(originales.length);
+        expect(new Set(compradores.map((c) => c.dni)).size).toBe(
+          compradores.length,
+        );
+        expect(new Set(compradores.map((c) => c.numeroTarjeta)).size).toBe(
+          compradores.length,
+        );
+        for (const c of compradores) {
+          expect(c.correo.endsWith(DOMINIO_DEMO)).toBe(true);
+          expect(c.usuario.length).toBeLessThanOrEqual(30);
+          expect(c.numeroTarjeta).toHaveLength(16);
+        }
+      });
+
+      it('cada viajero (documento) es una sola persona: solo se repite en la reserva derivada', () => {
+        const porDocumento = new Map<string, number>();
+        for (const r of reservas.filter((x) => x.indiceOrigen === undefined)) {
+          for (const t of r.tiquetes) {
+            porDocumento.set(
+              t.documento,
+              (porDocumento.get(t.documento) ?? 0) + 1,
+            );
+          }
+        }
+        expect(Math.max(...porDocumento.values())).toBe(1);
+      });
     });
 
     it('documentoDemo numera DEMO000001, DEMO000002…', () => {

@@ -18,8 +18,10 @@ import {
   deducirTipoVuelo,
 } from '../vuelos/dominio/ruta';
 import {
+  contenidoNoticiaCancelacion,
   contenidoNoticiaPromocion,
   contenidoNoticiaVuelo,
+  tituloNoticiaCancelacion,
   tituloNoticiaPromocion,
   tituloNoticiaVuelo,
 } from '../noticias/plantillas-noticia';
@@ -27,15 +29,16 @@ import { formatearCodigoReserva } from '../reservas/codigo-reserva';
 import {
   CIUDADES_DEMO,
   CLIENTES_DEMO,
-  CLIENTE_COMPRADOR_DEMO,
+  ClienteDemo,
   DOMINIO_DEMO,
   IMAGENES_DEMO,
   LUGAR_DEMO,
+  ReservaDemo,
   SALDO_TARJETA_DEMO,
   VUELOS_DEMO,
   VueloDemo,
-  documentoDemo,
-  lotesDeReservas,
+  compradoresDemo,
+  reservasDemo,
   salidaDemo,
 } from './datos-demo';
 
@@ -92,14 +95,22 @@ interface VueloPreparado {
 
 interface Preparado {
   vuelos: VueloPreparado[];
-  hashes: string[];
+  /** Un solo hash argon2 para todos los clientes de prueba (misma contraseña). */
+  hash: string;
   claves: Map<string, string>;
   ahora: Date;
 }
 
+/** Cliente sembrado: su id y el de su única tarjeta. */
+interface ClienteSembrado {
+  id: string;
+  idTarjeta: string;
+}
+
 /**
  * `seed:demo` (BD-5, T5): borra y recrea los datos de vuelos y los clientes
- * `@example.test` con vuelos, ventas, promociones y noticias de muestra.
+ * `@example.test` con vuelos, ventas, reservas sin pagar, una cancelación por
+ * fuerza mayor ya hecha, promociones y noticias de muestra (un cliente por reserva).
  * Inserta directo con SQL parametrizado: no usa `NoticiasService` ni
  * `CorreoService`, así que no envía correos. Solo a mano; se niega con
  * `NODE_ENV=production`.
@@ -143,16 +154,14 @@ export class SemillaDemoService {
   async ejecutar(ahora: Date = new Date()): Promise<string> {
     const contrasena = this.comprobarEntorno(); // paso 1
     const vuelos = await this.prepararVuelos(ahora);
-    const hashes = await Promise.all(
-      CLIENTES_DEMO.map(() => generarHash(contrasena)),
-    );
+    const hash = await generarHash(contrasena);
     const claves = await this.subirImagenes(); // paso 2
 
     let anteriores: string[];
     try {
       // Paso 3: una sola transacción.
       anteriores = await this.dataSource.transaction((manager) =>
-        this.recrear(manager, { vuelos, hashes, claves, ahora }),
+        this.recrear(manager, { vuelos, hash, claves, ahora }),
       );
     } catch (error) {
       await this.borrarImagenes([...claves.values()]);
@@ -160,10 +169,11 @@ export class SemillaDemoService {
     }
 
     await this.borrarImagenes(anteriores); // paso 4
-    const reservas = lotesDeReservas().length;
+    const reservas = reservasDemo();
+    const compradores = compradoresDemo(reservas);
     return [
-      `Datos de demostración listos: ${vuelos.length} vuelos, ${reservas} reservas pagadas y ${CLIENTES_DEMO.length} clientes de prueba.`,
-      `Clientes: ${CLIENTES_DEMO.map((c) => c.usuario).join(' y ')} (contraseña: la de DEMO_CONTRASENA).`,
+      `Datos de demostración listos: ${vuelos.length} vuelos, ${reservas.length} reservas y ${CLIENTES_DEMO.length + compradores.length} clientes de prueba.`,
+      `Clientes: ${CLIENTES_DEMO.map((c) => c.usuario).join(' y ')}, y un comprador por reserva (${compradores[0]?.usuario ?? ''}…) (contraseña: la de DEMO_CONTRASENA).`,
     ].join('\n');
   }
 
@@ -268,12 +278,13 @@ export class SemillaDemoService {
     }
     await this.borrarClientesDemo(m);
 
-    const { idComprador, idTarjetaComprador } = await this.crearClientes(
-      m,
-      datos.hashes,
-    );
+    const reservas = reservasDemo();
+    await this.crearClientes(m, datos.hash, [
+      ...CLIENTES_DEMO,
+      ...compradoresDemo(reservas),
+    ]);
     const codigos = await this.crearVuelos(m, datos);
-    await this.crearVentas(m, codigos, idComprador, idTarjetaComprador);
+    await this.crearReservas(m, codigos, reservas, datos.ahora);
     return anteriores;
   }
 
@@ -297,54 +308,74 @@ export class SemillaDemoService {
     );
   }
 
-  /** Crea los clientes de prueba con una tarjeta de crédito cada uno. */
+  /**
+   * Crea los clientes de prueba con una tarjeta de crédito cada uno (saldo
+   * `SALDO_TARJETA_DEMO`), en tres sentencias y con un solo hash.
+   */
   private async crearClientes(
     m: EntityManager,
-    hashes: string[],
-  ): Promise<{ idComprador: string; idTarjetaComprador: string }> {
-    let idComprador = '';
-    let idTarjetaComprador = '';
-    for (const [i, c] of CLIENTES_DEMO.entries()) {
-      const usuario: { id_usuario: string }[] = await m.query(
-        `INSERT INTO usuario (tipo, usuario, correo, contrasena_hash, estado, tipo_documento, dni,
-                              nombres, apellidos, fecha_nacimiento, codigo_pais_nacimiento,
-                              codigo_departamento_nacimiento, codigo_municipio_nacimiento,
-                              direccion_facturacion, genero, fecha_aceptacion_datos)
-         VALUES ('CLIENTE', $1, $2, $3, 'ACTIVO', 'CEDULA_CIUDADANIA', $4, $5, $6, $7, $8, $9, $10,
-                 $11, $12, now())
-         RETURNING id_usuario`,
+    hash: string,
+    clientes: readonly ClienteDemo[],
+  ): Promise<Map<string, ClienteSembrado>> {
+    const col = <T>(f: (c: ClienteDemo) => T): T[] => clientes.map(f);
+    const usuarios: { id_usuario: string; usuario: string }[] = await m.query(
+      `INSERT INTO usuario (tipo, usuario, correo, contrasena_hash, estado, tipo_documento, dni,
+                            nombres, apellidos, fecha_nacimiento, codigo_pais_nacimiento,
+                            codigo_departamento_nacimiento, codigo_municipio_nacimiento,
+                            direccion_facturacion, genero, fecha_aceptacion_datos)
+       SELECT 'CLIENTE', u.usuario, u.correo, $1, 'ACTIVO', 'CEDULA_CIUDADANIA', u.dni,
+              u.nombres, u.apellidos, u.fecha_nacimiento::date, $2, $3, $4,
+              u.direccion, u.genero, now()
+       FROM unnest($5::text[], $6::text[], $7::text[], $8::text[], $9::text[], $10::text[],
+                   $11::text[], $12::text[])
+            AS u(usuario, correo, dni, nombres, apellidos, fecha_nacimiento, direccion, genero)
+       RETURNING id_usuario, usuario`,
+      [
+        hash,
+        LUGAR_DEMO.pais,
+        LUGAR_DEMO.departamento,
+        LUGAR_DEMO.municipio,
+        col((c) => c.usuario),
+        col((c) => c.correo),
+        col((c) => c.dni),
+        col((c) => c.nombres),
+        col((c) => c.apellidos),
+        col((c) => c.fechaNacimiento),
+        col((c) => c.direccionFacturacion),
+        col((c) => c.genero),
+      ],
+    );
+    const idPorUsuario = new Map(
+      usuarios.map((u) => [u.usuario, u.id_usuario]),
+    );
+    const ids = clientes.map((c) => idPorUsuario.get(c.usuario)!);
+    await m.query(
+      `INSERT INTO cliente (id_cliente, suscrito_noticias)
+       SELECT x, false FROM unnest($1::uuid[]) AS x`,
+      [ids],
+    );
+    const tarjetas: { id_tarjeta: string; id_cliente: string }[] =
+      await m.query(
+        `INSERT INTO tarjeta_simulada (id_cliente, numero, fecha_vencimiento, titular, tipo, saldo)
+       SELECT t.id_cliente, t.numero, DATE '2032-12-31', t.titular, 'CREDITO', $1::numeric
+       FROM unnest($2::uuid[], $3::text[], $4::text[]) AS t(id_cliente, numero, titular)
+       RETURNING id_tarjeta, id_cliente`,
         [
-          c.usuario,
-          c.correo,
-          hashes[i],
-          c.dni,
-          c.nombres,
-          c.apellidos,
-          c.fechaNacimiento,
-          LUGAR_DEMO.pais,
-          LUGAR_DEMO.departamento,
-          LUGAR_DEMO.municipio,
-          c.direccionFacturacion,
-          c.genero,
+          SALDO_TARJETA_DEMO,
+          ids,
+          col((c) => c.numeroTarjeta),
+          col((c) => c.titularTarjeta),
         ],
       );
-      const id = usuario[0].id_usuario;
-      await m.query(
-        `INSERT INTO cliente (id_cliente, suscrito_noticias) VALUES ($1, false)`,
-        [id],
-      );
-      const tarjeta: { id_tarjeta: string }[] = await m.query(
-        `INSERT INTO tarjeta_simulada (id_cliente, numero, fecha_vencimiento, titular, tipo, saldo)
-         VALUES ($1, $2, '2032-12-31', $3, 'CREDITO', $4)
-         RETURNING id_tarjeta`,
-        [id, c.numeroTarjeta, c.titularTarjeta, SALDO_TARJETA_DEMO],
-      );
-      if (c.usuario === CLIENTE_COMPRADOR_DEMO) {
-        idComprador = id;
-        idTarjetaComprador = tarjeta[0].id_tarjeta;
-      }
-    }
-    return { idComprador, idTarjetaComprador };
+    const tarjetaDe = new Map(
+      tarjetas.map((t) => [t.id_cliente, t.id_tarjeta]),
+    );
+    return new Map(
+      clientes.map((c, i) => [
+        c.usuario,
+        { id: ids[i], idTarjeta: tarjetaDe.get(ids[i])! },
+      ]),
+    );
   }
 
   /** Inserta vuelos (en orden), sillas, promociones y noticias. Devuelve número de la tabla → código. */
@@ -402,6 +433,23 @@ export class SemillaDemoService {
           codigo,
         ],
       );
+      if (d.cancelacionSembrada) {
+        await m.query(
+          `INSERT INTO noticia (tipo, titulo, contenido, fecha_publicacion, codigo_vuelo)
+           VALUES ('CANCELACION', $1, $2, $3, $4)`,
+          [
+            tituloNoticiaCancelacion(codigo),
+            contenidoNoticiaCancelacion(
+              v.origen.nombre,
+              v.destino.nombre,
+              salidaHora,
+              d.cancelacionSembrada.motivo,
+            ),
+            new Date(datos.ahora.getTime() - 60_000),
+            codigo,
+          ],
+        );
+      }
       for (const [i, p] of d.promociones.entries()) {
         const promocion: { id_promocion: string }[] = await m.query(
           `INSERT INTO promocion (codigo_vuelo, porcentaje_descuento, activa)
@@ -425,91 +473,158 @@ export class SemillaDemoService {
   }
 
   /**
-   * Reservas PAGADAS de `andres.demo` (de a 5 tiquetes de una clase), sus
-   * viajeros (documento `DEMO000001`…), tiquetes con el precio final del momento
-   * y un movimiento PAGO por reserva.
+   * Reservas de la semilla (un comprador por reserva), sus viajeros (documento
+   * `DEMO000001`…, uno por persona), tiquetes con el precio final del momento,
+   * un movimiento PAGO por reserva PAGADA original (el saldo de la tarjeta **no**
+   * se descuenta) y la cancelación sembrada: reserva derivada con `id_reserva_origen`,
+   * sin PAGO propio, y las resoluciones REUBICAR de la de origen.
    */
-  private async crearVentas(
+  private async crearReservas(
     m: EntityManager,
     codigos: Map<number, number>,
-    idComprador: string,
-    idTarjeta: string,
+    reservas: ReservaDemo[],
+    ahora: Date,
   ): Promise<void> {
-    const lotes = lotesDeReservas();
-    if (lotes.length === 0) {
+    if (reservas.length === 0) {
       return;
     }
-    const totalTiquetes = lotes.reduce((s, l) => s + l.cantidad, 0);
-
-    // Viajeros (uno por tiquete) en una sola sentencia.
-    const documentos = Array.from({ length: totalTiquetes }, (_, i) =>
-      documentoDemo(i + 1),
+    const clientes: { id_usuario: string; usuario: string }[] = await m.query(
+      `SELECT id_usuario, usuario FROM usuario
+       WHERE tipo = 'CLIENTE' AND lower(correo) LIKE '%' || $1`,
+      [DOMINIO_DEMO],
     );
+    const idCliente = new Map(clientes.map((c) => [c.usuario, c.id_usuario]));
+
+    // Viajeros: uno por documento (la reserva derivada reutiliza los de su origen).
+    const anioMenor = ahora.getUTCFullYear() - 9;
+    const porDocumento = new Map<string, boolean>();
+    for (const r of reservas) {
+      for (const t of r.tiquetes) {
+        if (!porDocumento.has(t.documento)) {
+          porDocumento.set(t.documento, t.menor);
+        }
+      }
+    }
+    const documentos = [...porDocumento.keys()];
     const viajeros: { id_viajero: string; documento: string }[] = await m.query(
       `INSERT INTO viajero (documento, nombres, apellidos, fecha_nacimiento, genero, telefono,
                             correo, nombre_contacto, telefono_contacto)
-       SELECT d, 'Viajero', 'Demo ' || right(d, 6), DATE '1990-01-01', 'PREFIERO_NO_DECIRLO',
-              '3000000000', lower(d) || '${DOMINIO_DEMO}', 'Contacto Demo', '3000000001'
-       FROM unnest($1::text[]) AS d
+       SELECT d.documento, 'Viajero', 'Demo ' || right(d.documento, 6),
+              CASE WHEN d.menor THEN make_date($2::int, 1, 1) ELSE DATE '1990-01-01' END,
+              'PREFIERO_NO_DECIRLO', '3000000000', lower(d.documento) || '${DOMINIO_DEMO}',
+              'Contacto Demo', '3000000001'
+       FROM unnest($1::text[], $3::boolean[]) AS d(documento, menor)
        RETURNING id_viajero, documento`,
-      [documentos],
+      [documentos, anioMenor, documentos.map((d) => porDocumento.get(d))],
     );
     const idViajero = new Map(viajeros.map((v) => [v.documento, v.id_viajero]));
 
-    // Códigos consecutivos de reserva.
+    // Códigos consecutivos de reserva, en el orden de la lista.
     const numeros: { n: string }[] = await m.query(
       `SELECT nextval('seq_codigo_reserva') AS n FROM generate_series(1, $1::int)`,
-      [lotes.length],
+      [reservas.length],
     );
     const codigosReserva = numeros.map((f) =>
       formatearCodigoReserva(Number(f.n)),
     );
-    const reservas: { id_reserva: string; codigo_reserva: string }[] =
-      await m.query(
-        `INSERT INTO reserva (codigo_reserva, id_cliente, codigo_vuelo, estado)
-         SELECT x.c, $1::uuid, x.v, 'PAGADA'
-         FROM unnest($2::text[], $3::int[]) AS x(c, v)
-         RETURNING id_reserva, codigo_reserva`,
-        [
-          idComprador,
-          codigosReserva,
-          lotes.map((l) => codigos.get(l.numeroVuelo)),
-        ],
-      );
-    const idReserva = new Map(
-      reservas.map((r) => [r.codigo_reserva, r.id_reserva]),
-    );
 
-    const reservasTiquete: string[] = [];
-    const viajerosTiquete: string[] = [];
-    const clasesTiquete: Clase[] = [];
-    let consecutivo = 0;
-    for (const [i, lote] of lotes.entries()) {
-      for (let k = 0; k < lote.cantidad; k += 1) {
-        consecutivo += 1;
-        reservasTiquete.push(idReserva.get(codigosReserva[i])!);
-        viajerosTiquete.push(idViajero.get(documentoDemo(consecutivo))!);
-        clasesTiquete.push(lote.clase);
+    // Primero las reservas sin origen y después las derivadas, que apuntan a ellas.
+    const posiciones = reservas.map((_, i) => i);
+    const idReserva = new Map<number, string>();
+    for (const derivadas of [false, true]) {
+      const lote = posiciones.filter(
+        (i) => (reservas[i].indiceOrigen !== undefined) === derivadas,
+      );
+      if (lote.length === 0) {
+        continue;
+      }
+      const filas: { id_reserva: string; codigo_reserva: string }[] =
+        await m.query(
+          `INSERT INTO reserva (codigo_reserva, id_cliente, codigo_vuelo, id_reserva_origen,
+                                estado, fecha_vencimiento)
+           SELECT x.codigo, x.cliente, x.vuelo, x.origen, x.estado,
+                  CASE WHEN x.estado = 'RESERVADA'
+                       THEN LEAST(now() + interval '7 days', vu.salida) END
+           FROM unnest($1::text[], $2::uuid[], $3::int[], $4::uuid[], $5::text[])
+                AS x(codigo, cliente, vuelo, origen, estado)
+           JOIN vuelo vu ON vu.codigo_vuelo = x.vuelo
+           RETURNING id_reserva, codigo_reserva`,
+          [
+            lote.map((i) => codigosReserva[i]),
+            lote.map((i) => idCliente.get(reservas[i].comprador)),
+            lote.map((i) => codigos.get(reservas[i].numeroVuelo)),
+            lote.map((i) => {
+              const o = reservas[i].indiceOrigen;
+              return o === undefined ? null : idReserva.get(o);
+            }),
+            lote.map((i) => reservas[i].estado),
+          ],
+        );
+      const porCodigo = new Map(
+        filas.map((f) => [f.codigo_reserva, f.id_reserva]),
+      );
+      for (const i of lote) {
+        idReserva.set(i, porCodigo.get(codigosReserva[i])!);
+      }
+      // Tiquetes: los de las originales con el precio final del momento; los de
+      // las derivadas copian los de su reserva de origen (V10).
+      if (!derivadas) {
+        const reservasTiquete: string[] = [];
+        const viajerosTiquete: string[] = [];
+        const clasesTiquete: Clase[] = [];
+        for (const i of lote) {
+          for (const t of reservas[i].tiquetes) {
+            reservasTiquete.push(idReserva.get(i)!);
+            viajerosTiquete.push(idViajero.get(t.documento)!);
+            clasesTiquete.push(t.clase);
+          }
+        }
+        const porcentaje = porcentajeVigenteSql('vu');
+        await m.query(
+          `INSERT INTO tiquete (id_reserva, id_viajero, clase, precio_pagado)
+           SELECT x.r, x.v, x.c,
+                  CASE x.c WHEN 'PRIMERA' THEN ${precioFinalSql('vu.costo_primera', porcentaje)}
+                           ELSE ${precioFinalSql('vu.costo_economica', porcentaje)} END
+           FROM unnest($1::uuid[], $2::uuid[], $3::text[]) AS x(r, v, c)
+           JOIN reserva rv ON rv.id_reserva = x.r
+           JOIN vuelo vu ON vu.codigo_vuelo = rv.codigo_vuelo`,
+          [reservasTiquete, viajerosTiquete, clasesTiquete],
+        );
+      } else {
+        await m.query(
+          `INSERT INTO tiquete (id_reserva, id_viajero, clase, precio_pagado)
+           SELECT x.nueva, t.id_viajero, t.clase, t.precio_pagado
+           FROM unnest($1::uuid[], $2::uuid[]) AS x(nueva, origen)
+           JOIN tiquete t ON t.id_reserva = x.origen`,
+          [
+            lote.map((i) => idReserva.get(i)),
+            lote.map((i) => idReserva.get(reservas[i].indiceOrigen!)),
+          ],
+        );
       }
     }
-    const porcentaje = porcentajeVigenteSql('vu');
-    await m.query(
-      `INSERT INTO tiquete (id_reserva, id_viajero, clase, precio_pagado)
-       SELECT x.r, x.v, x.c,
-              CASE x.c WHEN 'PRIMERA' THEN ${precioFinalSql('vu.costo_primera', porcentaje)}
-                       ELSE ${precioFinalSql('vu.costo_economica', porcentaje)} END
-       FROM unnest($1::uuid[], $2::uuid[], $3::text[]) AS x(r, v, c)
-       JOIN reserva rv ON rv.id_reserva = x.r
-       JOIN vuelo vu ON vu.codigo_vuelo = rv.codigo_vuelo`,
-      [reservasTiquete, viajerosTiquete, clasesTiquete],
-    );
+
+    // Un PAGO por reserva PAGADA original, de la tarjeta de su comprador; el saldo no se descuenta.
     await m.query(
       `INSERT INTO movimiento_financiero (id_tarjeta, id_reserva, tipo, monto)
-       SELECT $1::uuid, r.id_reserva, 'PAGO', sum(t.precio_pagado)
-       FROM reserva r JOIN tiquete t ON t.id_reserva = r.id_reserva
-       WHERE r.id_cliente = $2::uuid
-       GROUP BY r.id_reserva`,
-      [idTarjeta, idComprador],
+       SELECT tj.id_tarjeta, r.id_reserva, 'PAGO', sum(t.precio_pagado)
+       FROM reserva r
+       JOIN tiquete t ON t.id_reserva = r.id_reserva
+       JOIN tarjeta_simulada tj ON tj.id_cliente = r.id_cliente
+       WHERE r.estado = 'PAGADA' AND r.id_reserva_origen IS NULL
+       GROUP BY r.id_reserva, tj.id_tarjeta`,
     );
+
+    // Resoluciones REUBICAR de las reservas cuyo vuelo se canceló por fuerza mayor.
+    const reubicadas = posiciones.filter(
+      (i) => reservas[i].reubicadaAVuelo !== undefined,
+    );
+    for (const i of reubicadas) {
+      await m.query(
+        `INSERT INTO resolucion_afectacion (id_tiquete, tipo, codigo_vuelo_nuevo)
+         SELECT id_tiquete, 'REUBICAR', $2::int FROM tiquete WHERE id_reserva = $1::uuid`,
+        [idReserva.get(i), codigos.get(reservas[i].reubicadaAVuelo!)],
+      );
+    }
   }
 }

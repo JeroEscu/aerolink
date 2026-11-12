@@ -36,9 +36,37 @@ export interface VueloDemo {
   costoEconomica: number;
   costoPrimera: number;
   promociones: PromocionDemo[];
-  /** Tiquetes PAGADOS por clase. */
+  /** Tiquetes PAGADOS por clase, en reservas de 1 a 5 de una sola clase. */
   ventas?: { economica: number; primera: number };
+  /** Reservas explícitas además de `ventas` (PAGADAS especiales o RESERVADA vigentes). */
+  reservasExtra?: ReservaExtraDemo[];
+  /**
+   * Cancelación por fuerza mayor ya sembrada (011): una reserva PAGADA de este
+   * vuelo cuyos tiquetes se reubicaron a otro, con su reserva derivada y la
+   * noticia CANCELACION. Solo en vuelos CANCELADO.
+   */
+  cancelacionSembrada?: CancelacionSembradaDemo;
   imagen?: ImagenDemo;
+}
+
+export interface TiqueteExtraDemo {
+  clase: Clase;
+  /** Viajero menor de edad (9 años) que viaja con un adulto de su reserva (RF-27). */
+  menor?: boolean;
+}
+
+export interface ReservaExtraDemo {
+  estado: 'PAGADA' | 'RESERVADA';
+  tiquetes: TiqueteExtraDemo[];
+}
+
+export interface CancelacionSembradaDemo {
+  /** Motivo que lleva la noticia CANCELACION. */
+  motivo: string;
+  /** Clases de los tiquetes de la reserva afectada. */
+  tiquetes: Clase[];
+  /** Número (de la tabla) del vuelo al que se reubicaron. */
+  numeroVueloNuevo: number;
 }
 
 const programado = EstadoVuelo.PROGRAMADO;
@@ -88,6 +116,11 @@ export const VUELOS_DEMO: readonly VueloDemo[] = [
     costoEconomica: 230_000,
     costoPrimera: 480_000,
     promociones: [{ porcentaje: 15, activa: false }],
+    cancelacionSembrada: {
+      motivo: 'Cierre del aeropuerto por tormenta eléctrica',
+      tiquetes: [Clase.ECONOMICA, Clase.ECONOMICA],
+      numeroVueloNuevo: 1,
+    },
   },
   {
     numero: 5,
@@ -167,7 +200,15 @@ export const VUELOS_DEMO: readonly VueloDemo[] = [
     costoEconomica: 180_000,
     costoPrimera: 380_000,
     promociones: [],
-    ventas: { economica: 122, primera: 23 },
+    // 120 + 22 pagados y 2 + 1 reservados: 122 económica y 23 primera ocupados.
+    ventas: { economica: 120, primera: 22 },
+    reservasExtra: [
+      {
+        estado: 'RESERVADA',
+        tiquetes: [{ clase: Clase.ECONOMICA }, { clase: Clase.ECONOMICA }],
+      },
+      { estado: 'RESERVADA', tiquetes: [{ clase: Clase.PRIMERA }] },
+    ],
   },
   {
     numero: 12,
@@ -215,6 +256,14 @@ export const VUELOS_DEMO: readonly VueloDemo[] = [
     costoEconomica: 260_000,
     costoPrimera: 520_000,
     promociones: [],
+    // Solo reservas sin pagar (HU12-V7).
+    reservasExtra: [
+      {
+        estado: 'RESERVADA',
+        tiquetes: [{ clase: Clase.ECONOMICA }, { clase: Clase.ECONOMICA }],
+      },
+      { estado: 'RESERVADA', tiquetes: [{ clase: Clase.PRIMERA }] },
+    ],
   },
   {
     numero: 16,
@@ -259,6 +308,8 @@ export const VUELOS_DEMO: readonly VueloDemo[] = [
     costoEconomica: 165_000,
     costoPrimera: 350_000,
     promociones: [],
+    // Primera llena: candidato sin cupo en esa clase para el vuelo 24.
+    ventas: { economica: 0, primera: 25 },
   },
   {
     numero: 20,
@@ -316,6 +367,23 @@ export const VUELOS_DEMO: readonly VueloDemo[] = [
     costoPrimera: 410_000,
     promociones: [{ porcentaje: 15, activa: true }],
     imagen: 'vuelo3.jpg',
+    // Pagados en las dos clases, una reserva con un adulto y un menor, y 3 sin pagar.
+    ventas: { economica: 40, primera: 10 },
+    reservasExtra: [
+      {
+        estado: 'PAGADA',
+        tiquetes: [
+          { clase: Clase.PRIMERA },
+          { clase: Clase.ECONOMICA, menor: true },
+        ],
+      },
+      {
+        estado: 'RESERVADA',
+        tiquetes: [{ clase: Clase.ECONOMICA }, { clase: Clase.ECONOMICA }],
+      },
+      { estado: 'RESERVADA', tiquetes: [{ clase: Clase.ECONOMICA }] },
+      { estado: 'RESERVADA', tiquetes: [{ clase: Clase.PRIMERA }] },
+    ],
   },
   {
     numero: 25,
@@ -372,21 +440,70 @@ export function salidaDemo(
   return desplazada;
 }
 
-/** Una reserva PAGADA de la semilla: tiquetes de una sola clase de un vuelo. */
-export interface LoteReserva {
-  numeroVuelo: number;
+/** Un tiquete de la semilla: clase y el viajero (documento) que lo usa. */
+export interface TiqueteSembradoDemo {
   clase: Clase;
-  cantidad: number;
+  documento: string;
+  menor: boolean;
 }
 
+/** Una reserva de la semilla. */
+export interface ReservaDemo {
+  numeroVuelo: number;
+  estado: 'PAGADA' | 'RESERVADA';
+  /** Usuario del cliente comprador (uno por reserva, salvo la reserva derivada). */
+  comprador: string;
+  tiquetes: TiqueteSembradoDemo[];
+  /** Reserva derivada (011): posición, en la lista, de su reserva de origen. */
+  indiceOrigen?: number;
+  /** Reserva de origen cuyos tiquetes se reubicaron: todos van al mismo vuelo. */
+  reubicadaAVuelo?: number;
+}
+
+/** Usuario del comprador número `n` (1, 2, 3…): `comprador001.demo`. */
+export const usuarioComprador = (n: number): string =>
+  `comprador${String(n).padStart(3, '0')}.demo`;
+
+/** Documento de viajero de la semilla: `DEMO000001`, `DEMO000002`… */
+export const documentoDemo = (n: number): string =>
+  `DEMO${String(n).padStart(6, '0')}`;
+
 /**
- * Reparte las ventas de cada vuelo en reservas de hasta 5 tiquetes de una sola
- * clase (125 económica + 25 primera = 30 reservas).
+ * Reparte las ventas y las reservas de cada vuelo (011): un comprador por
+ * reserva (RF-20: nadie pasa de 5 tiquetes en un vuelo), un viajero distinto por
+ * tiquete (RF-26) y ningún menor sin un adulto en su reserva (RF-27). Los
+ * documentos y compradores se numeran en el orden de la lista. La cancelación
+ * sembrada agrega la reserva de origen (comprador `CLIENTE_COMPRADOR_DEMO`) y su
+ * reserva derivada en el vuelo nuevo, con los mismos viajeros.
  */
-export function lotesDeReservas(
+export function reservasDemo(
   vuelos: readonly VueloDemo[] = VUELOS_DEMO,
-): LoteReserva[] {
-  const lotes: LoteReserva[] = [];
+): ReservaDemo[] {
+  const reservas: ReservaDemo[] = [];
+  let compradores = 0;
+  let viajeros = 0;
+  const tiquetesDe = (clases: TiqueteExtraDemo[]): TiqueteSembradoDemo[] =>
+    clases.map((t) => {
+      viajeros += 1;
+      return {
+        clase: t.clase,
+        documento: documentoDemo(viajeros),
+        menor: t.menor ?? false,
+      };
+    });
+  const agregar = (
+    numeroVuelo: number,
+    estado: ReservaDemo['estado'],
+    clases: TiqueteExtraDemo[],
+  ) => {
+    compradores += 1;
+    reservas.push({
+      numeroVuelo,
+      estado,
+      comprador: usuarioComprador(compradores),
+      tiquetes: tiquetesDe(clases),
+    });
+  };
   for (const v of vuelos) {
     const porClase: [Clase, number][] = [
       [Clase.ECONOMICA, v.ventas?.economica ?? 0],
@@ -394,20 +511,39 @@ export function lotesDeReservas(
     ];
     for (const [clase, total] of porClase) {
       for (let resto = total; resto > 0; resto -= TIQUETES_POR_RESERVA) {
-        lotes.push({
-          numeroVuelo: v.numero,
-          clase,
-          cantidad: Math.min(TIQUETES_POR_RESERVA, resto),
-        });
+        agregar(
+          v.numero,
+          'PAGADA',
+          Array.from({ length: Math.min(TIQUETES_POR_RESERVA, resto) }, () => ({
+            clase,
+          })),
+        );
       }
     }
+    for (const extra of v.reservasExtra ?? []) {
+      agregar(v.numero, extra.estado, extra.tiquetes);
+    }
+    const c = v.cancelacionSembrada;
+    if (c) {
+      const origen: ReservaDemo = {
+        numeroVuelo: v.numero,
+        estado: 'PAGADA',
+        comprador: CLIENTE_COMPRADOR_DEMO,
+        tiquetes: tiquetesDe(c.tiquetes.map((clase) => ({ clase }))),
+        reubicadaAVuelo: c.numeroVueloNuevo,
+      };
+      reservas.push(origen);
+      reservas.push({
+        numeroVuelo: c.numeroVueloNuevo,
+        estado: 'PAGADA',
+        comprador: CLIENTE_COMPRADOR_DEMO,
+        tiquetes: origen.tiquetes.map((t) => ({ ...t })),
+        indiceOrigen: reservas.length - 1,
+      });
+    }
   }
-  return lotes;
+  return reservas;
 }
-
-/** Documento de viajero de la semilla: `DEMO000001`, `DEMO000002`… */
-export const documentoDemo = (n: number): string =>
-  `DEMO${String(n).padStart(6, '0')}`;
 
 export interface ClienteDemo {
   usuario: string;
@@ -422,15 +558,20 @@ export interface ClienteDemo {
   titularTarjeta: string;
 }
 
-/** Saldo inicial de la tarjeta de cada cliente de prueba. */
-export const SALDO_TARJETA_DEMO = 50_000_000;
+/**
+ * Saldo inicial de la tarjeta de cada cliente de prueba (011). Cubre las ventas
+ * sembradas, que **no** lo descuentan (sus movimientos PAGO existen igual).
+ */
+export const SALDO_TARJETA_DEMO = 500_000_000;
 
 /** Dominio de los correos de prueba (T5, BD-5): el seed solo borra clientes con él. */
 export const DOMINIO_DEMO = '@example.test';
 
 /**
- * `andres.demo` hace las ventas; `camila.demo` queda libre para mostrar las
- * búsquedas guardadas. Lugar de nacimiento: Colombia, Risaralda, Pereira.
+ * Clientes fijos: `camila.demo` queda libre para mostrar las búsquedas
+ * guardadas y `andres.demo` compra la reserva de la cancelación sembrada. El
+ * resto de los compradores (uno por reserva) se generan con `compradoresDemo`.
+ * Lugar de nacimiento: Colombia, Risaralda, Pereira.
  */
 export const CLIENTES_DEMO: readonly ClienteDemo[] = [
   {
@@ -459,8 +600,35 @@ export const CLIENTES_DEMO: readonly ClienteDemo[] = [
   },
 ];
 
-/** Cliente que figura como comprador de las ventas. */
+/** Cliente que compra la reserva de la cancelación sembrada. */
 export const CLIENTE_COMPRADOR_DEMO = 'andres.demo';
+
+/**
+ * Compradores generados, uno por reserva (`comprador001.demo`…), con datos
+ * únicos y tarjeta propia. No incluye a los clientes fijos.
+ */
+export function compradoresDemo(
+  reservas: readonly ReservaDemo[] = reservasDemo(),
+): ClienteDemo[] {
+  const usuarios = [...new Set(reservas.map((r) => r.comprador))].filter(
+    (u) => !CLIENTES_DEMO.some((c) => c.usuario === u),
+  );
+  return usuarios.map((usuario) => {
+    const n = Number(usuario.slice('comprador'.length, 'comprador'.length + 3));
+    return {
+      usuario,
+      correo: `${usuario}${DOMINIO_DEMO}`,
+      nombres: 'Comprador',
+      apellidos: `Demo ${String(n).padStart(3, '0')}`,
+      dni: String(2_000_000_000 + n),
+      fechaNacimiento: '1990-06-15',
+      genero: n % 2 === 0 ? 'FEMENINO' : 'MASCULINO',
+      direccionFacturacion: 'Calle 1 # 2-3, Pereira',
+      numeroTarjeta: String(4_100_000_000_000_000 + n),
+      titularTarjeta: `Comprador Demo ${String(n).padStart(3, '0')}`,
+    };
+  });
+}
 
 /** Lugar de nacimiento de los clientes de prueba. */
 export const LUGAR_DEMO = {

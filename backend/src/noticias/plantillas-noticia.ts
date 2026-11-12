@@ -43,3 +43,21 @@ export function contenidoNoticiaPromocion(
 ): string {
   return `${porcentaje} % de descuento en las dos clases\nVuelo ${codigoVuelo} · ${textoSalida(salida)}`;
 }
+
+/** Título de la noticia de cancelación por fuerza mayor (HU12-V8). */
+export function tituloNoticiaCancelacion(codigoVuelo: number): string {
+  return `Vuelo ${codigoVuelo} cancelado por fuerza mayor`;
+}
+
+/**
+ * Contenido de la noticia de cancelación (P5): ruta, salida con zona (hora del
+ * origen) y motivo. El motivo vive solo aquí (no hay columna propia).
+ */
+export function contenidoNoticiaCancelacion(
+  origen: string,
+  destino: string,
+  salida: HoraVuelo,
+  motivo: string,
+): string {
+  return `${origen} → ${destino}\n${textoSalida(salida)}\nMotivo: ${motivo}`;
+}

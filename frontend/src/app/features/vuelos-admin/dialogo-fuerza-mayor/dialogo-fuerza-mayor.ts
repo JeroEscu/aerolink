@@ -10,7 +10,6 @@ import {
 import { MatIcon } from '@angular/material/icon';
 import { MatProgressBar } from '@angular/material/progress-bar';
 import { Aviso } from '../../../compartido/aviso/aviso';
-import { AvisoProximaIteracion } from '../../../compartido/aviso-proxima-iteracion/aviso-proxima-iteracion';
 import { mensajeDeError } from '../../../core/errores/error-api';
 import { FilaVuelo, VentasVuelo } from '../../../core/modelos/vuelo';
 import { VuelosApiService } from '../../../core/vuelos/vuelos-api.service';
@@ -21,8 +20,8 @@ export interface DatosDialogoFuerzaMayor {
 
 /**
  * Diálogo «Cancelar por fuerza mayor» (HU11-V2) de un vuelo con ventas. Muestra los conteos de
- * `GET :codigo/ventas`. Provisional (Clarificación 5): la acción llega en la siguiente iteración,
- * por eso el botón está inactivo y se avisa.
+ * `GET :codigo/ventas`. Con «Cancelar por fuerza mayor» se cierra devolviendo el código del vuelo;
+ * la lista lleva a la pantalla de resoluciones (HU-12). Con «Volver a la lista» no cambia nada.
  */
 @Component({
   selector: 'app-dialogo-fuerza-mayor',
@@ -35,7 +34,6 @@ export interface DatosDialogoFuerzaMayor {
     MatIcon,
     MatProgressBar,
     Aviso,
-    AvisoProximaIteracion,
   ],
   templateUrl: './dialogo-fuerza-mayor.html',
   styleUrl: './dialogo-fuerza-mayor.scss',

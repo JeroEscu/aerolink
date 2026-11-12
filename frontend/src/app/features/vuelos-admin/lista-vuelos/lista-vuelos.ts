@@ -77,6 +77,7 @@ import {
   RUTA_PROGRAMAR_VUELO,
   rutaEditarVuelo,
   rutaFichaVuelo,
+  rutaFuerzaMayorVuelo,
   rutaPromocionesVuelo,
 } from '../../../core/rutas';
 import { VuelosApiService } from '../../../core/vuelos/vuelos-api.service';
@@ -383,13 +384,20 @@ export class ListaVuelos {
       });
   }
 
-  /** `HU11-V2` provisional: solo informa; la acción llega en la 011. */
+  /** `HU11-V2`: muestra los conteos; «Cancelar por fuerza mayor» lleva a la pantalla de resoluciones. */
   protected cancelarPorFuerzaMayor(fila: FilaVuelo): void {
-    this.dialogo.open<DialogoFuerzaMayor, DatosDialogoFuerzaMayor>(DialogoFuerzaMayor, {
-      data: { fila },
-      width: '560px',
-      maxWidth: '95vw',
-    });
+    this.dialogo
+      .open<DialogoFuerzaMayor, DatosDialogoFuerzaMayor, number>(DialogoFuerzaMayor, {
+        data: { fila },
+        width: '560px',
+        maxWidth: '95vw',
+      })
+      .afterClosed()
+      .subscribe((codigo) => {
+        if (typeof codigo === 'number') {
+          void this.router.navigate([rutaFuerzaMayorVuelo(codigo)]);
+        }
+      });
   }
 
   /** `HU13-V1`: abre el diálogo; al crear, lleva a la página de promociones con el resultado. */
