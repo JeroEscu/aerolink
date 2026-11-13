@@ -378,6 +378,9 @@ describe('FuerzaMayor (HU12)', () => {
     expect(fila('Reprogramados')).toBe('8');
     expect(fila('Reintegrados')).toBe('0');
     expect(fila('Total a reintegrar')).toBe('$ 0');
+    // A5.3: «Sin resolver» = total − resueltos (incluye los 2 de la reserva en conflicto).
+    expect(fila('Sin resolver')).toBe('2');
+    expect(['Reprogramados', 'Reubicados', 'Reintegrados', 'Sin resolver'].reduce((n, f) => n + Number(fila(f)), 0)).toBe(10);
     expect(texto()).toContain('8 económica de 150 libres');
     const linea = qa('.resumen .revisa')[0];
     expect(linea.textContent?.replace(/\s+/g, ' ')).toContain('Por corregir: 1 reserva (R000002)');
@@ -390,6 +393,7 @@ describe('FuerzaMayor (HU12)', () => {
     // Al unificar, el avance llega al 100 % y el botón se activa.
     await elegir('Solución de la reserva R000002', /^Reintegrar$/);
     expect(texto()).toContain('Resueltos 10 de 10');
+    expect(fila('Sin resolver')).toBe('0'); // A5.4
     expect(texto()).not.toContain('Por corregir');
     expect(confirmarBtn().disabled).toBe(false);
   });
@@ -727,6 +731,28 @@ describe('FuerzaMayor (HU12)', () => {
       expect(qa('.tiquete')).toHaveLength(1);
       expect(alternar.getAttribute('aria-expanded')).toBe('true');
       expect(texto()).toContain('Laura Gómez');
+    });
+
+    it('A5.5: la barra fija trae el avance, el reintegro y la barra de progreso', async () => {
+      await abrir(pantalla(), { movil: true });
+      await aplicarClase('Primera clase', 'Reintegrar');
+      const barra = qa('.resumen__pie .avance')[0];
+      expect(barra.textContent?.replace(/\s+/g, ' ')).toContain('1 de 10 resueltos');
+      expect(barra.textContent).toContain('Reintegro $');
+      expect(barra.querySelector('mat-progress-bar[aria-label]')).not.toBeNull();
+      expect(barra.querySelector('.avance__corregir')).toBeNull();
+    });
+
+    it('A5.6: con una reserva en conflicto la barra dice «Por corregir» y su enlace enfoca el encabezado', async () => {
+      await abrir(pantalla(), { movil: true });
+      await aplicarClase('Primera clase', 'Reintegrar');
+      await aplicarClase('Económica', 'Reprogramar', /1020/);
+      const corregir = qa('.resumen__pie .avance__corregir')[0];
+      expect(corregir.textContent?.replace(/\s+/g, ' ')).toContain('Por corregir: 1 reserva');
+      corregir.querySelector<HTMLButtonElement>('button.enlace')!.click();
+      await asentar();
+      await vi.waitFor(() => expect(document.activeElement?.id).toBe('punto-encabezado-r2'));
+      expect(document.activeElement?.textContent).toContain('Reserva R000002');
     });
 
     it('un punto marcado despliega su reserva', async () => {

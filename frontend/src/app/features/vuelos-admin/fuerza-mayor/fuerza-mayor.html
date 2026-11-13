@@ -272,7 +272,7 @@
               >
                 <header class="reserva__cabecera">
                   <div class="reserva__titulo">
-                    <h3>Reserva {{ r.codigoReserva }}</h3>
+                    <h3 [id]="'punto-encabezado-' + r.idReserva" tabindex="-1">Reserva {{ r.codigoReserva }}</h3>
                     <span class="tenue">
                       {{ movil() ? r.comprador + ' · ' + plural(r.tiquetes.length, 'tiquete', 'tiquetes') : 'Comprador: ' + r.comprador }}
                     </span>
@@ -525,7 +525,7 @@
           <div><dt>Reprogramados</dt><dd>{{ resumen().reprogramados }}</dd></div>
           <div><dt>Reubicados</dt><dd>{{ resumen().reubicados }}</dd></div>
           <div><dt>Reintegrados</dt><dd>{{ resumen().reintegrados }}</dd></div>
-          <div><dt>Sin resolver</dt><dd>{{ faltas().tiquetes }}</dd></div>
+          <div><dt>Sin resolver</dt><dd>{{ resumen().pendientes }}</dd></div>
           <div>
             <dt>Total a reintegrar</dt>
             <dd class="resumen__total">{{ pesos(resumen().totalReintegrado) }}</dd>
@@ -571,6 +571,29 @@
         }
         </div>
         <div class="resumen__pie">
+        @if (movil() && reservas().length > 0) {
+          <div class="avance">
+            <p class="avance__texto">
+              <span>{{ resueltos() }} de {{ totalTiquetes() }} resueltos</span>
+              <span>Reintegro {{ pesos(resumen().totalReintegrado) }}</span>
+            </p>
+            <mat-progress-bar
+              mode="determinate"
+              [value]="porcentaje()"
+              aria-label="Avance de la cancelación"
+            />
+            @if (porCorregir(); as pendientes) {
+              @if (pendientes.length > 0) {
+                <p class="avance__corregir">
+                  Por corregir: {{ plural(pendientes.length, 'reserva', 'reservas') }}
+                  <button type="button" class="enlace" (click)="irAPunto('encabezado:' + pendientes[0].idReserva)">
+                    Ir a la reserva {{ pendientes[0].codigoReserva }}
+                  </button>
+                </p>
+              }
+            }
+          </div>
+        }
         <button
           mat-flat-button
           type="button"

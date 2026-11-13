@@ -850,6 +850,91 @@ describe('Cancelación por fuerza mayor: confirmar y correos (e2e, HU-12, T7 y T
     expect(Number(ocupados[0].n)).toBe(125);
   });
 
+  it('A5.1 (m1): dos cancelaciones cruzadas, con las dos esperando el mismo bloqueo, responden [200, 409 VUELO_MODIFICADO], nunca 500, y la base queda coherente', async () => {
+    const x1 = await crearVuelo(ds, {
+      origen: 'Bogotá',
+      destino: 'Medellín',
+      salida: enDias(5),
+    });
+    const x2 = await crearVuelo(ds, {
+      origen: 'Bogotá',
+      destino: 'Medellín',
+      salida: enDias(5.5),
+    });
+    expect(x1.codigo).toBeLessThan(x2.codigo);
+    const venta = async (codigo: number) => {
+      const idCliente = await cliente();
+      return crearReserva(ds, {
+        codigoVuelo: codigo,
+        idCliente,
+        estado: EstadoReserva.PAGADA,
+        idTarjeta: await crearTarjeta(ds, idCliente, 0),
+        tiquetes: [{ clase: Clase.ECONOMICA }],
+      });
+    };
+    const r1 = await venta(x1.codigo);
+    const r2 = await venta(x2.codigo);
+    const cruzado = (
+      r: { idsTiquete: string[] },
+      destino: number,
+    ): Resolucion[] => [
+      {
+        idTiquete: r.idsTiquete[0],
+        tipo: 'REPROGRAMAR',
+        codigoVueloNuevo: destino,
+      },
+    ];
+
+    // Se retiene el bloqueo del vuelo de menor código hasta que las dos
+    // peticiones están esperando; así el cruce no depende de la suerte.
+    const retenedor = ds.createQueryRunner();
+    await retenedor.connect();
+    await retenedor.startTransaction();
+    await retenedor.query(
+      `SELECT 1 FROM vuelo WHERE codigo_vuelo = $1 FOR UPDATE`,
+      [x1.codigo],
+    );
+    let respuestas: request.Response[];
+    try {
+      const pendientes = Promise.all([
+        confirmar(x1.codigo, cuerpoDe(cruzado(r1, x2.codigo))),
+        confirmar(x2.codigo, cuerpoDe(cruzado(r2, x1.codigo))),
+      ]);
+      const limite = Date.now() + 10_000;
+      for (;;) {
+        const esperando: { n: string }[] = await ds.query(
+          `SELECT count(*) AS n FROM pg_stat_activity
+           WHERE datname = current_database() AND wait_event_type = 'Lock'
+             AND query LIKE '%FOR UPDATE%'`,
+        );
+        if (Number(esperando[0].n) >= 2 || Date.now() > limite) break;
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      await retenedor.commitTransaction();
+      respuestas = await pendientes;
+    } finally {
+      if (retenedor.isTransactionActive) {
+        await retenedor.rollbackTransaction();
+      }
+      await retenedor.release();
+    }
+    const estados = respuestas.map((r) => r.status).sort();
+    expect(estados).toEqual([200, 409]);
+    const perdedora = respuestas.find((r) => r.status === 409)!;
+    expect(codigoError(perdedora)).toBe('VUELO_MODIFICADO');
+
+    // Base coherente: un solo vuelo cancelado y un solo tiquete trasladado.
+    const cancelados: { n: string }[] = await ds.query(
+      `SELECT count(*) AS n FROM vuelo WHERE estado = $1`,
+      [EstadoVuelo.CANCELADO],
+    );
+    expect(Number(cancelados[0].n)).toBe(1);
+    const resoluciones: { n: string }[] = await ds.query(
+      `SELECT count(*) AS n FROM resolucion_afectacion`,
+    );
+    expect(Number(resoluciones[0].n)).toBe(1);
+  });
+
   describe('B3: correos y noticia', () => {
     /** Comprador con tres viajeros (uno con su mismo correo, en mayúsculas), un suscrito y una reserva sin pagar. */
     const montarCorreos = async () => {

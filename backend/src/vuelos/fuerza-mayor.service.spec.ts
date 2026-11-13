@@ -15,6 +15,7 @@ function crear(
   opciones: {
     vuelo?: Partial<{ estado: EstadoVuelo; salida: Date; version: number }>;
     ventas?: boolean;
+    sinVuelo?: boolean;
   } = {},
 ) {
   const query = jest.fn((sql: string) => {
@@ -43,18 +44,22 @@ function crear(
       (args[args.length - 1] as (m: unknown) => Promise<unknown>)(manager),
     ),
   };
+  const vueloBloqueado = () => ({
+    codigoVuelo: 1011,
+    tipo: TipoVuelo.NACIONAL,
+    estado: EstadoVuelo.PROGRAMADO,
+    salida: FUTURA,
+    version: 3,
+    ...opciones.vuelo,
+  });
   const disponibilidad = {
-    bloquearVuelo: jest.fn(() =>
-      Promise.resolve({
-        codigoVuelo: 1011,
-        tipo: TipoVuelo.NACIONAL,
-        estado: EstadoVuelo.PROGRAMADO,
-        salida: FUTURA,
-        version: 3,
-        ...opciones.vuelo,
-      }),
+    bloquearVuelos: jest.fn((_m: unknown, codigos: number[]) =>
+      Promise.resolve(
+        opciones.sinVuelo
+          ? []
+          : codigos.map((c) => ({ ...vueloBloqueado(), codigoVuelo: c })),
+      ),
     ),
-    bloquearVuelos: jest.fn(() => Promise.resolve([])),
     tieneVentas: jest.fn(() => Promise.resolve(opciones.ventas ?? true)),
     resumenVentas: jest.fn(() =>
       Promise.resolve({ tiquetesPagados: 0, reservasSinPagar: 0 }),
@@ -114,6 +119,36 @@ describe('FuerzaMayorService (orden de las comprobaciones, V7, V9)', () => {
       expect(e.codigo).toBe('VUELO_NO_EDITABLE');
       expect(disponibilidad.tieneVentas).not.toHaveBeenCalled();
     }
+  });
+
+  it('bloquea el vuelo y los vuelos nuevos juntos, sin repetir y en orden ascendente (V9)', async () => {
+    const { servicio, disponibilidad } = crear({ vuelo: { version: 9 } });
+    await errorDe(
+      servicio.confirmar(
+        1011,
+        dto({
+          resoluciones: [
+            { idTiquete: 'a', tipo: 'REPROGRAMAR', codigoVueloNuevo: 1050 },
+            { idTiquete: 'b', tipo: 'REUBICAR', codigoVueloNuevo: 1002 },
+            { idTiquete: 'c', tipo: 'REPROGRAMAR', codigoVueloNuevo: 1050 },
+            { idTiquete: 'd', tipo: 'REINTEGRAR', codigoVueloNuevo: 1900 },
+          ] as ConfirmarFuerzaMayorDto['resoluciones'],
+        }),
+        AHORA,
+      ),
+    );
+    expect(disponibilidad.bloquearVuelos).toHaveBeenCalledTimes(1);
+    expect(disponibilidad.bloquearVuelos.mock.calls[0][1]).toEqual([
+      1002, 1011, 1050,
+    ]);
+  });
+
+  it('el vuelo que se cancela no existe: 404 sin comprobar nada más', async () => {
+    const { servicio, disponibilidad } = crear({ sinVuelo: true });
+    const e = await errorDe(servicio.confirmar(1011, dto(), AHORA));
+    expect(e.estadoHttp).toBe(404);
+    expect(e.codigo).toBe('NO_ENCONTRADO');
+    expect(disponibilidad.tieneVentas).not.toHaveBeenCalled();
   });
 
   it('sin ventas: 409 VUELO_SIN_VENTAS con la sugerencia, sin escribir', async () => {

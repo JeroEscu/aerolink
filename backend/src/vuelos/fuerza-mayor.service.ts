@@ -223,10 +223,32 @@ export class FuerzaMayorService {
     }));
     const { resultado, correos } = await this.dataSource.transaction(
       async (manager) => {
-        const bloqueado = await this.disponibilidad.bloquearVuelo(
-          manager,
-          codigo,
+        // El vuelo y los vuelos nuevos se bloquean juntos, en un solo orden
+        // ascendente de código, para que dos cancelaciones cruzadas no se
+        // interbloqueen (V9). Los vuelos nuevos salen de la solicitud.
+        const codigosNuevos = [
+          ...new Set(
+            resoluciones
+              .filter((r) => r.tipo !== TipoResolucion.REINTEGRAR)
+              .map((r) => r.codigoVueloNuevo)
+              .filter((c): c is number => c !== undefined),
+          ),
+        ].sort((a, b) => a - b);
+        const aBloquear = [...new Set([codigo, ...codigosNuevos])].sort(
+          (a, b) => a - b,
         );
+        const bloqueados = await this.disponibilidad.bloquearVuelos(
+          manager,
+          aBloquear,
+        );
+        const bloqueado = bloqueados.find((b) => b.codigoVuelo === codigo);
+        if (!bloqueado) {
+          throw new ErrorApi(
+            404,
+            CODIGOS_ERROR.NO_ENCONTRADO,
+            MENSAJE_VUELO_NO_ENCONTRADO,
+          );
+        }
         if (bloqueado.version !== dto.version) {
           throw this.modificado();
         }
@@ -244,18 +266,6 @@ export class FuerzaMayorService {
           throw this.modificado();
         }
 
-        // Vuelos nuevos: bloqueados en orden ascendente de código (V9).
-        const codigosNuevos = [
-          ...new Set(
-            resoluciones
-              .filter((r) => r.tipo !== TipoResolucion.REINTEGRAR)
-              .map((r) => r.codigoVueloNuevo)
-              .filter((c): c is number => c !== undefined),
-          ),
-        ].sort((a, b) => a - b);
-        if (codigosNuevos.length > 0) {
-          await this.disponibilidad.bloquearVuelos(manager, codigosNuevos);
-        }
         const candidatos = await this.cargarCandidatos(
           manager,
           v,
