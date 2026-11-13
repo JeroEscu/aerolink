@@ -7,11 +7,12 @@ import {
   MatDatepickerInput,
   MatDatepickerToggle,
 } from '@angular/material/datepicker';
-import { MatFormField, MatPrefix } from '@angular/material/form-field';
+import { MatError, MatFormField, MatPrefix, MatSuffix } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
 import { MatProgressBar } from '@angular/material/progress-bar';
 import { Router, RouterLink } from '@angular/router';
+import { AbrirCalendario } from '../../compartido/abrir-calendario/abrir-calendario';
 import { Aviso } from '../../compartido/aviso/aviso';
 import { ImagenVuelo } from '../../compartido/imagen-vuelo/imagen-vuelo';
 import { PrecioPromocion } from '../../compartido/precio-promocion/precio-promocion';
@@ -21,8 +22,9 @@ import { mensajeDeError } from '../../core/errores/error-api';
 import { AdaptadorFecha, FORMATOS_FECHA } from '../../core/formularios/adaptador-fecha';
 import { fechaAIso } from '../../core/formularios/validadores';
 import { Ciudad, VueloDestacado } from '../../core/modelos/vuelo';
-import { RUTA_BUSCAR_VUELOS, RUTA_NOTICIAS, rutaFichaVuelo } from '../../core/rutas';
+import { RUTA_BUSCAR_VUELOS, RUTA_INICIO, RUTA_NOTICIAS, rutaFichaVuelo } from '../../core/rutas';
 import { mostrarAvisosDeSesion } from '../../core/sesion/avisos-sesion';
+import { mensajeFueraDeRango, rangoFechasVuelo } from '../../core/vuelos/horizonte';
 import { VuelosApiService } from '../../core/vuelos/vuelos-api.service';
 
 export const MAX_PASAJEROS = 5;
@@ -41,12 +43,15 @@ export const MAX_PASAJEROS = 5;
     MatDatepicker,
     MatDatepickerInput,
     MatDatepickerToggle,
+    MatError,
     MatFormField,
     MatIcon,
     MatIconButton,
     MatInput,
     MatPrefix,
     MatProgressBar,
+    MatSuffix,
+    AbrirCalendario,
     Aviso,
     ImagenVuelo,
     InsigniaTipoVuelo,
@@ -68,6 +73,10 @@ export class Inicio {
   protected readonly rutaBuscar = RUTA_BUSCAR_VUELOS;
   protected readonly rutaNoticias = RUTA_NOTICIAS;
   protected readonly maxPasajeros = MAX_PASAJEROS;
+
+  /** Primer y último día elegibles: hoy en Colombia y 365 días más (U13). */
+  protected readonly rango = rangoFechasVuelo();
+  protected readonly mensajeRango = mensajeFueraDeRango(this.rango.max);
 
   protected readonly formulario = new FormGroup({
     fecha: new FormControl<Date | null>(null),
@@ -104,6 +113,10 @@ export class Inicio {
     }
   }
 
+  protected borrarFecha(): void {
+    this.formulario.controls.fecha.reset(null);
+  }
+
   protected cambiarPasajeros(delta: number): void {
     this.pasajeros.update((n) => Math.min(MAX_PASAJEROS, Math.max(1, n + delta)));
   }
@@ -113,6 +126,10 @@ export class Inicio {
    * `fechaDesde` y `fechaHasta` iguales (Clarificación 3).
    */
   protected buscar(): void {
+    if (this.formulario.invalid) {
+      this.formulario.markAllAsTouched();
+      return;
+    }
     const { fecha } = this.formulario.getRawValue();
     const queryParams: Record<string, string> = {};
     if (this.origen() !== '') {
@@ -128,6 +145,9 @@ export class Inicio {
     queryParams['pasajeros'] = String(this.pasajeros());
     void this.router.navigate([RUTA_BUSCAR_VUELOS], { queryParams });
   }
+
+  /** Estado de la navegación hacia la ficha: el inicio (U14). */
+  protected readonly estadoFicha = { volverA: RUTA_INICIO };
 
   protected ficha(codigo: number): string {
     return rutaFichaVuelo(codigo);

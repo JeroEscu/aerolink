@@ -181,16 +181,18 @@
                       matInput
                       id="fecha"
                       formControlName="fecha"
-                      placeholder="dd/mm/aaaa"
                       autocomplete="off"
+                      [min]="rango.min"
+                      [max]="rango.max"
                       [matDatepicker]="selectorFecha"
+                      [appAbrirCalendario]="selectorFecha"
                     />
                     <mat-datepicker-toggle
                       matIconPrefix
                       [for]="selectorFecha"
                       aria-label="Abrir el calendario"
                     />
-                    <mat-datepicker #selectorFecha [startAt]="hoy" />
+                    <mat-datepicker #selectorFecha [startAt]="rango.min" />
                     <mat-error>
                       @if (mensaje('fecha')) {
                         <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"

@@ -18,16 +18,35 @@
           matInput
           id="inicio-fecha"
           formControlName="fecha"
-          placeholder="dd/mm/aaaa"
           autocomplete="off"
+          [min]="rango.min"
+          [max]="rango.max"
           [matDatepicker]="selectorFecha"
+          [appAbrirCalendario]="selectorFecha"
         />
         <mat-datepicker-toggle
           matIconPrefix
           [for]="selectorFecha"
           aria-label="Abrir el calendario"
         />
+        @if (formulario.controls.fecha.value) {
+          <button
+            matIconSuffix
+            mat-icon-button
+            type="button"
+            aria-label="Borrar la fecha"
+            (click)="borrarFecha()"
+          >
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+          </button>
+        }
         <mat-datepicker #selectorFecha />
+        @if (formulario.controls.fecha.invalid) {
+          <mat-error>
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+            <span>{{ mensajeRango }}</span>
+          </mat-error>
+        }
       </mat-form-field>
     </div>
     <div class="campo">
@@ -101,7 +120,7 @@
                 <app-insignia-tipo-vuelo [tipo]="v.tipo" />
               </p>
               <h3 class="tarjeta__ruta">
-                <a class="tarjeta__enlace" [routerLink]="ficha(v.codigo)"
+                <a class="tarjeta__enlace" [routerLink]="ficha(v.codigo)" [state]="estadoFicha"
                   >{{ v.origen }} → {{ v.destino
                   }}<span class="solo-lectores"> (vuelo {{ v.codigo }})</span></a
                 >

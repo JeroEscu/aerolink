@@ -583,7 +583,7 @@ export class FuerzaMayor {
   protected irAPunto(punto: string): void {
     const [tipo, id] = punto.split(':');
     let reserva: ReservaFuerzaMayor | undefined;
-    if (tipo === 'reserva') {
+    if (tipo === 'reserva' || tipo === 'encabezado') {
       reserva = this.reservas().find((r) => r.idReserva === id);
     } else if (tipo === 'tiquete') {
       reserva = this.reservas().find((r) => r.tiquetes.some((t) => t.idTiquete === id));
@@ -599,7 +599,7 @@ export class FuerzaMayor {
         const destino = tipo === 'motivo' ? 'punto-motivo-campo' : `punto-${tipo}-${id}`;
         const el = this.anfitrion.nativeElement.querySelector<HTMLElement>(`#${destino}`);
         el?.focus();
-        el?.scrollIntoView?.({ block: 'center' });
+        el?.scrollIntoView?.({ block: tipo === 'encabezado' ? 'start' : 'center' });
       },
       { injector: this.injector },
     );

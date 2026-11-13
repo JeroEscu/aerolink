@@ -15,7 +15,7 @@ html:has(app-perfil) {
 
 // «Confirmar cancelación» de fuerza mayor: barra fija abajo (en móvil sobre la navegación).
 html:has(app-fuerza-mayor) {
-  scroll-padding-bottom: 224px;
+  scroll-padding-bottom: 320px;
 }
 
 @media (min-width: 600px) {

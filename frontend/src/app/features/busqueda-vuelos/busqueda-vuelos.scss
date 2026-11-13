@@ -186,9 +186,28 @@ app-aviso-proxima-iteracion {
   }
 }
 
+// De 1024 a 1279 px las dos fechas no caben con sus iconos (calendario y «Borrar fecha», de 44 px
+// cada uno) en una sola fila: cuatro columnas iguales para la ruta y las fechas, y los pasajeros y
+// «Buscar vuelos» pasan a la segunda fila.
 @media (min-width: 1024px) {
   .buscador {
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) auto auto;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .buscador__accion {
+    grid-column: -2 / -1;
+  }
+}
+
+// Desde 1280 px, una sola fila; las fechas llevan más ancho que la ruta para que se lea completa
+// «dd/mm/aaaa» junto a los iconos.
+@media (min-width: 1280px) {
+  .buscador {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) repeat(2, minmax(0, 1.15fr)) auto auto;
+  }
+
+  .buscador__accion {
+    grid-column: auto;
   }
 }
 

@@ -42,18 +42,34 @@
           matInput
           id="busqueda-fecha-desde"
           formControlName="desde"
-          placeholder="dd/mm/aaaa"
           autocomplete="off"
+          [min]="rango.min"
+          [max]="rango.max"
           [matDatepicker]="selectorDesde"
+          [appAbrirCalendario]="selectorDesde"
         />
         <mat-datepicker-toggle
           matIconPrefix
           [for]="selectorDesde"
           aria-label="Abrir el calendario de la fecha desde"
         />
+        @if (fechas.controls.desde.value) {
+          <button
+            matIconSuffix
+            mat-icon-button
+            type="button"
+            aria-label="Borrar la fecha desde"
+            (click)="borrarFecha('desde')"
+          >
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+          </button>
+        }
         <mat-datepicker #selectorDesde />
-        @if (fechas.controls.desde.hasError('matDatepickerParse')) {
-          <mat-error>Escribe la fecha como dd/mm/aaaa.</mat-error>
+        @if (fechas.controls.desde.invalid) {
+          <mat-error>
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+            <span>{{ mensajeRango }}</span>
+          </mat-error>
         }
       </mat-form-field>
     </div>
@@ -64,22 +80,41 @@
           matInput
           id="busqueda-fecha-hasta"
           formControlName="hasta"
-          placeholder="dd/mm/aaaa"
           autocomplete="off"
-          [min]="fechas.controls.desde.value"
+          [min]="minimoHasta()"
+          [max]="rango.max"
           [matDatepicker]="selectorHasta"
+          [appAbrirCalendario]="selectorHasta"
         />
         <mat-datepicker-toggle
           matIconPrefix
           [for]="selectorHasta"
           aria-label="Abrir el calendario de la fecha hasta"
         />
-        <mat-datepicker #selectorHasta />
-        @if (fechas.controls.hasta.hasError('matDatepickerParse')) {
-          <mat-error>Escribe la fecha como dd/mm/aaaa.</mat-error>
+        @if (fechas.controls.hasta.value) {
+          <button
+            matIconSuffix
+            mat-icon-button
+            type="button"
+            aria-label="Borrar la fecha hasta"
+            (click)="borrarFecha('hasta')"
+          >
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+          </button>
         }
-        @if (fechas.controls.hasta.hasError('matDatepickerMin')) {
-          <mat-error>La fecha final no puede ser anterior a la inicial.</mat-error>
+        <mat-datepicker #selectorHasta />
+        @if (fechas.controls.hasta.invalid) {
+          @if (hastaAntesDeDesde()) {
+            <mat-error>
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+              <span>La fecha final no puede ser anterior a la inicial.</span>
+            </mat-error>
+          } @else {
+            <mat-error>
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+              <span>{{ mensajeRango }}</span>
+            </mat-error>
+          }
         }
       </mat-form-field>
     </div>
@@ -317,7 +352,11 @@
       <ul class="resultados">
         @for (v of p.elementos; track v.codigo) {
           <li>
-            <app-tarjeta-resultado [vuelo]="v" (buscarRegreso)="buscarRegreso($event)" />
+            <app-tarjeta-resultado
+              [vuelo]="v"
+              [volverA]="urlActual()"
+              (buscarRegreso)="buscarRegreso($event)"
+            />
           </li>
         }
       </ul>

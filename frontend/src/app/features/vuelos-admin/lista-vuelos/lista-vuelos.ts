@@ -9,7 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatChipRemove, MatChipRow, MatChipSet } from '@angular/material/chips';
@@ -39,7 +39,7 @@ import {
   MatRowDef,
   MatTable,
 } from '@angular/material/table';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { Aviso } from '../../../compartido/aviso/aviso';
 import { InsigniaVuelo } from '../../../compartido/insignia-vuelo/insignia-vuelo';
@@ -61,6 +61,7 @@ import { mensajeDeError } from '../../../core/errores/error-api';
 import { AdaptadorFecha, FORMATOS_FECHA } from '../../../core/formularios/adaptador-fecha';
 import { mostrarAvisosDeSesion } from '../../../core/sesion/avisos-sesion';
 import { fechaAIso } from '../../../core/formularios/validadores';
+import { fechaValida, ParametrosUrl } from '../../../core/vuelos/criterios-url';
 import {
   Ciudad,
   EstadoVuelo,
@@ -75,6 +76,7 @@ import {
 import { PromocionCreada } from '../../../core/modelos/promocion';
 import {
   RUTA_PROGRAMAR_VUELO,
+  RUTA_VUELOS_ADMIN,
   rutaEditarVuelo,
   rutaFichaVuelo,
   rutaFuerzaMayorVuelo,
@@ -96,6 +98,59 @@ const TIPOS: { valor: TipoVuelo; nombre: string }[] = [
 ];
 
 type ClaveFiltro = 'estado' | 'tipo' | 'idOrigen' | 'idDestino' | 'fechas';
+
+const ID_CIUDAD = /^[\w-]{1,64}$/;
+
+/** `AAAA-MM-DD` a `Date` local. */
+function fechaIsoADate(iso: string): Date {
+  const [a, m, d] = iso.split('-').map(Number);
+  return new Date(a, m - 1, d);
+}
+
+/**
+ * Filtros y página a partir de la URL de `/admin/vuelos` (U14). Todo valor que no sea válido se
+ * ignora; si la fecha final queda antes de la inicial, se descarta la final.
+ */
+export function estadoListaDeUrl(params: ParametrosUrl): {
+  filtros: FiltrosVuelos;
+  pagina: number;
+} {
+  const estado = params.get('estado');
+  const tipo = params.get('tipo');
+  const origen = params.get('origen');
+  const destino = params.get('destino');
+  const desde = fechaValida(params.get('desde')) || null;
+  let hasta = fechaValida(params.get('hasta')) || null;
+  if (desde !== null && hasta !== null && hasta < desde) {
+    hasta = null;
+  }
+  const pagina = params.get('pagina');
+  const numero = pagina !== null && /^\d{1,7}$/.test(pagina) ? Number(pagina) : 1;
+  return {
+    filtros: {
+      estado: ESTADOS.find((e) => e.valor === estado)?.valor ?? null,
+      tipo: TIPOS.find((t) => t.valor === tipo)?.valor ?? null,
+      idOrigen: origen !== null && ID_CIUDAD.test(origen) ? origen : null,
+      idDestino: destino !== null && ID_CIUDAD.test(destino) ? destino : null,
+      fechaDesde: desde,
+      fechaHasta: hasta,
+    },
+    pagina: numero >= 1 ? numero : 1,
+  };
+}
+
+/** Parámetros de la URL de `/admin/vuelos`: solo los filtros activos y la página si no es la 1. */
+export function parametrosDeLista(f: FiltrosVuelos, pagina: number): Record<string, string> {
+  const salida: Record<string, string> = {};
+  if (f.estado) salida['estado'] = f.estado;
+  if (f.tipo) salida['tipo'] = f.tipo;
+  if (f.idOrigen) salida['origen'] = f.idOrigen;
+  if (f.idDestino) salida['destino'] = f.idDestino;
+  if (f.fechaDesde) salida['desde'] = f.fechaDesde;
+  if (f.fechaHasta) salida['hasta'] = f.fechaHasta;
+  if (pagina > 1) salida['pagina'] = String(pagina);
+  return salida;
+}
 
 /** `AAAA-MM-DD` pasa a `dd/mm/aaaa`. */
 function fechaLegible(iso: string): string {
@@ -161,6 +216,7 @@ export class ListaVuelos {
   private readonly dialogo = inject(MatDialog);
   private readonly injector = inject(Injector);
   private readonly router = inject(Router);
+  private readonly ruta = inject(ActivatedRoute);
   private readonly anfitrion = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly titulo = viewChild<ElementRef<HTMLElement>>('listado');
   private readonly avisoResultado = viewChild<ElementRef<HTMLElement>>('resultado');
@@ -260,13 +316,51 @@ export class ListaVuelos {
     return `Mostrando ${inicio}–${fin} de ${d.total} ${d.total === 1 ? 'vuelo' : 'vuelos'}`;
   });
 
+  /** Estado de la navegación hacia la ficha: esta página con sus filtros (U14). */
+  protected readonly estadoFicha = computed(() => ({
+    volverA: this.router.serializeUrl(
+      this.router.createUrlTree([RUTA_VUELOS_ADMIN], {
+        queryParams: parametrosDeLista(this.filtros(), this.pagina()),
+      }),
+    ),
+  }));
+
   private solicitud = 0;
+  /** Tras paginar, el foco va al título de la lista cuando termina la carga. */
+  private enfocarAlCargar = false;
 
   constructor() {
     // Tras activar la cuenta, el administrador llega aquí: aviso de una sola vez (HU-7.1).
     mostrarAvisosDeSesion();
     void this.cargarCiudades();
-    void this.cargar();
+    // Filtros y página viven en la URL: Atrás y recargar los conservan. Cada cambio recarga.
+    this.ruta.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      const { filtros, pagina } = estadoListaDeUrl(params);
+      this.filtros.set(filtros);
+      this.pagina.set(pagina);
+      this.formulario.setValue({
+        estado: filtros.estado ?? '',
+        tipo: filtros.tipo ?? '',
+        idOrigen: filtros.idOrigen ?? '',
+        idDestino: filtros.idDestino ?? '',
+        fechaDesde: filtros.fechaDesde ? fechaIsoADate(filtros.fechaDesde) : null,
+        fechaHasta: filtros.fechaHasta ? fechaIsoADate(filtros.fechaHasta) : null,
+      });
+      void this.cargar();
+    });
+  }
+
+  /**
+   * Navega con los filtros y la página dados. Si la URL no cambiaría (p. ej. «Aplicar» con los
+   * mismos filtros), el router no emite y no habría consulta: se vuelve a consultar a mano.
+   */
+  private navegar(filtros: FiltrosVuelos, pagina: number): Promise<boolean> {
+    const nuevos = parametrosDeLista(filtros, pagina);
+    const actuales = parametrosDeLista(this.filtros(), this.pagina());
+    if (JSON.stringify(nuevos) === JSON.stringify(actuales)) {
+      return this.cargar().then(() => true);
+    }
+    return this.router.navigate([], { relativeTo: this.ruta, queryParams: nuevos });
   }
 
   private async cargarCiudades(): Promise<void> {
@@ -294,26 +388,25 @@ export class ListaVuelos {
       return;
     }
     this.errorFechas.set(null);
-    this.filtros.set({
-      estado: v.estado || null,
-      tipo: v.tipo || null,
-      idOrigen: v.idOrigen || null,
-      idDestino: v.idDestino || null,
-      fechaDesde: desde,
-      fechaHasta: hasta,
-    });
-    this.pagina.set(1);
     this.panelAbierto.set(false);
-    void this.cargar();
+    void this.navegar(
+      {
+        estado: v.estado || null,
+        tipo: v.tipo || null,
+        idOrigen: v.idOrigen || null,
+        idDestino: v.idDestino || null,
+        fechaDesde: desde,
+        fechaHasta: hasta,
+      },
+      1,
+    );
   }
 
   protected limpiar(): void {
     this.formulario.reset();
     this.errorFechas.set(null);
-    this.filtros.set({ ...FILTROS_VACIOS });
-    this.pagina.set(1);
     this.panelAbierto.set(false);
-    void this.cargar();
+    void this.navegar({ ...FILTROS_VACIOS }, 1);
   }
 
   protected quitar(clave: ClaveFiltro): void {
@@ -321,19 +414,15 @@ export class ListaVuelos {
     if (clave === 'fechas') {
       actual.fechaDesde = null;
       actual.fechaHasta = null;
-      this.formulario.patchValue({ fechaDesde: null, fechaHasta: null });
     } else {
       actual[clave] = null;
-      this.formulario.patchValue({ [clave]: '' });
     }
-    this.filtros.set(actual);
-    this.pagina.set(1);
-    void this.cargar();
+    void this.navegar(actual, 1);
   }
 
   protected cambiarPagina(pagina: number): void {
-    this.pagina.set(pagina);
-    void this.cargar().then(() => this.titulo()?.nativeElement.focus());
+    this.enfocarAlCargar = true;
+    void this.navegar(this.filtros(), pagina);
   }
 
   protected async cargar(): Promise<void> {
@@ -352,6 +441,10 @@ export class ListaVuelos {
     } finally {
       if (solicitud === this.solicitud) {
         this.cargando.set(false);
+        if (this.enfocarAlCargar) {
+          this.enfocarAlCargar = false;
+          this.titulo()?.nativeElement.focus();
+        }
       }
     }
   }

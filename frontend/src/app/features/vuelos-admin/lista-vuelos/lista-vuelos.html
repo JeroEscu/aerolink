@@ -458,7 +458,7 @@
           <span>Ver promociones</span>
         </a>
       }
-      <a mat-menu-item [routerLink]="ficha(fila.codigo)">
+      <a mat-menu-item [routerLink]="ficha(fila.codigo)" [state]="estadoFicha()">
         <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">visibility</mat-icon>
         <span>Ver detalle</span>
       </a>

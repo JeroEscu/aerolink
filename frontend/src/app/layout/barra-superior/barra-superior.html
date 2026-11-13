@@ -28,9 +28,9 @@
           <span class="barra__nombre">{{ nombre() }}</span>
         </a>
       }
-      <button mat-button type="button" (click)="cerrarSesion()">
+      <button mat-button type="button" class="barra__cerrar" (click)="cerrarSesion()">
         <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">logout</mat-icon>
-        Cerrar sesión
+        <span class="barra__texto">Cerrar sesión</span>
       </button>
     } @else {
       <a mat-button class="barra__accion" [routerLink]="rutaIniciarSesion">Iniciar sesión</a>

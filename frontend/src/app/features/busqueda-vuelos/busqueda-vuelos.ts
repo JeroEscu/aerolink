@@ -9,17 +9,18 @@ import {
   MatDatepickerInput,
   MatDatepickerToggle,
 } from '@angular/material/datepicker';
-import { MatError, MatFormField, MatPrefix } from '@angular/material/form-field';
+import { MatError, MatFormField, MatPrefix, MatSuffix } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
 import { MatProgressBar } from '@angular/material/progress-bar';
 import { MatRadioButton, MatRadioGroup } from '@angular/material/radio';
 import { ActivatedRoute, Router } from '@angular/router';
+import { AbrirCalendario } from '../../compartido/abrir-calendario/abrir-calendario';
 import { Aviso } from '../../compartido/aviso/aviso';
 import { AvisoProximaIteracion } from '../../compartido/aviso-proxima-iteracion/aviso-proxima-iteracion';
 import { PaginadorNumerado } from '../../compartido/paginador-numerado/paginador-numerado';
 import { SelectorRuta } from '../../compartido/selector-ruta/selector-ruta';
-import { mensajeDeError } from '../../core/errores/error-api';
+import { erroresDeCampo, mensajeDeError } from '../../core/errores/error-api';
 import { AdaptadorFecha, FORMATOS_FECHA } from '../../core/formularios/adaptador-fecha';
 import { fechaAIso } from '../../core/formularios/validadores';
 import {
@@ -40,6 +41,7 @@ import {
   paramsDeRegreso,
   parametrosDeUrl,
 } from '../../core/vuelos/criterios-url';
+import { mensajeFueraDeRango, rangoFechasVuelo } from '../../core/vuelos/horizonte';
 import { VuelosApiService } from '../../core/vuelos/vuelos-api.service';
 import { FiltroDesplegable } from './filtro-desplegable/filtro-desplegable';
 import { TarjetaResultado } from './tarjeta-resultado/tarjeta-resultado';
@@ -52,6 +54,17 @@ const ENTERO = /^\d{1,15}$/;
 function fechaDeIso(iso: string): Date | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   return m === null ? null : new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+}
+
+/**
+ * Mensaje del error de la búsqueda. Si el 400 señala una fecha (`fechaDesde` o `fechaHasta`,
+ * U13), se muestra el mensaje de ese campo, que dice qué corregir.
+ */
+function mensajeDeBusqueda(err: unknown): string {
+  const delCampo = erroresDeCampo(err).find(
+    (e) => (e.campo === 'fechaDesde' || e.campo === 'fechaHasta') && e.mensaje.trim() !== '',
+  );
+  return delCampo === undefined ? mensajeDeError(err) : delCampo.mensaje;
 }
 
 function enteroODefecto(texto: string): number | null {
@@ -78,9 +91,11 @@ function enteroODefecto(texto: string): number | null {
     MatInput,
     MatPrefix,
     MatProgressBar,
+    MatSuffix,
     MatRadioButton,
     MatRadioGroup,
     Aviso,
+    AbrirCalendario,
     AvisoProximaIteracion,
     FiltroDesplegable,
     PaginadorNumerado,
@@ -108,6 +123,15 @@ export class BusquedaVuelos {
   private readonly parametros = toSignal(this.ruta.queryParamMap, { requireSync: true });
   /** Criterios, orden y página tal como están en la URL. */
   protected readonly estado = computed<EstadoUrl>(() => estadoDeUrl(this.parametros()));
+  /** URL de esta búsqueda tal como está: a ella vuelve la ficha (U14). */
+  protected readonly urlActual = computed(() => {
+    const e = this.estado();
+    return this.router.serializeUrl(
+      this.router.createUrlTree([RUTA_BUSCAR_VUELOS], {
+        queryParams: parametrosDeUrl(e.criterios, e.orden, e.pagina, e.regreso),
+      }),
+    );
+  });
 
   protected readonly ciudades = signal<Ciudad[]>([]);
   private catalogo: Promise<Ciudad[]> | null = null;
@@ -116,6 +140,9 @@ export class BusquedaVuelos {
   protected readonly origen = signal('');
   protected readonly destino = signal('');
   protected readonly pasajeros = signal(1);
+  /** Primer y último día elegibles: hoy en Colombia y 365 días más (U13). */
+  protected readonly rango = rangoFechasVuelo();
+  protected readonly mensajeRango = mensajeFueraDeRango(this.rango.max);
   protected readonly fechas = new FormGroup({
     desde: new FormControl<Date | null>(null),
     hasta: new FormControl<Date | null>(null),
@@ -329,6 +356,27 @@ export class BusquedaVuelos {
     this.aplicarCaja();
   }
 
+  /** Vacía solo una de las dos fechas. */
+  protected borrarFecha(campo: 'desde' | 'hasta'): void {
+    this.fechas.controls[campo].reset(null);
+  }
+
+  /** Primer día elegible de «hasta»: la mayor entre hoy y la fecha desde. */
+  protected minimoHasta(): Date {
+    const desde = this.fechas.controls.desde.value;
+    return desde instanceof Date && !Number.isNaN(desde.getTime()) && desde > this.rango.min
+      ? desde
+      : this.rango.min;
+  }
+
+  /** `hasta` anterior a `desde` (y dentro del rango): mensaje propio. */
+  protected hastaAntesDeDesde(): boolean {
+    const { desde, hasta } = this.fechas.getRawValue();
+    return (
+      desde instanceof Date && hasta instanceof Date && hasta < desde && hasta >= this.rango.min
+    );
+  }
+
   protected limpiarFiltros(): void {
     this.regresoInvalido.set(null);
     this.sincronizar(CRITERIOS_VACIOS);
@@ -507,7 +555,7 @@ export class BusquedaVuelos {
       }
     } catch (err) {
       if (mia === this.secuencia) {
-        this.error.set(mensajeDeError(err));
+        this.error.set(mensajeDeBusqueda(err));
         this.cargando.set(false);
       }
     }

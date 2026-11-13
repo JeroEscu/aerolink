@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
+import { provideRouter, RouterLink } from '@angular/router';
 import { ResultadoBusqueda } from '../../../core/modelos/busqueda';
 import { TarjetaResultado } from './tarjeta-resultado';
 
@@ -111,6 +112,17 @@ describe('TarjetaResultado', () => {
     expect(regreso.getAttribute('aria-label')).toBe('Buscar regreso del vuelo 1005');
     regreso.click();
     expect(emitidos).toEqual([1005]);
+  });
+
+  it('U14: «Ver detalle» pasa en el estado la URL de la búsqueda (por defecto /vuelos)', async () => {
+    await crear(resultado());
+    const enlace = () => fixture.debugElement.query(By.css('a.tarjeta__detalle'));
+    expect(enlace().injector.get(RouterLink).state).toEqual({ volverA: '/vuelos' });
+    fixture.componentRef.setInput('volverA', '/vuelos?orden=PRECIO_ASC&pagina=2');
+    fixture.detectChanges();
+    expect(enlace().injector.get(RouterLink).state).toEqual({
+      volverA: '/vuelos?orden=PRECIO_ASC&pagina=2',
+    });
   });
 
   it('no tiene acciones de compra y usa «1 cupo» en singular', async () => {

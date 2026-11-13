@@ -850,6 +850,91 @@ describe('Cancelación por fuerza mayor: confirmar y correos (e2e, HU-12, T7 y T
     expect(Number(ocupados[0].n)).toBe(125);
   });
 
+  it('A5.1 (m1): dos cancelaciones cruzadas, con las dos esperando el mismo bloqueo, responden [200, 409 VUELO_MODIFICADO], nunca 500, y la base queda coherente', async () => {
+    const x1 = await crearVuelo(ds, {
+      origen: 'Bogotá',
+      destino: 'Medellín',
+      salida: enDias(5),
+    });
+    const x2 = await crearVuelo(ds, {
+      origen: 'Bogotá',
+      destino: 'Medellín',
+      salida: enDias(5.5),
+    });
+    expect(x1.codigo).toBeLessThan(x2.codigo);
+    const venta = async (codigo: number) => {
+      const idCliente = await cliente();
+      return crearReserva(ds, {
+        codigoVuelo: codigo,
+        idCliente,
+        estado: EstadoReserva.PAGADA,
+        idTarjeta: await crearTarjeta(ds, idCliente, 0),
+        tiquetes: [{ clase: Clase.ECONOMICA }],
+      });
+    };
+    const r1 = await venta(x1.codigo);
+    const r2 = await venta(x2.codigo);
+    const cruzado = (
+      r: { idsTiquete: string[] },
+      destino: number,
+    ): Resolucion[] => [
+      {
+        idTiquete: r.idsTiquete[0],
+        tipo: 'REPROGRAMAR',
+        codigoVueloNuevo: destino,
+      },
+    ];
+
+    // Se retiene el bloqueo del vuelo de menor código hasta que las dos
+    // peticiones están esperando; así el cruce no depende de la suerte.
+    const retenedor = ds.createQueryRunner();
+    await retenedor.connect();
+    await retenedor.startTransaction();
+    await retenedor.query(
+      `SELECT 1 FROM vuelo WHERE codigo_vuelo = $1 FOR UPDATE`,
+      [x1.codigo],
+    );
+    let respuestas: request.Response[];
+    try {
+      const pendientes = Promise.all([
+        confirmar(x1.codigo, cuerpoDe(cruzado(r1, x2.codigo))),
+        confirmar(x2.codigo, cuerpoDe(cruzado(r2, x1.codigo))),
+      ]);
+      const limite = Date.now() + 10_000;
+      for (;;) {
+        const esperando: { n: string }[] = await ds.query(
+          `SELECT count(*) AS n FROM pg_stat_activity
+           WHERE datname = current_database() AND wait_event_type = 'Lock'
+             AND query LIKE '%FOR UPDATE%'`,
+        );
+        if (Number(esperando[0].n) >= 2 || Date.now() > limite) break;
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      await retenedor.commitTransaction();
+      respuestas = await pendientes;
+    } finally {
+      if (retenedor.isTransactionActive) {
+        await retenedor.rollbackTransaction();
+      }
+      await retenedor.release();
+    }
+    const estados = respuestas.map((r) => r.status).sort();
+    expect(estados).toEqual([200, 409]);
+    const perdedora = respuestas.find((r) => r.status === 409)!;
+    expect(codigoError(perdedora)).toBe('VUELO_MODIFICADO');
+
+    // Base coherente: un solo vuelo cancelado y un solo tiquete trasladado.
+    const cancelados: { n: string }[] = await ds.query(
+      `SELECT count(*) AS n FROM vuelo WHERE estado = $1`,
+      [EstadoVuelo.CANCELADO],
+    );
+    expect(Number(cancelados[0].n)).toBe(1);
+    const resoluciones: { n: string }[] = await ds.query(
+      `SELECT count(*) AS n FROM resolucion_afectacion`,
+    );
+    expect(Number(resoluciones[0].n)).toBe(1);
+  });
+
   describe('B3: correos y noticia', () => {
     /** Comprador con tres viajeros (uno con su mismo correo, en mayúsculas), un suscrito y una reserva sin pagar. */
     const montarCorreos = async () => {
@@ -865,7 +950,7 @@ describe('Cancelación por fuerza mayor: confirmar y correos (e2e, HU-12, T7 y T
         destino: 'Medellín',
         salida: enDias(6),
       });
-      const a = await cliente('comprador@correo.co');
+      const a = await cliente('comprador@correo.co', true);
       const tarjeta = await crearTarjeta(ds, a, 1_000_000);
       const vMisma = await crearViajero(ds, {
         nombres: 'Ana',
@@ -923,7 +1008,7 @@ describe('Cancelación por fuerza mayor: confirmar y correos (e2e, HU-12, T7 y T
     const para = (destinatario: string) =>
       correo.correosEnMemoria().filter((c) => c.para === destinatario);
 
-    it('B3.1 a B3.3: comprador (uno por reserva, con todo y la tarjeta), viajeros distintos (sin tarjeta), mismo correo en un solo envío y aviso de la reserva sin pagar, sin exigir suscripción', async () => {
+    it('B3.1 a B3.3: comprador (uno por reserva, con todo y la tarjeta), viajeros distintos (sin tarjeta), mismo correo en un solo envío y aviso de la reserva sin pagar, sin exigir suscripción y sin correo de noticia a los suscritos (A4.2, A4.3)', async () => {
       const m = await montarCorreos();
       await confirmar(m.v.codigo, cuerpoDe(m.lote)).expect(200);
       await correo.esperarPendientes();
@@ -935,12 +1020,12 @@ describe('Cancelación por fuerza mayor: confirmar y correos (e2e, HU-12, T7 y T
           'beto@correo.co',
           'carla@correo.co',
           'sinpago@correo.co',
-          'suscrito@correo.co',
         ].sort(),
       );
 
       const comprador = para('comprador@correo.co');
-      expect(comprador).toHaveLength(1); // el viajero con su mismo correo no recibe otro
+      // suscrito y afectado: solo su correo de V12, el viajero con su mismo correo no recibe otro (A4.3)
+      expect(comprador).toHaveLength(1);
       expect(comprador[0].html).toContain(MOTIVO);
       expect(comprador[0].html).toContain(m.ra.codigo);
       expect(comprador[0].html).toContain('reprogramado');
@@ -973,17 +1058,21 @@ describe('Cancelación por fuerza mayor: confirmar y correos (e2e, HU-12, T7 y T
       expect(sinPago.html).not.toContain('••••');
     });
 
-    it('B3.4: los clientes ACTIVOS suscritos reciben la noticia; /api/noticias la muestra primero y oculta la del vuelo y la de su promoción', async () => {
+    it('B3.4: la noticia CANCELACION se publica pero no se envía por correo a los suscritos (A4.1); /api/noticias la muestra primero y oculta la del vuelo y la de su promoción', async () => {
       const m = await montarCorreos();
       await confirmar(m.v.codigo, cuerpoDe(m.lote)).expect(200);
       await correo.esperarPendientes();
-      const noticia = para('suscrito@correo.co');
-      expect(noticia).toHaveLength(1);
-      expect(noticia[0].asunto).toBe(
-        `Vuelo ${m.v.codigo} cancelado por fuerza mayor`,
-      );
-      expect(noticia[0].html).toContain(MOTIVO);
+      expect(para('suscrito@correo.co')).toHaveLength(0);
       expect(para('nosuscrito@correo.co')).toHaveLength(0);
+      expect(
+        correo
+          .correosEnMemoria()
+          .filter(
+            (c) =>
+              c.asunto.includes('cancelado por fuerza mayor') &&
+              c.asunto === `Vuelo ${m.v.codigo} cancelado por fuerza mayor`,
+          ),
+      ).toHaveLength(0);
 
       const lista = await http().get('/api/noticias').expect(200);
       const elementos = (

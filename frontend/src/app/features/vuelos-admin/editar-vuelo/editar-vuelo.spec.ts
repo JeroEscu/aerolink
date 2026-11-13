@@ -10,8 +10,22 @@ import {
   VueloEdicion,
   VueloEditado,
 } from '../../../core/modelos/vuelo';
+import { rangoFechasVuelo } from '../../../core/vuelos/horizonte';
 import { VuelosApiService } from '../../../core/vuelos/vuelos-api.service';
 import { EditarVuelo, normalizarPuerta } from './editar-vuelo';
+
+/** Día relativo a hoy en Colombia: el calendario solo admite de hoy a hoy + 365. */
+function dia(n: number): { iso: string; dmy: string; fecha: Date } {
+  const { min } = rangoFechasVuelo();
+  const d = new Date(min.getFullYear(), min.getMonth(), min.getDate() + n);
+  const dos = (x: number) => String(x).padStart(2, '0');
+  return {
+    iso: `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`,
+    dmy: `${dos(d.getDate())}/${dos(d.getMonth() + 1)}/${d.getFullYear()}`,
+    fecha: d,
+  };
+}
+const F = dia(10);
 
 const hora = (fecha: string, h: string, ciudad: string, instante: string): HoraVuelo => ({
   instante,
@@ -21,8 +35,8 @@ const hora = (fecha: string, h: string, ciudad: string, instante: string): HoraV
   zona: 'UTC-5',
 });
 
-const salida = hora('30/10/2026', '07:00', 'Pereira', '2026-10-30T12:00:00.000Z');
-const llegada = hora('30/10/2026', '07:45', 'Bogotá', '2026-10-30T12:45:00.000Z');
+const salida = hora(F.dmy, '07:00', 'Pereira', `${F.iso}T12:00:00.000Z`);
+const llegada = hora(F.dmy, '07:45', 'Bogotá', `${F.iso}T12:45:00.000Z`);
 
 function vueloBase(modo: ModoEdicion = 'DATOS', parcial: Partial<VueloEdicion> = {}): VueloEdicion {
   return {
@@ -33,7 +47,7 @@ function vueloBase(modo: ModoEdicion = 'DATOS', parcial: Partial<VueloEdicion> =
     origen: 'Pereira',
     idDestino: 'c-bog',
     destino: 'Bogotá',
-    fecha: '2026-10-30',
+    fecha: F.iso,
     hora: '07:00',
     salida,
     llegada,
@@ -157,7 +171,7 @@ describe('EditarVuelo', () => {
     expect(texto()).toContain('Pereira → Bogotá · Nacional');
     expect(texto()).toContain('Este vuelo no tiene ventas ni reservas vigentes');
     expect(texto()).toContain('El origen y el destino no se pueden cambiar.');
-    expect(q<HTMLInputElement>('#fecha')?.value).toBe('30/10/2026');
+    expect(q<HTMLInputElement>('#fecha')?.value).toBe(F.dmy);
     expect(q<HTMLInputElement>('#hora')?.value).toBe('07:00');
     expect(q<HTMLInputElement>('#costo-economica')?.value).toBe('210.000');
     expect(q<HTMLInputElement>('#puerta')?.placeholder).toBe('Por asignar');
@@ -289,6 +303,29 @@ describe('EditarVuelo', () => {
     expect(texto()).not.toContain('Imagen nueva');
   });
 
+  it('A3.1: la fecha es de solo lectura, sin «Borrar fecha», y rige el rango de hoy a hoy + 365', async () => {
+    await crear(vueloBase());
+    expect(q<HTMLInputElement>('#fecha')?.readOnly).toBe(true);
+    expect(q<HTMLInputElement>('#fecha')?.hasAttribute('placeholder')).toBe(false);
+    expect(q('button[aria-label^="Borrar la fecha"]')).toBeNull();
+    const { min, max } = rangoFechasVuelo();
+    const mover = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+    const control = () =>
+      (
+        fixture.componentInstance as unknown as {
+          formulario: { controls: { fecha: { errors: unknown } } };
+        }
+      ).formulario.controls.fecha;
+    const errores = (f: Date) => {
+      formulario().patchValue({ fecha: f });
+      return control().errors;
+    };
+    expect(errores(mover(min, -1))).not.toBeNull();
+    expect(errores(min)).toBeNull();
+    expect(errores(max)).toBeNull();
+    expect(errores(mover(max, 1))).not.toBeNull();
+  });
+
   it('m6: en solo lectura la puerta vacía dice «Por asignar»', async () => {
     await crear(vueloBase('LECTURA', { estado: 'CANCELADO', puerta: null }));
     expect(q('p.bloqueado[aria-labelledby="puerta-etiqueta"]')?.textContent).toContain(
@@ -307,7 +344,7 @@ describe('EditarVuelo', () => {
     await crear(vueloBase('PUERTA', { puerta: 'C1' }));
     expect(texto()).toContain('solo puedes cambiar la puerta de embarque');
     expect(q('#fecha')).toBeNull();
-    expect(q('p.bloqueado[aria-labelledby="fecha-etiqueta"]')?.textContent).toContain('30/10/2026');
+    expect(q('p.bloqueado[aria-labelledby="fecha-etiqueta"]')?.textContent).toContain(F.dmy);
     expect(q('#fecha-etiqueta')?.tagName).toBe('SPAN');
     expect(q('#costo-economica')).toBeNull();
     expect(q('p.bloqueado[aria-labelledby="costo-economica-etiqueta"]')).not.toBeNull();
@@ -340,8 +377,8 @@ describe('EditarVuelo', () => {
       zonaOrigen: 'UTC-5',
       tipo: 'NACIONAL',
       duracionMinutos: 45,
-      salida: hora('30/10/2026', '09:15', 'Pereira', '2026-10-30T14:15:00.000Z'),
-      llegada: hora('30/10/2026', '10:00', 'Bogotá', '2026-10-30T15:00:00.000Z'),
+      salida: hora(F.dmy, '09:15', 'Pereira', `${F.iso}T14:15:00.000Z`),
+      llegada: hora(F.dmy, '10:00', 'Bogotá', `${F.iso}T15:00:00.000Z`),
     };
     calcular.mockResolvedValue(nuevo);
     await crear(vueloBase());
@@ -353,11 +390,11 @@ describe('EditarVuelo', () => {
       tipo: 'NACIONAL',
       idOrigen: 'c-per',
       idDestino: 'c-bog',
-      fecha: '2026-10-30',
+      fecha: F.iso,
       hora: '09:15',
     });
     expect(q('.editar__tarjeta')?.textContent).toContain('09:15 · Pereira, UTC-5');
-    expect(q('.editar__tarjeta')?.textContent).toContain('30/10/2026 · 10:00 · Bogotá, UTC-5');
+    expect(q('.editar__tarjeta')?.textContent).toContain(`${F.dmy} · 10:00 · Bogotá, UTC-5`);
   });
 
   it('envía solo el contenido de DATOS con la versión y muestra el resultado con lo que cambió (HU10-V5)', async () => {
@@ -370,7 +407,7 @@ describe('EditarVuelo', () => {
     expect(editar).toHaveBeenCalledWith('1011', {
       version: 3,
       puerta: 'A3',
-      fecha: '2026-10-30',
+      fecha: F.iso,
       hora: '07:00',
       costoEconomica: '220000',
       costoPrimera: '480000',
@@ -446,7 +483,7 @@ describe('EditarVuelo', () => {
 
   it('choque (409 CONFLICTO): mensaje del vuelo existente y la hora marcada', async () => {
     await crear(vueloBase());
-    const mensaje = 'Ya existe el vuelo 1004 de Pereira a Bogotá con salida el 30/10/2026 a las 07:00.';
+    const mensaje = `Ya existe el vuelo 1004 de Pereira a Bogotá con salida el ${F.dmy} a las 07:00.`;
     editar.mockRejectedValue(error(409, 'CONFLICTO', mensaje, [{ campo: 'hora', mensaje }]));
     formulario().patchValue({ costoEconomica: '220.000' });
     await asentar();
@@ -481,9 +518,7 @@ describe('EditarVuelo', () => {
   });
 
   it('error de red al cargar: mensaje y «Reintentar»', async () => {
-    await crear(
-      new HttpErrorResponse({ status: 0, error: new ProgressEvent('error') }),
-    );
+    await crear(new HttpErrorResponse({ status: 0, error: new ProgressEvent('error') }));
     expect(texto()).toContain('No se pudo cargar el vuelo');
     expect(boton('Reintentar')).toBeTruthy();
   });

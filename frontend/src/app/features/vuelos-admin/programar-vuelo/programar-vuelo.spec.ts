@@ -3,9 +3,23 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { CalculoVuelo, Ciudad, HoraVuelo, VueloProgramado } from '../../../core/modelos/vuelo';
+import { rangoFechasVuelo } from '../../../core/vuelos/horizonte';
 import { VuelosApiService } from '../../../core/vuelos/vuelos-api.service';
 import { ProgramarVuelo } from './programar-vuelo';
 import { conMiles, costoValido, digitosDeCosto } from './validadores-vuelo';
+
+/** Día relativo a hoy en Colombia: el calendario solo admite de hoy a hoy + 365. */
+function dia(n: number): { iso: string; dmy: string; fecha: Date } {
+  const { min } = rangoFechasVuelo();
+  const d = new Date(min.getFullYear(), min.getMonth(), min.getDate() + n);
+  const dos = (x: number) => String(x).padStart(2, '0');
+  return {
+    iso: `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`,
+    dmy: `${dos(d.getDate())}/${dos(d.getMonth() + 1)}/${d.getFullYear()}`,
+    fecha: d,
+  };
+}
+const F = dia(10);
 
 const ciudad = (id: string, nombre: string, zona: string, pais = 'CO'): Ciudad => ({
   id,
@@ -90,7 +104,7 @@ describe('ProgramarVuelo', () => {
   }
 
   const ruta = { tipo: 'INTERNACIONAL', idOrigen: 'c-med', idDestino: 'c-lon' };
-  const salida = { fecha: new Date(2026, 10, 20), hora: '23:45' };
+  const salida = { fecha: F.fecha, hora: '23:45' };
   const costos = { costoEconomica: '3.350.000', costoPrimera: '7.600.000' };
 
   beforeEach(async () => {
@@ -131,7 +145,7 @@ describe('ProgramarVuelo', () => {
       tipo: 'INTERNACIONAL',
       idOrigen: 'c-med',
       idDestino: 'c-lon',
-      fecha: '2026-11-20',
+      fecha: F.iso,
       hora: '23:45',
     });
     const tarjeta = q('.programar__tarjeta')?.textContent?.replace(/\s+/g, ' ') ?? '';
@@ -139,7 +153,9 @@ describe('ProgramarVuelo', () => {
     expect(tarjeta).toContain('11 h 05 min');
     expect(tarjeta).toContain('23:45 · Medellín, UTC-5');
     expect(tarjeta).toContain('21/11/2026 · 15:50 · Londres, UTC+0');
-    expect(texto()).toContain('Escribe la hora de la ciudad de origen en formato de 12 horas (AM/PM): Medellín, UTC-5.');
+    expect(texto()).toContain(
+      'Escribe la hora de la ciudad de origen en formato de 12 horas (AM/PM): Medellín, UTC-5.',
+    );
   });
 
   it('con solo origen pide solo el origen y muestra la zona', async () => {
@@ -221,7 +237,7 @@ describe('ProgramarVuelo', () => {
       tipo: 'INTERNACIONAL',
       idOrigen: 'c-med',
       idDestino: 'c-lon',
-      fecha: '2026-11-20',
+      fecha: F.iso,
       hora: '23:45',
       costoEconomica: '3350000',
       costoPrimera: '7600000',
@@ -295,6 +311,55 @@ describe('ProgramarVuelo', () => {
     expect(texto()).toContain('Revisa los 2 campos marcados');
     // HU09-V3: el mensaje se dice una sola vez, con los dos campos marcados.
     expect(texto().split(mensaje).length - 1).toBe(1);
+  });
+
+  describe('fecha por calendario (U13)', () => {
+    it('A3.1: el campo es de solo lectura, Enter no envía y no hay «Borrar fecha»', async () => {
+      formulario().patchValue({ ...ruta, ...salida, ...costos });
+      programar.mockResolvedValue(creado);
+      const campo = q<HTMLInputElement>('#fecha')!;
+      expect(campo.readOnly).toBe(true);
+      expect(campo.hasAttribute('placeholder')).toBe(false);
+      campo.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+      );
+      await asentar();
+      expect(programar).not.toHaveBeenCalled();
+      expect(q('button[aria-label^="Borrar la fecha"]')).toBeNull();
+    });
+
+    it('A3.2: fuera de hoy a hoy + 365 es inválida; los extremos valen', async () => {
+      const { min, max } = rangoFechasVuelo();
+      const mover = (d: Date, n: number) =>
+        new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+      const errores = (f: Date) => {
+        formulario().patchValue({ fecha: f });
+        return formulario().controls['fecha'].errors;
+      };
+      expect(errores(mover(min, -1))).not.toBeNull();
+      expect(errores(min)).toBeNull();
+      expect(errores(max)).toBeNull();
+      expect(errores(mover(max, 1))).not.toBeNull();
+    });
+
+    it('fuera del rango muestra el rango elegible en español', async () => {
+      formulario().patchValue({ ...ruta, ...salida, ...costos, fecha: new Date(2000, 0, 1) });
+      await enviar();
+      expect(texto()).toContain('Elige una fecha entre hoy y el ');
+    });
+
+    it('A3.6: hoy con una hora cercana sigue mostrando el error de la anticipación', async () => {
+      formulario().patchValue({ ...ruta, ...costos, fecha: rangoFechasVuelo().min, hora: '23:45' });
+      const mensaje = 'La salida debe ser al menos 3 horas después de ahora.';
+      programar.mockRejectedValue(
+        error400([
+          { campo: 'fecha', mensaje },
+          { campo: 'hora', mensaje },
+        ]),
+      );
+      await enviar();
+      expect(texto()).toContain(mensaje);
+    });
   });
 
   function elegirImagen(nombre: string, tipo: string, bytes: number): void {
@@ -503,7 +568,7 @@ describe('ProgramarVuelo: tipo de vuelo (V13)', () => {
     formulario().patchValue({
       idOrigen: 'c-med',
       idDestino: 'c-bog',
-      fecha: new Date(2026, 10, 20),
+      fecha: F.fecha,
       hora: '23:45',
     });
     await new Promise((r) => setTimeout(r, 380));
@@ -539,7 +604,7 @@ describe('ProgramarVuelo: tipo de vuelo (V13)', () => {
     formulario().patchValue({
       idOrigen: 'c-med',
       idDestino: 'c-bog',
-      fecha: new Date(2026, 10, 20),
+      fecha: F.fecha,
       hora: '23:45',
       costoEconomica: '100.000',
       costoPrimera: '200.000',
@@ -555,7 +620,7 @@ describe('ProgramarVuelo: tipo de vuelo (V13)', () => {
       tipo: 'INTERNACIONAL',
       idOrigen: 'c-med',
       idDestino: 'c-lon',
-      fecha: new Date(2026, 10, 20),
+      fecha: F.fecha,
       hora: '23:45',
       costoEconomica: '100.000',
       costoPrimera: '200.000',
