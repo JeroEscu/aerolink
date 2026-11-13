@@ -1,7 +1,7 @@
 <section class="contenedor">
-  <a class="miga" [routerLink]="rutaBuscar">
+  <a class="miga" [routerLink]="volver().url">
     <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_left</mat-icon>
-    Volver a la búsqueda
+    {{ volver().texto }}
   </a>
 
   <div class="progreso">

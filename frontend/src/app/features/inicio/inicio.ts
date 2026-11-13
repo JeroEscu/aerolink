@@ -21,7 +21,12 @@ import { mensajeDeError } from '../../core/errores/error-api';
 import { AdaptadorFecha, FORMATOS_FECHA } from '../../core/formularios/adaptador-fecha';
 import { fechaAIso } from '../../core/formularios/validadores';
 import { Ciudad, VueloDestacado } from '../../core/modelos/vuelo';
-import { RUTA_BUSCAR_VUELOS, RUTA_NOTICIAS, rutaFichaVuelo } from '../../core/rutas';
+import {
+  RUTA_BUSCAR_VUELOS,
+  RUTA_INICIO,
+  RUTA_NOTICIAS,
+  rutaFichaVuelo,
+} from '../../core/rutas';
 import { mostrarAvisosDeSesion } from '../../core/sesion/avisos-sesion';
 import { VuelosApiService } from '../../core/vuelos/vuelos-api.service';
 
@@ -128,6 +133,9 @@ export class Inicio {
     queryParams['pasajeros'] = String(this.pasajeros());
     void this.router.navigate([RUTA_BUSCAR_VUELOS], { queryParams });
   }
+
+  /** Estado de la navegación hacia la ficha: el inicio (U14). */
+  protected readonly estadoFicha = { volverA: RUTA_INICIO };
 
   protected ficha(codigo: number): string {
     return rutaFichaVuelo(codigo);

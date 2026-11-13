@@ -88,7 +88,7 @@ describe('ListaVuelos', () => {
     await fixture.whenStable();
   }
 
-  async function crear(movil = false, inicial: PaginaVuelos = pagina(variadas)) {
+  async function crear(movil = false, inicial: PaginaVuelos = pagina(variadas), url = '/') {
     listar.mockReset();
     cancelar.mockReset();
     ventas.mockReset();
@@ -112,6 +112,7 @@ describe('ListaVuelos', () => {
         },
       ],
     });
+    await TestBed.inject(Router).navigateByUrl(url);
     fixture = TestBed.createComponent(ListaVuelos);
     await asentar();
   }
@@ -519,5 +520,168 @@ describe('ListaVuelos', () => {
     await asentar();
     expect(q('.carga-error [role="alert"]')).not.toBeNull();
     expect(q('.carga-error button')?.textContent).toContain('Reintentar');
+  });
+
+  describe('filtros y página en la URL (U14, A1.8)', () => {
+    const URL_COMPLETA =
+      '/?estado=PROGRAMADO&tipo=NACIONAL&origen=c-bog&destino=c-per&desde=2026-12-01&hasta=2026-12-31&pagina=3';
+    const formulario = () =>
+      (
+        fixture.componentInstance as unknown as {
+          formulario: { getRawValue(): Record<string, unknown> };
+        }
+      ).formulario.getRawValue();
+
+    it('abrir con filtros y página en la URL los aplica: consulta, chips y formulario', async () => {
+      await crear(false, pagina(variadas, 26, 3), URL_COMPLETA);
+      expect(listar).toHaveBeenCalledTimes(1);
+      expect(listar).toHaveBeenCalledWith(
+        {
+          estado: 'PROGRAMADO',
+          tipo: 'NACIONAL',
+          idOrigen: 'c-bog',
+          idDestino: 'c-per',
+          fechaDesde: '2026-12-01',
+          fechaHasta: '2026-12-31',
+        },
+        3,
+      );
+      expect(qa('mat-chip-row').map((c) => c.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+        expect.stringContaining('Estado: Programado'),
+        expect.stringContaining('Tipo: Nacional'),
+        expect.stringContaining('Origen: Bogotá'),
+        expect.stringContaining('Destino: Pereira'),
+        expect.stringContaining('Fechas: 01/12/2026 – 31/12/2026'),
+      ]);
+      const v = formulario();
+      expect(v['estado']).toBe('PROGRAMADO');
+      expect(v['idOrigen']).toBe('c-bog');
+      expect(v['fechaDesde']).toEqual(new Date(2026, 11, 1));
+      expect(v['fechaHasta']).toEqual(new Date(2026, 11, 31));
+    });
+
+    it('los valores no válidos se ignoran: lista sin ese filtro, página 1', async () => {
+      await crear(
+        false,
+        pagina(variadas),
+        '/?estado=XX&tipo=Y&origen=a%20b&desde=2026-13-45&hasta=hoy&pagina=abc',
+      );
+      expect(listar).toHaveBeenCalledWith(FILTROS_VACIOS, 1);
+      expect(qa('mat-chip-row').length).toBe(0);
+    });
+
+    it('una fecha final anterior a la inicial se descarta', async () => {
+      await crear(false, pagina(variadas), '/?desde=2026-12-15&hasta=2026-12-01');
+      expect(listar).toHaveBeenCalledWith(
+        { ...FILTROS_VACIOS, fechaDesde: '2026-12-15', fechaHasta: null },
+        1,
+      );
+    });
+
+    it('aplicar, quitar un chip, limpiar y paginar cambian la URL', async () => {
+      await crear(false, pagina(variadas, 26));
+      const router = TestBed.inject(Router);
+      q<HTMLButtonElement>('button[aria-controls="panel-filtros"]')?.click();
+      await asentar();
+      (
+        fixture.componentInstance as unknown as { formulario: { patchValue(v: object): void } }
+      ).formulario.patchValue({ estado: 'CANCELADO', tipo: 'NACIONAL' });
+      q<HTMLButtonElement>('button[type="submit"]')?.click();
+      await asentar();
+      expect(router.url).toBe('/?estado=CANCELADO&tipo=NACIONAL');
+      qa<HTMLButtonElement>('.paginador__pagina')[1]?.click();
+      await asentar();
+      expect(router.url).toBe('/?estado=CANCELADO&tipo=NACIONAL&pagina=2');
+      expect(listar).toHaveBeenLastCalledWith(
+        { ...FILTROS_VACIOS, estado: 'CANCELADO', tipo: 'NACIONAL' },
+        2,
+      );
+      q<HTMLButtonElement>('button[aria-label="Quitar filtro Tipo: Nacional"]')?.click();
+      await asentar();
+      expect(router.url).toBe('/?estado=CANCELADO');
+      expect(formulario()['tipo']).toBe('');
+      q<HTMLButtonElement>('button[aria-label="Quitar filtro Estado: Cancelado"]')?.click();
+      await asentar();
+      expect(router.url).toBe('/');
+      expect(listar).toHaveBeenLastCalledWith(FILTROS_VACIOS, 1);
+    });
+
+    it('m6: «Aplicar» con los mismos filtros vuelve a consultar', async () => {
+      await crear(false, pagina(variadas), '/?estado=CANCELADO');
+      expect(listar).toHaveBeenCalledTimes(1);
+      q<HTMLButtonElement>('button[aria-controls="panel-filtros"]')?.click();
+      await asentar();
+      q<HTMLButtonElement>('button[type="submit"]')?.click();
+      await asentar();
+      expect(listar).toHaveBeenCalledTimes(2);
+      expect(listar).toHaveBeenLastCalledWith({ ...FILTROS_VACIOS, estado: 'CANCELADO' }, 1);
+      expect(TestBed.inject(Router).url).toBe('/?estado=CANCELADO');
+    });
+
+    it('m6: «Aplicar» sin filtros ni cambios también vuelve a consultar', async () => {
+      await crear();
+      q<HTMLButtonElement>('button[aria-controls="panel-filtros"]')?.click();
+      await asentar();
+      q<HTMLButtonElement>('button[type="submit"]')?.click();
+      await asentar();
+      expect(listar).toHaveBeenCalledTimes(2);
+      expect(listar).toHaveBeenLastCalledWith(FILTROS_VACIOS, 1);
+    });
+
+    it('A3.7: los filtros de fecha siguen siendo escribibles y aceptan fechas pasadas', async () => {
+      await crear();
+      q<HTMLButtonElement>('button[aria-controls="panel-filtros"]')?.click();
+      await asentar();
+      const desde = q<HTMLInputElement>('#fecha-desde')!;
+      const hasta = q<HTMLInputElement>('#fecha-hasta')!;
+      for (const campo of [desde, hasta]) {
+        expect(campo.readOnly).toBe(false);
+        expect(campo.hasAttribute('min')).toBe(false);
+        expect(campo.hasAttribute('max')).toBe(false);
+      }
+      desde.value = '01/01/2020';
+      desde.dispatchEvent(new Event('input'));
+      hasta.value = '31/01/2020';
+      hasta.dispatchEvent(new Event('input'));
+      await asentar();
+      expect(formulario()['fechaDesde']).toEqual(new Date(2020, 0, 1));
+      expect(formulario()['fechaHasta']).toEqual(new Date(2020, 0, 31));
+      q<HTMLButtonElement>('button[type="submit"]')?.click();
+      await asentar();
+      expect(listar).toHaveBeenLastCalledWith(
+        { ...FILTROS_VACIOS, fechaDesde: '2020-01-01', fechaHasta: '2020-01-31' },
+        1,
+      );
+    });
+
+    it('Atrás del navegador restablece filtros y formulario desde la URL', async () => {
+      await crear(false, pagina(variadas), '/?estado=REALIZADO');
+      const router = TestBed.inject(Router);
+      await router.navigateByUrl('/?tipo=NACIONAL&pagina=2');
+      await asentar();
+      expect(listar).toHaveBeenLastCalledWith({ ...FILTROS_VACIOS, tipo: 'NACIONAL' }, 2);
+      expect(formulario()['estado']).toBe('');
+      expect(formulario()['tipo']).toBe('NACIONAL');
+    });
+
+    it('«Ver detalle» pasa en el estado la URL actual con filtros y página', async () => {
+      await crear(false, pagina(variadas, 26, 3), URL_COMPLETA);
+      const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      const opciones = await opcionesDelMenu(1003);
+      opciones[0].click();
+      expect(navegar).toHaveBeenCalledTimes(1);
+      expect(navegar.mock.calls[0][1]?.state).toEqual({
+        volverA:
+          '/admin/vuelos?estado=PROGRAMADO&tipo=NACIONAL&origen=c-bog&destino=c-per&desde=2026-12-01&hasta=2026-12-31&pagina=3',
+      });
+    });
+
+    it('sin filtros el estado es /admin/vuelos', async () => {
+      await crear();
+      const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      const opciones = await opcionesDelMenu(1003);
+      opciones[0].click();
+      expect(navegar.mock.calls[0][1]?.state).toEqual({ volverA: '/admin/vuelos' });
+    });
   });
 });

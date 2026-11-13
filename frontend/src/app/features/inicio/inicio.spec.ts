@@ -1,7 +1,8 @@
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { By } from '@angular/platform-browser';
+import { provideRouter, Router, RouterLink } from '@angular/router';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { MatSelectHarness } from '@angular/material/select/testing';
 import { vi } from 'vitest';
@@ -115,6 +116,15 @@ describe('Inicio', () => {
     expect(tarjetas[1].textContent).toContain('Internacional');
     expect(tarjetas[1].textContent).toContain('$ 1.150.000');
     expect(tarjetas[0].querySelector('a')?.getAttribute('href')).toBe('/vuelos/1029');
+  });
+
+  it('U14: el enlace de cada vuelo destacado pasa el inicio como origen', async () => {
+    await crear([vuelo({ codigo: 1029 }), vuelo({ codigo: 1030 })]);
+    const enlaces = fixture.debugElement.queryAll(By.css('a.tarjeta__enlace'));
+    expect(enlaces.length).toBe(2);
+    for (const e of enlaces) {
+      expect(e.injector.get(RouterLink).state).toEqual({ volverA: '/' });
+    }
   });
 
   it('con promoción muestra el costo base tachado, el porcentaje y el precio final (C2)', async () => {

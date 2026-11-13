@@ -30,7 +30,7 @@ const TIPOS: TipoVuelo[] = ['NACIONAL', 'INTERNACIONAL'];
 
 const idValido = (v: string | null): string => (v !== null && UUID.test(v) ? v : '');
 
-function fechaValida(v: string | null): string {
+export function fechaValida(v: string | null): string {
   const m = v === null ? null : FECHA.exec(v);
   if (m === null) {
     return '';

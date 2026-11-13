@@ -317,7 +317,11 @@
       <ul class="resultados">
         @for (v of p.elementos; track v.codigo) {
           <li>
-            <app-tarjeta-resultado [vuelo]="v" (buscarRegreso)="buscarRegreso($event)" />
+            <app-tarjeta-resultado
+              [vuelo]="v"
+              [volverA]="urlActual()"
+              (buscarRegreso)="buscarRegreso($event)"
+            />
           </li>
         }
       </ul>

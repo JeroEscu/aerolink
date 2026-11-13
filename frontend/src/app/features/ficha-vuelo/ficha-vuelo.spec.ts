@@ -1,9 +1,13 @@
+import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { FichaVuelo as Ficha, HoraVuelo } from '../../core/modelos/vuelo';
+import { TipoUsuario } from '../../core/modelos/usuario';
+import { SesionService } from '../../core/sesion/sesion.service';
 import { VuelosApiService } from '../../core/vuelos/vuelos-api.service';
 import { FichaVuelo } from './ficha-vuelo';
 
@@ -41,7 +45,11 @@ describe('FichaVuelo', () => {
   const el = () => fixture.nativeElement as HTMLElement;
   const texto = () => (el().textContent ?? '').replace(/\s+/g, ' ');
 
-  async function abrir(respuesta: Ficha | HttpErrorResponse) {
+  async function abrir(
+    respuesta: Ficha | HttpErrorResponse,
+    estado: unknown = null,
+    rol: TipoUsuario | null = null,
+  ) {
     ficha.mockReset();
     if (respuesta instanceof HttpErrorResponse) {
       ficha.mockRejectedValue(respuesta);
@@ -52,6 +60,8 @@ describe('FichaVuelo', () => {
       providers: [
         provideRouter([]),
         { provide: VuelosApiService, useValue: { ficha } },
+        { provide: Location, useValue: { getState: () => estado } },
+        { provide: SesionService, useValue: { rol: signal(rol) } },
         {
           provide: ActivatedRoute,
           useValue: { paramMap: of(convertToParamMap({ codigo: '1009' })) },
@@ -177,5 +187,67 @@ describe('FichaVuelo', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(el().querySelector('h1')?.textContent).toContain('Vuelo 1009');
+  });
+
+  describe('enlace de volver (U14)', () => {
+    const miga = () => el().querySelector<HTMLAnchorElement>('a.miga');
+
+    it('A1.1: desde noticias dice «Volver a noticias» y conserva la página', async () => {
+      await abrir(programado, { volverA: '/noticias?pagina=2' });
+      expect(miga()?.textContent).toContain('Volver a noticias');
+      expect(miga()?.getAttribute('href')).toBe('/noticias?pagina=2');
+    });
+
+    it('A1.2: desde la búsqueda conserva criterios, orden, página y regreso', async () => {
+      const url = '/vuelos?origen=c-1&fechaDesde=2026-12-01&orden=PRECIO_ASC&pagina=2&regreso=1009';
+      await abrir(programado, { volverA: url }, 'CLIENTE');
+      expect(miga()?.textContent).toContain('Volver a la búsqueda');
+      expect(miga()?.getAttribute('href')).toBe(url);
+    });
+
+    it('A1.3: desde el inicio dice «Volver al inicio» y lleva a /', async () => {
+      await abrir(programado, { volverA: '/' });
+      expect(miga()?.textContent).toContain('Volver al inicio');
+      expect(miga()?.getAttribute('href')).toBe('/');
+    });
+
+    it('A1.4: desde la lista del administrador conserva filtros y página', async () => {
+      const url = '/admin/vuelos?estado=PROGRAMADO&desde=2026-12-01&hasta=2026-12-31&pagina=3';
+      await abrir(programado, { volverA: url }, 'ADMINISTRADOR');
+      expect(miga()?.textContent).toContain('Volver a la lista de vuelos');
+      expect(miga()?.getAttribute('href')).toBe(url);
+    });
+
+    it('A1.5: entrada directa de visitante o cliente: «Volver al inicio»', async () => {
+      await abrir(programado, null, null);
+      expect(miga()?.textContent).toContain('Volver al inicio');
+      expect(miga()?.getAttribute('href')).toBe('/');
+    });
+
+    it('A1.6: entrada directa de administrador: lista de vuelos; root: inicio', async () => {
+      await abrir(programado, null, 'ADMINISTRADOR');
+      expect(miga()?.textContent).toContain('Volver a la lista de vuelos');
+      expect(miga()?.getAttribute('href')).toBe('/admin/vuelos');
+      TestBed.resetTestingModule();
+      await abrir(programado, null, 'ROOT');
+      expect(miga()?.textContent).toContain('Volver al inicio');
+      expect(miga()?.getAttribute('href')).toBe('/');
+    });
+
+    it('A1.7: «No encontramos ese vuelo» y el error conservan el origen', async () => {
+      await abrir(new HttpErrorResponse({ status: 404 }), { volverA: '/noticias' });
+      expect(el().querySelector('h1')?.textContent).toContain('No encontramos ese vuelo');
+      expect(miga()?.textContent).toContain('Volver a noticias');
+      TestBed.resetTestingModule();
+      await abrir(new HttpErrorResponse({ status: 500 }), { volverA: '/noticias?pagina=3' });
+      expect(miga()?.textContent).toContain('Volver a noticias');
+      expect(miga()?.getAttribute('href')).toBe('/noticias?pagina=3');
+    });
+
+    it('una URL externa en el estado se ignora', async () => {
+      await abrir(programado, { volverA: 'https://ejemplo.com/noticias' });
+      expect(miga()?.textContent).toContain('Volver al inicio');
+      expect(miga()?.getAttribute('href')).toBe('/');
+    });
   });
 });

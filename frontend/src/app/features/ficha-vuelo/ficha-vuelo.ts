@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
@@ -14,7 +15,7 @@ import { Title } from '@angular/platform-browser';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatProgressBar } from '@angular/material/progress-bar';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Aviso, TipoAviso } from '../../compartido/aviso/aviso';
 import { PrecioPromocion } from '../../compartido/precio-promocion/precio-promocion';
 import { ImagenVuelo } from '../../compartido/imagen-vuelo/imagen-vuelo';
@@ -23,6 +24,8 @@ import { InsigniaVuelo } from '../../compartido/insignia-vuelo/insignia-vuelo';
 import { mensajeDeError } from '../../core/errores/error-api';
 import { FichaVuelo as Ficha, formatoDuracion } from '../../core/modelos/vuelo';
 import { RUTA_BUSCAR_VUELOS, RUTA_INICIO } from '../../core/rutas';
+import { SesionService } from '../../core/sesion/sesion.service';
+import { destinoVolver } from '../../core/vuelos/volver-ficha';
 import { VuelosApiService } from '../../core/vuelos/vuelos-api.service';
 
 export const MENSAJE_NO_ENCONTRADO = 'No encontramos ese vuelo';
@@ -59,10 +62,21 @@ export class FichaVuelo {
   private readonly api = inject(VuelosApiService);
   private readonly titulo = inject(Title);
   private readonly injector = inject(Injector);
+  private readonly router = inject(Router);
+  private readonly rol = inject(SesionService).rol;
+  /** Pantalla desde la que se abrió la ficha (estado de la navegación; sobrevive a recargar). */
+  private readonly origen: unknown = (inject(Location).getState() as { volverA?: unknown } | null)
+    ?.volverA;
   private readonly encabezado = viewChild<ElementRef<HTMLElement>>('encabezado');
 
   protected readonly rutaBuscar = RUTA_BUSCAR_VUELOS;
   protected readonly rutaInicio = RUTA_INICIO;
+
+  /** Enlace de volver: a la pantalla de origen, o al inicio / la lista de vuelos si se entró directo (U14). */
+  protected readonly volver = computed(() => {
+    const d = destinoVolver(this.origen, this.rol());
+    return { texto: d.texto, url: this.router.parseUrl(d.url) };
+  });
 
   protected readonly ficha = signal<Ficha | null>(null);
   protected readonly cargando = signal(true);

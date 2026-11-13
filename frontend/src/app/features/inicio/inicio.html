@@ -101,7 +101,7 @@
                 <app-insignia-tipo-vuelo [tipo]="v.tipo" />
               </p>
               <h3 class="tarjeta__ruta">
-                <a class="tarjeta__enlace" [routerLink]="ficha(v.codigo)"
+                <a class="tarjeta__enlace" [routerLink]="ficha(v.codigo)" [state]="estadoFicha"
                   >{{ v.origen }} → {{ v.destino
                   }}<span class="solo-lectores"> (vuelo {{ v.codigo }})</span></a
                 >

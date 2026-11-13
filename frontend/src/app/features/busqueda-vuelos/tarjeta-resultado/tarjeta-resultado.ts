@@ -7,7 +7,7 @@ import { InsigniaTipoVuelo } from '../../../compartido/insignia-tipo-vuelo/insig
 import { PrecioPromocion } from '../../../compartido/precio-promocion/precio-promocion';
 import { ResultadoBusqueda } from '../../../core/modelos/busqueda';
 import { ClaseVuelo, formatoDuracion } from '../../../core/modelos/vuelo';
-import { rutaFichaVuelo } from '../../../core/rutas';
+import { RUTA_BUSCAR_VUELOS, rutaFichaVuelo } from '../../../core/rutas';
 
 interface FilaClase {
   clase: ClaseVuelo;
@@ -41,6 +41,9 @@ interface FilaClase {
 })
 export class TarjetaResultado {
   readonly vuelo = input.required<ResultadoBusqueda>();
+  /** URL de la búsqueda que muestra la tarjeta (con criterios, orden y página): el volver de la ficha (U14). */
+  readonly volverA = input<string>(RUTA_BUSCAR_VUELOS);
+  protected readonly estadoFicha = computed(() => ({ volverA: this.volverA() }));
   /** El usuario pidió buscar el regreso de este vuelo (código). */
   readonly buscarRegreso = output<number>();
 

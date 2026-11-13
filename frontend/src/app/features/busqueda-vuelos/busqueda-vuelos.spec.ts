@@ -1,7 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { By } from '@angular/platform-browser';
+import { provideRouter, Router, RouterLink } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
 import { CRITERIOS_VACIOS, PaginaBusqueda, ResultadoBusqueda } from '../../core/modelos/busqueda';
@@ -321,6 +322,32 @@ describe('BusquedaVuelos', () => {
       await asentar();
       expect(consulta()).toEqual({});
       expect(botonSalida().getAttribute('aria-pressed')).toBe('true');
+    });
+  });
+
+  describe('volver desde la ficha (U14)', () => {
+    it('A1.2: cada «Ver detalle» pasa en el estado la URL con criterios, orden y página', async () => {
+      await abrir(`/vuelos?origen=${ID_BOG}&destino=${ID_MED}&orden=PRECIO_ASC&pagina=2&clase=PRIMERA`);
+      const enlaces = harness.fixture.debugElement.queryAll(By.css('a.tarjeta__detalle'));
+      expect(enlaces.length).toBe(2);
+      for (const e of enlaces) {
+        const { volverA } = e.injector.get(RouterLink).state as { volverA: string };
+        const url = new URL(volverA, 'http://x');
+        expect(url.pathname).toBe('/vuelos');
+        expect(Object.fromEntries(url.searchParams)).toEqual({
+          origen: ID_BOG,
+          destino: ID_MED,
+          orden: 'PRECIO_ASC',
+          pagina: '2',
+          clase: 'PRIMERA',
+        });
+      }
+    });
+
+    it('sin criterios el estado es /vuelos', async () => {
+      await abrir('/vuelos');
+      const e = harness.fixture.debugElement.query(By.css('a.tarjeta__detalle'));
+      expect(e.injector.get(RouterLink).state).toEqual({ volverA: '/vuelos' });
     });
   });
 

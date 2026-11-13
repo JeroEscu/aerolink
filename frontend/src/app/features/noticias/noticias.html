@@ -67,7 +67,7 @@
                 </p>
               }
             </div>
-            <a class="enlace-flecha noticia__ver" [routerLink]="ficha(n)">
+            <a class="enlace-flecha noticia__ver" [routerLink]="ficha(n)" [state]="estadoFicha()">
               Ver vuelo<span class="solo-lectores"> {{ n.codigoVuelo }}</span>
               <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
                 >chevron_right</mat-icon

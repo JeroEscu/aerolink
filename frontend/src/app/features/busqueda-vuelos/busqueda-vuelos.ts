@@ -108,6 +108,15 @@ export class BusquedaVuelos {
   private readonly parametros = toSignal(this.ruta.queryParamMap, { requireSync: true });
   /** Criterios, orden y página tal como están en la URL. */
   protected readonly estado = computed<EstadoUrl>(() => estadoDeUrl(this.parametros()));
+  /** URL de esta búsqueda tal como está: a ella vuelve la ficha (U14). */
+  protected readonly urlActual = computed(() => {
+    const e = this.estado();
+    return this.router.serializeUrl(
+      this.router.createUrlTree([RUTA_BUSCAR_VUELOS], {
+        queryParams: parametrosDeUrl(e.criterios, e.orden, e.pagina, e.regreso),
+      }),
+    );
+  });
 
   protected readonly ciudades = signal<Ciudad[]>([]);
   private catalogo: Promise<Ciudad[]> | null = null;

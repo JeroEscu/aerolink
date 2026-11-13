@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
+import { provideRouter, Router, RouterLink } from '@angular/router';
 import { vi } from 'vitest';
 import { Noticia, PaginaNoticias } from '../../core/modelos/noticia';
 import { NoticiasApiService } from '../../core/noticias/noticias-api.service';
@@ -32,7 +33,7 @@ describe('Noticias', () => {
   const el = () => fixture.nativeElement as HTMLElement;
   const texto = () => (el().textContent ?? '').replace(/\s+/g, ' ');
 
-  async function abrir(inicial: PaginaNoticias | Error) {
+  async function abrir(inicial: PaginaNoticias | Error, url = '/') {
     listar.mockReset();
     if (inicial instanceof Error) {
       listar.mockRejectedValue(inicial);
@@ -42,6 +43,7 @@ describe('Noticias', () => {
     TestBed.configureTestingModule({
       providers: [provideRouter([]), { provide: NoticiasApiService, useValue: { listar } }],
     });
+    await TestBed.inject(Router).navigateByUrl(url);
     fixture = TestBed.createComponent(Noticias);
     await fixture.whenStable();
     fixture.detectChanges();
@@ -137,5 +139,47 @@ describe('Noticias', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(el().querySelectorAll('li.noticia').length).toBe(1);
+  });
+
+  it('U14: abrir con ?pagina=2 carga la página 2', async () => {
+    await abrir(pagina([noticia({ id: 'a' })], 27, 2), '/?pagina=2');
+    expect(listar).toHaveBeenCalledTimes(1);
+    expect(listar).toHaveBeenCalledWith(2);
+  });
+
+  it('U14: un valor no válido de pagina se trata como la 1', async () => {
+    for (const url of ['/?pagina=abc', '/?pagina=0', '/?pagina=-3', '/?pagina=2.5']) {
+      TestBed.resetTestingModule();
+      await abrir(pagina([noticia({ id: 'a' })], 27), url);
+      expect(listar).toHaveBeenLastCalledWith(1);
+    }
+  });
+
+  it('U14: paginar cambia la URL (la página 1 la deja sin parámetro) y carga esa página', async () => {
+    await abrir(pagina([noticia({ id: 'a' })], 27));
+    listar.mockResolvedValue(pagina([noticia({ id: 'z' })], 27, 3));
+    el().querySelectorAll<HTMLButtonElement>('.paginador__pagina')[2].click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(TestBed.inject(Router).url).toBe('/?pagina=3');
+    expect(listar).toHaveBeenLastCalledWith(3);
+    listar.mockResolvedValue(pagina([noticia({ id: 'a' })], 27, 1));
+    el().querySelectorAll<HTMLButtonElement>('.paginador__pagina')[0].click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(TestBed.inject(Router).url).toBe('/');
+    expect(listar).toHaveBeenLastCalledWith(1);
+  });
+
+  it('U14: el enlace a la ficha lleva la URL de la página actual en el estado', async () => {
+    await abrir(pagina([noticia({ id: 'a' })], 27, 2), '/?pagina=2');
+    const enlace = fixture.debugElement.query(By.css('a.noticia__ver'));
+    expect(enlace.injector.get(RouterLink).state).toEqual({ volverA: '/noticias?pagina=2' });
+  });
+
+  it('U14: en la página 1 el estado es /noticias sin parámetros', async () => {
+    await abrir(pagina([noticia({ id: 'a' })]));
+    const enlace = fixture.debugElement.query(By.css('a.noticia__ver'));
+    expect(enlace.injector.get(RouterLink).state).toEqual({ volverA: '/noticias' });
   });
 });
