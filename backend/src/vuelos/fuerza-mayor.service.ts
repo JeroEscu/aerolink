@@ -221,7 +221,7 @@ export class FuerzaMayorService {
       tipo: r.tipo,
       codigoVueloNuevo: r.codigoVueloNuevo ?? undefined,
     }));
-    const { resultado, correos, aviso } = await this.dataSource.transaction(
+    const { resultado, correos } = await this.dataSource.transaction(
       async (manager) => {
         const bloqueado = await this.disponibilidad.bloquearVuelo(
           manager,
@@ -497,7 +497,6 @@ export class FuerzaMayorService {
         return {
           resultado,
           correos: armarCorreos(correosDatos),
-          aviso: noticia,
         };
       },
     );
@@ -507,7 +506,6 @@ export class FuerzaMayorService {
       for (const c of correos) {
         this.correo.enviar(c);
       }
-      await this.noticias.notificarCancelacion(aviso);
     } catch {
       this.logger.error(
         `No se pudieron enviar todos los correos de la cancelación del vuelo ${codigo}.`,

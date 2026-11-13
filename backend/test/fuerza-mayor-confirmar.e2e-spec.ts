@@ -865,7 +865,7 @@ describe('Cancelación por fuerza mayor: confirmar y correos (e2e, HU-12, T7 y T
         destino: 'Medellín',
         salida: enDias(6),
       });
-      const a = await cliente('comprador@correo.co');
+      const a = await cliente('comprador@correo.co', true);
       const tarjeta = await crearTarjeta(ds, a, 1_000_000);
       const vMisma = await crearViajero(ds, {
         nombres: 'Ana',
@@ -923,7 +923,7 @@ describe('Cancelación por fuerza mayor: confirmar y correos (e2e, HU-12, T7 y T
     const para = (destinatario: string) =>
       correo.correosEnMemoria().filter((c) => c.para === destinatario);
 
-    it('B3.1 a B3.3: comprador (uno por reserva, con todo y la tarjeta), viajeros distintos (sin tarjeta), mismo correo en un solo envío y aviso de la reserva sin pagar, sin exigir suscripción', async () => {
+    it('B3.1 a B3.3: comprador (uno por reserva, con todo y la tarjeta), viajeros distintos (sin tarjeta), mismo correo en un solo envío y aviso de la reserva sin pagar, sin exigir suscripción y sin correo de noticia a los suscritos (A4.2, A4.3)', async () => {
       const m = await montarCorreos();
       await confirmar(m.v.codigo, cuerpoDe(m.lote)).expect(200);
       await correo.esperarPendientes();
@@ -935,12 +935,12 @@ describe('Cancelación por fuerza mayor: confirmar y correos (e2e, HU-12, T7 y T
           'beto@correo.co',
           'carla@correo.co',
           'sinpago@correo.co',
-          'suscrito@correo.co',
         ].sort(),
       );
 
       const comprador = para('comprador@correo.co');
-      expect(comprador).toHaveLength(1); // el viajero con su mismo correo no recibe otro
+      // suscrito y afectado: solo su correo de V12, el viajero con su mismo correo no recibe otro (A4.3)
+      expect(comprador).toHaveLength(1);
       expect(comprador[0].html).toContain(MOTIVO);
       expect(comprador[0].html).toContain(m.ra.codigo);
       expect(comprador[0].html).toContain('reprogramado');
@@ -973,17 +973,21 @@ describe('Cancelación por fuerza mayor: confirmar y correos (e2e, HU-12, T7 y T
       expect(sinPago.html).not.toContain('••••');
     });
 
-    it('B3.4: los clientes ACTIVOS suscritos reciben la noticia; /api/noticias la muestra primero y oculta la del vuelo y la de su promoción', async () => {
+    it('B3.4: la noticia CANCELACION se publica pero no se envía por correo a los suscritos (A4.1); /api/noticias la muestra primero y oculta la del vuelo y la de su promoción', async () => {
       const m = await montarCorreos();
       await confirmar(m.v.codigo, cuerpoDe(m.lote)).expect(200);
       await correo.esperarPendientes();
-      const noticia = para('suscrito@correo.co');
-      expect(noticia).toHaveLength(1);
-      expect(noticia[0].asunto).toBe(
-        `Vuelo ${m.v.codigo} cancelado por fuerza mayor`,
-      );
-      expect(noticia[0].html).toContain(MOTIVO);
+      expect(para('suscrito@correo.co')).toHaveLength(0);
       expect(para('nosuscrito@correo.co')).toHaveLength(0);
+      expect(
+        correo
+          .correosEnMemoria()
+          .filter(
+            (c) =>
+              c.asunto.includes('cancelado por fuerza mayor') &&
+              c.asunto === `Vuelo ${m.v.codigo} cancelado por fuerza mayor`,
+          ),
+      ).toHaveLength(0);
 
       const lista = await http().get('/api/noticias').expect(200);
       const elementos = (

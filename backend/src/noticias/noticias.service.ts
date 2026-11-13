@@ -6,7 +6,6 @@ import { AlmacenamientoService } from '../almacenamiento/almacenamiento.service'
 import { TipoNoticia } from '../common/enums/tipo-noticia.enum';
 import { CorreoService } from '../correo/correo.service';
 import { plantillaNoticia } from '../correo/plantillas/noticia';
-import { plantillaNoticiaCancelacion } from '../correo/plantillas/noticia-cancelacion';
 import { plantillaNoticiaPromocion } from '../correo/plantillas/noticia-promocion';
 import { efectivamenteProgramado } from '../vuelos/dominio/estado-efectivo';
 import { fechaHoraColombia, HoraVuelo } from '../vuelos/dominio/hora-vuelo';
@@ -44,7 +43,7 @@ export interface DatosNoticiaPromocion {
   porcentaje: number;
 }
 
-/** Datos de una cancelación por fuerza mayor que necesitan la noticia y el correo. */
+/** Datos de una cancelación por fuerza mayor que necesita la noticia (sin correo a suscritos, P9). */
 export interface DatosNoticiaCancelacion {
   codigoVuelo: number;
   origen: string;
@@ -195,35 +194,6 @@ export class NoticiasService {
     } catch {
       this.logger.error(
         `No se pudo avisar por correo de la promoción del vuelo ${datos.codigoVuelo}.`,
-      );
-    }
-  }
-
-  /**
-   * Correo de la cancelación a cada cliente ACTIVO suscrito (P7). Nunca lanza:
-   * la cancelación ya está confirmada.
-   */
-  async notificarCancelacion(datos: DatosNoticiaCancelacion): Promise<void> {
-    try {
-      const destinatarios = await this.destinatarios();
-      const base = this.config
-        .getOrThrow<string>('FRONTEND_URL')
-        .replace(/\/+$/, '');
-      const { asunto, html } = plantillaNoticiaCancelacion({
-        codigoVuelo: datos.codigoVuelo,
-        origen: datos.origen,
-        destino: datos.destino,
-        salida: textoSalida(datos.salida),
-        motivo: datos.motivo,
-        urlNoticias: `${base}/noticias`,
-        urlPerfil: `${base}/perfil`,
-      });
-      for (const correo of destinatarios) {
-        this.correo.enviar({ para: correo, asunto, html });
-      }
-    } catch {
-      this.logger.error(
-        `No se pudo avisar por correo de la cancelación del vuelo ${datos.codigoVuelo}.`,
       );
     }
   }

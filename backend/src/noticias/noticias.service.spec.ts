@@ -150,31 +150,6 @@ describe('NoticiasService', () => {
     expect(correo.enviar).not.toHaveBeenCalled();
   });
 
-  it('notificarCancelacion envía solo a suscritos ACTIVOS y no propaga fallos', async () => {
-    const query = jest
-      .fn()
-      .mockResolvedValue([{ correo: 'a@x.co' }, { correo: 'b@x.co' }]);
-    const { servicio, correo } = crear(query);
-    await servicio.notificarCancelacion(CANCELACION);
-    expect(correo.enviar).toHaveBeenCalledTimes(2);
-    const primero = (
-      correo.enviar.mock.calls as [
-        { para: string; asunto: string; html: string },
-      ][]
-    )[0][0];
-    expect(primero.asunto).toBe('Vuelo 1019 cancelado por fuerza mayor');
-    expect(primero.html).toContain('Motivo: Tormenta en la ruta');
-    const sql = (query.mock.calls[0] as [string])[0];
-    expect(sql).toContain("u.estado = 'ACTIVO'");
-    expect(sql).toContain('suscrito_noticias = true');
-
-    const falla = crear(jest.fn().mockRejectedValue(new Error('caída')));
-    await expect(
-      falla.servicio.notificarCancelacion(CANCELACION),
-    ).resolves.toBeUndefined();
-    expect(logError).toHaveBeenCalled();
-  });
-
   it('notificarPromocion envía un correo por suscrito ACTIVO con asunto, ruta y enlaces', async () => {
     const query = jest
       .fn()

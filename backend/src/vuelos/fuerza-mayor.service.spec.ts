@@ -62,7 +62,6 @@ function crear(
   };
   const noticias = {
     publicarCancelacion: jest.fn(() => Promise.resolve()),
-    notificarCancelacion: jest.fn(() => Promise.resolve()),
   };
   const correo = { enviar: jest.fn() };
   const servicio = new FuerzaMayorService(
@@ -101,7 +100,7 @@ describe('FuerzaMayorService (orden de las comprobaciones, V7, V9)', () => {
     expect(disponibilidad.tieneVentas).not.toHaveBeenCalled();
     expect(query).not.toHaveBeenCalled();
     expect(correo.enviar).not.toHaveBeenCalled();
-    expect(noticias.notificarCancelacion).not.toHaveBeenCalled();
+    expect(noticias.publicarCancelacion).not.toHaveBeenCalled();
   });
 
   it('vuelo ya no PROGRAMADO (también con la salida pasada): 409 VUELO_NO_EDITABLE antes de las ventas', async () => {
