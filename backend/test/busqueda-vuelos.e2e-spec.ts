@@ -8,6 +8,8 @@ import { EstadoUsuario } from '../src/common/enums/estado-usuario.enum';
 import { EstadoVuelo } from '../src/common/enums/estado-vuelo.enum';
 import { TipoUsuario } from '../src/common/enums/tipo-usuario.enum';
 import { CuerpoError } from '../src/common/errores/error-api';
+import { HORIZONTE_MAXIMO_DIAS } from '../src/vuelos/constantes-vuelos';
+import { hoyEnColombia } from '../src/common/validaciones/fecha-nacimiento';
 import { aInstante } from '../src/vuelos/dominio/hora-vuelo';
 import { crearAppE2e } from './utilidades/crear-app-e2e';
 import { crearCuenta } from './utilidades/fabricas';
@@ -48,6 +50,12 @@ const MIN = 60_000;
 const HORA = 60 * MIN;
 const DIA = 24 * HORA;
 const dentroDe = (ms: number) => new Date(Date.now() + ms);
+
+/** Fecha AAAA-MM-DD de hoy en Colombia más `dias`. */
+function fechaRelativa(dias: number): string {
+  const [a, m, d] = hoyEnColombia().split('-').map(Number);
+  return new Date(Date.UTC(a, m - 1, d + dias)).toISOString().slice(0, 10);
+}
 
 describe('Búsqueda de vuelos (e2e, HU-14)', () => {
   let app: NestExpressApplication;
@@ -245,24 +253,28 @@ describe('Búsqueda de vuelos (e2e, HU-14)', () => {
 
     it('B1.3: fechas y horas se miden en la hora del origen, no en UTC', async () => {
       // 23:30 en Nueva York: en UTC ya es el día siguiente.
-      const salida = aInstante('2026-12-15', '23:30', 'America/New_York')!;
-      expect(salida.toISOString().startsWith('2026-12-16')).toBe(true);
+      const d15 = fechaRelativa(30);
+      const d14 = fechaRelativa(29);
+      const d16 = fechaRelativa(31);
+      const d01 = fechaRelativa(15);
+      const salida = aInstante(d15, '23:30', 'America/New_York')!;
+      expect(salida.toISOString().startsWith(d16)).toBe(true);
       const v = await crearVuelo(ds, {
         origen: 'Nueva York',
         destino: 'Bogotá',
         salida,
       });
       const dia = (extra: Record<string, string>) =>
-        buscar({ fechaDesde: '2026-12-01', ...extra }).then((r) => codigos(r));
+        buscar({ fechaDesde: d01, ...extra }).then((r) => codigos(r));
 
-      expect(await dia({ fechaHasta: '2026-12-15' })).toEqual([v.codigo]);
-      expect(await dia({ fechaHasta: '2026-12-14' })).toEqual([]);
-      expect(
-        await buscar({ fechaDesde: '2026-12-16' }).then((r) => codigos(r)),
-      ).toEqual([]);
-      expect(
-        await buscar({ fechaDesde: '2026-12-15' }).then((r) => codigos(r)),
-      ).toEqual([v.codigo]);
+      expect(await dia({ fechaHasta: d15 })).toEqual([v.codigo]);
+      expect(await dia({ fechaHasta: d14 })).toEqual([]);
+      expect(await buscar({ fechaDesde: d16 }).then((r) => codigos(r))).toEqual(
+        [],
+      );
+      expect(await buscar({ fechaDesde: d15 }).then((r) => codigos(r))).toEqual(
+        [v.codigo],
+      );
       expect(
         await buscar({ horaDesde: '23:30' }).then((r) => codigos(r)),
       ).toEqual([v.codigo]);
@@ -456,10 +468,29 @@ describe('Búsqueda de vuelos (e2e, HU-14)', () => {
       }
     });
 
+    it('A3.4: fechas fuera de [hoy, hoy + 365] responden 400 por campo; los bordes, 200', async () => {
+      const suma = fechaRelativa;
+      const mensaje = `La fecha debe estar entre hoy y dentro de ${HORIZONTE_MAXIMO_DIAS} días.`;
+      const ayer = await buscar({ fechaDesde: suma(-1) }).expect(400);
+      expect(ayer.body).toMatchObject({
+        codigo: 'VALIDACION',
+        errores: [{ campo: 'fechaDesde', mensaje }],
+      });
+      const lejos = await buscar({
+        fechaHasta: suma(HORIZONTE_MAXIMO_DIAS + 1),
+      }).expect(400);
+      expect(lejos.body).toMatchObject({
+        codigo: 'VALIDACION',
+        errores: [{ campo: 'fechaHasta', mensaje }],
+      });
+      await buscar({ fechaDesde: suma(0) }).expect(200);
+      await buscar({ fechaHasta: suma(HORIZONTE_MAXIMO_DIAS) }).expect(200);
+    });
+
     it('B1.8: fecha hasta anterior a la inicial y hora hasta anterior a la inicial responden 400', async () => {
       const fechas = await buscar({
-        fechaDesde: '2026-12-10',
-        fechaHasta: '2026-12-09',
+        fechaDesde: fechaRelativa(40),
+        fechaHasta: fechaRelativa(39),
       }).expect(400);
       expect(fechas.body).toMatchObject({
         codigo: 'VALIDACION',

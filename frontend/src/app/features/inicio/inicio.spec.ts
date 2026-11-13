@@ -7,6 +7,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { MatSelectHarness } from '@angular/material/select/testing';
 import { vi } from 'vitest';
 import { Ciudad, VueloDestacado } from '../../core/modelos/vuelo';
+import { rangoFechasVuelo } from '../../core/vuelos/horizonte';
 import { VuelosApiService } from '../../core/vuelos/vuelos-api.service';
 import { Inicio } from './inicio';
 
@@ -201,14 +202,17 @@ describe('Inicio', () => {
     };
     componente.origen.set('c-med');
     componente.destino.set('c-bog');
-    componente.formulario.patchValue({ fecha: new Date(2026, 10, 20) });
+    const { min } = rangoFechasVuelo();
+    const dia = new Date(min.getFullYear(), min.getMonth(), min.getDate() + 7);
+    const iso = `${dia.getFullYear()}-${String(dia.getMonth() + 1).padStart(2, '0')}-${String(dia.getDate()).padStart(2, '0')}`;
+    componente.formulario.patchValue({ fecha: dia });
     el().querySelector<HTMLButtonElement>('button.buscador__accion')?.click();
     expect(navegar).toHaveBeenCalledWith(['/vuelos'], {
       queryParams: {
         origen: 'c-med',
         destino: 'c-bog',
-        fechaDesde: '2026-11-20',
-        fechaHasta: '2026-11-20',
+        fechaDesde: iso,
+        fechaHasta: iso,
         pasajeros: '1',
       },
     });
@@ -239,5 +243,73 @@ describe('Inicio', () => {
     await crear([]);
     const componente = fixture.componentInstance as unknown as { ciudades(): Ciudad[] };
     expect(componente.ciudades().map((c) => c.nombre)).toEqual(['Medellín', 'Bogotá']);
+  });
+
+  describe('fecha por calendario (U13)', () => {
+    const campo = () => el().querySelector<HTMLInputElement>('#inicio-fecha') as HTMLInputElement;
+    const borrar = () =>
+      el().querySelector<HTMLButtonElement>('button[aria-label="Borrar la fecha"]');
+    const comp = () =>
+      fixture.componentInstance as unknown as {
+        formulario: {
+          patchValue(v: object): void;
+          controls: { fecha: { value: Date | null; errors: object | null } };
+        };
+      };
+
+    it('A3.1: el campo es de solo lectura y Enter no envía el formulario', async () => {
+      await crear([]);
+      const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      expect(campo().readOnly).toBe(true);
+      // m8: un campo de solo lectura no sugiere que se pueda escribir.
+      expect(campo().hasAttribute('placeholder')).toBe(false);
+      campo().dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+      );
+      fixture.detectChanges();
+      expect(navegar).not.toHaveBeenCalled();
+    });
+
+    it('A3.2: una fecha antes de hoy o después de hoy + 365 es inválida; los extremos sí valen', async () => {
+      await crear([]);
+      const { min, max } = rangoFechasVuelo();
+      const dia = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+      const errores = (f: Date) => {
+        comp().formulario.patchValue({ fecha: f });
+        fixture.detectChanges();
+        return comp().formulario.controls.fecha.errors;
+      };
+      expect(errores(dia(min, -1))).not.toBeNull();
+      expect(errores(min)).toBeNull();
+      expect(errores(max)).toBeNull();
+      expect(errores(dia(max, 1))).not.toBeNull();
+    });
+
+    it('A3.8: «Borrar la fecha» solo aparece con fecha y vacía el campo', async () => {
+      await crear([]);
+      expect(borrar()).toBeNull();
+      comp().formulario.patchValue({ fecha: rangoFechasVuelo().min });
+      fixture.detectChanges();
+      expect(borrar()).not.toBeNull();
+      borrar()?.click();
+      fixture.detectChanges();
+      expect(comp().formulario.controls.fecha.value).toBeNull();
+      expect(borrar()).toBeNull();
+    });
+
+    it('con una fecha fuera del rango no navega y muestra el mensaje con el último día', async () => {
+      await crear([]);
+      const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      comp().formulario.patchValue({ fecha: new Date(2000, 0, 1) });
+      el().querySelector<HTMLButtonElement>('button.buscador__accion')?.click();
+      fixture.detectChanges();
+      expect(navegar).not.toHaveBeenCalled();
+      expect(texto()).toContain('Elige una fecha entre hoy y el ');
+      // m4: el error de rango lleva icono y texto (DESIGN.md §9).
+      const error = el().querySelector('mat-error');
+      expect(error?.querySelector('mat-icon')?.textContent?.trim()).toBe('error');
+      expect(error?.querySelector('mat-icon')?.getAttribute('aria-hidden')).toBe('true');
+      expect(error?.textContent).toContain('Elige una fecha entre hoy y el ');
+    });
   });
 });

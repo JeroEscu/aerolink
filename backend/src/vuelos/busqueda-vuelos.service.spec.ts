@@ -10,6 +10,7 @@ import {
   MENSAJE_RANGO_HORAS_BUSQUEDA,
   ORDEN_SQL,
 } from './busqueda-vuelos.service';
+import { MENSAJE_FECHA_FUERA_DE_HORIZONTE } from './dominio/horizonte';
 import { BuscarVuelosDto, OrdenBusqueda } from './dto/buscar-vuelos.dto';
 import { RegistroBusquedasService } from './registro-busquedas.service';
 
@@ -30,6 +31,9 @@ function preparar() {
   return { servicio, query, registrar };
 }
 
+// Reloj fijo: las fechas de las pruebas quedan dentro del horizonte de búsqueda.
+const AHORA_FIJO = new Date('2026-11-13T17:00:00Z');
+
 const cliente = (parcial: Partial<UsuarioAutenticado> = {}) => ({
   id: 'c1',
   tipo: TipoUsuario.CLIENTE,
@@ -38,12 +42,44 @@ const cliente = (parcial: Partial<UsuarioAutenticado> = {}) => ({
 });
 
 describe('BusquedaVuelosService', () => {
+  describe('horizonte de fechas', () => {
+    const AHORA = new Date('2026-06-01T17:00:00Z');
+
+    it.each([
+      [{ fechaDesde: '2026-05-31' }, 'fechaDesde'],
+      [{ fechaHasta: '2027-06-02' }, 'fechaHasta'],
+    ])('%j responde 400 en %s', async (criterios, campo) => {
+      const { servicio, query } = preparar();
+      await expect(
+        servicio.buscar(dto(criterios), undefined, AHORA),
+      ).rejects.toMatchObject({
+        estadoHttp: 400,
+        codigo: 'VALIDACION',
+        errores: [{ campo, mensaje: MENSAJE_FECHA_FUERA_DE_HORIZONTE }],
+      });
+      expect(query).not.toHaveBeenCalled();
+    });
+
+    it('hoy y hoy + 365 se aceptan', async () => {
+      const { servicio } = preparar();
+      await expect(
+        servicio.buscar(
+          dto({ fechaDesde: '2026-06-01', fechaHasta: '2027-06-01' }),
+          undefined,
+          AHORA,
+        ),
+      ).resolves.toBeDefined();
+    });
+  });
+
   describe('validaciones cruzadas', () => {
     it('fecha hasta anterior a fecha desde responde 400 con el campo', async () => {
       const { servicio, query } = preparar();
       await expect(
         servicio.buscar(
           dto({ fechaDesde: '2026-12-10', fechaHasta: '2026-12-09' }),
+          undefined,
+          AHORA_FIJO,
         ),
       ).rejects.toMatchObject({
         estadoHttp: 400,
@@ -77,6 +113,8 @@ describe('BusquedaVuelosService', () => {
             horaDesde: '10:00',
             horaHasta: '10:00',
           }),
+          undefined,
+          AHORA_FIJO,
         ),
       ).resolves.toMatchObject({ total: 0, pagina: 1, tamano: 10 });
     });
@@ -101,6 +139,8 @@ describe('BusquedaVuelosService', () => {
           pagina: 4,
           tamano: 20,
         }),
+        undefined,
+        AHORA_FIJO,
       );
       for (const [sql, parametros] of query.mock.calls as [
         string,

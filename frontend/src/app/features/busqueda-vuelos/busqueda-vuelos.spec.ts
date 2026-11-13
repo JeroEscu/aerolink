@@ -10,8 +10,25 @@ import { Ciudad, FichaVuelo } from '../../core/modelos/vuelo';
 import { TipoUsuario } from '../../core/modelos/usuario';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { BusquedaApiService } from '../../core/vuelos/busqueda-api.service';
+import { rangoFechasVuelo } from '../../core/vuelos/horizonte';
 import { VuelosApiService } from '../../core/vuelos/vuelos-api.service';
 import { BusquedaVuelos } from './busqueda-vuelos';
+
+/** Día relativo a hoy en Colombia: el calendario solo admite de hoy a hoy + 365. */
+function dia(n: number): { iso: string; dmy: string } {
+  const { min } = rangoFechasVuelo();
+  const d = new Date(min.getFullYear(), min.getMonth(), min.getDate() + n);
+  const dos = (x: number) => String(x).padStart(2, '0');
+  return {
+    iso: `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`,
+    dmy: `${dos(d.getDate())}/${dos(d.getMonth() + 1)}/${d.getFullYear()}`,
+  };
+}
+const F1 = dia(10);
+const F2 = dia(11);
+const F3 = dia(20);
+const F4 = dia(25);
+const F5 = dia(19);
 
 const ID_BOG = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b';
 const ID_MED = '8a7b6c5d-4e3f-4a2b-8c1d-0e9f8a7b6c5d';
@@ -47,8 +64,8 @@ function resultado(codigo: number): ResultadoBusqueda {
     tipo: 'NACIONAL',
     origen: 'Bogotá',
     destino: 'Medellín',
-    salida: hora('31/10/2026', '14:20', 'Bogotá'),
-    llegada: hora('31/10/2026', '15:10', 'Medellín'),
+    salida: hora(F1.dmy, '14:20', 'Bogotá'),
+    llegada: hora(F1.dmy, '15:10', 'Medellín'),
     duracionMinutos: 50,
     imagenUrl: 'http://localhost:3000/recursos/vuelo-por-defecto.svg',
     promocion: null,
@@ -70,8 +87,8 @@ function ficha(parcial: Partial<FichaVuelo> = {}): FichaVuelo {
     tipo: 'NACIONAL',
     origen: 'Bogotá',
     destino: 'Medellín',
-    salida: hora('31/10/2026', '14:20', 'Bogotá'),
-    llegada: hora('31/10/2026', '15:10', 'Medellín'),
+    salida: hora(F1.dmy, '14:20', 'Bogotá'),
+    llegada: hora(F1.dmy, '15:10', 'Medellín'),
     duracionMinutos: 50,
     imagenUrl: '',
     visible: true,
@@ -243,15 +260,11 @@ describe('BusquedaVuelos', () => {
   describe('la URL manda (B2.6)', () => {
     it('el formulario y los resultados coinciden con los criterios de la URL', async () => {
       await abrir(
-        `/vuelos?origen=${ID_BOG}&destino=${ID_MED}&fechaDesde=2026-11-20&fechaHasta=2026-11-25&pasajeros=2&clase=PRIMERA&tipo=NACIONAL&horaDesde=06:00&horaHasta=12:00&duracionMaxima=3&codigo=1009&precioMaximo=500000`,
+        `/vuelos?origen=${ID_BOG}&destino=${ID_MED}&fechaDesde=${F3.iso}&fechaHasta=${F4.iso}&pasajeros=2&clase=PRIMERA&tipo=NACIONAL&horaDesde=06:00&horaHasta=12:00&duracionMaxima=3&codigo=1009&precioMaximo=500000`,
       );
       expect(texto(el().querySelector('h1')!)).toContain('Ida: Bogotá a Medellín');
-      expect(el().querySelector<HTMLInputElement>('#busqueda-fecha-desde')!.value).toBe(
-        '20/11/2026',
-      );
-      expect(el().querySelector<HTMLInputElement>('#busqueda-fecha-hasta')!.value).toBe(
-        '25/11/2026',
-      );
+      expect(el().querySelector<HTMLInputElement>('#busqueda-fecha-desde')!.value).toBe(F3.dmy);
+      expect(el().querySelector<HTMLInputElement>('#busqueda-fecha-hasta')!.value).toBe(F4.dmy);
       expect(el().querySelector('.pasajeros output')?.textContent).toBe('2');
       expect(texto(caja('Hora'))).toContain('Hora: 06:00–12:00');
       expect(texto(caja('Precio'))).toContain('Precio: hasta $ 500.000');
@@ -263,8 +276,8 @@ describe('BusquedaVuelos', () => {
         {
           origen: ID_BOG,
           destino: ID_MED,
-          fechaDesde: '2026-11-20',
-          fechaHasta: '2026-11-25',
+          fechaDesde: F3.iso,
+          fechaHasta: F4.iso,
           horaDesde: '06:00',
           horaHasta: '12:00',
           precioMaximo: 500000,
@@ -289,15 +302,109 @@ describe('BusquedaVuelos', () => {
     });
 
     it('una fecha final anterior a la inicial no se envía y muestra el error', async () => {
-      await abrir('/vuelos?fechaDesde=2026-11-20');
+      await abrir(`/vuelos?fechaDesde=${F3.iso}`);
       buscar.mockClear();
       const hasta = el().querySelector<HTMLInputElement>('#busqueda-fecha-hasta')!;
-      hasta.value = '19/11/2026';
+      hasta.value = F5.dmy;
       hasta.dispatchEvent(new Event('input'));
       el().querySelector<HTMLButtonElement>('button.buscador__accion')!.click();
       await asentar();
       expect(buscar).not.toHaveBeenCalled();
       expect(texto()).toContain('La fecha final no puede ser anterior a la inicial.');
+    });
+  });
+
+  describe('fechas por calendario (U13)', () => {
+    const desde = () => el().querySelector<HTMLInputElement>('#busqueda-fecha-desde')!;
+    const hasta = () => el().querySelector<HTMLInputElement>('#busqueda-fecha-hasta')!;
+    const borrar = (c: string) =>
+      el().querySelector<HTMLButtonElement>(`button[aria-label="Borrar la fecha ${c}"]`);
+
+    it('A3.1: los campos de fecha son de solo lectura y Enter no envía el formulario', async () => {
+      await abrir('/vuelos');
+      buscar.mockClear();
+      expect(desde().readOnly).toBe(true);
+      expect(hasta().readOnly).toBe(true);
+      // m8: un campo de solo lectura no sugiere que se pueda escribir.
+      expect(desde().hasAttribute('placeholder')).toBe(false);
+      expect(hasta().hasAttribute('placeholder')).toBe(false);
+      desde().dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+      );
+      await asentar();
+      expect(buscar).not.toHaveBeenCalled();
+    });
+
+    it('A3.8: «Borrar la fecha» solo aparece con fecha y vacía solo esa fecha', async () => {
+      await abrir(`/vuelos?clase=PRIMERA&fechaDesde=${F3.iso}&fechaHasta=${F4.iso}`);
+      expect(borrar('desde')).not.toBeNull();
+      borrar('desde')!.click();
+      await asentar();
+      expect(desde().value).toBe('');
+      expect(hasta().value).toBe(F4.dmy);
+      expect(borrar('desde')).toBeNull();
+      expect(borrar('hasta')).not.toBeNull();
+      el().querySelector<HTMLButtonElement>('button.buscador__accion')!.click();
+      await asentar();
+      expect(consulta()).toEqual({ clase: 'PRIMERA', fechaHasta: F4.iso });
+    });
+
+    it('una fecha fuera del rango no se envía y muestra el rango elegible', async () => {
+      await abrir('/vuelos');
+      buscar.mockClear();
+      desde().value = '01/01/2000';
+      desde().dispatchEvent(new Event('input'));
+      el().querySelector<HTMLButtonElement>('button.buscador__accion')!.click();
+      await asentar();
+      expect(buscar).not.toHaveBeenCalled();
+      expect(texto()).toContain('Elige una fecha entre hoy y el ');
+      // m4: el error de rango lleva icono y texto (DESIGN.md §9).
+      const error = el().querySelector('mat-error');
+      expect(error?.querySelector('mat-icon')?.textContent?.trim()).toBe('error');
+      expect(error?.querySelector('mat-icon')?.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('m4: «La fecha final no puede ser anterior a la inicial» también lleva icono', async () => {
+      await abrir(`/vuelos?fechaDesde=${F3.iso}`);
+      hasta().value = F5.dmy;
+      hasta().dispatchEvent(new Event('input'));
+      el().querySelector<HTMLButtonElement>('button.buscador__accion')!.click();
+      await asentar();
+      const error = el().querySelector('mat-error');
+      expect(error?.textContent).toContain('La fecha final no puede ser anterior a la inicial.');
+      expect(error?.querySelector('mat-icon')?.textContent?.trim()).toBe('error');
+    });
+
+    it('A3.5: con un marcador viejo se muestra el error del backend y «Limpiar filtros» lo quita', async () => {
+      buscar.mockRejectedValueOnce(
+        new HttpErrorResponse({
+          status: 400,
+          error: {
+            codigo: 'VALIDACION',
+            mensaje: 'Revisa los datos.',
+            errores: [
+              {
+                campo: 'fechaDesde',
+                mensaje: 'La fecha debe estar entre hoy y dentro de 365 días.',
+              },
+            ],
+          },
+        }),
+      );
+      await abrir('/vuelos?fechaDesde=2020-01-01');
+      expect(el().querySelector('.carga-error [role="alert"]')?.textContent).toContain(
+        'La fecha debe estar entre hoy y dentro de 365 días.',
+      );
+      expect(el().querySelector('.carga-error [role="alert"]')?.textContent).not.toContain(
+        'Revisa los datos',
+      );
+      expect(el().querySelectorAll('app-tarjeta-resultado').length).toBe(0);
+      Array.from(el().querySelectorAll('button'))
+        .find((b) => b.textContent?.includes('Limpiar filtros'))!
+        .click();
+      await asentar();
+      expect(consulta()).toEqual({});
+      expect(desde().value).toBe('');
     });
   });
 
@@ -327,7 +434,9 @@ describe('BusquedaVuelos', () => {
 
   describe('volver desde la ficha (U14)', () => {
     it('A1.2: cada «Ver detalle» pasa en el estado la URL con criterios, orden y página', async () => {
-      await abrir(`/vuelos?origen=${ID_BOG}&destino=${ID_MED}&orden=PRECIO_ASC&pagina=2&clase=PRIMERA`);
+      await abrir(
+        `/vuelos?origen=${ID_BOG}&destino=${ID_MED}&orden=PRECIO_ASC&pagina=2&clase=PRIMERA`,
+      );
       const enlaces = harness.fixture.debugElement.queryAll(By.css('a.tarjeta__detalle'));
       expect(enlaces.length).toBe(2);
       for (const e of enlaces) {
@@ -421,23 +530,21 @@ describe('BusquedaVuelos', () => {
         regreso: '1005',
         origen: ID_MED,
         destino: ID_BOG,
-        fechaDesde: '2026-10-31',
+        fechaDesde: F1.iso,
         clase: 'PRIMERA',
         pasajeros: '2',
         precioMaximo: '800000',
       });
       expect(texto()).toContain('Buscando el regreso del vuelo 1005 (Bogotá → Medellín)');
       expect(texto(el().querySelector('h1')!)).toContain('Ida: Medellín a Bogotá');
-      expect(el().querySelector<HTMLInputElement>('#busqueda-fecha-desde')!.value).toBe(
-        '31/10/2026',
-      );
+      expect(el().querySelector<HTMLInputElement>('#busqueda-fecha-desde')!.value).toBe(F1.dmy);
       expect(el().querySelector<HTMLInputElement>('#busqueda-fecha-hasta')!.value).toBe('');
       expect(buscar).toHaveBeenLastCalledWith(
         {
           ...CRITERIOS_VACIOS,
           origen: ID_MED,
           destino: ID_BOG,
-          fechaDesde: '2026-10-31',
+          fechaDesde: F1.iso,
           precioMaximo: 800000,
           clase: 'PRIMERA',
           pasajeros: 2,
@@ -451,10 +558,10 @@ describe('BusquedaVuelos', () => {
 
     it('B3.2: la fecha desde es el día de llegada en la hora del destino (puede ser el siguiente)', async () => {
       fichaApi.mockResolvedValue(
-        ficha({ codigo: 1030, llegada: hora('01/11/2026', '06:10', 'Medellín') }),
+        ficha({ codigo: 1030, llegada: hora(F2.dmy, '06:10', 'Medellín') }),
       );
       await abrir('/vuelos?regreso=1030');
-      expect(consulta()['fechaDesde']).toBe('2026-11-01');
+      expect(consulta()['fechaDesde']).toBe(F2.iso);
     });
 
     it('B3.3: desde la ficha, el resto queda con los valores por defecto', async () => {
@@ -463,14 +570,14 @@ describe('BusquedaVuelos', () => {
         regreso: '1009',
         origen: ID_MED,
         destino: ID_BOG,
-        fechaDesde: '2026-10-31',
+        fechaDesde: F1.iso,
       });
       expect(el().querySelector('.pasajeros output')?.textContent).toBe('1');
     });
 
     it('desde una tarjeta, «Buscar regreso» conserva los criterios menos código, fechas, origen y destino', async () => {
       await abrir(
-        `/vuelos?clase=PRIMERA&pasajeros=2&codigo=1005&origen=${ID_BOG}&fechaDesde=2026-10-31`,
+        `/vuelos?clase=PRIMERA&pasajeros=2&codigo=1005&origen=${ID_BOG}&fechaDesde=${F1.iso}`,
       );
       el().querySelector<HTMLButtonElement>('button.tarjeta__regreso')!.click();
       await asentar();
@@ -478,7 +585,7 @@ describe('BusquedaVuelos', () => {
         regreso: '1008',
         origen: ID_MED,
         destino: ID_BOG,
-        fechaDesde: '2026-10-31',
+        fechaDesde: F1.iso,
         clase: 'PRIMERA',
         pasajeros: '2',
       });
@@ -493,7 +600,7 @@ describe('BusquedaVuelos', () => {
           ...CRITERIOS_VACIOS,
           origen: ID_MED,
           destino: ID_BOG,
-          fechaDesde: '2026-10-31',
+          fechaDesde: F1.iso,
           precioMaximo: 300000,
         },
         'SALIDA',

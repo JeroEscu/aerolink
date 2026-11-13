@@ -18,16 +18,35 @@
           matInput
           id="inicio-fecha"
           formControlName="fecha"
-          placeholder="dd/mm/aaaa"
           autocomplete="off"
+          [min]="rango.min"
+          [max]="rango.max"
           [matDatepicker]="selectorFecha"
+          [appAbrirCalendario]="selectorFecha"
         />
         <mat-datepicker-toggle
           matIconPrefix
           [for]="selectorFecha"
           aria-label="Abrir el calendario"
         />
+        @if (formulario.controls.fecha.value) {
+          <button
+            matIconSuffix
+            mat-icon-button
+            type="button"
+            aria-label="Borrar la fecha"
+            (click)="borrarFecha()"
+          >
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+          </button>
+        }
         <mat-datepicker #selectorFecha />
+        @if (formulario.controls.fecha.invalid) {
+          <mat-error>
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+            <span>{{ mensajeRango }}</span>
+          </mat-error>
+        }
       </mat-form-field>
     </div>
     <div class="campo">

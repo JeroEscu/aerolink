@@ -34,6 +34,7 @@ import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged, from, map, merge, of, switchMap } from 'rxjs';
 import { catchError } from 'rxjs/operators';
+import { AbrirCalendario } from '../../../compartido/abrir-calendario/abrir-calendario';
 import { Aviso } from '../../../compartido/aviso/aviso';
 import { ImagenVuelo } from '../../../compartido/imagen-vuelo/imagen-vuelo';
 import { InsigniaTipoVuelo } from '../../../compartido/insignia-tipo-vuelo/insignia-tipo-vuelo';
@@ -54,6 +55,7 @@ import {
   VueloEditado,
 } from '../../../core/modelos/vuelo';
 import { RUTA_VUELOS_ADMIN } from '../../../core/rutas';
+import { mensajeFueraDeRango, rangoFechasVuelo } from '../../../core/vuelos/horizonte';
 import { VuelosApiService } from '../../../core/vuelos/vuelos-api.service';
 import { textoHora } from '../programar-vuelo/programar-vuelo';
 import {
@@ -102,6 +104,7 @@ interface FilaCambio {
     MatDatepicker,
     MatDatepickerInput,
     MatDatepickerToggle,
+    AbrirCalendario,
     MatError,
     MatFormField,
     MatIcon,
@@ -133,7 +136,8 @@ export class EditarVuelo {
   private readonly bandaConflicto = viewChild<ElementRef<HTMLElement>>('bandaConflicto');
 
   protected readonly rutaLista = RUTA_VUELOS_ADMIN;
-  protected readonly hoy = new Date();
+  /** Primer y último día elegibles: hoy en Colombia y 365 días más (U13). */
+  protected readonly rango = rangoFechasVuelo();
   private readonly codigo = this.ruta.snapshot.paramMap.get('codigo') ?? '';
   private readonly pedirFocoPuerta = this.ruta.snapshot.queryParamMap.get('foco') === 'puerta';
 
@@ -470,7 +474,11 @@ export class EditarVuelo {
   /** Mensaje de error de un campo (null si no tiene). */
   protected mensaje(campo: Campo): string | null {
     this.version();
-    return mensajeDeErrores(this.formulario.controls[campo].errors);
+    const errores = this.formulario.controls[campo].errors;
+    if (campo === 'fecha' && (errores?.['matDatepickerMin'] || errores?.['matDatepickerMax'])) {
+      return mensajeFueraDeRango(this.rango.max);
+    }
+    return mensajeDeErrores(errores);
   }
 
   protected formatearCosto(control: FormControl<string>, evento: Event): void {

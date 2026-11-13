@@ -16,6 +16,10 @@ import {
   visibleSegunU2,
 } from './dominio/estado-efectivo';
 import { horaVuelo } from './dominio/hora-vuelo';
+import {
+  fechaEnHorizonte,
+  MENSAJE_FECHA_FUERA_DE_HORIZONTE,
+} from './dominio/horizonte';
 import { precioVueloSql } from './dominio/precio';
 import { BuscarVuelosDto, OrdenBusqueda } from './dto/buscar-vuelos.dto';
 import {
@@ -77,8 +81,9 @@ export class BusquedaVuelosService {
   async buscar(
     consulta: BuscarVuelosDto,
     usuario?: UsuarioAutenticado,
+    ahora: Date = new Date(),
   ): Promise<PaginaBusquedaDto> {
-    this.validarRangos(consulta);
+    this.validarRangos(consulta, ahora);
 
     const pagina = consulta.pagina ?? 1;
     const tamano = consulta.tamano ?? TAMANO_PAGINA_BUSQUEDA;
@@ -200,12 +205,19 @@ export class BusquedaVuelosService {
     };
   }
 
-  private validarRangos(consulta: BuscarVuelosDto): void {
+  private validarRangos(consulta: BuscarVuelosDto, ahora: Date): void {
     const campos: ErrorCampo[] = [];
+    for (const campo of ['fechaDesde', 'fechaHasta'] as const) {
+      const fecha = consulta[campo];
+      if (fecha && !fechaEnHorizonte(fecha, ahora)) {
+        campos.push({ campo, mensaje: MENSAJE_FECHA_FUERA_DE_HORIZONTE });
+      }
+    }
     if (
       consulta.fechaDesde &&
       consulta.fechaHasta &&
-      consulta.fechaHasta < consulta.fechaDesde
+      consulta.fechaHasta < consulta.fechaDesde &&
+      !campos.some((c) => c.campo === 'fechaHasta')
     ) {
       campos.push({
         campo: 'fechaHasta',

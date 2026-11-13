@@ -40,6 +40,7 @@ import {
   switchMap,
 } from 'rxjs';
 import { catchError } from 'rxjs/operators';
+import { AbrirCalendario } from '../../../compartido/abrir-calendario/abrir-calendario';
 import { Aviso } from '../../../compartido/aviso/aviso';
 import { ImagenVuelo } from '../../../compartido/imagen-vuelo/imagen-vuelo';
 import { InsigniaTipoVuelo } from '../../../compartido/insignia-tipo-vuelo/insignia-tipo-vuelo';
@@ -65,6 +66,7 @@ import {
   ciudadesDeOrigen,
   destinoSigueValido,
 } from '../../../core/vuelos/ciudades-por-tipo';
+import { mensajeFueraDeRango, rangoFechasVuelo } from '../../../core/vuelos/horizonte';
 import { VuelosApiService } from '../../../core/vuelos/vuelos-api.service';
 import {
   conMiles,
@@ -114,6 +116,7 @@ export function textoHora(h: HoraVuelo, conFecha: boolean): string {
     MatDatepicker,
     MatDatepickerInput,
     MatDatepickerToggle,
+    AbrirCalendario,
     MatError,
     MatFormField,
     MatIcon,
@@ -144,7 +147,8 @@ export class ProgramarVuelo {
   private readonly selectorImagen = viewChild(SelectorImagenVuelo);
 
   protected readonly rutaLista = RUTA_VUELOS_ADMIN;
-  protected readonly hoy = new Date();
+  /** Primer y último día elegibles: hoy en Colombia y 365 días más (U13). */
+  protected readonly rango = rangoFechasVuelo();
 
   /** Errores que devuelve el cálculo previo (ruta, hora inexistente) y los del envío. */
   private readonly delCalculo = new ErroresServidor();
@@ -415,7 +419,11 @@ export class ProgramarVuelo {
   /** Mensaje de error de un campo (null si no tiene). */
   protected mensaje(campo: Campo): string | null {
     this.version();
-    return mensajeDeErrores(this.formulario.controls[campo].errors);
+    const errores = this.formulario.controls[campo].errors;
+    if (campo === 'fecha' && (errores?.['matDatepickerMin'] || errores?.['matDatepickerMax'])) {
+      return mensajeFueraDeRango(this.rango.max);
+    }
+    return mensajeDeErrores(errores);
   }
 
   protected formatearCosto(control: FormControl<string>, evento: Event): void {
