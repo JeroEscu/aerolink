@@ -80,10 +80,43 @@
   white-space: nowrap;
 }
 
-@media (max-width: 599px) {
+// Hasta 699 px (incluye 1280 px al 200 % de zoom) la barra se compacta para no desbordar.
+@media (max-width: 699px) {
   .barra {
     gap: 8px;
     padding: 0 12px;
+  }
+
+  .barra__menu {
+    gap: 4px;
+  }
+
+  .barra__enlace {
+    padding: 0 8px;
+  }
+}
+
+@media (min-width: 600px) and (max-width: 699px) {
+  // Entre 600 y 699 px el perfil y «Cerrar sesión» quedan solo con su icono; el nombre
+  // accesible lo dan el aria-label del perfil y el texto, oculto solo a la vista.
+  .barra__nombre,
+  .barra__texto {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .barra__perfil {
+    gap: 0;
+    padding-right: 6px;
+  }
+
+  .barra__cerrar {
+    --mat-button-text-horizontal-padding: 12px;
+    --mat-button-text-icon-spacing: 0;
   }
 }
 
@@ -91,8 +124,8 @@
   flex: none;
 }
 
-@media (max-width: 599px) {
-  // Con los dos botones de visitante y el logotipo, el padding por defecto no cabe a 360 px.
+@media (max-width: 699px) {
+  // Con los dos botones de visitante y el logotipo, el padding por defecto no cabe hasta 650 px.
   .barra__accion {
     --mat-button-filled-horizontal-padding: 16px;
     --mat-button-outlined-horizontal-padding: 16px;

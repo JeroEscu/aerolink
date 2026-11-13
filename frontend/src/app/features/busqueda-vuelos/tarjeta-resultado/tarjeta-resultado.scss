@@ -126,9 +126,10 @@
   order: -1;
 }
 
+// 600–1023 px: imagen y datos arriba; precios y acciones a todo el ancho (filas 4 y 5).
 @media (min-width: 600px) {
   .tarjeta {
-    grid-template-columns: 148px minmax(0, 1fr) minmax(220px, 280px);
+    grid-template-columns: 148px minmax(0, 1fr);
     gap: 8px 24px;
     padding: 24px;
   }
@@ -137,19 +138,31 @@
     grid-row: 1 / span 3;
   }
 
-  .tarjeta__codigo {
-    grid-column: 2;
-    grid-row: 1;
-  }
-
-  .tarjeta__ruta {
-    grid-column: 2;
-    grid-row: 2;
-  }
-
+  .tarjeta__codigo,
+  .tarjeta__ruta,
   .tarjeta__horas {
     grid-column: 2;
-    grid-row: 3;
+  }
+
+  .tarjeta__precios {
+    margin-top: 8px;
+  }
+
+  .tarjeta__acciones {
+    justify-content: flex-end;
+    padding-top: 16px;
+    border-top: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  .tarjeta__detalle {
+    order: 0;
+  }
+}
+
+// ≥ 1024 px: tres columnas (imagen, datos, precios), como /admin/vuelos.
+@media (min-width: 1024px) {
+  .tarjeta {
+    grid-template-columns: 148px minmax(0, 1fr) minmax(220px, 280px);
   }
 
   .tarjeta__precios {
@@ -157,19 +170,13 @@
     grid-row: 1 / span 3;
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
+    margin-top: 0;
     padding-top: 0;
     border-top: 0;
     align-self: start;
   }
 
   .tarjeta__acciones {
-    justify-content: flex-end;
     grid-row: 4;
-    padding-top: 16px;
-    border-top: 1px solid var(--mat-sys-outline-variant);
-  }
-
-  .tarjeta__detalle {
-    order: 0;
   }
 }
