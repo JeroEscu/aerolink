@@ -22,8 +22,8 @@ export class ListaResultados {
   readonly orden = input<OrdenBusqueda>('SALIDA');
   /** URL de la búsqueda que muestra la lista: el volver de la ficha (U14). */
   readonly volverA = input<string>(RUTA_BUSCAR_VUELOS);
-  /** Acción principal de cada tarjeta. */
-  readonly accion = input<AccionTarjeta>('BUSCAR_REGRESO');
+  /** Acción principal de cada tarjeta; por defecto ninguna (solo «Ver detalle»). */
+  readonly accion = input<AccionTarjeta>('NINGUNA');
 
   /** «Salida», o «Precio» (el segundo clic invierte el sentido, lo decide el padre). */
   readonly ordenar = output<'SALIDA' | 'PRECIO'>();

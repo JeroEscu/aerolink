@@ -29,10 +29,15 @@ describe('FiltrosBusqueda', () => {
     }
   }
 
-  async function crear(criterios: CriteriosBusqueda = CRITERIOS_VACIOS, conCodigo = true) {
+  async function crear(
+    criterios: CriteriosBusqueda = CRITERIOS_VACIOS,
+    conCodigo = true,
+    conTipo = true,
+  ) {
     fixture = TestBed.createComponent(FiltrosBusqueda);
     fixture.componentRef.setInput('criterios', criterios);
     fixture.componentRef.setInput('conCodigo', conCodigo);
+    fixture.componentRef.setInput('conTipo', conTipo);
     fixture.componentInstance.aplicar.subscribe((f) => aplicados.push(f));
     fixture.componentInstance.limpiarTodo.subscribe(() => limpiezas++);
     await asentar();
@@ -75,6 +80,35 @@ describe('FiltrosBusqueda', () => {
     await crear(CRITERIOS_VACIOS, false);
     expect(nombresDeCajas()).toEqual(['Hora', 'Precio', 'Clase', 'Tipo de vuelo', 'Duración']);
     expect(el().querySelector('#filtro-codigo')).toBeNull();
+  });
+
+  it('con conTipo=false no hay caja de «Tipo de vuelo» (flujo 1 y paso de regreso)', async () => {
+    await crear(CRITERIOS_VACIOS, false, false);
+    expect(nombresDeCajas()).toEqual(['Hora', 'Precio', 'Clase', 'Duración']);
+    expect(el().querySelector('[aria-label="Tipo de vuelo"]')).toBeNull();
+  });
+
+  it('con conTipo=false el tipo emitido es siempre null, aunque la URL traiga uno', async () => {
+    await crear({ ...CRITERIOS_VACIOS, tipo: 'NACIONAL' }, false, false);
+    await aplicarEnCaja('Precio', '#filtro-precio', '1000');
+    expect(aplicados[0].tipo).toBeNull();
+    expect(aplicados[0].precioMaximo).toBe(1000);
+  });
+
+  it('las etiquetas de precio y duración son las del cliente en todos los flujos', async () => {
+    await crear();
+    caja('Precio').querySelector<HTMLButtonElement>('.filtro__boton')!.click();
+    await asentar();
+    expect(panel()?.querySelector('label[for="filtro-precio"]')?.textContent?.trim()).toBe(
+      'Ingresa el precio máximo que deseas',
+    );
+    caja('Precio').querySelector<HTMLButtonElement>('.filtro__boton')!.click();
+    await asentar();
+    caja('Duración').querySelector<HTMLButtonElement>('.filtro__boton')!.click();
+    await asentar();
+    expect(panel()?.querySelector('label[for="filtro-duracion"]')?.textContent?.trim()).toBe(
+      'Ingresa la duración máxima que deseas',
+    );
   });
 
   it('muestra el valor aplicado de cada caja con «×»', async () => {

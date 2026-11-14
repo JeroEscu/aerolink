@@ -1,9 +1,22 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatButtonToggle, MatButtonToggleGroup } from '@angular/material/button-toggle';
-import { DateAdapter, MAT_DATE_FORMATS, MAT_DATE_LOCALE } from '@angular/material/core';
+import {
+  DateAdapter,
+  ErrorStateMatcher,
+  MAT_DATE_FORMATS,
+  MAT_DATE_LOCALE,
+} from '@angular/material/core';
 import {
   MatDatepicker,
   MatDatepickerInput,
@@ -22,17 +35,18 @@ import { SelectorRuta } from '../../compartido/selector-ruta/selector-ruta';
 import { InsigniaTipoVuelo } from '../../compartido/insignia-tipo-vuelo/insignia-tipo-vuelo';
 import { mensajeDeError } from '../../core/errores/error-api';
 import { AdaptadorFecha, FORMATOS_FECHA } from '../../core/formularios/adaptador-fecha';
+import { enfocarPrimerInvalido } from '../../core/formularios/foco';
 import { fechaAIso } from '../../core/formularios/validadores';
-import { CRITERIOS_VACIOS, TipoViaje } from '../../core/modelos/busqueda';
+import { CRITERIOS_VACIOS, FILTROS_REGRESO_VACIOS, TipoViaje } from '../../core/modelos/busqueda';
 import { Ciudad, VueloDestacado } from '../../core/modelos/vuelo';
 import { RUTA_BUSCAR_VUELOS, RUTA_INICIO, RUTA_NOTICIAS, rutaFichaVuelo } from '../../core/rutas';
 import { mostrarAvisosDeSesion } from '../../core/sesion/avisos-sesion';
 import { mensajeFueraDeRango, rangoFechasVuelo } from '../../core/vuelos/horizonte';
 import {
-  esModoIdaYVuelta,
-  estadoIdaYVuelta,
-  parametrosIdaYVuelta,
-} from '../../core/vuelos/ida-y-vuelta-url';
+  esModoViaje,
+  estadoModoViaje,
+  parametrosModoViaje,
+} from '../../core/vuelos/modo-viaje-url';
 import { VuelosApiService } from '../../core/vuelos/vuelos-api.service';
 
 export const MAX_PASAJEROS = 5;
@@ -44,11 +58,12 @@ function fechaDeIso(iso: string): Date | null {
 }
 
 /**
- * Inicio público (AP-V1): buscador compacto (con «Cualquier origen» y «Cualquier destino»), los 6
- * vuelos más recientes y enlaces a la búsqueda y a las noticias. Es el mismo para todos los roles.
- * El buscador lleva a `/vuelos` con sus parámetros. Con «Ida y vuelta» pide las dos fechas y abre
- * el paso 1 (U12); si el inicio se abre con `?viaje=IDA_Y_VUELTA&...` («Modificar búsqueda»), el
- * formulario aparece precargado.
+ * Inicio público (AP-V1): buscador del flujo 1 (U15), los 6 vuelos más recientes y enlaces a la
+ * búsqueda y a las noticias. Es el mismo para todos los roles. El buscador pide todos los campos
+ * (origen, destino, fecha o salida y regreso, pasajeros) y abre `/vuelos?viaje=SOLO_IDA|IDA_Y_VUELTA`
+ * con sus parámetros. Los errores aparecen solo al pulsar «Buscar vuelos», en una línea bajo cada
+ * campo, y el foco va al primero. Si el inicio se abre con `?viaje=…` («Modificar búsqueda»), el
+ * formulario aparece precargado. «Ver todos los vuelos» lleva al flujo 2.
  */
 @Component({
   selector: 'app-inicio',
@@ -88,6 +103,8 @@ export class Inicio {
   private readonly api = inject(VuelosApiService);
   private readonly router = inject(Router);
   private readonly ruta = inject(ActivatedRoute);
+  private readonly anfitrion = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   protected readonly rutaBuscar = RUTA_BUSCAR_VUELOS;
   protected readonly rutaNoticias = RUTA_NOTICIAS;
@@ -99,12 +116,18 @@ export class Inicio {
 
   protected readonly formulario = new FormGroup({
     tipoViaje: new FormControl<TipoViaje>('SOLO_IDA', { nonNullable: true }),
-    /** Solo ida: un día exacto, opcional */
-    fecha: new FormControl<Date | null>(null),
+    /** Solo ida: un día exacto, obligatorio */
+    fecha: new FormControl<Date | null>(null, Validators.required),
     /** Ida y vuelta: las dos fechas son obligatorias */
     ida: new FormControl<Date | null>(null, Validators.required),
     regreso: new FormControl<Date | null>(null, Validators.required),
   });
+  /** Se pulsó «Buscar vuelos» al menos una vez: solo entonces se muestran los errores (U15). */
+  protected readonly intentado = signal(false);
+  /** Errores de los campos de fecha: solo tras intentar buscar. */
+  protected readonly errorAlBuscar: ErrorStateMatcher = {
+    isErrorState: (control) => this.intentado() && control?.invalid === true,
+  };
   protected readonly modo = signal<TipoViaje>('SOLO_IDA');
   protected readonly idaYVuelta = computed(() => this.modo() === 'IDA_Y_VUELTA');
   private readonly fechaIda = toSignal(this.formulario.controls.ida.valueChanges, {
@@ -117,10 +140,16 @@ export class Inicio {
       ? ida
       : this.rango.min;
   });
-  /** Id de ciudad; vacío = «Cualquier origen» / «Cualquier destino». */
+  /** Id de ciudad; vacío = sin elegir (el inicio no ofrece «Cualquier…»). */
   protected readonly origen = signal('');
   protected readonly destino = signal('');
   protected readonly pasajeros = signal(1);
+  protected readonly errorOrigen = computed(() =>
+    this.intentado() && this.origen() === '' ? 'Elige el origen' : '',
+  );
+  protected readonly errorDestino = computed(() =>
+    this.intentado() && this.destino() === '' ? 'Elige el destino' : '',
+  );
 
   protected readonly ciudades = signal<Ciudad[]>([]);
   protected readonly destacados = signal<VueloDestacado[] | null>(null);
@@ -182,6 +211,7 @@ export class Inicio {
 
   /** Al cambiar de modo, la fecha ya elegida pasa al campo del otro modo si este está vacío. */
   private cambiarModo(modo: TipoViaje): void {
+    this.intentado.set(false);
     const { fecha, ida } = this.formulario.controls;
     if (modo === 'IDA_Y_VUELTA' && ida.value === null) {
       ida.setValue(fecha.value);
@@ -197,23 +227,27 @@ export class Inicio {
     return fecha !== null && fecha >= this.rango.min && fecha <= this.rango.max ? fecha : null;
   }
 
-  /** «Modificar búsqueda» abre el inicio con `?viaje=IDA_Y_VUELTA&...`: precarga el formulario. */
+  /** «Modificar búsqueda» abre el inicio con `?viaje=SOLO_IDA|IDA_Y_VUELTA&...`: precarga el formulario. */
   private precargar(): void {
     const params = this.ruta.snapshot.queryParamMap;
-    if (!esModoIdaYVuelta(params)) {
+    if (!esModoViaje(params)) {
       return;
     }
-    const e = estadoIdaYVuelta(params);
+    const e = estadoModoViaje(params);
     const ida = this.fechaPermitida(e.fechaIda);
+    this.origen.set(e.criterios.origen);
+    this.destino.set(e.criterios.destino);
+    this.pasajeros.set(e.criterios.pasajeros);
+    this.aplicarModo(e.tipoViaje);
+    this.formulario.controls.tipoViaje.setValue(e.tipoViaje, { emitEvent: false });
+    if (e.tipoViaje === 'SOLO_IDA') {
+      this.formulario.controls.fecha.setValue(ida);
+      return;
+    }
     let regreso = this.fechaPermitida(e.fechaRegreso);
     if (ida !== null && regreso !== null && regreso < ida) {
       regreso = null;
     }
-    this.origen.set(e.criterios.origen);
-    this.destino.set(e.criterios.destino);
-    this.pasajeros.set(e.criterios.pasajeros);
-    this.aplicarModo('IDA_Y_VUELTA');
-    this.formulario.controls.tipoViaje.setValue('IDA_Y_VUELTA', { emitEvent: false });
     this.formulario.controls.ida.setValue(ida);
     this.formulario.controls.regreso.setValue(regreso);
   }
@@ -223,53 +257,47 @@ export class Inicio {
   }
 
   /**
-   * Lleva a `/vuelos` con los criterios en la URL. La fecha del inicio es un día exacto: viaja como
-   * `fechaDesde` y `fechaHasta` iguales (Clarificación 3).
+   * «Buscar vuelos»: con algún campo vacío o inválido no navega, muestra los errores y lleva el foco
+   * al primero (m4). Si todo está completo, abre `/vuelos` en el flujo 1 con el tipo de viaje, la
+   * ruta, las fechas (días exactos) y los pasajeros en la URL.
    */
   protected buscar(): void {
-    if (this.formulario.invalid) {
-      this.formulario.markAllAsTouched();
+    this.intentado.set(true);
+    if (this.formulario.invalid || this.origen() === '' || this.destino() === '') {
+      afterNextRender(
+        () => enfocarPrimerInvalido(this.anfitrion.nativeElement.querySelector('form.buscador')!),
+        { injector: this.injector },
+      );
       return;
     }
-    if (this.idaYVuelta()) {
-      this.buscarIdaYVuelta();
+    const tipoViaje = this.modo();
+    const { fecha, ida, regreso } = this.formulario.getRawValue();
+    const fechaIda = tipoViaje === 'IDA_Y_VUELTA' ? ida : fecha;
+    if (!(fechaIda instanceof Date)) {
       return;
     }
-    const { fecha } = this.formulario.getRawValue();
-    const queryParams: Record<string, string> = {};
-    if (this.origen() !== '') {
-      queryParams['origen'] = this.origen();
+    let fechaRegreso = '';
+    if (tipoViaje === 'IDA_Y_VUELTA') {
+      if (!(regreso instanceof Date)) {
+        return;
+      }
+      fechaRegreso = fechaAIso(regreso);
     }
-    if (this.destino() !== '') {
-      queryParams['destino'] = this.destino();
-    }
-    if (fecha instanceof Date && !Number.isNaN(fecha.getTime())) {
-      queryParams['fechaDesde'] = fechaAIso(fecha);
-      queryParams['fechaHasta'] = queryParams['fechaDesde'];
-    }
-    queryParams['pasajeros'] = String(this.pasajeros());
-    void this.router.navigate([RUTA_BUSCAR_VUELOS], { queryParams });
-  }
-
-  /** Ida y vuelta: abre el paso 1 de `/vuelos` con las dos fechas (U12). */
-  private buscarIdaYVuelta(): void {
-    const { ida, regreso } = this.formulario.getRawValue();
-    if (!(ida instanceof Date) || !(regreso instanceof Date)) {
-      return;
-    }
-    const queryParams = parametrosIdaYVuelta({
+    const queryParams = parametrosModoViaje({
+      tipoViaje,
       criterios: {
         ...CRITERIOS_VACIOS,
         origen: this.origen(),
         destino: this.destino(),
         pasajeros: this.pasajeros(),
       },
-      fechaIda: fechaAIso(ida),
-      fechaRegreso: fechaAIso(regreso),
+      fechaIda: fechaAIso(fechaIda),
+      fechaRegreso,
       orden: 'SALIDA',
       pagina: 1,
       ida: null,
       vuelta: null,
+      filtrosRegreso: { ...FILTROS_REGRESO_VACIOS },
     });
     void this.router.navigate([RUTA_BUSCAR_VUELOS], { queryParams });
   }

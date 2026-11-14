@@ -84,3 +84,90 @@ describe('SelectorRuta (B5)', () => {
     expect(fixture.componentInstance.destino()).toBe('bog');
   });
 });
+
+@Component({
+  imports: [SelectorRuta],
+  template: `
+    <app-selector-ruta
+      [ciudades]="ciudades"
+      [conCualquiera]="false"
+      [errorOrigen]="errorOrigen()"
+      [errorDestino]="errorDestino()"
+      [(origen)]="origen"
+      [(destino)]="destino"
+    />
+  `,
+})
+class AnfitrionObligatorio {
+  readonly ciudades = CIUDADES;
+  readonly origen = signal('');
+  readonly destino = signal('');
+  readonly errorOrigen = signal('');
+  readonly errorDestino = signal('');
+}
+
+describe('SelectorRuta sin «Cualquier…» (B2.4 de la 014)', () => {
+  let fixture: ComponentFixture<AnfitrionObligatorio>;
+  let cargador: HarnessLoader;
+
+  const lista = (id: string) => cargador.getHarness(MatSelectHarness.with({ selector: `#${id}` }));
+  const opciones = async (id: string) => {
+    const select = await lista(id);
+    await select.open();
+    const textos = await Promise.all((await select.getOptions()).map((o) => o.getText()));
+    await select.close();
+    return textos;
+  };
+  const el = () => fixture.nativeElement as HTMLElement;
+  const texto = (e: Element) => (e.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+  beforeEach(async () => {
+    fixture = TestBed.createComponent(AnfitrionObligatorio);
+    cargador = TestbedHarnessEnvironment.loader(fixture);
+    await fixture.whenStable();
+  });
+
+  it('ninguna lista ofrece «Cualquier origen» ni «Cualquier destino» y los campos quedan sin elegir', async () => {
+    expect(await opciones('ruta-origen')).toEqual(['Pereira', 'Bogotá', 'Leticia', 'Madrid']);
+    expect(await opciones('ruta-destino')).toEqual(['Pereira', 'Bogotá', 'Leticia', 'Madrid']);
+    expect(await (await lista('ruta-origen')).getValueText()).toBe('Ciudad');
+    expect(fixture.componentInstance.origen()).toBe('');
+    expect(el().querySelector('mat-select')?.textContent).toContain('Ciudad');
+  });
+
+  it('sin origen el destino lista todas las ciudades; con origen, nunca esa ciudad ni rutas inválidas', async () => {
+    expect(await opciones('ruta-destino')).toContain('Madrid');
+    await (await lista('ruta-origen')).clickOptions({ text: 'Leticia' });
+    expect(await opciones('ruta-destino')).toEqual(['Pereira', 'Bogotá']);
+  });
+
+  it('elegir un origen que no forma ruta con el destino vacía el destino', async () => {
+    await (await lista('ruta-destino')).clickOptions({ text: 'Madrid' });
+    expect(fixture.componentInstance.destino()).toBe('mad');
+    await (await lista('ruta-origen')).clickOptions({ text: 'Leticia' });
+    expect(fixture.componentInstance.destino()).toBe('');
+    expect(await (await lista('ruta-destino')).getValueText()).toBe('Ciudad');
+  });
+
+  it('un error por campo se muestra bajo ese campo, en una línea, con icono, y marca el campo', async () => {
+    expect(el().querySelector('mat-error')).toBeNull();
+    fixture.componentInstance.errorOrigen.set('Elige el origen');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const errores = Array.from(el().querySelectorAll('mat-error'));
+    expect(errores.length).toBe(1);
+    expect(texto(errores[0])).toContain('Elige el origen');
+    expect(errores[0].querySelector('mat-icon')?.getAttribute('aria-hidden')).toBe('true');
+    expect(el().querySelector('#ruta-origen')?.getAttribute('aria-invalid')).toBe('true');
+    expect(el().querySelector('#ruta-destino')?.getAttribute('aria-invalid')).toBe('false');
+
+    fixture.componentInstance.errorDestino.set('Elige el destino');
+    fixture.componentInstance.errorOrigen.set('');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(texto(el())).toContain('Elige el destino');
+    expect(texto(el())).not.toContain('Elige el origen');
+    expect(el().querySelector('#ruta-origen')?.getAttribute('aria-invalid')).toBe('false');
+    expect(el().querySelector('#ruta-destino')?.getAttribute('aria-invalid')).toBe('true');
+  });
+});

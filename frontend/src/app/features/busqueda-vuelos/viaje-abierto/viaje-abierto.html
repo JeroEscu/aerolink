@@ -1,0 +1,124 @@
+<section class="contenedor viaje-abierto">
+  <app-aviso-proxima-iteracion
+    class="viaje-abierto__aviso"
+    texto="Reservar y comprar llegan en la siguiente iteración. Por ahora puedes consultar vuelos, precios y cupos."
+  />
+
+  @if (noDisponible(); as texto) {
+    <app-aviso tipo="error" class="viaje-abierto__aviso">{{ texto }}</app-aviso>
+  }
+
+  <h1 class="titulo-pagina viaje-abierto__titulo" tabindex="-1" #encabezado>
+    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">flight</mat-icon>
+    {{ paso() === 'RESUMEN' ? 'Resumen de tu viaje' : 'Tu vuelo elegido' }}
+  </h1>
+
+  @if (paso() === 'REGRESO') {
+    @if (vueloIda(); as ida) {
+      <app-tarjeta-resultado
+        [vuelo]="ida"
+        [volverA]="urlActual()"
+        accion="CAMBIAR_IDA"
+        (elegir)="cambiarIda.emit()"
+      >
+        <button
+          acciones-extra
+          mat-flat-button
+          type="button"
+          [attr.aria-label]="'Continuar solo con ida: vuelo ' + ida.codigo"
+          (click)="continuarSoloIda()"
+        >
+          Continuar solo con ida
+        </button>
+      </app-tarjeta-resultado>
+    }
+
+    <h2 class="titulo-seccion viaje-abierto__subtitulo">¿También necesitas regreso?</h2>
+
+    <app-filtros-busqueda
+      [criterios]="criteriosRegreso()"
+      [conCodigo]="false"
+      [conTipo]="false"
+      (aplicar)="alAplicarFiltros($event)"
+      (limpiarTodo)="limpiarFiltros()"
+    />
+    <p class="viaje-abierto__nota">
+      Las horas de salida están en la zona de la ciudad de origen y las de llegada, en la del
+      destino.
+    </p>
+  }
+
+  <div class="progreso">
+    @if (cargando()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Buscando vuelos" />
+    }
+  </div>
+
+  @if (error(); as texto) {
+    <div class="carga-error">
+      <app-aviso tipo="error">{{ texto }}</app-aviso>
+      <button mat-flat-button type="button" (click)="reintentar()">Reintentar</button>
+    </div>
+  } @else if (paso() === 'REGRESO') {
+    @if (pagina(); as p) {
+      <app-lista-resultados
+        class="viaje-abierto__lista"
+        [pagina]="p"
+        [orden]="estado().ordenRegreso"
+        [volverA]="urlActual()"
+        accion="ELEGIR_REGRESO"
+        (ordenar)="ordenar($event)"
+        (cambiarPagina)="cambiarPagina($event)"
+        (elegir)="elegirRegreso($event)"
+      >
+        <div class="vacio" role="status">
+          <div class="vacio__icono" aria-hidden="true">
+            <mat-icon fontSet="material-symbols-outlined">search</mat-icon>
+          </div>
+          @if (hayFiltros()) {
+            <h2 class="vacio__titulo">No encontramos vuelos de regreso con estos filtros</h2>
+            <p class="vacio__texto">
+              Quita algún filtro, elige otro vuelo de ida o continúa solo con ida.
+            </p>
+          } @else {
+            <h2 class="vacio__titulo">No hay vuelos de regreso después de tu llegada</h2>
+            <p class="vacio__texto">Elige otro vuelo de ida o continúa solo con ida.</p>
+          }
+          <div class="vacio__acciones">
+            <button mat-flat-button type="button" (click)="continuarSoloIda()">
+              Continuar solo con ida
+            </button>
+            <button mat-stroked-button type="button" (click)="cambiarIda.emit()">
+              Cambiar ida
+            </button>
+            @if (hayFiltros()) {
+              <button mat-stroked-button type="button" (click)="limpiarFiltros()">
+                Limpiar filtros
+              </button>
+            }
+          </div>
+        </div>
+      </app-lista-resultados>
+    }
+  } @else if (vueloIda(); as ida) {
+    @if (soloIda()) {
+      <app-resumen-viaje
+        [ida]="ida"
+        [pasajeros]="pasajeros()"
+        [volverA]="urlActual()"
+        modo="IDA_ABIERTA"
+        (cambiarIda)="cambiarIda.emit()"
+        (agregarRegreso)="agregarRegreso()"
+      />
+    } @else if (vueloVuelta(); as vuelta) {
+      <app-resumen-viaje
+        [ida]="ida"
+        [vuelta]="vuelta"
+        [pasajeros]="pasajeros()"
+        [volverA]="urlActual()"
+        (cambiarIda)="cambiarIda.emit()"
+        (cambiarRegreso)="cambiarRegreso()"
+      />
+    }
+  }
+</section>

@@ -18,10 +18,15 @@ import {
 import { horaVuelo } from './dominio/hora-vuelo';
 import {
   fechaEnHorizonte,
+  limiteHorizonte,
   MENSAJE_FECHA_FUERA_DE_HORIZONTE,
 } from './dominio/horizonte';
 import { precioVueloSql } from './dominio/precio';
-import { BuscarVuelosDto, OrdenBusqueda } from './dto/buscar-vuelos.dto';
+import {
+  BuscarVuelosDto,
+  OrdenBusqueda,
+  TipoViaje,
+} from './dto/buscar-vuelos.dto';
 import {
   PaginaBusquedaDto,
   ResultadoBusquedaDto,
@@ -33,8 +38,13 @@ export const MENSAJE_RANGO_FECHAS_BUSQUEDA =
 export const MENSAJE_RANGO_HORAS_BUSQUEDA =
   'La hora final no puede ser anterior a la inicial.';
 
-export const MENSAJE_IDA_UN_DIA =
-  'En ida y vuelta, la fecha de ida es un solo día.';
+export const MENSAJE_VIAJE_UN_DIA = 'La fecha del viaje es un solo día.';
+export const MENSAJE_ORIGEN_OBLIGATORIO = 'Elige el origen.';
+export const MENSAJE_DESTINO_OBLIGATORIO = 'Elige el destino.';
+export const MENSAJE_DESTINO_IGUAL_ORIGEN =
+  'El destino debe ser distinto del origen.';
+export const MENSAJE_ELEGIDO_SOLO_PASAJEROS =
+  'La comprobación de un vuelo elegido solo admite pasajeros.';
 export const MENSAJE_REGRESO_OBLIGATORIO =
   'La fecha de regreso es obligatoria en ida y vuelta.';
 export const MENSAJE_REGRESO_ANTERIOR =
@@ -125,13 +135,20 @@ export class BusquedaVuelosService {
     if (consulta.destino) {
       candidatos.push(`v.id_ciudad_destino = ${parametro(consulta.destino)}`);
     }
+    // Días y horas locales del origen (M2, U1): límites incluidos.
+    const salidaLocal = `(v.salida AT TIME ZONE o.zona_horaria)`;
     if (consulta.regresoDe !== undefined) {
       const ida = await this.leerVueloDeIda(consulta.regresoDe);
+      // Sin fechas también respeta el horizonte de U13 (hoy + 365, U15).
       candidatos.push(
         `v.id_ciudad_origen = ${parametro(ida.id_ciudad_destino)}`,
         `v.id_ciudad_destino = ${parametro(ida.id_ciudad_origen)}`,
         `v.salida > ${parametro(ida.llegada)}::timestamptz`,
+        `${salidaLocal}::date <= ${parametro(limiteHorizonte(ahora))}::date`,
       );
+    }
+    if (consulta.elegido !== undefined) {
+      candidatos.push(`v.codigo_vuelo = ${parametro(consulta.elegido)}`);
     }
     if (consulta.tipo) {
       candidatos.push(`v.tipo = ${parametro(consulta.tipo)}`);
@@ -139,8 +156,6 @@ export class BusquedaVuelosService {
     if (consulta.codigo !== undefined) {
       candidatos.push(`v.codigo_vuelo = ${parametro(consulta.codigo)}`);
     }
-    // Días y horas locales del origen (M2, U1): límites incluidos.
-    const salidaLocal = `(v.salida AT TIME ZONE o.zona_horaria)`;
     if (consulta.fechaDesde) {
       candidatos.push(
         `${salidaLocal}::date >= ${parametro(consulta.fechaDesde)}::date`,
@@ -215,7 +230,8 @@ export class BusquedaVuelosService {
       [...parametros],
     );
 
-    // Solo un cliente ACTIVO guarda sus búsquedas (U6); el registro nunca lanza.
+    // Solo un cliente ACTIVO guarda sus búsquedas (U6); el registro nunca lanza
+    // y descarta la lista de regreso y la comprobación del vuelo elegido (U15).
     if (
       usuario?.tipo === TipoUsuario.CLIENTE &&
       usuario.estado === EstadoUsuario.ACTIVO
@@ -260,7 +276,8 @@ export class BusquedaVuelosService {
         mensaje: MENSAJE_RANGO_HORAS_BUSQUEDA,
       });
     }
-    this.validarIdaYVuelta(consulta, ahora, campos);
+    this.validarElegido(consulta, campos);
+    this.validarTipoViaje(consulta, ahora, campos);
     if (campos.length > 0) {
       throw new ErrorApi(
         400,
@@ -271,12 +288,19 @@ export class BusquedaVuelosService {
     }
   }
 
-  /** Reglas de ida y vuelta (U12): un error como máximo por campo. */
-  private validarIdaYVuelta(
+  /**
+   * Reglas del flujo 1 (U12, U15): con `tipoViaje`, día exacto, origen y destino
+   * distintos; `fechaRegreso` solo en ida y vuelta. Un error como máximo por campo.
+   */
+  private validarTipoViaje(
     consulta: BuscarVuelosDto,
     ahora: Date,
     campos: ErrorCampo[],
   ): void {
+    // Con `elegido` manda su propio error: no se repiten los del tipo de viaje.
+    if (consulta.elegido !== undefined) {
+      return;
+    }
     const agregar = (campo: string, mensaje: string): void => {
       if (!campos.some((c) => c.campo === campo)) {
         campos.push({ campo, mensaje });
@@ -289,10 +313,25 @@ export class BusquedaVuelosService {
         !consulta.fechaHasta ||
         consulta.fechaDesde !== consulta.fechaHasta
       ) {
-        agregar('fechaDesde', MENSAJE_IDA_UN_DIA);
+        agregar('fechaDesde', MENSAJE_VIAJE_UN_DIA);
       }
-      if (!consulta.fechaRegreso) {
-        agregar('fechaRegreso', MENSAJE_REGRESO_OBLIGATORIO);
+      if (!consulta.origen) {
+        agregar('origen', MENSAJE_ORIGEN_OBLIGATORIO);
+      }
+      if (!consulta.destino) {
+        agregar('destino', MENSAJE_DESTINO_OBLIGATORIO);
+      } else if (
+        consulta.origen &&
+        consulta.origen.toLowerCase() === consulta.destino.toLowerCase()
+      ) {
+        agregar('destino', MENSAJE_DESTINO_IGUAL_ORIGEN);
+      }
+      if (consulta.tipoViaje === TipoViaje.IDA_Y_VUELTA) {
+        if (!consulta.fechaRegreso) {
+          agregar('fechaRegreso', MENSAJE_REGRESO_OBLIGATORIO);
+        }
+      } else if (consulta.fechaRegreso) {
+        agregar('fechaRegreso', MENSAJE_REGRESO_SIN_TIPO_VIAJE);
       }
     } else if (consulta.fechaRegreso) {
       agregar('fechaRegreso', MENSAJE_REGRESO_SIN_TIPO_VIAJE);
@@ -314,6 +353,38 @@ export class BusquedaVuelosService {
       (consulta.origen || consulta.destino || consulta.tipoViaje)
     ) {
       agregar('regresoDe', MENSAJE_REGRESO_DE_COMBINADO);
+    }
+  }
+
+  /** `elegido` solo se combina con pasajeros y con la paginación (U15). */
+  private validarElegido(
+    consulta: BuscarVuelosDto,
+    campos: ErrorCampo[],
+  ): void {
+    if (consulta.elegido === undefined) {
+      return;
+    }
+    const otros: (keyof BuscarVuelosDto)[] = [
+      'origen',
+      'destino',
+      'fechaDesde',
+      'fechaHasta',
+      'horaDesde',
+      'horaHasta',
+      'precioMaximo',
+      'clase',
+      'tipo',
+      'duracionMaxima',
+      'codigo',
+      'tipoViaje',
+      'fechaRegreso',
+      'regresoDe',
+    ];
+    if (otros.some((clave) => consulta[clave] !== undefined)) {
+      campos.push({
+        campo: 'elegido',
+        mensaje: MENSAJE_ELEGIDO_SOLO_PASAJEROS,
+      });
     }
   }
 

@@ -55,7 +55,7 @@ class Anfitrion {
   datos = signal(pagina([1008, 1011], 23));
   orden = signal<OrdenBusqueda>('SALIDA');
   volverA = signal('/vuelos?clase=PRIMERA');
-  accion = signal<AccionTarjeta>('BUSCAR_REGRESO');
+  accion = signal<AccionTarjeta>('NINGUNA');
   ordenados: string[] = [];
   paginas: number[] = [];
   acciones: number[] = [];
@@ -137,18 +137,26 @@ describe('ListaResultados', () => {
     expect(a.paginas).toEqual([2]);
   });
 
+  it('por defecto las tarjetas solo traen «Ver detalle» (acción NINGUNA)', async () => {
+    await crear();
+    expect(el().querySelector('button.tarjeta__accion')).toBeNull();
+    expect(el().querySelectorAll('a.tarjeta__detalle').length).toBe(2);
+    expect(texto(el())).not.toContain('Buscar regreso');
+  });
+
   it('la acción de la tarjeta avisa con el código y respeta el tipo de acción', async () => {
     const a = await crear();
-    el().querySelector<HTMLButtonElement>('button.tarjeta__regreso')!.click();
-    expect(a.acciones).toEqual([1008]);
-
-    await cambiar((x) => x.accion.set('ELEGIR_IDA'));
-    expect(el().querySelector('button.tarjeta__regreso')).toBeNull();
+    await cambiar((x) => x.accion.set('ELEGIR_VUELO'));
     const botones = el().querySelectorAll<HTMLButtonElement>('button.tarjeta__accion');
     expect(botones.length).toBe(2);
-    expect(botones[1].getAttribute('aria-label')).toBe('Elegir ida: vuelo 1011');
+    expect(botones[1].getAttribute('aria-label')).toBe('Elegir vuelo: vuelo 1011');
     botones[1].click();
-    expect(a.acciones).toEqual([1008, 1011]);
+    botones[0].click();
+    expect(a.acciones).toEqual([1011, 1008]);
+
+    await cambiar((x) => x.accion.set('ELEGIR_IDA'));
+    const segundo = el().querySelectorAll<HTMLButtonElement>('button.tarjeta__accion')[1];
+    expect(segundo.getAttribute('aria-label')).toBe('Elegir ida: vuelo 1011');
   });
 
   it('pasa volverA a «Ver detalle» (U14)', async () => {

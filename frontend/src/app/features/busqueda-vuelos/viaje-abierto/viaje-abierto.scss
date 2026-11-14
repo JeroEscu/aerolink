@@ -1,0 +1,42 @@
+:host {
+  display: block;
+}
+
+.viaje-abierto__aviso {
+  display: block;
+  margin-bottom: 16px;
+}
+
+.viaje-abierto__titulo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 24px 0 16px;
+
+  mat-icon {
+    flex: none;
+    width: 1em;
+    height: 1em;
+    font-size: inherit;
+  }
+}
+
+.viaje-abierto__subtitulo {
+  margin: 32px 0 16px;
+}
+
+.viaje-abierto__nota {
+  margin: 16px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+  line-height: 1.43;
+}
+
+.viaje-abierto__lista {
+  display: block;
+  margin-top: 24px;
+}
+
+.progreso {
+  margin-top: 16px;
+}

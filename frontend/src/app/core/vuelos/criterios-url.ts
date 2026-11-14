@@ -11,8 +11,6 @@ export interface EstadoUrl {
   criterios: CriteriosBusqueda;
   orden: OrdenBusqueda;
   pagina: number;
-  /** Código del vuelo cuyo regreso se busca; texto tal cual vino (puede no ser válido). */
-  regreso: string | null;
 }
 
 /** Lo mínimo de `ParamMap` que se necesita (facilita las pruebas). */
@@ -73,7 +71,6 @@ export function estadoDeUrl(params: ParametrosUrl): EstadoUrl {
   if (horaDesde !== '' && horaHasta !== '' && horaHasta < horaDesde) {
     horaHasta = '';
   }
-  const regreso = params.get('regreso');
   return {
     criterios: {
       origen: idValido(params.get('origen')),
@@ -91,7 +88,6 @@ export function estadoDeUrl(params: ParametrosUrl): EstadoUrl {
     },
     orden: enumValido(params.get('orden'), ORDENES) ?? 'SALIDA',
     pagina: enteroEntre(params.get('pagina'), 1, 1_000_000) ?? 1,
-    regreso: regreso === null || regreso === '' ? null : regreso,
   };
 }
 
@@ -133,7 +129,6 @@ export function parametrosDeUrl(
   criterios: CriteriosBusqueda,
   orden: OrdenBusqueda,
   pagina: number,
-  regreso: string | null = null,
 ): Record<string, string> {
   const salida = parametrosDeCriterios(criterios);
   if (orden !== 'SALIDA') {
@@ -142,39 +137,16 @@ export function parametrosDeUrl(
   if (pagina > 1) {
     salida['pagina'] = String(pagina);
   }
-  if (regreso !== null) {
-    salida['regreso'] = regreso;
-  }
   return salida;
 }
 
-/** Parámetros de `GET /api/vuelos`: los mismos, sin `regreso`. */
+/** Parámetros de `GET /api/vuelos`: los mismos que los de la URL. */
 export function parametrosDeApi(
   criterios: CriteriosBusqueda,
   orden: OrdenBusqueda,
   pagina: number,
 ): Record<string, string> {
   return parametrosDeUrl(criterios, orden, pagina);
-}
-
-/**
- * URL de «Buscar regreso» (Clarificación 2): conserva los criterios de la búsqueda actual menos
- * código, fechas, origen y destino (la página invierte la ruta del vuelo y fija la fecha), y agrega
- * `regreso`. El orden y la página no se arrastran.
- */
-export function paramsDeRegreso(
-  criterios: CriteriosBusqueda,
-  codigo: number,
-): Record<string, string> {
-  const base: CriteriosBusqueda = {
-    ...criterios,
-    origen: '',
-    destino: '',
-    fechaDesde: '',
-    fechaHasta: '',
-    codigo: null,
-  };
-  return parametrosDeUrl(base, 'SALIDA', 1, String(codigo));
 }
 
 /** `dd/MM/aaaa` (formato de la API para las fechas de un vuelo) a `AAAA-MM-DD`; '' si no encaja. */

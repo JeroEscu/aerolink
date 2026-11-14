@@ -1,32 +1,54 @@
 <div class="campo">
   <span class="campo__etiqueta" [id]="prefijo() + '-origen-etiqueta'">Origen</span>
-  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+  <mat-form-field appearance="outline" [subscriptSizing]="espacioFijo() ? 'fixed' : 'dynamic'">
     <mat-select
+      #listaOrigen
       [id]="prefijo() + '-origen'"
       [value]="origen()"
-      [attr.aria-labelledby]="prefijo() + '-origen-etiqueta'"
+      [placeholder]="conCualquiera() ? '' : 'Ciudad'"
+      [errorStateMatcher]="estadoErrorOrigen"
+      [aria-labelledby]="prefijo() + '-origen-etiqueta'"
       (selectionChange)="elegirOrigen($event)"
     >
-      <mat-option value="">Cualquier origen</mat-option>
+      @if (conCualquiera()) {
+        <mat-option value="">Cualquier origen</mat-option>
+      }
       @for (c of ciudades(); track c.id) {
         <mat-option [value]="c.id">{{ c.nombre }}</mat-option>
       }
     </mat-select>
+    @if (errorOrigen() !== '') {
+      <mat-error>
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+        <span>{{ errorOrigen() }}</span>
+      </mat-error>
+    }
   </mat-form-field>
 </div>
 <div class="campo">
   <span class="campo__etiqueta" [id]="prefijo() + '-destino-etiqueta'">Destino</span>
-  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+  <mat-form-field appearance="outline" [subscriptSizing]="espacioFijo() ? 'fixed' : 'dynamic'">
     <mat-select
+      #listaDestino
       [id]="prefijo() + '-destino'"
       [value]="destino()"
-      [attr.aria-labelledby]="prefijo() + '-destino-etiqueta'"
+      [placeholder]="conCualquiera() ? '' : 'Ciudad'"
+      [errorStateMatcher]="estadoErrorDestino"
+      [aria-labelledby]="prefijo() + '-destino-etiqueta'"
       (selectionChange)="elegirDestino($event)"
     >
-      <mat-option value="">Cualquier destino</mat-option>
+      @if (conCualquiera()) {
+        <mat-option value="">Cualquier destino</mat-option>
+      }
       @for (c of destinos(); track c.id) {
         <mat-option [value]="c.id">{{ c.nombre }}</mat-option>
       }
     </mat-select>
+    @if (errorDestino() !== '') {
+      <mat-error>
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+        <span>{{ errorDestino() }}</span>
+      </mat-error>
+    }
   </mat-form-field>
 </div>

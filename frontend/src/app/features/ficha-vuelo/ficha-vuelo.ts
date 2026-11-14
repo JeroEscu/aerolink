@@ -23,9 +23,8 @@ import { InsigniaTipoVuelo } from '../../compartido/insignia-tipo-vuelo/insignia
 import { InsigniaVuelo } from '../../compartido/insignia-vuelo/insignia-vuelo';
 import { mensajeDeError } from '../../core/errores/error-api';
 import { FichaVuelo as Ficha, formatoDuracion } from '../../core/modelos/vuelo';
-import { RUTA_BUSCAR_VUELOS, RUTA_INICIO } from '../../core/rutas';
+import { RUTA_INICIO } from '../../core/rutas';
 import { SesionService } from '../../core/sesion/sesion.service';
-import { esBusquedaIdaYVuelta } from '../../core/vuelos/ida-y-vuelta-url';
 import { destinoVolver } from '../../core/vuelos/volver-ficha';
 import { VuelosApiService } from '../../core/vuelos/vuelos-api.service';
 
@@ -70,7 +69,6 @@ export class FichaVuelo {
     ?.volverA;
   private readonly encabezado = viewChild<ElementRef<HTMLElement>>('encabezado');
 
-  protected readonly rutaBuscar = RUTA_BUSCAR_VUELOS;
   protected readonly rutaInicio = RUTA_INICIO;
 
   /** Enlace de volver: a la pantalla de origen, o al inicio / la lista de vuelos si se entró directo (U14). */
@@ -176,12 +174,5 @@ export class FichaVuelo {
   protected readonly duracion = computed(() => {
     const f = this.ficha();
     return f === null ? '' : formatoDuracion(f.duracionMinutos);
-  });
-
-  protected readonly puedeBuscarRegreso = computed(() => {
-    const f = this.ficha();
-    // Dentro del cierre de ventas (visible false) no se ofrece «Buscar regreso»; tampoco si la ficha
-    // se abrió desde una búsqueda de ida y vuelta (Clarificación 9 de la 013).
-    return f?.estado === 'PROGRAMADO' && f.visible && !esBusquedaIdaYVuelta(this.origen);
   });
 }

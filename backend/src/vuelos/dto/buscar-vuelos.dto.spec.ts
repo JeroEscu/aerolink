@@ -106,7 +106,26 @@ describe('BuscarVuelosDto', () => {
     ['clase', 'BUSINESS', 'La clase debe ser ECONOMICA o PRIMERA.'],
     ['tipo', 'LOCAL', 'El tipo debe ser NACIONAL o INTERNACIONAL.'],
     ['orden', 'PRECIO', 'El orden debe ser SALIDA, PRECIO_ASC o PRECIO_DESC.'],
-    ['tipoViaje', 'SOLO_IDA', 'El tipo de viaje debe ser IDA_Y_VUELTA.'],
+    [
+      'tipoViaje',
+      'SOLO_VUELTA',
+      'El tipo de viaje debe ser SOLO_IDA o IDA_Y_VUELTA.',
+    ],
+    [
+      'elegido',
+      '0',
+      'El código del vuelo elegido debe ser un número entero positivo.',
+    ],
+    [
+      'elegido',
+      'abc',
+      'El código del vuelo elegido debe ser un número entero positivo.',
+    ],
+    [
+      'elegido',
+      '1000000000',
+      'El código del vuelo elegido debe ser un número entero positivo.',
+    ],
     [
       'fechaRegreso',
       '2026-02-30',
@@ -141,6 +160,15 @@ describe('BuscarVuelosDto', () => {
     const regreso = validar({ regresoDe: '101' });
     expect(regreso.mensajes).toEqual({});
     expect(regreso.dto.regresoDe).toBe(101);
+  });
+
+  it('acepta tipoViaje SOLO_IDA y convierte elegido a número', () => {
+    const solo = validar({ tipoViaje: 'SOLO_IDA' });
+    expect(solo.mensajes).toEqual({});
+    expect(solo.dto.tipoViaje).toBe('SOLO_IDA');
+    const elegido = validar({ elegido: '101', pasajeros: '2' });
+    expect(elegido.mensajes).toEqual({});
+    expect(elegido.dto.elegido).toBe(101);
   });
 
   it('rechaza un parámetro repetido (arreglo)', () => {

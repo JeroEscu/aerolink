@@ -1,11 +1,27 @@
 import { HORIZONTE_MAXIMO_DIAS } from '../constantes-vuelos';
 import {
   fechaEnHorizonte,
+  limiteHorizonte,
   MENSAJE_FECHA_FUERA_DE_HORIZONTE,
 } from './horizonte';
 
 // 2026-06-01 12:00 en Colombia (UTC-5).
 const AHORA = new Date('2026-06-01T17:00:00Z');
+
+describe('limiteHorizonte', () => {
+  it('es hoy en Colombia más HORIZONTE_MAXIMO_DIAS', () => {
+    expect(limiteHorizonte(AHORA)).toBe('2027-06-01');
+  });
+
+  it('usa el día de Colombia aunque UTC ya sea el siguiente', () => {
+    expect(limiteHorizonte(new Date('2026-06-02T04:30:00Z'))).toBe(
+      '2027-06-01',
+    );
+    expect(limiteHorizonte(new Date('2026-06-02T05:30:00Z'))).toBe(
+      '2027-06-02',
+    );
+  });
+});
 
 describe('fechaEnHorizonte', () => {
   it('D - 1 fuera; D y D + 365 dentro; D + 366 fuera', () => {

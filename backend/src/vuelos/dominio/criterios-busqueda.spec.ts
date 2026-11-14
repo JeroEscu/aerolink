@@ -105,7 +105,7 @@ describe('criteriosParaGuardar', () => {
       ).toBeNull();
     });
 
-    it('solo ida no cambia: conserva filtros y código', () => {
+    it('sin tipoViaje no cambia: conserva filtros y código', () => {
       expect(
         criteriosParaGuardar(
           dto({
@@ -121,6 +121,59 @@ describe('criteriosParaGuardar', () => {
         clase: 'PRIMERA',
         codigo: 7,
       });
+    });
+  });
+
+  describe('solo ida del flujo 1 (U15)', () => {
+    const formulario = {
+      origen: 'o',
+      destino: 'd',
+      fechaDesde: '2026-12-01',
+      fechaHasta: '2026-12-01',
+      pasajeros: 2,
+      tipoViaje: TipoViaje.SOLO_IDA,
+    };
+
+    it('guarda solo los campos del formulario y el tipo, en ese orden', () => {
+      const criterios = criteriosParaGuardar(dto(formulario));
+      expect(Object.keys(criterios!)).toEqual([
+        'origen',
+        'destino',
+        'fechaDesde',
+        'fechaHasta',
+        'pasajeros',
+        'tipoViaje',
+      ]);
+      expect(criterios).toEqual(formulario);
+    });
+
+    it('filtros, código, orden y página dan los mismos criterios', () => {
+      const base = criteriosParaGuardar(dto(formulario));
+      const conExtras = criteriosParaGuardar(
+        dto({
+          ...formulario,
+          horaDesde: '06:00',
+          horaHasta: '12:00',
+          precioMaximo: 500000,
+          clase: Clase.PRIMERA,
+          tipo: TipoVuelo.NACIONAL,
+          duracionMaxima: 3,
+          codigo: 101,
+          orden: OrdenBusqueda.PRECIO_DESC,
+          pagina: 2,
+          tamano: 1,
+        }),
+      );
+      expect(conExtras).toEqual(base);
+    });
+  });
+
+  describe('comprobación del vuelo elegido (U15)', () => {
+    it('elegido devuelve null, también con pasajeros', () => {
+      expect(criteriosParaGuardar(dto({ elegido: 101 }))).toBeNull();
+      expect(
+        criteriosParaGuardar(dto({ elegido: 101, pasajeros: 2, pagina: 1 })),
+      ).toBeNull();
     });
   });
 

@@ -126,6 +126,14 @@
   order: -1;
 }
 
+// Bajo 600 px, con dos o tres acciones los botones se apilan a todo el ancho.
+@media (max-width: 599px) {
+  .tarjeta__acciones {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
 // 600–1023 px: imagen y datos arriba; precios y acciones a todo el ancho (filas 4 y 5).
 @media (min-width: 600px) {
   .tarjeta {

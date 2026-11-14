@@ -24,8 +24,12 @@ export enum OrdenBusqueda {
   PRECIO_DESC = 'PRECIO_DESC',
 }
 
-/** Tipo de viaje de la búsqueda; sin él, la búsqueda es de un solo trayecto (U12). */
+/**
+ * Tipo de viaje del flujo 1 (U15); sin él, la búsqueda es abierta (flujo 2).
+ * Con cualquiera de los dos, día exacto, origen y destino son obligatorios.
+ */
 export enum TipoViaje {
+  SOLO_IDA = 'SOLO_IDA',
   IDA_Y_VUELTA = 'IDA_Y_VUELTA',
 }
 
@@ -114,9 +118,11 @@ export class BuscarVuelosDto {
   )
   codigo?: number;
 
-  /** Solo ida y vuelta: exige un día de ida y `fechaRegreso` (U12). */
+  /** Flujo 1: exige día exacto, origen y destino; `IDA_Y_VUELTA` exige además `fechaRegreso` (U12, U15). */
   @IsOptional()
-  @IsEnum(TipoViaje, { message: 'El tipo de viaje debe ser IDA_Y_VUELTA.' })
+  @IsEnum(TipoViaje, {
+    message: 'El tipo de viaje debe ser SOLO_IDA o IDA_Y_VUELTA.',
+  })
   tipoViaje?: TipoViaje;
 
   /** Día del regreso, `AAAA-MM-DD`. Solo se valida y se guarda: no filtra la ida. */
@@ -132,6 +138,18 @@ export class BuscarVuelosDto {
     'El código del vuelo de ida debe ser un número entero positivo.',
   )
   regresoDe?: number;
+
+  /**
+   * Comprobación del vuelo elegido del flujo 2: devuelve ese vuelo si sigue
+   * disponible para los pasajeros. Nunca se guarda (U15).
+   */
+  @IsOptional()
+  @Transform(aNumero)
+  @Cumple(
+    entreEnteros(1, 999_999_999),
+    'El código del vuelo elegido debe ser un número entero positivo.',
+  )
+  elegido?: number;
 
   @IsOptional()
   @IsEnum(OrdenBusqueda, {

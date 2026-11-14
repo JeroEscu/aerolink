@@ -2,12 +2,12 @@
   display: block;
 }
 
-.ida-y-vuelta__aviso {
+.modo-viaje__aviso {
   display: block;
   margin-bottom: 16px;
 }
 
-.ida-y-vuelta__titulo {
+.modo-viaje__titulo {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -21,7 +21,7 @@
   }
 }
 
-.ida-y-vuelta__incompleta {
+.modo-viaje__incompleta {
   display: grid;
   justify-items: start;
   gap: 16px;
@@ -43,18 +43,18 @@
   font-weight: 700;
 }
 
-.ida-y-vuelta__filtros {
+.modo-viaje__filtros {
   margin-top: 24px;
 }
 
-.ida-y-vuelta__nota {
+.modo-viaje__nota {
   margin: 16px 0 0;
   color: var(--mat-sys-on-surface-variant);
   font-size: 14px;
   line-height: 1.43;
 }
 
-.ida-y-vuelta__nota--info {
+.modo-viaje__nota--info {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -81,10 +81,6 @@
 
 .paso__lista {
   margin-top: 24px;
-}
-
-.resumen-viaje__pasajeros {
-  margin: 24px 0 0;
 }
 
 .vacio__acciones {

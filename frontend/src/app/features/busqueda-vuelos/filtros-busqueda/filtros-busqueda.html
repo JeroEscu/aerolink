@@ -36,7 +36,7 @@
       (descartar)="descartar('precio')"
       (quitar)="quitarCaja('precio')"
     >
-      <label class="campo__etiqueta" for="filtro-precio">Precio máximo</label>
+      <label class="campo__etiqueta" for="filtro-precio">Ingresa el precio máximo que deseas</label>
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <span matTextPrefix>$&nbsp;</span>
         <input
@@ -66,20 +66,22 @@
       </mat-radio-group>
     </app-filtro-desplegable>
 
-    <app-filtro-desplegable
-      etiqueta="Tipo de vuelo"
-      [valor]="etiquetas().tipo"
-      (aplicar)="aplicarCaja()"
-      (limpiar)="limpiarCaja('tipo')"
-      (descartar)="descartar('tipo')"
-      (quitar)="quitarCaja('tipo')"
-    >
-      <mat-radio-group formControlName="tipo" aria-label="Tipo de vuelo" class="panel__radios">
-        <mat-radio-button value="">Cualquiera</mat-radio-button>
-        <mat-radio-button value="NACIONAL">Nacional</mat-radio-button>
-        <mat-radio-button value="INTERNACIONAL">Internacional</mat-radio-button>
-      </mat-radio-group>
-    </app-filtro-desplegable>
+    @if (conTipo()) {
+      <app-filtro-desplegable
+        etiqueta="Tipo de vuelo"
+        [valor]="etiquetas().tipo"
+        (aplicar)="aplicarCaja()"
+        (limpiar)="limpiarCaja('tipo')"
+        (descartar)="descartar('tipo')"
+        (quitar)="quitarCaja('tipo')"
+      >
+        <mat-radio-group formControlName="tipo" aria-label="Tipo de vuelo" class="panel__radios">
+          <mat-radio-button value="">Cualquiera</mat-radio-button>
+          <mat-radio-button value="NACIONAL">Nacional</mat-radio-button>
+          <mat-radio-button value="INTERNACIONAL">Internacional</mat-radio-button>
+        </mat-radio-group>
+      </app-filtro-desplegable>
+    }
 
     <app-filtro-desplegable
       etiqueta="Duración"
@@ -90,7 +92,9 @@
       (descartar)="descartar('duracion')"
       (quitar)="quitarCaja('duracion')"
     >
-      <label class="campo__etiqueta" for="filtro-duracion">Duración máxima</label>
+      <label class="campo__etiqueta" for="filtro-duracion"
+        >Ingresa la duración máxima que deseas</label
+      >
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <input
           matInput
