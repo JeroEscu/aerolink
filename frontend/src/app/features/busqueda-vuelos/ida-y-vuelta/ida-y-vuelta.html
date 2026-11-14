@@ -1,0 +1,180 @@
+<section class="contenedor ida-y-vuelta">
+  @if (rol() === 'ADMINISTRADOR' || rol() === 'ROOT') {
+    <app-aviso tipo="aviso" class="ida-y-vuelta__aviso">
+      Estás consultando como {{ rol() === 'ROOT' ? 'root' : 'administrador' }}: ves los mismos
+      vuelos, precios y cupos que un cliente, pero sin acciones de compra ni guardado de búsquedas.
+    </app-aviso>
+  } @else {
+    <app-aviso-proxima-iteracion
+      class="ida-y-vuelta__aviso"
+      texto="Reservar y comprar llegan en la siguiente iteración. Por ahora puedes consultar vuelos, precios y cupos."
+    />
+  }
+
+  @if (noDisponible(); as texto) {
+    <app-aviso tipo="error" class="ida-y-vuelta__aviso">{{ texto }}</app-aviso>
+  }
+
+  <h1 class="titulo-pagina ida-y-vuelta__titulo">
+    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">flight</mat-icon>
+    {{ titulo() }}
+  </h1>
+
+  @if (!completa()) {
+    <div class="ida-y-vuelta__incompleta">
+      <app-aviso tipo="error">
+        Esta búsqueda de ida y vuelta está incompleta. Vuelve al inicio para elegir las fechas de
+        ida y de regreso.
+      </app-aviso>
+      <button mat-flat-button type="button" (click)="modificarBusqueda()">
+        Modificar búsqueda
+      </button>
+    </div>
+  } @else {
+    <div class="resumen-busqueda">
+      <p class="resumen-busqueda__texto">{{ resumenBusqueda() }}</p>
+      <button mat-stroked-button type="button" (click)="modificarBusqueda()">
+        Modificar búsqueda
+      </button>
+    </div>
+
+    @if (paso() !== 'RESUMEN') {
+      <app-filtros-busqueda
+        class="ida-y-vuelta__filtros"
+        [criterios]="estado().criterios"
+        [conCodigo]="false"
+        (aplicar)="alAplicarFiltros($event)"
+        (limpiarTodo)="limpiarFiltros()"
+      />
+      <p class="ida-y-vuelta__nota">
+        Las horas de salida están en la zona de la ciudad de origen y las de llegada, en la del
+        destino.
+      </p>
+    }
+    @if (rol() === 'CLIENTE') {
+      <p class="ida-y-vuelta__nota ida-y-vuelta__nota--info">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">info</mat-icon>
+        Como cliente con sesión, tus búsquedas se guardan.
+      </p>
+    }
+
+    <div class="progreso">
+      @if (cargando()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Buscando vuelos" />
+      }
+    </div>
+
+    @if (error(); as texto) {
+      <div class="carga-error">
+        <app-aviso tipo="error">{{ texto }}</app-aviso>
+        <button mat-flat-button type="button" (click)="reintentar()">Reintentar</button>
+      </div>
+    } @else {
+      @switch (paso()) {
+        @case ('IDA') {
+          @if (pagina(); as p) {
+            <app-lista-resultados
+              [pagina]="p"
+              [orden]="estado().orden"
+              [volverA]="urlActual()"
+              accion="ELEGIR_IDA"
+              (ordenar)="ordenar($event)"
+              (cambiarPagina)="cambiarPagina($event)"
+              (elegir)="elegir($event)"
+            >
+              <div class="vacio" role="status">
+                <div class="vacio__icono" aria-hidden="true">
+                  <mat-icon fontSet="material-symbols-outlined">search</mat-icon>
+                </div>
+                <h2 class="vacio__titulo">No encontramos vuelos con estos filtros</h2>
+                <p class="vacio__texto">
+                  No hay vuelos de ida para ese día con estos filtros. Quita algún filtro o cambia
+                  las fechas de tu búsqueda.
+                </p>
+                <div class="vacio__acciones">
+                  <button mat-stroked-button type="button" (click)="limpiarFiltros()">
+                    Limpiar filtros
+                  </button>
+                  <button mat-stroked-button type="button" (click)="modificarBusqueda()">
+                    Modificar búsqueda
+                  </button>
+                </div>
+              </div>
+            </app-lista-resultados>
+          }
+        }
+        @case ('REGRESO') {
+          @if (vueloIda(); as ida) {
+            <p class="paso__etiqueta">Tu vuelo de ida</p>
+            <app-tarjeta-resultado
+              [vuelo]="ida"
+              [volverA]="urlActual()"
+              accion="CAMBIAR_IDA"
+              (elegir)="cambiarIda()"
+            />
+          }
+          @if (pagina(); as p) {
+            <app-lista-resultados
+              class="paso__lista"
+              [pagina]="p"
+              [orden]="estado().orden"
+              [volverA]="urlActual()"
+              accion="ELEGIR_REGRESO"
+              (ordenar)="ordenar($event)"
+              (cambiarPagina)="cambiarPagina($event)"
+              (elegir)="elegir($event)"
+            >
+              <div class="vacio" role="status">
+                <div class="vacio__icono" aria-hidden="true">
+                  <mat-icon fontSet="material-symbols-outlined">search</mat-icon>
+                </div>
+                <h2 class="vacio__titulo">
+                  No hay vuelos de regreso para ese día después de tu llegada
+                </h2>
+                <p class="vacio__texto">
+                  Elige otro vuelo de ida o cambia las fechas de tu búsqueda.
+                </p>
+                <div class="vacio__acciones">
+                  <button mat-stroked-button type="button" (click)="cambiarIda()">
+                    Cambiar ida
+                  </button>
+                  <button mat-stroked-button type="button" (click)="modificarBusqueda()">
+                    Modificar búsqueda
+                  </button>
+                  @if (hayFiltros()) {
+                    <button mat-stroked-button type="button" (click)="limpiarFiltros()">
+                      Limpiar filtros
+                    </button>
+                  }
+                </div>
+              </div>
+            </app-lista-resultados>
+          }
+        }
+        @default {
+          @if (vueloIda(); as ida) {
+            @if (vueloVuelta(); as vuelta) {
+              <p class="paso__etiqueta">Vuelo de ida</p>
+              <app-tarjeta-resultado
+                [vuelo]="ida"
+                [volverA]="urlActual()"
+                accion="CAMBIAR_IDA"
+                (elegir)="cambiarIda()"
+              />
+              <p class="paso__etiqueta">Vuelo de regreso</p>
+              <app-tarjeta-resultado
+                [vuelo]="vuelta"
+                [volverA]="urlActual()"
+                accion="CAMBIAR_REGRESO"
+                (elegir)="cambiarRegreso()"
+              />
+              <p class="resumen-viaje__pasajeros">
+                Pasajeros: <strong>{{ estado().criterios.pasajeros }}</strong>
+              </p>
+            }
+          }
+        }
+      }
+    }
+  }
+</section>

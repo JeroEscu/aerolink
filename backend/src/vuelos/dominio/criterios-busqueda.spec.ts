@@ -1,6 +1,10 @@
 import { Clase } from '../../common/enums/clase.enum';
 import { TipoVuelo } from '../../common/enums/tipo-vuelo.enum';
-import { BuscarVuelosDto, OrdenBusqueda } from '../dto/buscar-vuelos.dto';
+import {
+  BuscarVuelosDto,
+  OrdenBusqueda,
+  TipoViaje,
+} from '../dto/buscar-vuelos.dto';
 import { criteriosParaGuardar } from './criterios-busqueda';
 
 const dto = (datos: Partial<BuscarVuelosDto>): BuscarVuelosDto =>
@@ -31,6 +35,92 @@ describe('criteriosParaGuardar', () => {
   it('pasajeros distinto de 1 sí se guarda', () => {
     expect(criteriosParaGuardar(dto({ pasajeros: 2 }))).toEqual({
       pasajeros: 2,
+    });
+  });
+
+  describe('ida y vuelta (U12)', () => {
+    const formulario = {
+      origen: 'o',
+      destino: 'd',
+      fechaDesde: '2026-12-01',
+      fechaHasta: '2026-12-01',
+      pasajeros: 2,
+      tipoViaje: TipoViaje.IDA_Y_VUELTA,
+      fechaRegreso: '2026-12-05',
+    };
+
+    it('guarda solo los campos del formulario y en ese orden', () => {
+      const criterios = criteriosParaGuardar(dto(formulario));
+      expect(Object.keys(criterios!)).toEqual([
+        'origen',
+        'destino',
+        'fechaDesde',
+        'fechaHasta',
+        'pasajeros',
+        'tipoViaje',
+        'fechaRegreso',
+      ]);
+      expect(criterios).toEqual(formulario);
+    });
+
+    it('con pasajeros = 1 no guarda pasajeros', () => {
+      expect(
+        criteriosParaGuardar(dto({ ...formulario, pasajeros: 1 })),
+      ).toEqual({
+        origen: 'o',
+        destino: 'd',
+        fechaDesde: '2026-12-01',
+        fechaHasta: '2026-12-01',
+        tipoViaje: 'IDA_Y_VUELTA',
+        fechaRegreso: '2026-12-05',
+      });
+    });
+
+    it('filtros, código, orden y página dan los mismos criterios', () => {
+      const base = criteriosParaGuardar(dto(formulario));
+      const conExtras = criteriosParaGuardar(
+        dto({
+          ...formulario,
+          horaDesde: '06:00',
+          horaHasta: '12:00',
+          precioMaximo: 500000,
+          clase: Clase.PRIMERA,
+          tipo: TipoVuelo.NACIONAL,
+          duracionMaxima: 3,
+          codigo: 101,
+          orden: OrdenBusqueda.PRECIO_ASC,
+          pagina: 2,
+          tamano: 1,
+        }),
+      );
+      expect(conExtras).toEqual(base);
+    });
+
+    it('con regresoDe devuelve null', () => {
+      expect(criteriosParaGuardar(dto({ regresoDe: 101 }))).toBeNull();
+      expect(
+        criteriosParaGuardar(
+          dto({ regresoDe: 101, fechaDesde: '2026-12-05', pasajeros: 2 }),
+        ),
+      ).toBeNull();
+    });
+
+    it('solo ida no cambia: conserva filtros y código', () => {
+      expect(
+        criteriosParaGuardar(
+          dto({
+            origen: 'o',
+            horaDesde: '06:00',
+            codigo: 7,
+            clase: Clase.PRIMERA,
+          }),
+        ),
+      ).toEqual({
+        origen: 'o',
+        horaDesde: '06:00',
+        clase: 'PRIMERA',
+        codigo: 7,
+      });
     });
   });
 

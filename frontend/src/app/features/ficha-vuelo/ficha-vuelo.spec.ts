@@ -189,6 +189,35 @@ describe('FichaVuelo', () => {
     expect(el().querySelector('h1')?.textContent).toContain('Vuelo 1009');
   });
 
+  describe('«Buscar regreso» desde ida y vuelta (013)', () => {
+    const regreso = () => el().querySelector('a.ficha__regreso');
+    const miga = () => el().querySelector<HTMLAnchorElement>('a.miga');
+    const estados = [
+      '/vuelos?viaje=IDA_Y_VUELTA&fechaIda=2026-12-01&fechaRegreso=2026-12-05',
+      '/vuelos?viaje=IDA_Y_VUELTA&fechaIda=2026-12-01&fechaRegreso=2026-12-05&ida=101',
+      '/vuelos?viaje=IDA_Y_VUELTA&fechaIda=2026-12-01&fechaRegreso=2026-12-05&ida=101&vuelta=202',
+    ];
+
+    it.each(estados)(
+      'B6.3: desde %s no se muestra y volver regresa al mismo estado',
+      async (url) => {
+        await abrir(programado, { volverA: url }, 'CLIENTE');
+        expect(regreso()).toBeNull();
+        expect(texto()).not.toContain('Buscar regreso');
+        expect(miga()?.textContent).toContain('Volver a la búsqueda');
+        expect(miga()?.getAttribute('href')).toBe(url);
+      },
+    );
+
+    it('B6.4: desde solo ida, o entrando directo, sigue visible', async () => {
+      await abrir(programado, { volverA: '/vuelos?clase=PRIMERA' });
+      expect(regreso()).not.toBeNull();
+      TestBed.resetTestingModule();
+      await abrir(programado, null);
+      expect(regreso()).not.toBeNull();
+    });
+  });
+
   describe('enlace de volver (U14)', () => {
     const miga = () => el().querySelector<HTMLAnchorElement>('a.miga');
 

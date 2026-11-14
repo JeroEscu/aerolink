@@ -50,16 +50,40 @@
   </div>
 
   <div class="tarjeta__acciones">
-    <button
-      mat-button
-      type="button"
-      class="tarjeta__regreso"
-      [attr.aria-label]="'Buscar regreso del vuelo ' + vuelo().codigo"
-      (click)="buscarRegreso.emit(vuelo().codigo)"
-    >
-      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">swap_horiz</mat-icon>
-      Buscar regreso
-    </button>
+    @if (textoAccion(); as texto) {
+      @if (esElegir()) {
+        <button
+          mat-flat-button
+          type="button"
+          class="tarjeta__accion"
+          [attr.aria-label]="texto + ': vuelo ' + vuelo().codigo"
+          (click)="elegir.emit(vuelo().codigo)"
+        >
+          {{ texto }}
+        </button>
+      } @else {
+        <button
+          mat-stroked-button
+          type="button"
+          class="tarjeta__accion"
+          [attr.aria-label]="texto + ': vuelo ' + vuelo().codigo"
+          (click)="elegir.emit(vuelo().codigo)"
+        >
+          {{ texto }}
+        </button>
+      }
+    } @else {
+      <button
+        mat-button
+        type="button"
+        class="tarjeta__regreso"
+        [attr.aria-label]="'Buscar regreso del vuelo ' + vuelo().codigo"
+        (click)="elegir.emit(vuelo().codigo)"
+      >
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">swap_horiz</mat-icon>
+        Buscar regreso
+      </button>
+    }
     <a
       mat-stroked-button
       class="tarjeta__detalle"

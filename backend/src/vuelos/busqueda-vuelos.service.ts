@@ -33,6 +33,24 @@ export const MENSAJE_RANGO_FECHAS_BUSQUEDA =
 export const MENSAJE_RANGO_HORAS_BUSQUEDA =
   'La hora final no puede ser anterior a la inicial.';
 
+export const MENSAJE_IDA_UN_DIA =
+  'En ida y vuelta, la fecha de ida es un solo día.';
+export const MENSAJE_REGRESO_OBLIGATORIO =
+  'La fecha de regreso es obligatoria en ida y vuelta.';
+export const MENSAJE_REGRESO_ANTERIOR =
+  'La fecha de regreso no puede ser anterior a la de ida.';
+export const MENSAJE_REGRESO_SIN_TIPO_VIAJE =
+  'La fecha de regreso solo se usa en ida y vuelta.';
+export const MENSAJE_REGRESO_DE_COMBINADO =
+  'El regreso de un vuelo no se combina con origen, destino ni tipo de viaje.';
+export const MENSAJE_REGRESO_DE_INEXISTENTE = 'No encontramos el vuelo de ida.';
+
+interface FilaVueloIda {
+  id_ciudad_origen: string;
+  id_ciudad_destino: string;
+  llegada: Date;
+}
+
 /**
  * Orden de los resultados: tabla fija en código, nunca texto del usuario
  * (SEG-2). Todos terminan con salida y código ascendentes (Clarificación 4).
@@ -106,6 +124,14 @@ export class BusquedaVuelosService {
     }
     if (consulta.destino) {
       candidatos.push(`v.id_ciudad_destino = ${parametro(consulta.destino)}`);
+    }
+    if (consulta.regresoDe !== undefined) {
+      const ida = await this.leerVueloDeIda(consulta.regresoDe);
+      candidatos.push(
+        `v.id_ciudad_origen = ${parametro(ida.id_ciudad_destino)}`,
+        `v.id_ciudad_destino = ${parametro(ida.id_ciudad_origen)}`,
+        `v.salida > ${parametro(ida.llegada)}::timestamptz`,
+      );
     }
     if (consulta.tipo) {
       candidatos.push(`v.tipo = ${parametro(consulta.tipo)}`);
@@ -234,6 +260,7 @@ export class BusquedaVuelosService {
         mensaje: MENSAJE_RANGO_HORAS_BUSQUEDA,
       });
     }
+    this.validarIdaYVuelta(consulta, ahora, campos);
     if (campos.length > 0) {
       throw new ErrorApi(
         400,
@@ -242,6 +269,71 @@ export class BusquedaVuelosService {
         campos,
       );
     }
+  }
+
+  /** Reglas de ida y vuelta (U12): un error como máximo por campo. */
+  private validarIdaYVuelta(
+    consulta: BuscarVuelosDto,
+    ahora: Date,
+    campos: ErrorCampo[],
+  ): void {
+    const agregar = (campo: string, mensaje: string): void => {
+      if (!campos.some((c) => c.campo === campo)) {
+        campos.push({ campo, mensaje });
+      }
+    };
+
+    if (consulta.tipoViaje) {
+      if (
+        !consulta.fechaDesde ||
+        !consulta.fechaHasta ||
+        consulta.fechaDesde !== consulta.fechaHasta
+      ) {
+        agregar('fechaDesde', MENSAJE_IDA_UN_DIA);
+      }
+      if (!consulta.fechaRegreso) {
+        agregar('fechaRegreso', MENSAJE_REGRESO_OBLIGATORIO);
+      }
+    } else if (consulta.fechaRegreso) {
+      agregar('fechaRegreso', MENSAJE_REGRESO_SIN_TIPO_VIAJE);
+    }
+
+    if (consulta.fechaRegreso) {
+      if (!fechaEnHorizonte(consulta.fechaRegreso, ahora)) {
+        agregar('fechaRegreso', MENSAJE_FECHA_FUERA_DE_HORIZONTE);
+      } else if (
+        consulta.fechaDesde &&
+        consulta.fechaRegreso < consulta.fechaDesde
+      ) {
+        agregar('fechaRegreso', MENSAJE_REGRESO_ANTERIOR);
+      }
+    }
+
+    if (
+      consulta.regresoDe !== undefined &&
+      (consulta.origen || consulta.destino || consulta.tipoViaje)
+    ) {
+      agregar('regresoDe', MENSAJE_REGRESO_DE_COMBINADO);
+    }
+  }
+
+  /**
+   * Vuelo de ida de `regresoDe` (en cualquier estado): el regreso invierte su
+   * ruta y sale estrictamente después de su llegada (U12).
+   * @throws ErrorApi 400 si el código no existe.
+   */
+  private async leerVueloDeIda(codigo: number): Promise<FilaVueloIda> {
+    const filas: FilaVueloIda[] = await this.dataSource.query(
+      `SELECT id_ciudad_origen, id_ciudad_destino, llegada
+       FROM vuelo WHERE codigo_vuelo = $1`,
+      [codigo],
+    );
+    if (filas.length === 0) {
+      throw new ErrorApi(400, CODIGOS_ERROR.VALIDACION, MENSAJE_VALIDACION, [
+        { campo: 'regresoDe', mensaje: MENSAJE_REGRESO_DE_INEXISTENTE },
+      ]);
+    }
+    return filas[0];
   }
 
   private aDto(f: FilaBusqueda): ResultadoBusquedaDto {

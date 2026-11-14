@@ -45,7 +45,7 @@ export function fechaValida(v: string | null): string {
 
 const horaValida = (v: string | null): string => (v !== null && HORA.test(v) ? v : '');
 
-function enteroEntre(v: string | null, minimo: number, maximo: number): number | null {
+export function enteroEntre(v: string | null, minimo: number, maximo: number): number | null {
   if (v === null || !ENTERO.test(v)) {
     return null;
   }
@@ -96,7 +96,7 @@ export function estadoDeUrl(params: ParametrosUrl): EstadoUrl {
 }
 
 /** Solo los criterios que difieren de los valores por defecto, con los nombres de la API. */
-function parametrosDeCriterios(c: CriteriosBusqueda): Record<string, string> {
+export function parametrosDeCriterios(c: CriteriosBusqueda): Record<string, string> {
   const salida: Record<string, string> = {};
   for (const clave of [
     'origen',

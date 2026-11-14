@@ -70,3 +70,36 @@ export const CRITERIOS_VACIOS: CriteriosBusqueda = {
   pasajeros: 1,
   codigo: null,
 };
+
+/** Tipo de viaje del buscador del inicio (U12). En la API solo existe `IDA_Y_VUELTA`. */
+export type TipoViaje = 'SOLO_IDA' | 'IDA_Y_VUELTA';
+
+/** Pasos de la búsqueda de ida y vuelta en `/vuelos` (feature 013). */
+export type PasoIdaYVuelta = 'IDA' | 'REGRESO' | 'RESUMEN';
+
+/**
+ * Lo que `/vuelos?viaje=IDA_Y_VUELTA` guarda en la URL (plan de la 013, §4). Los filtros, la ruta y
+ * los pasajeros van en `criterios` (sin fechas ni código: las fechas son `fechaIda` y
+ * `fechaRegreso`). `ida` y `vuelta` son los códigos de los vuelos elegidos.
+ */
+export interface EstadoIdaYVuelta {
+  criterios: CriteriosBusqueda;
+  /** AAAA-MM-DD; vacío si falta o no es válida */
+  fechaIda: string;
+  fechaRegreso: string;
+  orden: OrdenBusqueda;
+  pagina: number;
+  ida: number | null;
+  vuelta: number | null;
+}
+
+/** Las cinco cajas de «Filtrar por» más el código, tal como se aplican juntas. */
+export interface FiltrosAplicados {
+  horaDesde: string;
+  horaHasta: string;
+  precioMaximo: number | null;
+  clase: ClaseVuelo | null;
+  tipo: TipoVuelo | null;
+  duracionMaxima: number | null;
+  codigo: number | null;
+}

@@ -16,7 +16,12 @@ export class BusquedaApiService {
     orden: OrdenBusqueda,
     pagina: number,
   ): Promise<PaginaBusqueda> {
-    const params = new HttpParams({ fromObject: parametrosDeApi(criterios, orden, pagina) });
+    return this.consultar(parametrosDeApi(criterios, orden, pagina));
+  }
+
+  /** `GET /api/vuelos` con los parámetros tal cual (ida y vuelta: `regresoDe`, `tipoViaje`, ...). */
+  consultar(parametros: Record<string, string>): Promise<PaginaBusqueda> {
+    const params = new HttpParams({ fromObject: parametros });
     return firstValueFrom(
       this.http.get<PaginaBusqueda>(`${environment.apiUrl}/vuelos`, { params }),
     );

@@ -103,6 +103,7 @@ const noEncontrado = () => new HttpErrorResponse({ status: 404 });
 
 describe('BusquedaVuelos', () => {
   const buscar = vi.fn();
+  const consultar = vi.fn();
   const fichaApi = vi.fn();
   const rol = signal<TipoUsuario | null>(null);
   let harness: RouterTestingHarness;
@@ -146,6 +147,8 @@ describe('BusquedaVuelos', () => {
 
   beforeEach(() => {
     buscar.mockReset();
+    consultar.mockReset();
+    consultar.mockResolvedValue(pagina([1008]));
     fichaApi.mockReset();
     buscar.mockResolvedValue(pagina([1008, 1011], 23));
     fichaApi.mockResolvedValue(ficha());
@@ -153,7 +156,7 @@ describe('BusquedaVuelos', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'vuelos', component: BusquedaVuelos }]),
-        { provide: BusquedaApiService, useValue: { buscar } },
+        { provide: BusquedaApiService, useValue: { buscar, consultar } },
         {
           provide: VuelosApiService,
           useValue: { ciudades: () => Promise.resolve(CIUDADES), ficha: fichaApi },
@@ -457,6 +460,24 @@ describe('BusquedaVuelos', () => {
       await abrir('/vuelos');
       const e = harness.fixture.debugElement.query(By.css('a.tarjeta__detalle'));
       expect(e.injector.get(RouterLink).state).toEqual({ volverA: '/vuelos' });
+    });
+  });
+
+  describe('ida y vuelta (013)', () => {
+    it('con viaje=IDA_Y_VUELTA muestra el modo de ida y vuelta y no usa la búsqueda de solo ida', async () => {
+      await abrir(`/vuelos?viaje=IDA_Y_VUELTA&fechaIda=${F1.iso}&fechaRegreso=${F2.iso}`);
+      expect(el().querySelector('app-ida-y-vuelta')).not.toBeNull();
+      expect(el().querySelector('form.buscador')).toBeNull();
+      expect(buscar).not.toHaveBeenCalled();
+      expect(consultar).toHaveBeenCalled();
+      expect(fichaApi).not.toHaveBeenCalled();
+    });
+
+    it('sin ese parámetro sigue siendo la búsqueda de solo ida', async () => {
+      await abrir('/vuelos');
+      expect(el().querySelector('app-ida-y-vuelta')).toBeNull();
+      expect(el().querySelector('form.buscador')).not.toBeNull();
+      expect(consultar).not.toHaveBeenCalled();
     });
   });
 

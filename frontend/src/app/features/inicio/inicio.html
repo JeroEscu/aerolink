@@ -4,51 +4,153 @@
     Consulta vuelos nacionales e internacionales con sus precios y cupos.
   </p>
 
-  <form class="buscador" [formGroup]="formulario" (ngSubmit)="buscar()" novalidate>
+  <form
+    class="buscador"
+    [class.buscador--ida-y-vuelta]="idaYVuelta()"
+    [formGroup]="formulario"
+    (ngSubmit)="buscar()"
+    novalidate
+  >
+    <mat-button-toggle-group
+      class="selector-pildora buscador__modo"
+      formControlName="tipoViaje"
+      aria-label="Tipo de viaje"
+      hideSingleSelectionIndicator
+    >
+      <mat-button-toggle value="SOLO_IDA">Solo ida</mat-button-toggle>
+      <mat-button-toggle value="IDA_Y_VUELTA">Ida y vuelta</mat-button-toggle>
+    </mat-button-toggle-group>
     <app-selector-ruta
       prefijo="inicio"
       [ciudades]="ciudades()"
       [(origen)]="origen"
       [(destino)]="destino"
     />
-    <div class="campo">
-      <label class="campo__etiqueta" for="inicio-fecha">Fecha desde</label>
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <input
-          matInput
-          id="inicio-fecha"
-          formControlName="fecha"
-          autocomplete="off"
-          [min]="rango.min"
-          [max]="rango.max"
-          [matDatepicker]="selectorFecha"
-          [appAbrirCalendario]="selectorFecha"
-        />
-        <mat-datepicker-toggle
-          matIconPrefix
-          [for]="selectorFecha"
-          aria-label="Abrir el calendario"
-        />
-        @if (formulario.controls.fecha.value) {
-          <button
-            matIconSuffix
-            mat-icon-button
-            type="button"
-            aria-label="Borrar la fecha"
-            (click)="borrarFecha()"
-          >
-            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
-          </button>
-        }
-        <mat-datepicker #selectorFecha />
-        @if (formulario.controls.fecha.invalid) {
-          <mat-error>
-            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
-            <span>{{ mensajeRango }}</span>
-          </mat-error>
-        }
-      </mat-form-field>
-    </div>
+    @if (idaYVuelta()) {
+      <div class="campo">
+        <label class="campo__etiqueta" for="inicio-ida">Ida</label>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <input
+            matInput
+            id="inicio-ida"
+            formControlName="ida"
+            autocomplete="off"
+            [min]="rango.min"
+            [max]="rango.max"
+            [matDatepicker]="selectorIda"
+            [appAbrirCalendario]="selectorIda"
+          />
+          <mat-datepicker-toggle
+            matIconPrefix
+            [for]="selectorIda"
+            aria-label="Abrir el calendario de la ida"
+          />
+          @if (formulario.controls.ida.value) {
+            <button
+              matIconSuffix
+              mat-icon-button
+              type="button"
+              aria-label="Borrar la fecha de ida"
+              (click)="borrarFecha('ida')"
+            >
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+            </button>
+          }
+          <mat-datepicker #selectorIda />
+          @if (formulario.controls.ida.invalid) {
+            <mat-error>
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+              <span>{{
+                formulario.controls.ida.hasError('required')
+                  ? 'Elige la fecha de ida.'
+                  : mensajeRango
+              }}</span>
+            </mat-error>
+          }
+        </mat-form-field>
+      </div>
+      <div class="campo">
+        <label class="campo__etiqueta" for="inicio-regreso">Regreso</label>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <input
+            matInput
+            id="inicio-regreso"
+            formControlName="regreso"
+            autocomplete="off"
+            [min]="minimoRegreso()"
+            [max]="rango.max"
+            [matDatepicker]="selectorRegreso"
+            [appAbrirCalendario]="selectorRegreso"
+          />
+          <mat-datepicker-toggle
+            matIconPrefix
+            [for]="selectorRegreso"
+            aria-label="Abrir el calendario del regreso"
+          />
+          @if (formulario.controls.regreso.value) {
+            <button
+              matIconSuffix
+              mat-icon-button
+              type="button"
+              aria-label="Borrar la fecha de regreso"
+              (click)="borrarFecha('regreso')"
+            >
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+            </button>
+          }
+          <mat-datepicker #selectorRegreso />
+          @if (formulario.controls.regreso.invalid) {
+            <mat-error>
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+              <span>{{
+                formulario.controls.regreso.hasError('required')
+                  ? 'Elige la fecha de regreso.'
+                  : mensajeRango
+              }}</span>
+            </mat-error>
+          }
+        </mat-form-field>
+      </div>
+    } @else {
+      <div class="campo">
+        <label class="campo__etiqueta" for="inicio-fecha">Fecha desde</label>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <input
+            matInput
+            id="inicio-fecha"
+            formControlName="fecha"
+            autocomplete="off"
+            [min]="rango.min"
+            [max]="rango.max"
+            [matDatepicker]="selectorFecha"
+            [appAbrirCalendario]="selectorFecha"
+          />
+          <mat-datepicker-toggle
+            matIconPrefix
+            [for]="selectorFecha"
+            aria-label="Abrir el calendario"
+          />
+          @if (formulario.controls.fecha.value) {
+            <button
+              matIconSuffix
+              mat-icon-button
+              type="button"
+              aria-label="Borrar la fecha"
+              (click)="borrarFecha()"
+            >
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+            </button>
+          }
+          <mat-datepicker #selectorFecha />
+          @if (formulario.controls.fecha.invalid) {
+            <mat-error>
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+              <span>{{ mensajeRango }}</span>
+            </mat-error>
+          }
+        </mat-form-field>
+      </div>
+    }
     <div class="campo">
       <span class="campo__etiqueta" id="inicio-pasajeros-etiqueta">Pasajeros</span>
       <div class="pasajeros" role="group" aria-labelledby="inicio-pasajeros-etiqueta">

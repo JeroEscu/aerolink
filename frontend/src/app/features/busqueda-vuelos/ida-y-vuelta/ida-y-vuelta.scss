@@ -1,0 +1,95 @@
+:host {
+  display: block;
+}
+
+.ida-y-vuelta__aviso {
+  display: block;
+  margin-bottom: 16px;
+}
+
+.ida-y-vuelta__titulo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 24px 0 16px;
+
+  mat-icon {
+    flex: none;
+    width: 1em;
+    height: 1em;
+    font-size: inherit;
+  }
+}
+
+.ida-y-vuelta__incompleta {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+}
+
+.resumen-busqueda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 16px 24px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+}
+
+.resumen-busqueda__texto {
+  margin: 0;
+  font-weight: 700;
+}
+
+.ida-y-vuelta__filtros {
+  margin-top: 24px;
+}
+
+.ida-y-vuelta__nota {
+  margin: 16px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+  line-height: 1.43;
+}
+
+.ida-y-vuelta__nota--info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+
+  mat-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    color: var(--mat-sys-tertiary);
+    font-size: 18px;
+  }
+}
+
+.progreso {
+  margin-top: 16px;
+}
+
+.paso__etiqueta {
+  margin: 24px 0 8px;
+  color: var(--mat-sys-on-surface-variant);
+  font-weight: 700;
+}
+
+.paso__lista {
+  margin-top: 24px;
+}
+
+.resumen-viaje__pasajeros {
+  margin: 24px 0 0;
+}
+
+.vacio__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
