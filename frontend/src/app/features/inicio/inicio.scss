@@ -16,6 +16,12 @@
   border-radius: var(--mat-sys-corner-medium);
 }
 
+// Selector «Solo ida / Ida y vuelta» (píldora global): ocupa toda la primera fila de la rejilla.
+.buscador__modo {
+  grid-column: 1 / -1;
+  max-width: 320px;
+}
+
 .pasajeros {
   display: flex;
   align-items: center;
@@ -156,8 +162,28 @@
     grid-template-columns: 1.4fr 1.4fr 1.2fr auto auto;
   }
 
+  // Con dos fechas, como en `/vuelos`: de 1024 a 1279 px, cuatro columnas iguales (ruta y fechas) y
+  // los pasajeros y «Buscar vuelos» pasan a la segunda fila.
+  .buscador--ida-y-vuelta {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+
+    .buscador__accion {
+      grid-column: -2 / -1;
+    }
+  }
+
   .tarjetas {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) {
+  .buscador--ida-y-vuelta {
+    grid-template-columns: repeat(2, minmax(0, 1.2fr)) repeat(2, minmax(0, 1.15fr)) auto auto;
+
+    .buscador__accion {
+      grid-column: auto;
+    }
   }
 }
 

@@ -9,6 +9,17 @@ import { ResultadoBusqueda } from '../../../core/modelos/busqueda';
 import { ClaseVuelo, formatoDuracion } from '../../../core/modelos/vuelo';
 import { RUTA_BUSCAR_VUELOS, rutaFichaVuelo } from '../../../core/rutas';
 
+/** Acción principal de la tarjeta (plan de la 013, §3). */
+export type AccionTarjeta =
+  'BUSCAR_REGRESO' | 'ELEGIR_IDA' | 'ELEGIR_REGRESO' | 'CAMBIAR_IDA' | 'CAMBIAR_REGRESO';
+
+const TEXTO_ACCION: Record<Exclude<AccionTarjeta, 'BUSCAR_REGRESO'>, string> = {
+  ELEGIR_IDA: 'Elegir ida',
+  ELEGIR_REGRESO: 'Elegir regreso',
+  CAMBIAR_IDA: 'Cambiar ida',
+  CAMBIAR_REGRESO: 'Cambiar regreso',
+};
+
 interface FilaClase {
   clase: ClaseVuelo;
   nombre: string;
@@ -22,8 +33,8 @@ interface FilaClase {
 /**
  * Tarjeta de un resultado de la búsqueda (`HU14-V2-D` y `-M`). Muestra siempre las dos clases con
  * su precio (con promoción si la hay) y sus cupos; una clase en 0 dice «0 cupos» en Error. No
- * tiene acciones de compra: «Ver detalle» lleva a la ficha y «Buscar regreso» avisa al padre, que
- * arma la URL con los criterios de la búsqueda actual.
+ * tiene acciones de compra: «Ver detalle» lleva a la ficha y la acción principal (`accion`, por
+ * defecto «Buscar regreso»; en ida y vuelta, elegir o cambiar un vuelo) avisa al padre con el código.
  */
 @Component({
   selector: 'app-tarjeta-resultado',
@@ -44,8 +55,17 @@ export class TarjetaResultado {
   /** URL de la búsqueda que muestra la tarjeta (con criterios, orden y página): el volver de la ficha (U14). */
   readonly volverA = input<string>(RUTA_BUSCAR_VUELOS);
   protected readonly estadoFicha = computed(() => ({ volverA: this.volverA() }));
-  /** El usuario pidió buscar el regreso de este vuelo (código). */
-  readonly buscarRegreso = output<number>();
+  /** Qué botón principal lleva la tarjeta junto a «Ver detalle». */
+  readonly accion = input<AccionTarjeta>('BUSCAR_REGRESO');
+  /** El usuario pulsó la acción principal de este vuelo (código). */
+  readonly elegir = output<number>();
+
+  /** Texto del botón cuando no es «Buscar regreso»; `null` si lo es. */
+  protected readonly textoAccion = computed(() => {
+    const a = this.accion();
+    return a === 'BUSCAR_REGRESO' ? null : TEXTO_ACCION[a];
+  });
+  protected readonly esElegir = computed(() => this.accion().startsWith('ELEGIR'));
 
   protected readonly duracion = computed(() => formatoDuracion(this.vuelo().duracionMinutos));
   protected readonly ficha = computed(() => rutaFichaVuelo(this.vuelo().codigo));

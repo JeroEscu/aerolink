@@ -57,6 +57,27 @@ describe('BusquedaApiService', () => {
     await promesa;
   });
 
+  it('consultar envía los parámetros tal cual (regresoDe, tamano)', async () => {
+    const promesa = servicio.consultar({
+      regresoDe: '101',
+      fechaDesde: '2026-12-01',
+      fechaHasta: '2026-12-01',
+      tamano: '1',
+    });
+    const peticion = controlador.expectOne((r) => r.url === URL);
+    expect(peticion.request.method).toBe('GET');
+    expect(peticion.request.params.keys().sort()).toEqual([
+      'fechaDesde',
+      'fechaHasta',
+      'regresoDe',
+      'tamano',
+    ]);
+    expect(peticion.request.params.get('regresoDe')).toBe('101');
+    expect(peticion.request.params.get('tamano')).toBe('1');
+    peticion.flush(VACIA);
+    expect(await promesa).toEqual(VACIA);
+  });
+
   it('propaga el error de HTTP', async () => {
     const promesa = servicio.buscar(CRITERIOS_VACIOS, 'SALIDA', 1);
     controlador

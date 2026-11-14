@@ -3,6 +3,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router, RouterLink } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { MatSelectHarness } from '@angular/material/select/testing';
 import { vi } from 'vitest';
@@ -311,5 +312,212 @@ describe('Inicio', () => {
       expect(error?.querySelector('mat-icon')?.getAttribute('aria-hidden')).toBe('true');
       expect(error?.textContent).toContain('Elige una fecha entre hoy y el ');
     });
+  });
+});
+
+describe('Inicio: ida y vuelta (013)', () => {
+  const ID_BOG = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b';
+  const ID_MED = '8a7b6c5d-4e3f-4a2b-8c1d-0e9f8a7b6c5d';
+  const { min, max } = rangoFechasVuelo();
+  const dia = (n: number) => new Date(min.getFullYear(), min.getMonth(), min.getDate() + n);
+  const dos = (n: number) => String(n).padStart(2, '0');
+  const iso = (d: Date) => `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
+  const dmy = (d: Date) => `${dos(d.getDate())}/${dos(d.getMonth() + 1)}/${d.getFullYear()}`;
+
+  let harness: RouterTestingHarness;
+  const el = () => harness.fixture.nativeElement as HTMLElement;
+  const texto = () => (el().textContent ?? '').replace(/\s+/g, ' ');
+  const campo = (id: string) => el().querySelector<HTMLInputElement>(`#${id}`);
+  const botonBuscar = () => el().querySelector<HTMLButtonElement>('button.buscador__accion')!;
+  const comp = () =>
+    harness.routeDebugElement!.componentInstance as unknown as {
+      formulario: {
+        patchValue(v: object): void;
+        controls: { regreso: { errors: object | null } };
+      };
+      origen: { (): string; set(v: string): void };
+      destino: { (): string; set(v: string): void };
+      pasajeros(): number;
+    };
+
+  async function abrir(url = '/'): Promise<void> {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: '', component: Inicio }]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: VuelosApiService,
+          useValue: {
+            destacados: () => Promise.resolve([]),
+            ciudades: () =>
+              Promise.resolve(ciudades.map((c, i) => ({ ...c, id: i === 0 ? ID_MED : ID_BOG }))),
+          },
+        },
+      ],
+    });
+    harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url, Inicio);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+  }
+
+  async function elegirModo(nombre: string): Promise<void> {
+    const toggle = Array.from(
+      el().querySelectorAll<HTMLButtonElement>('mat-button-toggle button'),
+    ).find((b) => b.textContent?.trim() === nombre)!;
+    toggle.click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+  }
+
+  const modoMarcado = () =>
+    Array.from(el().querySelectorAll('mat-button-toggle'))
+      .filter((t) => t.classList.contains('mat-button-toggle-checked'))
+      .map((t) => t.textContent?.trim());
+
+  afterEach(() => harness?.fixture.destroy());
+
+  it('B2.1: abre en «Solo ida», con un solo campo de fecha y el grupo con nombre accesible', async () => {
+    await abrir();
+    const grupo = el().querySelector('mat-button-toggle-group')!;
+    expect(grupo.getAttribute('aria-label')).toBe('Tipo de viaje');
+    expect(grupo.getAttribute('role')).toBe('radiogroup');
+    expect(modoMarcado()).toEqual(['Solo ida']);
+    expect(campo('inicio-fecha')).not.toBeNull();
+    expect(campo('inicio-ida')).toBeNull();
+    expect(campo('inicio-regreso')).toBeNull();
+    expect(texto()).toContain('Fecha desde');
+  });
+
+  it('«Ida y vuelta» muestra «Ida» y «Regreso» en lugar de «Fecha desde»', async () => {
+    await abrir();
+    await elegirModo('Ida y vuelta');
+    expect(campo('inicio-fecha')).toBeNull();
+    expect(campo('inicio-ida')).not.toBeNull();
+    expect(campo('inicio-regreso')).not.toBeNull();
+    expect(el().querySelector('label[for="inicio-ida"]')?.textContent).toBe('Ida');
+    expect(el().querySelector('label[for="inicio-regreso"]')?.textContent).toBe('Regreso');
+    expect(campo('inicio-ida')!.readOnly).toBe(true);
+    expect(campo('inicio-regreso')!.readOnly).toBe(true);
+  });
+
+  it('B2.2: sin ida ni regreso marca el error en cada campo y no navega', async () => {
+    await abrir();
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await elegirModo('Ida y vuelta');
+    botonBuscar().click();
+    harness.detectChanges();
+    expect(navegar).not.toHaveBeenCalled();
+    expect(texto()).toContain('Elige la fecha de ida.');
+    expect(texto()).toContain('Elige la fecha de regreso.');
+    expect(el().querySelector('mat-error mat-icon')?.textContent?.trim()).toBe('error');
+
+    comp().formulario.patchValue({ ida: dia(3) });
+    botonBuscar().click();
+    harness.detectChanges();
+    expect(navegar).not.toHaveBeenCalled();
+    expect(texto()).not.toContain('Elige la fecha de ida.');
+    expect(texto()).toContain('Elige la fecha de regreso.');
+  });
+
+  it('B2.3: el regreso no admite días antes de la ida ni después de hoy + 365; la ida sí vale', async () => {
+    await abrir();
+    await elegirModo('Ida y vuelta');
+    const ida = dia(5);
+    comp().formulario.patchValue({ ida });
+    harness.detectChanges();
+    expect(campo('inicio-ida')!.getAttribute('min')).toBe(iso(min));
+    expect(campo('inicio-ida')!.getAttribute('max')).toBe(iso(max));
+    expect(campo('inicio-regreso')!.getAttribute('min')).toBe(iso(ida));
+    expect(campo('inicio-regreso')!.getAttribute('max')).toBe(iso(max));
+
+    const errores = (f: Date) => {
+      comp().formulario.patchValue({ regreso: f });
+      harness.detectChanges();
+      return comp().formulario.controls.regreso.errors;
+    };
+    expect(errores(dia(4))).not.toBeNull();
+    expect(errores(ida)).toBeNull();
+    expect(errores(max)).toBeNull();
+    expect(errores(new Date(max.getFullYear(), max.getMonth(), max.getDate() + 1))).not.toBeNull();
+  });
+
+  it('si la ida cambia y queda después del regreso, el regreso se vacía', async () => {
+    await abrir();
+    await elegirModo('Ida y vuelta');
+    comp().formulario.patchValue({ ida: dia(3), regreso: dia(6) });
+    harness.detectChanges();
+    expect(campo('inicio-regreso')!.value).toBe(dmy(dia(6)));
+    comp().formulario.patchValue({ ida: dia(8) });
+    harness.detectChanges();
+    expect(campo('inicio-regreso')!.value).toBe('');
+    expect(campo('inicio-regreso')!.getAttribute('min')).toBe(iso(dia(8)));
+  });
+
+  it('B2.4: «Buscar» abre /vuelos en el paso 1 con ruta, fechas y pasajeros en la URL', async () => {
+    await abrir();
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await elegirModo('Ida y vuelta');
+    comp().formulario.patchValue({ ida: dia(3), regreso: dia(6) });
+    comp().origen.set(ID_BOG);
+    comp().destino.set(ID_MED);
+    el().querySelector<HTMLButtonElement>('button[aria-label="Agregar un pasajero"]')!.click();
+    botonBuscar().click();
+    expect(navegar).toHaveBeenCalledWith(['/vuelos'], {
+      queryParams: {
+        viaje: 'IDA_Y_VUELTA',
+        origen: ID_BOG,
+        destino: ID_MED,
+        fechaIda: iso(dia(3)),
+        fechaRegreso: iso(dia(6)),
+        pasajeros: '2',
+      },
+    });
+  });
+
+  it('solo ida no envía el tipo de viaje, aunque antes se haya elegido ida y vuelta', async () => {
+    await abrir();
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await elegirModo('Ida y vuelta');
+    await elegirModo('Solo ida');
+    botonBuscar().click();
+    expect(navegar).toHaveBeenCalledWith(['/vuelos'], { queryParams: { pasajeros: '1' } });
+  });
+
+  it('B2.5: abierto con los parámetros de «Modificar búsqueda» aparece precargado', async () => {
+    await abrir(
+      `/?viaje=IDA_Y_VUELTA&origen=${ID_BOG}&destino=${ID_MED}&fechaIda=${iso(dia(3))}&fechaRegreso=${iso(dia(6))}&pasajeros=2`,
+    );
+    expect(modoMarcado()).toEqual(['Ida y vuelta']);
+    expect(comp().origen()).toBe(ID_BOG);
+    expect(comp().destino()).toBe(ID_MED);
+    expect(comp().pasajeros()).toBe(2);
+    expect(campo('inicio-ida')!.value).toBe(dmy(dia(3)));
+    expect(campo('inicio-regreso')!.value).toBe(dmy(dia(6)));
+
+    // Cambiar a «Solo ida» deja una sola fecha (la de ida).
+    await elegirModo('Solo ida');
+    expect(campo('inicio-ida')).toBeNull();
+    expect(campo('inicio-fecha')!.value).toBe(dmy(dia(3)));
+  });
+
+  it('B2.5: un regreso antes de la ida se descarta', async () => {
+    await abrir(`/?viaje=IDA_Y_VUELTA&fechaIda=${iso(dia(6))}&fechaRegreso=${iso(dia(3))}`);
+    expect(campo('inicio-ida')!.value).toBe(dmy(dia(6)));
+    expect(campo('inicio-regreso')!.value).toBe('');
+  });
+
+  it('B2.5: las fechas fuera del horizonte se descartan', async () => {
+    const lejana = new Date(max.getFullYear(), max.getMonth(), max.getDate() + 10);
+    await abrir(`/?viaje=IDA_Y_VUELTA&fechaIda=${iso(dia(-2))}&fechaRegreso=${iso(lejana)}`);
+    expect(campo('inicio-ida')!.value).toBe('');
+    expect(campo('inicio-regreso')!.value).toBe('');
+  });
+
+  it('sin viaje=IDA_Y_VUELTA en la URL el formulario queda en «Solo ida» y vacío', async () => {
+    await abrir(`/?origen=${ID_BOG}&fechaIda=${iso(dia(3))}`);
+    expect(campo('inicio-fecha')).not.toBeNull();
+    expect(comp().origen()).toBe('');
   });
 });

@@ -13,12 +13,10 @@ import { MatError, MatFormField, MatPrefix, MatSuffix } from '@angular/material/
 import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
 import { MatProgressBar } from '@angular/material/progress-bar';
-import { MatRadioButton, MatRadioGroup } from '@angular/material/radio';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AbrirCalendario } from '../../compartido/abrir-calendario/abrir-calendario';
 import { Aviso } from '../../compartido/aviso/aviso';
 import { AvisoProximaIteracion } from '../../compartido/aviso-proxima-iteracion/aviso-proxima-iteracion';
-import { PaginadorNumerado } from '../../compartido/paginador-numerado/paginador-numerado';
 import { SelectorRuta } from '../../compartido/selector-ruta/selector-ruta';
 import { erroresDeCampo, mensajeDeError } from '../../core/errores/error-api';
 import { AdaptadorFecha, FORMATOS_FECHA } from '../../core/formularios/adaptador-fecha';
@@ -26,14 +24,16 @@ import { fechaAIso } from '../../core/formularios/validadores';
 import {
   CRITERIOS_VACIOS,
   CriteriosBusqueda,
+  FiltrosAplicados,
   MAX_PASAJEROS_BUSQUEDA,
   OrdenBusqueda,
   PaginaBusqueda,
 } from '../../core/modelos/busqueda';
-import { Ciudad, formatoPesos } from '../../core/modelos/vuelo';
+import { Ciudad } from '../../core/modelos/vuelo';
 import { RUTA_BUSCAR_VUELOS } from '../../core/rutas';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { BusquedaApiService } from '../../core/vuelos/busqueda-api.service';
+import { esModoIdaYVuelta } from '../../core/vuelos/ida-y-vuelta-url';
 import {
   estadoDeUrl,
   EstadoUrl,
@@ -43,12 +43,9 @@ import {
 } from '../../core/vuelos/criterios-url';
 import { mensajeFueraDeRango, rangoFechasVuelo } from '../../core/vuelos/horizonte';
 import { VuelosApiService } from '../../core/vuelos/vuelos-api.service';
-import { FiltroDesplegable } from './filtro-desplegable/filtro-desplegable';
-import { TarjetaResultado } from './tarjeta-resultado/tarjeta-resultado';
-
-type CajaFiltro = 'hora' | 'precio' | 'clase' | 'tipo' | 'duracion' | 'codigo';
-
-const ENTERO = /^\d{1,15}$/;
+import { FiltrosBusqueda } from './filtros-busqueda/filtros-busqueda';
+import { IdaYVuelta } from './ida-y-vuelta/ida-y-vuelta';
+import { ListaResultados } from './lista-resultados/lista-resultados';
 
 /** `AAAA-MM-DD` a una fecha local (sin desfase de zona horaria). */
 function fechaDeIso(iso: string): Date | null {
@@ -65,10 +62,6 @@ function mensajeDeBusqueda(err: unknown): string {
     (e) => (e.campo === 'fechaDesde' || e.campo === 'fechaHasta') && e.mensaje.trim() !== '',
   );
   return delCampo === undefined ? mensajeDeError(err) : delCampo.mensaje;
-}
-
-function enteroODefecto(texto: string): number | null {
-  return ENTERO.test(texto.trim()) ? Number(texto.trim()) : null;
 }
 
 /**
@@ -92,15 +85,13 @@ function enteroODefecto(texto: string): number | null {
     MatPrefix,
     MatProgressBar,
     MatSuffix,
-    MatRadioButton,
-    MatRadioGroup,
     Aviso,
     AbrirCalendario,
     AvisoProximaIteracion,
-    FiltroDesplegable,
-    PaginadorNumerado,
+    FiltrosBusqueda,
     SelectorRuta,
-    TarjetaResultado,
+    IdaYVuelta,
+    ListaResultados,
   ],
   providers: [
     { provide: MAT_DATE_LOCALE, useValue: 'es-CO' },
@@ -122,6 +113,8 @@ export class BusquedaVuelos {
 
   private readonly parametros = toSignal(this.ruta.queryParamMap, { requireSync: true });
   /** Criterios, orden y página tal como están en la URL. */
+  /** `viaje=IDA_Y_VUELTA`: lo atiende `IdaYVuelta`; esta pantalla no consulta. */
+  protected readonly modoIdaYVuelta = computed(() => esModoIdaYVuelta(this.parametros()));
   protected readonly estado = computed<EstadoUrl>(() => estadoDeUrl(this.parametros()));
   /** URL de esta búsqueda tal como está: a ella vuelve la ficha (U14). */
   protected readonly urlActual = computed(() => {
@@ -148,17 +141,6 @@ export class BusquedaVuelos {
     hasta: new FormControl<Date | null>(null),
   });
 
-  // --- Cajas de «Filtrar por» (borrador de cada panel) ---
-  protected readonly filtros = new FormGroup({
-    horaDesde: new FormControl('', { nonNullable: true }),
-    horaHasta: new FormControl('', { nonNullable: true }),
-    precio: new FormControl('', { nonNullable: true }),
-    clase: new FormControl('', { nonNullable: true }),
-    tipo: new FormControl('', { nonNullable: true }),
-    duracion: new FormControl('', { nonNullable: true }),
-    codigo: new FormControl('', { nonNullable: true }),
-  });
-
   // --- Resultado ---
   protected readonly pagina = signal<PaginaBusqueda | null>(null);
   protected readonly cargando = signal(true);
@@ -181,45 +163,6 @@ export class BusquedaVuelos {
       : 'Ida:';
   });
 
-  protected readonly conteo = computed(() => {
-    const p = this.pagina();
-    if (p === null) {
-      return '';
-    }
-    if (p.total > p.tamano) {
-      const primero = (p.pagina - 1) * p.tamano + 1;
-      const ultimo = Math.min(p.total, p.pagina * p.tamano);
-      return `Mostrando ${primero}–${ultimo} de ${p.total} vuelos`;
-    }
-    return p.total === 1 ? '1 vuelo encontrado' : `${p.total} vuelos encontrados`;
-  });
-
-  protected readonly etiquetas = computed<Record<CajaFiltro, string | null>>(() => {
-    const c = this.estado().criterios;
-    let hora: string | null = null;
-    if (c.horaDesde !== '' && c.horaHasta !== '') {
-      hora = `Hora: ${c.horaDesde}–${c.horaHasta}`;
-    } else if (c.horaDesde !== '') {
-      hora = `Hora: desde ${c.horaDesde}`;
-    } else if (c.horaHasta !== '') {
-      hora = `Hora: hasta ${c.horaHasta}`;
-    }
-    return {
-      hora,
-      precio: c.precioMaximo === null ? null : `Precio: hasta ${formatoPesos(c.precioMaximo)}`,
-      clase: c.clase === null ? null : `Clase: ${c.clase === 'PRIMERA' ? 'Primera' : 'Económica'}`,
-      tipo:
-        c.tipo === null ? null : `Tipo: ${c.tipo === 'NACIONAL' ? 'Nacional' : 'Internacional'}`,
-      duracion: c.duracionMaxima === null ? null : `Duración: hasta ${c.duracionMaxima} h`,
-      codigo: c.codigo === null ? null : `Código: ${c.codigo}`,
-    };
-  });
-
-  protected readonly ordenPrecio = computed(() => {
-    const o = this.estado().orden;
-    return o === 'SALIDA' ? null : o;
-  });
-
   constructor() {
     this.catalogo = this.vuelosApi.ciudades().then(
       (lista) => {
@@ -230,6 +173,9 @@ export class BusquedaVuelos {
     );
     effect(() => {
       const estado = this.estado();
+      if (this.modoIdaYVuelta()) {
+        return;
+      }
       untracked(() => {
         this.sincronizar(estado.criterios);
         void this.alCambiarEstado(estado);
@@ -239,57 +185,16 @@ export class BusquedaVuelos {
 
   // ---------------------------------------------------------------- URL ↔ pantalla
 
-  /** Copia los criterios de la URL a la fila principal y a las cajas. */
+  /** Copia los criterios de la URL a la fila principal (las cajas se restauran solas). */
   private sincronizar(c: CriteriosBusqueda): void {
     this.origen.set(c.origen);
     this.destino.set(c.destino);
     this.pasajeros.set(c.pasajeros);
     this.fechas.reset({ desde: fechaDeIso(c.fechaDesde), hasta: fechaDeIso(c.fechaHasta) });
-    this.restaurar('hora', c);
-    this.restaurar('precio', c);
-    this.restaurar('clase', c);
-    this.restaurar('tipo', c);
-    this.restaurar('duracion', c);
-    this.restaurar('codigo', c);
   }
 
-  /** Deja los campos de una caja con lo que hay en la URL (al cerrarla sin aplicar). */
-  private restaurar(caja: CajaFiltro, c: CriteriosBusqueda): void {
-    const f = this.filtros.controls;
-    switch (caja) {
-      case 'hora':
-        f.horaDesde.setValue(c.horaDesde);
-        f.horaHasta.setValue(c.horaHasta);
-        break;
-      case 'precio':
-        f.precio.setValue(c.precioMaximo === null ? '' : String(c.precioMaximo));
-        break;
-      case 'clase':
-        f.clase.setValue(c.clase ?? '');
-        break;
-      case 'tipo':
-        f.tipo.setValue(c.tipo ?? '');
-        break;
-      case 'duracion':
-        f.duracion.setValue(c.duracionMaxima === null ? '' : String(c.duracionMaxima));
-        break;
-      case 'codigo':
-        f.codigo.setValue(c.codigo === null ? '' : String(c.codigo));
-        break;
-    }
-  }
-
-  protected descartar(caja: CajaFiltro): void {
-    this.restaurar(caja, this.estado().criterios);
-  }
-
-  protected limpiarCaja(caja: CajaFiltro): void {
-    this.restaurar(caja, CRITERIOS_VACIOS);
-  }
-
-  /** Criterios según la pantalla: la fila principal y todas las cajas. */
-  private criteriosDePantalla(): CriteriosBusqueda {
-    const f = this.filtros.getRawValue();
+  /** Criterios según la pantalla: la fila principal y los filtros dados. */
+  private criteriosDePantalla(filtros: FiltrosAplicados): CriteriosBusqueda {
     const { desde, hasta } = this.fechas.getRawValue();
     const iso = (d: Date | null) =>
       d instanceof Date && !Number.isNaN(d.getTime()) ? fechaAIso(d) : '';
@@ -298,14 +203,14 @@ export class BusquedaVuelos {
       destino: this.destino(),
       fechaDesde: iso(desde),
       fechaHasta: iso(hasta),
-      horaDesde: f.horaDesde,
-      horaHasta: f.horaHasta,
-      precioMaximo: enteroODefecto(f.precio),
-      clase: f.clase === 'ECONOMICA' || f.clase === 'PRIMERA' ? f.clase : null,
-      tipo: f.tipo === 'NACIONAL' || f.tipo === 'INTERNACIONAL' ? f.tipo : null,
-      duracionMaxima: enteroODefecto(f.duracion),
+      horaDesde: filtros.horaDesde,
+      horaHasta: filtros.horaHasta,
+      precioMaximo: filtros.precioMaximo,
+      clase: filtros.clase,
+      tipo: filtros.tipo,
+      duracionMaxima: filtros.duracionMaxima,
       pasajeros: this.pasajeros(),
-      codigo: enteroODefecto(f.codigo),
+      codigo: filtros.codigo,
     };
   }
 
@@ -324,36 +229,32 @@ export class BusquedaVuelos {
 
   // ---------------------------------------------------------------- Acciones
 
-  /** «Buscar vuelos»: aplica la fila principal (y las cajas) y vuelve a la página 1. */
+  /** «Buscar vuelos»: aplica la fila principal (con los filtros de la URL) y vuelve a la página 1. */
   protected buscar(): void {
     this.fechas.markAllAsTouched();
     if (this.fechas.invalid) {
       return;
     }
-    this.buscarConPantalla();
+    this.buscarConPantalla(this.estado().criterios);
   }
 
-  private buscarConPantalla(): void {
-    const criterios = this.criteriosDePantalla();
+  /** Una caja de filtro se aplicó o se quitó: aplica la fila principal con los filtros nuevos. */
+  protected alAplicarFiltros(filtros: FiltrosAplicados): void {
+    if (this.fechas.invalid) {
+      this.fechas.markAllAsTouched();
+      return;
+    }
+    this.buscarConPantalla(filtros);
+  }
+
+  private buscarConPantalla(filtros: FiltrosAplicados): void {
+    const criterios = this.criteriosDePantalla(filtros);
     const actual = this.estado();
     // El aviso de regreso solo vale mientras la ruta sea la del regreso.
     const sigueElRegreso =
       criterios.origen === actual.criterios.origen &&
       criterios.destino === actual.criterios.destino;
     void this.navegar(criterios, actual.orden, 1, sigueElRegreso ? actual.regreso : null);
-  }
-
-  protected aplicarCaja(): void {
-    if (this.fechas.invalid) {
-      this.fechas.markAllAsTouched();
-      return;
-    }
-    this.buscarConPantalla();
-  }
-
-  protected quitarCaja(caja: CajaFiltro): void {
-    this.limpiarCaja(caja);
-    this.aplicarCaja();
   }
 
   /** Vacía solo una de las dos fechas. */
@@ -410,52 +311,6 @@ export class BusquedaVuelos {
 
   protected reintentar(): void {
     void this.alCambiarEstado(this.estado());
-  }
-
-  // ---------------------------------------------------------------- Validación de las cajas
-
-  protected readonly validarHora = (): string | null => {
-    const { horaDesde, horaHasta } = this.filtros.getRawValue();
-    return horaDesde !== '' && horaHasta !== '' && horaHasta < horaDesde
-      ? 'La hora final no puede ser anterior a la inicial.'
-      : null;
-  };
-
-  protected readonly validarPrecio = (): string | null =>
-    this.validarEntero(
-      this.filtros.controls.precio.value,
-      1,
-      99_999_999,
-      'Escribe el precio máximo como un número entero de 1 a 99.999.999.',
-    );
-
-  protected readonly validarDuracion = (): string | null =>
-    this.validarEntero(
-      this.filtros.controls.duracion.value,
-      1,
-      24,
-      'La duración máxima es un número entero de horas, de 1 a 24.',
-    );
-
-  protected readonly validarCodigo = (): string | null =>
-    this.validarEntero(
-      this.filtros.controls.codigo.value,
-      1,
-      999_999_999,
-      'El código del vuelo es un número entero positivo.',
-    );
-
-  private validarEntero(
-    texto: string,
-    minimo: number,
-    maximo: number,
-    mensaje: string,
-  ): string | null {
-    if (texto.trim() === '') {
-      return null;
-    }
-    const n = enteroODefecto(texto);
-    return n !== null && n >= minimo && n <= maximo ? null : mensaje;
   }
 
   // ---------------------------------------------------------------- Carga y regreso

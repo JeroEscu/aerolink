@@ -24,6 +24,11 @@ export enum OrdenBusqueda {
   PRECIO_DESC = 'PRECIO_DESC',
 }
 
+/** Tipo de viaje de la búsqueda; sin él, la búsqueda es de un solo trayecto (U12). */
+export enum TipoViaje {
+  IDA_Y_VUELTA = 'IDA_Y_VUELTA',
+}
+
 /** Los parámetros de la URL llegan como texto: se convierten a número antes de validar. */
 const aNumero = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' && /^\d{1,15}$/.test(value) ? Number(value) : value;
@@ -108,6 +113,25 @@ export class BuscarVuelosDto {
     'El código del vuelo debe ser un número entero positivo.',
   )
   codigo?: number;
+
+  /** Solo ida y vuelta: exige un día de ida y `fechaRegreso` (U12). */
+  @IsOptional()
+  @IsEnum(TipoViaje, { message: 'El tipo de viaje debe ser IDA_Y_VUELTA.' })
+  tipoViaje?: TipoViaje;
+
+  /** Día del regreso, `AAAA-MM-DD`. Solo se valida y se guarda: no filtra la ida. */
+  @IsOptional()
+  @Cumple(esFechaIso, MENSAJE_FECHA)
+  fechaRegreso?: string;
+
+  /** Código del vuelo de ida: lista su regreso (ruta invertida, salida posterior a su llegada). */
+  @IsOptional()
+  @Transform(aNumero)
+  @Cumple(
+    entreEnteros(1, 999_999_999),
+    'El código del vuelo de ida debe ser un número entero positivo.',
+  )
+  regresoDe?: number;
 
   @IsOptional()
   @IsEnum(OrdenBusqueda, {

@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, RouterLink } from '@angular/router';
 import { ResultadoBusqueda } from '../../../core/modelos/busqueda';
-import { TarjetaResultado } from './tarjeta-resultado';
+import { AccionTarjeta, TarjetaResultado } from './tarjeta-resultado';
 
 const hora = (fecha: string, h: string, ciudad: string, zona = 'UTC-5') => ({
   instante: '2026-11-21T04:45:00.000Z',
@@ -107,11 +107,68 @@ describe('TarjetaResultado', () => {
     expect(detalle.getAttribute('href')).toBe('/vuelos/1005');
     expect(detalle.getAttribute('aria-label')).toBe('Ver detalle del vuelo 1005');
     const emitidos: number[] = [];
-    fixture.componentInstance.buscarRegreso.subscribe((c) => emitidos.push(c));
+    fixture.componentInstance.elegir.subscribe((c) => emitidos.push(c));
     const regreso = el().querySelector<HTMLButtonElement>('button.tarjeta__regreso')!;
     expect(regreso.getAttribute('aria-label')).toBe('Buscar regreso del vuelo 1005');
     regreso.click();
     expect(emitidos).toEqual([1005]);
+  });
+
+  describe('acciones (013)', () => {
+    const casos: [AccionTarjeta, string, string][] = [
+      ['ELEGIR_IDA', 'Elegir ida', 'Elegir ida: vuelo 1005'],
+      ['ELEGIR_REGRESO', 'Elegir regreso', 'Elegir regreso: vuelo 1005'],
+      ['CAMBIAR_IDA', 'Cambiar ida', 'Cambiar ida: vuelo 1005'],
+      ['CAMBIAR_REGRESO', 'Cambiar regreso', 'Cambiar regreso: vuelo 1005'],
+    ];
+
+    it.each(casos)(
+      '%s: texto, nombre accesible y salida con el código',
+      async (accion, texto_, aria) => {
+        await crear(resultado());
+        fixture.componentRef.setInput('accion', accion);
+        fixture.detectChanges();
+        const boton = el().querySelector<HTMLButtonElement>('button.tarjeta__accion')!;
+        expect(texto(boton).trim()).toBe(texto_);
+        expect(boton.getAttribute('aria-label')).toBe(aria);
+        expect(el().querySelector('button.tarjeta__regreso')).toBeNull();
+        const emitidos: number[] = [];
+        fixture.componentInstance.elegir.subscribe((c) => emitidos.push(c));
+        boton.click();
+        expect(emitidos).toEqual([1005]);
+      },
+    );
+
+    it('elegir es la acción principal (relleno) y cambiar la secundaria (contorno)', async () => {
+      await crear(resultado());
+      fixture.componentRef.setInput('accion', 'ELEGIR_IDA');
+      fixture.detectChanges();
+      expect(el().querySelector('button.tarjeta__accion')?.className).toContain(
+        'mat-mdc-unelevated-button',
+      );
+      fixture.componentRef.setInput('accion', 'CAMBIAR_IDA');
+      fixture.detectChanges();
+      expect(el().querySelector('button.tarjeta__accion')?.className).toContain(
+        'mat-mdc-outlined-button',
+      );
+    });
+
+    it('por defecto es «Buscar regreso» y «Ver detalle» está en las cinco acciones', async () => {
+      await crear(resultado());
+      expect(texto(el().querySelector('button.tarjeta__regreso')!)).toContain('Buscar regreso');
+      for (const accion of [
+        'BUSCAR_REGRESO',
+        'ELEGIR_IDA',
+        'ELEGIR_REGRESO',
+        'CAMBIAR_IDA',
+        'CAMBIAR_REGRESO',
+      ] as const) {
+        fixture.componentRef.setInput('accion', accion);
+        fixture.detectChanges();
+        const detalle = el().querySelector('a.tarjeta__detalle')!;
+        expect(detalle.getAttribute('aria-label')).toBe('Ver detalle del vuelo 1005');
+      }
+    });
   });
 
   it('U14: «Ver detalle» pasa en el estado la URL de la búsqueda (por defecto /vuelos)', async () => {

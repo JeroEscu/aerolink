@@ -106,8 +106,41 @@ describe('BuscarVuelosDto', () => {
     ['clase', 'BUSINESS', 'La clase debe ser ECONOMICA o PRIMERA.'],
     ['tipo', 'LOCAL', 'El tipo debe ser NACIONAL o INTERNACIONAL.'],
     ['orden', 'PRECIO', 'El orden debe ser SALIDA, PRECIO_ASC o PRECIO_DESC.'],
+    ['tipoViaje', 'SOLO_IDA', 'El tipo de viaje debe ser IDA_Y_VUELTA.'],
+    [
+      'fechaRegreso',
+      '2026-02-30',
+      'La fecha debe ser válida, con formato AAAA-MM-DD.',
+    ],
+    [
+      'regresoDe',
+      '0',
+      'El código del vuelo de ida debe ser un número entero positivo.',
+    ],
+    [
+      'regresoDe',
+      'abc',
+      'El código del vuelo de ida debe ser un número entero positivo.',
+    ],
+    [
+      'regresoDe',
+      '1000000000',
+      'El código del vuelo de ida debe ser un número entero positivo.',
+    ],
   ])('rechaza %s = %s con su mensaje en español', (campo, valor, mensaje) => {
     expect(validar({ [campo]: valor }).mensajes).toEqual({ [campo]: mensaje });
+  });
+
+  it('acepta tipoViaje, fechaRegreso y regresoDe válidos y convierte regresoDe a número', () => {
+    const { dto, mensajes } = validar({
+      tipoViaje: 'IDA_Y_VUELTA',
+      fechaRegreso: '2026-12-05',
+    });
+    expect(mensajes).toEqual({});
+    expect(dto.tipoViaje).toBe('IDA_Y_VUELTA');
+    const regreso = validar({ regresoDe: '101' });
+    expect(regreso.mensajes).toEqual({});
+    expect(regreso.dto.regresoDe).toBe(101);
   });
 
   it('rechaza un parámetro repetido (arreglo)', () => {

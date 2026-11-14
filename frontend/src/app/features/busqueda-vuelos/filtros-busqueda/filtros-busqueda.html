@@ -1,0 +1,135 @@
+<div class="filtros" role="group" aria-label="Filtrar por" [formGroup]="filtros">
+  <span class="filtros__titulo" aria-hidden="true">Filtrar por:</span>
+  <div class="filtros__cajas">
+    <app-filtro-desplegable
+      etiqueta="Hora"
+      [valor]="etiquetas().hora"
+      [validar]="validarHora"
+      (aplicar)="aplicarCaja()"
+      (limpiar)="limpiarCaja('hora')"
+      (descartar)="descartar('hora')"
+      (quitar)="quitarCaja('hora')"
+    >
+      <div class="panel__fila">
+        <div class="campo">
+          <label class="campo__etiqueta" for="filtro-hora-desde">Desde</label>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <input matInput id="filtro-hora-desde" type="time" formControlName="horaDesde" />
+          </mat-form-field>
+        </div>
+        <div class="campo">
+          <label class="campo__etiqueta" for="filtro-hora-hasta">Hasta</label>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <input matInput id="filtro-hora-hasta" type="time" formControlName="horaHasta" />
+          </mat-form-field>
+        </div>
+      </div>
+      <p class="campo__ayuda">Hora de salida en la zona de la ciudad de origen.</p>
+    </app-filtro-desplegable>
+
+    <app-filtro-desplegable
+      etiqueta="Precio"
+      [valor]="etiquetas().precio"
+      [validar]="validarPrecio"
+      (aplicar)="aplicarCaja()"
+      (limpiar)="limpiarCaja('precio')"
+      (descartar)="descartar('precio')"
+      (quitar)="quitarCaja('precio')"
+    >
+      <label class="campo__etiqueta" for="filtro-precio">Precio máximo</label>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <span matTextPrefix>$&nbsp;</span>
+        <input
+          matInput
+          id="filtro-precio"
+          inputmode="numeric"
+          autocomplete="off"
+          placeholder="500000"
+          formControlName="precio"
+        />
+      </mat-form-field>
+      <p class="campo__ayuda">En pesos, sin puntos. Se compara con el precio final.</p>
+    </app-filtro-desplegable>
+
+    <app-filtro-desplegable
+      etiqueta="Clase"
+      [valor]="etiquetas().clase"
+      (aplicar)="aplicarCaja()"
+      (limpiar)="limpiarCaja('clase')"
+      (descartar)="descartar('clase')"
+      (quitar)="quitarCaja('clase')"
+    >
+      <mat-radio-group formControlName="clase" aria-label="Clase" class="panel__radios">
+        <mat-radio-button value="">Cualquiera</mat-radio-button>
+        <mat-radio-button value="ECONOMICA">Económica</mat-radio-button>
+        <mat-radio-button value="PRIMERA">Primera</mat-radio-button>
+      </mat-radio-group>
+    </app-filtro-desplegable>
+
+    <app-filtro-desplegable
+      etiqueta="Tipo de vuelo"
+      [valor]="etiquetas().tipo"
+      (aplicar)="aplicarCaja()"
+      (limpiar)="limpiarCaja('tipo')"
+      (descartar)="descartar('tipo')"
+      (quitar)="quitarCaja('tipo')"
+    >
+      <mat-radio-group formControlName="tipo" aria-label="Tipo de vuelo" class="panel__radios">
+        <mat-radio-button value="">Cualquiera</mat-radio-button>
+        <mat-radio-button value="NACIONAL">Nacional</mat-radio-button>
+        <mat-radio-button value="INTERNACIONAL">Internacional</mat-radio-button>
+      </mat-radio-group>
+    </app-filtro-desplegable>
+
+    <app-filtro-desplegable
+      etiqueta="Duración"
+      [valor]="etiquetas().duracion"
+      [validar]="validarDuracion"
+      (aplicar)="aplicarCaja()"
+      (limpiar)="limpiarCaja('duracion')"
+      (descartar)="descartar('duracion')"
+      (quitar)="quitarCaja('duracion')"
+    >
+      <label class="campo__etiqueta" for="filtro-duracion">Duración máxima</label>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <input
+          matInput
+          id="filtro-duracion"
+          inputmode="numeric"
+          autocomplete="off"
+          placeholder="3"
+          formControlName="duracion"
+        />
+        <span matTextSuffix>&nbsp;horas</span>
+      </mat-form-field>
+      <p class="campo__ayuda">Horas enteras, de 1 a 24.</p>
+    </app-filtro-desplegable>
+
+    @if (conCodigo()) {
+      <app-filtro-desplegable
+        etiqueta="Código del vuelo"
+        [valor]="etiquetas().codigo"
+        [validar]="validarCodigo"
+        (aplicar)="aplicarCaja()"
+        (limpiar)="limpiarCaja('codigo')"
+        (descartar)="descartar('codigo')"
+        (quitar)="quitarCaja('codigo')"
+      >
+        <label class="campo__etiqueta" for="filtro-codigo">Código del vuelo</label>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <input
+            matInput
+            id="filtro-codigo"
+            inputmode="numeric"
+            autocomplete="off"
+            placeholder="1009"
+            formControlName="codigo"
+          />
+        </mat-form-field>
+      </app-filtro-desplegable>
+    }
+  </div>
+  <button mat-button type="button" class="filtros__limpiar" (click)="limpiarTodo.emit()">
+    Limpiar filtros
+  </button>
+</div>

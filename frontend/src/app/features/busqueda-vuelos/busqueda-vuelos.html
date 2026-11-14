@@ -1,372 +1,205 @@
-<section class="contenedor busqueda">
-  @if (regresoInvalido(); as codigoInvalido) {
-    <app-aviso tipo="error" class="busqueda__aviso">
-      No encontramos el vuelo {{ codigoInvalido }} para buscar su regreso. Mostramos la búsqueda con
-      los demás criterios.
-    </app-aviso>
-  }
-  @if (regreso(); as r) {
-    <app-aviso tipo="informacion" class="busqueda__aviso">
-      Buscando el <strong>regreso del vuelo {{ r.codigo }}</strong> ({{ r.origen }} →
-      {{ r.destino }}). Origen y destino ya están invertidos; puedes cambiar cualquier filtro.
-    </app-aviso>
-  }
-  @if (rol() === 'ADMINISTRADOR' || rol() === 'ROOT') {
-    <app-aviso tipo="aviso" class="busqueda__aviso">
-      Estás consultando como {{ rol() === 'ROOT' ? 'root' : 'administrador' }}: ves los mismos
-      vuelos, precios y cupos que un cliente, pero sin acciones de compra ni guardado de búsquedas.
-    </app-aviso>
-  } @else {
-    <app-aviso-proxima-iteracion
-      class="busqueda__aviso"
-      texto="Reservar y comprar llegan en la siguiente iteración. Por ahora puedes consultar vuelos, precios y cupos."
-    />
-  }
+@if (modoIdaYVuelta()) {
+  <app-ida-y-vuelta />
+} @else {
+  <section class="contenedor busqueda">
+    @if (regresoInvalido(); as codigoInvalido) {
+      <app-aviso tipo="error" class="busqueda__aviso">
+        No encontramos el vuelo {{ codigoInvalido }} para buscar su regreso. Mostramos la búsqueda
+        con los demás criterios.
+      </app-aviso>
+    }
+    @if (regreso(); as r) {
+      <app-aviso tipo="informacion" class="busqueda__aviso">
+        Buscando el <strong>regreso del vuelo {{ r.codigo }}</strong> ({{ r.origen }} →
+        {{ r.destino }}). Origen y destino ya están invertidos; puedes cambiar cualquier filtro.
+      </app-aviso>
+    }
+    @if (rol() === 'ADMINISTRADOR' || rol() === 'ROOT') {
+      <app-aviso tipo="aviso" class="busqueda__aviso">
+        Estás consultando como {{ rol() === 'ROOT' ? 'root' : 'administrador' }}: ves los mismos
+        vuelos, precios y cupos que un cliente, pero sin acciones de compra ni guardado de
+        búsquedas.
+      </app-aviso>
+    } @else {
+      <app-aviso-proxima-iteracion
+        class="busqueda__aviso"
+        texto="Reservar y comprar llegan en la siguiente iteración. Por ahora puedes consultar vuelos, precios y cupos."
+      />
+    }
 
-  <h1 class="titulo-pagina busqueda__titulo">
-    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">flight</mat-icon>
-    {{ titulo() }}
-  </h1>
+    <h1 class="titulo-pagina busqueda__titulo">
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">flight</mat-icon>
+      {{ titulo() }}
+    </h1>
 
-  <form class="buscador" [formGroup]="fechas" (ngSubmit)="buscar()" novalidate>
-    <app-selector-ruta
-      prefijo="busqueda"
-      [ciudades]="ciudades()"
-      [(origen)]="origen"
-      [(destino)]="destino"
-    />
-    <div class="campo">
-      <label class="campo__etiqueta" for="busqueda-fecha-desde">Fecha desde</label>
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <input
-          matInput
-          id="busqueda-fecha-desde"
-          formControlName="desde"
-          autocomplete="off"
-          [min]="rango.min"
-          [max]="rango.max"
-          [matDatepicker]="selectorDesde"
-          [appAbrirCalendario]="selectorDesde"
-        />
-        <mat-datepicker-toggle
-          matIconPrefix
-          [for]="selectorDesde"
-          aria-label="Abrir el calendario de la fecha desde"
-        />
-        @if (fechas.controls.desde.value) {
-          <button
-            matIconSuffix
-            mat-icon-button
-            type="button"
-            aria-label="Borrar la fecha desde"
-            (click)="borrarFecha('desde')"
-          >
-            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
-          </button>
-        }
-        <mat-datepicker #selectorDesde />
-        @if (fechas.controls.desde.invalid) {
-          <mat-error>
-            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
-            <span>{{ mensajeRango }}</span>
-          </mat-error>
-        }
-      </mat-form-field>
-    </div>
-    <div class="campo">
-      <label class="campo__etiqueta" for="busqueda-fecha-hasta">Fecha hasta</label>
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <input
-          matInput
-          id="busqueda-fecha-hasta"
-          formControlName="hasta"
-          autocomplete="off"
-          [min]="minimoHasta()"
-          [max]="rango.max"
-          [matDatepicker]="selectorHasta"
-          [appAbrirCalendario]="selectorHasta"
-        />
-        <mat-datepicker-toggle
-          matIconPrefix
-          [for]="selectorHasta"
-          aria-label="Abrir el calendario de la fecha hasta"
-        />
-        @if (fechas.controls.hasta.value) {
-          <button
-            matIconSuffix
-            mat-icon-button
-            type="button"
-            aria-label="Borrar la fecha hasta"
-            (click)="borrarFecha('hasta')"
-          >
-            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
-          </button>
-        }
-        <mat-datepicker #selectorHasta />
-        @if (fechas.controls.hasta.invalid) {
-          @if (hastaAntesDeDesde()) {
-            <mat-error>
-              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
-              <span>La fecha final no puede ser anterior a la inicial.</span>
-            </mat-error>
-          } @else {
+    <form class="buscador" [formGroup]="fechas" (ngSubmit)="buscar()" novalidate>
+      <app-selector-ruta
+        prefijo="busqueda"
+        [ciudades]="ciudades()"
+        [(origen)]="origen"
+        [(destino)]="destino"
+      />
+      <div class="campo">
+        <label class="campo__etiqueta" for="busqueda-fecha-desde">Fecha desde</label>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <input
+            matInput
+            id="busqueda-fecha-desde"
+            formControlName="desde"
+            autocomplete="off"
+            [min]="rango.min"
+            [max]="rango.max"
+            [matDatepicker]="selectorDesde"
+            [appAbrirCalendario]="selectorDesde"
+          />
+          <mat-datepicker-toggle
+            matIconPrefix
+            [for]="selectorDesde"
+            aria-label="Abrir el calendario de la fecha desde"
+          />
+          @if (fechas.controls.desde.value) {
+            <button
+              matIconSuffix
+              mat-icon-button
+              type="button"
+              aria-label="Borrar la fecha desde"
+              (click)="borrarFecha('desde')"
+            >
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+            </button>
+          }
+          <mat-datepicker #selectorDesde />
+          @if (fechas.controls.desde.invalid) {
             <mat-error>
               <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
               <span>{{ mensajeRango }}</span>
             </mat-error>
           }
-        }
-      </mat-form-field>
-    </div>
-    <div class="campo">
-      <span class="campo__etiqueta" id="busqueda-pasajeros-etiqueta">Pasajeros</span>
-      <div class="pasajeros" role="group" aria-labelledby="busqueda-pasajeros-etiqueta">
-        <button
-          mat-icon-button
-          type="button"
-          aria-label="Quitar un pasajero"
-          [disabled]="pasajeros() <= 1"
-          (click)="cambiarPasajeros(-1)"
-        >
-          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">remove</mat-icon>
-        </button>
-        <output class="pasajeros__valor" aria-live="polite">{{ pasajeros() }}</output>
-        <button
-          mat-icon-button
-          type="button"
-          aria-label="Agregar un pasajero"
-          [disabled]="pasajeros() >= maxPasajeros"
-          (click)="cambiarPasajeros(1)"
-        >
-          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">add</mat-icon>
-        </button>
+        </mat-form-field>
       </div>
-    </div>
-    <button mat-flat-button type="submit" class="buscador__accion">Buscar vuelos</button>
-  </form>
-
-  <div class="filtros" role="group" aria-label="Filtrar por" [formGroup]="filtros">
-    <span class="filtros__titulo" aria-hidden="true">Filtrar por:</span>
-    <div class="filtros__cajas">
-      <app-filtro-desplegable
-        etiqueta="Hora"
-        [valor]="etiquetas().hora"
-        [validar]="validarHora"
-        (aplicar)="aplicarCaja()"
-        (limpiar)="limpiarCaja('hora')"
-        (descartar)="descartar('hora')"
-        (quitar)="quitarCaja('hora')"
-      >
-        <div class="panel__fila">
-          <div class="campo">
-            <label class="campo__etiqueta" for="filtro-hora-desde">Desde</label>
-            <mat-form-field appearance="outline" subscriptSizing="dynamic">
-              <input matInput id="filtro-hora-desde" type="time" formControlName="horaDesde" />
-            </mat-form-field>
-          </div>
-          <div class="campo">
-            <label class="campo__etiqueta" for="filtro-hora-hasta">Hasta</label>
-            <mat-form-field appearance="outline" subscriptSizing="dynamic">
-              <input matInput id="filtro-hora-hasta" type="time" formControlName="horaHasta" />
-            </mat-form-field>
-          </div>
-        </div>
-        <p class="campo__ayuda">Hora de salida en la zona de la ciudad de origen.</p>
-      </app-filtro-desplegable>
-
-      <app-filtro-desplegable
-        etiqueta="Precio"
-        [valor]="etiquetas().precio"
-        [validar]="validarPrecio"
-        (aplicar)="aplicarCaja()"
-        (limpiar)="limpiarCaja('precio')"
-        (descartar)="descartar('precio')"
-        (quitar)="quitarCaja('precio')"
-      >
-        <label class="campo__etiqueta" for="filtro-precio">Precio máximo</label>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <span matTextPrefix>$&nbsp;</span>
-          <input
-            matInput
-            id="filtro-precio"
-            inputmode="numeric"
-            autocomplete="off"
-            placeholder="500000"
-            formControlName="precio"
-          />
-        </mat-form-field>
-        <p class="campo__ayuda">En pesos, sin puntos. Se compara con el precio final.</p>
-      </app-filtro-desplegable>
-
-      <app-filtro-desplegable
-        etiqueta="Clase"
-        [valor]="etiquetas().clase"
-        (aplicar)="aplicarCaja()"
-        (limpiar)="limpiarCaja('clase')"
-        (descartar)="descartar('clase')"
-        (quitar)="quitarCaja('clase')"
-      >
-        <mat-radio-group formControlName="clase" aria-label="Clase" class="panel__radios">
-          <mat-radio-button value="">Cualquiera</mat-radio-button>
-          <mat-radio-button value="ECONOMICA">Económica</mat-radio-button>
-          <mat-radio-button value="PRIMERA">Primera</mat-radio-button>
-        </mat-radio-group>
-      </app-filtro-desplegable>
-
-      <app-filtro-desplegable
-        etiqueta="Tipo de vuelo"
-        [valor]="etiquetas().tipo"
-        (aplicar)="aplicarCaja()"
-        (limpiar)="limpiarCaja('tipo')"
-        (descartar)="descartar('tipo')"
-        (quitar)="quitarCaja('tipo')"
-      >
-        <mat-radio-group formControlName="tipo" aria-label="Tipo de vuelo" class="panel__radios">
-          <mat-radio-button value="">Cualquiera</mat-radio-button>
-          <mat-radio-button value="NACIONAL">Nacional</mat-radio-button>
-          <mat-radio-button value="INTERNACIONAL">Internacional</mat-radio-button>
-        </mat-radio-group>
-      </app-filtro-desplegable>
-
-      <app-filtro-desplegable
-        etiqueta="Duración"
-        [valor]="etiquetas().duracion"
-        [validar]="validarDuracion"
-        (aplicar)="aplicarCaja()"
-        (limpiar)="limpiarCaja('duracion')"
-        (descartar)="descartar('duracion')"
-        (quitar)="quitarCaja('duracion')"
-      >
-        <label class="campo__etiqueta" for="filtro-duracion">Duración máxima</label>
+      <div class="campo">
+        <label class="campo__etiqueta" for="busqueda-fecha-hasta">Fecha hasta</label>
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <input
             matInput
-            id="filtro-duracion"
-            inputmode="numeric"
+            id="busqueda-fecha-hasta"
+            formControlName="hasta"
             autocomplete="off"
-            placeholder="3"
-            formControlName="duracion"
+            [min]="minimoHasta()"
+            [max]="rango.max"
+            [matDatepicker]="selectorHasta"
+            [appAbrirCalendario]="selectorHasta"
           />
-          <span matTextSuffix>&nbsp;horas</span>
-        </mat-form-field>
-        <p class="campo__ayuda">Horas enteras, de 1 a 24.</p>
-      </app-filtro-desplegable>
-
-      <app-filtro-desplegable
-        etiqueta="Código del vuelo"
-        [valor]="etiquetas().codigo"
-        [validar]="validarCodigo"
-        (aplicar)="aplicarCaja()"
-        (limpiar)="limpiarCaja('codigo')"
-        (descartar)="descartar('codigo')"
-        (quitar)="quitarCaja('codigo')"
-      >
-        <label class="campo__etiqueta" for="filtro-codigo">Código del vuelo</label>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <input
-            matInput
-            id="filtro-codigo"
-            inputmode="numeric"
-            autocomplete="off"
-            placeholder="1009"
-            formControlName="codigo"
+          <mat-datepicker-toggle
+            matIconPrefix
+            [for]="selectorHasta"
+            aria-label="Abrir el calendario de la fecha hasta"
           />
-        </mat-form-field>
-      </app-filtro-desplegable>
-    </div>
-    <button mat-button type="button" class="filtros__limpiar" (click)="limpiarFiltros()">
-      Limpiar filtros
-    </button>
-  </div>
-
-  <p class="busqueda__nota">
-    Las horas de salida están en la zona de la ciudad de origen y las de llegada, en la del destino.
-  </p>
-  @if (rol() === 'CLIENTE') {
-    <p class="busqueda__nota busqueda__nota--info">
-      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">info</mat-icon>
-      Como cliente con sesión, tus búsquedas se guardan.
-    </p>
-  }
-
-  <div class="progreso">
-    @if (cargando()) {
-      <mat-progress-bar mode="indeterminate" aria-label="Buscando vuelos" />
-    }
-  </div>
-
-  @if (error(); as texto) {
-    <div class="carga-error">
-      <app-aviso tipo="error">{{ texto }}</app-aviso>
-      <button mat-flat-button type="button" (click)="reintentar()">Reintentar</button>
-    </div>
-  } @else if (pagina(); as p) {
-    <div class="resultados__cabecera">
-      <p class="resultados__conteo" role="status">{{ conteo() }}</p>
-      <div class="orden" role="group" aria-label="Ordenar por">
-        <span class="orden__titulo" aria-hidden="true">Ordenar por</span>
-        <button
-          type="button"
-          class="orden__boton"
-          [attr.aria-pressed]="estado().orden === 'SALIDA'"
-          (click)="ordenar('SALIDA')"
-        >
-          Salida
-        </button>
-        <button
-          type="button"
-          class="orden__boton"
-          [attr.aria-pressed]="ordenPrecio() !== null"
-          [attr.aria-label]="
-            ordenPrecio() === 'PRECIO_ASC'
-              ? 'Precio, de menor a mayor. Pulsa para ordenar de mayor a menor'
-              : ordenPrecio() === 'PRECIO_DESC'
-                ? 'Precio, de mayor a menor. Pulsa para ordenar de menor a mayor'
-                : 'Ordenar por precio, de menor a mayor'
-          "
-          (click)="ordenar('PRECIO')"
-        >
-          Precio
-          @if (ordenPrecio(); as sentido) {
-            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">{{
-              sentido === 'PRECIO_ASC' ? 'arrow_upward' : 'arrow_downward'
-            }}</mat-icon>
+          @if (fechas.controls.hasta.value) {
+            <button
+              matIconSuffix
+              mat-icon-button
+              type="button"
+              aria-label="Borrar la fecha hasta"
+              (click)="borrarFecha('hasta')"
+            >
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+            </button>
           }
-        </button>
+          <mat-datepicker #selectorHasta />
+          @if (fechas.controls.hasta.invalid) {
+            @if (hastaAntesDeDesde()) {
+              <mat-error>
+                <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+                <span>La fecha final no puede ser anterior a la inicial.</span>
+              </mat-error>
+            } @else {
+              <mat-error>
+                <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+                <span>{{ mensajeRango }}</span>
+              </mat-error>
+            }
+          }
+        </mat-form-field>
       </div>
+      <div class="campo">
+        <span class="campo__etiqueta" id="busqueda-pasajeros-etiqueta">Pasajeros</span>
+        <div class="pasajeros" role="group" aria-labelledby="busqueda-pasajeros-etiqueta">
+          <button
+            mat-icon-button
+            type="button"
+            aria-label="Quitar un pasajero"
+            [disabled]="pasajeros() <= 1"
+            (click)="cambiarPasajeros(-1)"
+          >
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">remove</mat-icon>
+          </button>
+          <output class="pasajeros__valor" aria-live="polite">{{ pasajeros() }}</output>
+          <button
+            mat-icon-button
+            type="button"
+            aria-label="Agregar un pasajero"
+            [disabled]="pasajeros() >= maxPasajeros"
+            (click)="cambiarPasajeros(1)"
+          >
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">add</mat-icon>
+          </button>
+        </div>
+      </div>
+      <button mat-flat-button type="submit" class="buscador__accion">Buscar vuelos</button>
+    </form>
+
+    <app-filtros-busqueda
+      [criterios]="estado().criterios"
+      (aplicar)="alAplicarFiltros($event)"
+      (limpiarTodo)="limpiarFiltros()"
+    />
+
+    <p class="busqueda__nota">
+      Las horas de salida están en la zona de la ciudad de origen y las de llegada, en la del
+      destino.
+    </p>
+    @if (rol() === 'CLIENTE') {
+      <p class="busqueda__nota busqueda__nota--info">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">info</mat-icon>
+        Como cliente con sesión, tus búsquedas se guardan.
+      </p>
+    }
+
+    <div class="progreso">
+      @if (cargando()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Buscando vuelos" />
+      }
     </div>
 
-    @if (p.elementos.length === 0) {
-      <div class="vacio" role="status">
-        <div class="vacio__icono" aria-hidden="true">
-          <mat-icon fontSet="material-symbols-outlined">search</mat-icon>
-        </div>
-        <h2 class="vacio__titulo">No encontramos vuelos con estos filtros</h2>
-        <p class="vacio__texto">
-          Prueba con otras fechas, sube el precio máximo o quita algún filtro. También puedes buscar
-          sin indicar origen o destino.
-        </p>
-        <button mat-stroked-button type="button" (click)="limpiarFiltros()">Limpiar filtros</button>
+    @if (error(); as texto) {
+      <div class="carga-error">
+        <app-aviso tipo="error">{{ texto }}</app-aviso>
+        <button mat-flat-button type="button" (click)="reintentar()">Reintentar</button>
       </div>
-    } @else {
-      <ul class="resultados">
-        @for (v of p.elementos; track v.codigo) {
-          <li>
-            <app-tarjeta-resultado
-              [vuelo]="v"
-              [volverA]="urlActual()"
-              (buscarRegreso)="buscarRegreso($event)"
-            />
-          </li>
-        }
-      </ul>
-      <app-paginador-numerado
-        [pagina]="p.pagina"
-        [total]="p.total"
-        [tamano]="p.tamano"
-        etiqueta="Páginas de resultados"
-        (cambio)="cambiarPagina($event)"
-      />
+    } @else if (pagina(); as p) {
+      <app-lista-resultados
+        [pagina]="p"
+        [orden]="estado().orden"
+        [volverA]="urlActual()"
+        (ordenar)="ordenar($event)"
+        (cambiarPagina)="cambiarPagina($event)"
+        (elegir)="buscarRegreso($event)"
+      >
+        <div class="vacio" role="status">
+          <div class="vacio__icono" aria-hidden="true">
+            <mat-icon fontSet="material-symbols-outlined">search</mat-icon>
+          </div>
+          <h2 class="vacio__titulo">No encontramos vuelos con estos filtros</h2>
+          <p class="vacio__texto">
+            Prueba con otras fechas, sube el precio máximo o quita algún filtro. También puedes
+            buscar sin indicar origen o destino.
+          </p>
+          <button mat-stroked-button type="button" (click)="limpiarFiltros()">
+            Limpiar filtros
+          </button>
+        </div>
+      </app-lista-resultados>
     }
-  }
-</section>
+  </section>
+}

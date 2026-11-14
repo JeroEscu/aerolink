@@ -1,0 +1,60 @@
+@if (pagina(); as p) {
+  <div class="resultados__cabecera">
+    <p class="resultados__conteo" role="status">{{ conteo() }}</p>
+    <div class="orden" role="group" aria-label="Ordenar por">
+      <span class="orden__titulo" aria-hidden="true">Ordenar por</span>
+      <button
+        type="button"
+        class="orden__boton"
+        [attr.aria-pressed]="orden() === 'SALIDA'"
+        (click)="ordenar.emit('SALIDA')"
+      >
+        Salida
+      </button>
+      <button
+        type="button"
+        class="orden__boton"
+        [attr.aria-pressed]="ordenPrecio() !== null"
+        [attr.aria-label]="
+          ordenPrecio() === 'PRECIO_ASC'
+            ? 'Precio, de menor a mayor. Pulsa para ordenar de mayor a menor'
+            : ordenPrecio() === 'PRECIO_DESC'
+              ? 'Precio, de mayor a menor. Pulsa para ordenar de menor a mayor'
+              : 'Ordenar por precio, de menor a mayor'
+        "
+        (click)="ordenar.emit('PRECIO')"
+      >
+        Precio
+        @if (ordenPrecio(); as sentido) {
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">{{
+            sentido === 'PRECIO_ASC' ? 'arrow_upward' : 'arrow_downward'
+          }}</mat-icon>
+        }
+      </button>
+    </div>
+  </div>
+
+  @if (p.elementos.length === 0) {
+    <ng-content />
+  } @else {
+    <ul class="resultados">
+      @for (v of p.elementos; track v.codigo) {
+        <li>
+          <app-tarjeta-resultado
+            [vuelo]="v"
+            [volverA]="volverA()"
+            [accion]="accion()"
+            (elegir)="elegir.emit($event)"
+          />
+        </li>
+      }
+    </ul>
+    <app-paginador-numerado
+      [pagina]="p.pagina"
+      [total]="p.total"
+      [tamano]="p.tamano"
+      etiqueta="Páginas de resultados"
+      (cambio)="cambiarPagina.emit($event)"
+    />
+  }
+}

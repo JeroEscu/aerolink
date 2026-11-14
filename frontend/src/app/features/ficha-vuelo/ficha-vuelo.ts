@@ -25,6 +25,7 @@ import { mensajeDeError } from '../../core/errores/error-api';
 import { FichaVuelo as Ficha, formatoDuracion } from '../../core/modelos/vuelo';
 import { RUTA_BUSCAR_VUELOS, RUTA_INICIO } from '../../core/rutas';
 import { SesionService } from '../../core/sesion/sesion.service';
+import { esBusquedaIdaYVuelta } from '../../core/vuelos/ida-y-vuelta-url';
 import { destinoVolver } from '../../core/vuelos/volver-ficha';
 import { VuelosApiService } from '../../core/vuelos/vuelos-api.service';
 
@@ -179,7 +180,8 @@ export class FichaVuelo {
 
   protected readonly puedeBuscarRegreso = computed(() => {
     const f = this.ficha();
-    // Dentro del cierre de ventas (visible false) no se ofrece «Buscar regreso».
-    return f?.estado === 'PROGRAMADO' && f.visible;
+    // Dentro del cierre de ventas (visible false) no se ofrece «Buscar regreso»; tampoco si la ficha
+    // se abrió desde una búsqueda de ida y vuelta (Clarificación 9 de la 013).
+    return f?.estado === 'PROGRAMADO' && f.visible && !esBusquedaIdaYVuelta(this.origen);
   });
 }
