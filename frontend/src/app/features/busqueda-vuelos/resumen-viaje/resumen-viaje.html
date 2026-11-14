@@ -1,0 +1,48 @@
+<div class="resumen-viaje">
+  @if (vuelta(); as regreso) {
+    <p class="resumen-viaje__etiqueta">Vuelo de ida</p>
+    <app-tarjeta-resultado
+      [vuelo]="ida()"
+      [volverA]="volverA()"
+      accion="CAMBIAR_IDA"
+      (elegir)="cambiarIda.emit()"
+    />
+    <p class="resumen-viaje__etiqueta">Vuelo de regreso</p>
+    <app-tarjeta-resultado
+      [vuelo]="regreso"
+      [volverA]="volverA()"
+      accion="CAMBIAR_REGRESO"
+      (elegir)="cambiarRegreso.emit()"
+    />
+  } @else if (modo() === 'SOLO_IDA') {
+    <p class="resumen-viaje__etiqueta">Tu vuelo</p>
+    <app-tarjeta-resultado
+      [vuelo]="ida()"
+      [volverA]="volverA()"
+      accion="CAMBIAR_VUELO"
+      (elegir)="cambiarVuelo.emit()"
+    />
+  } @else {
+    <p class="resumen-viaje__etiqueta">Vuelo de ida</p>
+    <app-tarjeta-resultado
+      [vuelo]="ida()"
+      [volverA]="volverA()"
+      accion="CAMBIAR_IDA"
+      (elegir)="cambiarIda.emit()"
+    >
+      <button
+        acciones-extra
+        mat-flat-button
+        type="button"
+        class="resumen-viaje__agregar"
+        [attr.aria-label]="'Agregar regreso: vuelo ' + ida().codigo"
+        (click)="agregarRegreso.emit()"
+      >
+        Agregar regreso
+      </button>
+    </app-tarjeta-resultado>
+  }
+  <p class="resumen-viaje__pasajeros">
+    Pasajeros: <strong>{{ pasajeros() }}</strong>
+  </p>
+</div>

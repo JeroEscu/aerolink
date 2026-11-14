@@ -9,11 +9,23 @@ import { ResultadoBusqueda } from '../../../core/modelos/busqueda';
 import { ClaseVuelo, formatoDuracion } from '../../../core/modelos/vuelo';
 import { RUTA_BUSCAR_VUELOS, rutaFichaVuelo } from '../../../core/rutas';
 
-/** Acción principal de la tarjeta (plan de la 013, §3). */
+/**
+ * Acción principal de la tarjeta (plan de la 014, §3). `NINGUNA` (por defecto) solo deja «Ver
+ * detalle»: la usan el administrador y root. `ELEGIR_IDA`, `ELEGIR_REGRESO`, `CAMBIAR_IDA` y
+ * `CAMBIAR_REGRESO` son los de ida y vuelta; `ELEGIR_VUELO` y `CAMBIAR_VUELO`, los de un solo vuelo.
+ */
 export type AccionTarjeta =
-  'BUSCAR_REGRESO' | 'ELEGIR_IDA' | 'ELEGIR_REGRESO' | 'CAMBIAR_IDA' | 'CAMBIAR_REGRESO';
+  | 'NINGUNA'
+  | 'ELEGIR_VUELO'
+  | 'CAMBIAR_VUELO'
+  | 'ELEGIR_IDA'
+  | 'ELEGIR_REGRESO'
+  | 'CAMBIAR_IDA'
+  | 'CAMBIAR_REGRESO';
 
-const TEXTO_ACCION: Record<Exclude<AccionTarjeta, 'BUSCAR_REGRESO'>, string> = {
+const TEXTO_ACCION: Record<Exclude<AccionTarjeta, 'NINGUNA'>, string> = {
+  ELEGIR_VUELO: 'Elegir vuelo',
+  CAMBIAR_VUELO: 'Cambiar vuelo',
   ELEGIR_IDA: 'Elegir ida',
   ELEGIR_REGRESO: 'Elegir regreso',
   CAMBIAR_IDA: 'Cambiar ida',
@@ -34,7 +46,8 @@ interface FilaClase {
  * Tarjeta de un resultado de la búsqueda (`HU14-V2-D` y `-M`). Muestra siempre las dos clases con
  * su precio (con promoción si la hay) y sus cupos; una clase en 0 dice «0 cupos» en Error. No
  * tiene acciones de compra: «Ver detalle» lleva a la ficha y la acción principal (`accion`, por
- * defecto «Buscar regreso»; en ida y vuelta, elegir o cambiar un vuelo) avisa al padre con el código.
+ * defecto ninguna; elegir o cambiar un vuelo) avisa al padre con el código. Lo que se proyecte con
+ * `acciones-extra` («Continuar solo con ida», «Agregar regreso») va junto a los botones.
  */
 @Component({
   selector: 'app-tarjeta-resultado',
@@ -56,14 +69,14 @@ export class TarjetaResultado {
   readonly volverA = input<string>(RUTA_BUSCAR_VUELOS);
   protected readonly estadoFicha = computed(() => ({ volverA: this.volverA() }));
   /** Qué botón principal lleva la tarjeta junto a «Ver detalle». */
-  readonly accion = input<AccionTarjeta>('BUSCAR_REGRESO');
+  readonly accion = input<AccionTarjeta>('NINGUNA');
   /** El usuario pulsó la acción principal de este vuelo (código). */
   readonly elegir = output<number>();
 
-  /** Texto del botón cuando no es «Buscar regreso»; `null` si lo es. */
+  /** Texto del botón de la acción principal; `null` si no hay (`NINGUNA`). */
   protected readonly textoAccion = computed(() => {
     const a = this.accion();
-    return a === 'BUSCAR_REGRESO' ? null : TEXTO_ACCION[a];
+    return a === 'NINGUNA' ? null : TEXTO_ACCION[a];
   });
   protected readonly esElegir = computed(() => this.accion().startsWith('ELEGIR'));
 

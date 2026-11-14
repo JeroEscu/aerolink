@@ -4,9 +4,14 @@ import type { UsuarioAutenticado } from '../auth/usuario-autenticado';
 import { Clase } from '../common/enums/clase.enum';
 import { EstadoUsuario } from '../common/enums/estado-usuario.enum';
 import { TipoUsuario } from '../common/enums/tipo-usuario.enum';
+import { TipoVuelo } from '../common/enums/tipo-vuelo.enum';
 import {
   BusquedaVuelosService,
-  MENSAJE_IDA_UN_DIA,
+  MENSAJE_DESTINO_IGUAL_ORIGEN,
+  MENSAJE_DESTINO_OBLIGATORIO,
+  MENSAJE_ELEGIDO_SOLO_PASAJEROS,
+  MENSAJE_ORIGEN_OBLIGATORIO,
+  MENSAJE_VIAJE_UN_DIA,
   MENSAJE_RANGO_FECHAS_BUSQUEDA,
   MENSAJE_RANGO_HORAS_BUSQUEDA,
   MENSAJE_REGRESO_ANTERIOR,
@@ -133,6 +138,8 @@ describe('BusquedaVuelosService', () => {
   describe('ida y vuelta (U12)', () => {
     const idaYVuelta = {
       tipoViaje: TipoViaje.IDA_Y_VUELTA,
+      origen: '11111111-1111-4111-8111-111111111111',
+      destino: '22222222-2222-4222-8222-222222222222',
       fechaDesde: '2026-12-10',
       fechaHasta: '2026-12-10',
       fechaRegreso: '2026-12-15',
@@ -158,19 +165,37 @@ describe('BusquedaVuelosService', () => {
         'sin fechas de ida',
         { fechaDesde: undefined, fechaHasta: undefined },
         'fechaDesde',
-        MENSAJE_IDA_UN_DIA,
+        MENSAJE_VIAJE_UN_DIA,
       ],
       [
         'solo fechaDesde',
         { fechaHasta: undefined },
         'fechaDesde',
-        MENSAJE_IDA_UN_DIA,
+        MENSAJE_VIAJE_UN_DIA,
       ],
       [
         'fechas de ida distintas',
         { fechaHasta: '2026-12-11' },
         'fechaDesde',
-        MENSAJE_IDA_UN_DIA,
+        MENSAJE_VIAJE_UN_DIA,
+      ],
+      [
+        'sin origen',
+        { origen: undefined },
+        'origen',
+        MENSAJE_ORIGEN_OBLIGATORIO,
+      ],
+      [
+        'sin destino',
+        { destino: undefined },
+        'destino',
+        MENSAJE_DESTINO_OBLIGATORIO,
+      ],
+      [
+        'origen igual al destino',
+        { destino: '11111111-1111-4111-8111-111111111111' },
+        'destino',
+        MENSAJE_DESTINO_IGUAL_ORIGEN,
       ],
       [
         'sin fechaRegreso',
@@ -204,6 +229,93 @@ describe('BusquedaVuelosService', () => {
         errores: [{ campo, mensaje }],
       });
       expect(query).not.toHaveBeenCalled();
+    });
+
+    describe('solo ida (U15)', () => {
+      const soloIda = {
+        tipoViaje: TipoViaje.SOLO_IDA,
+        origen: idaYVuelta.origen,
+        destino: idaYVuelta.destino,
+        fechaDesde: '2026-12-10',
+        fechaHasta: '2026-12-10',
+      };
+
+      it('una búsqueda completa es válida y no pide fechaRegreso', async () => {
+        const { servicio } = preparar();
+        await expect(
+          servicio.buscar(dto(soloIda), undefined, AHORA_FIJO),
+        ).resolves.toBeDefined();
+      });
+
+      it.each([
+        [
+          'sin día exacto',
+          { fechaHasta: '2026-12-11' },
+          'fechaDesde',
+          MENSAJE_VIAJE_UN_DIA,
+        ],
+        [
+          'sin fechas',
+          { fechaDesde: undefined, fechaHasta: undefined },
+          'fechaDesde',
+          MENSAJE_VIAJE_UN_DIA,
+        ],
+        [
+          'sin origen',
+          { origen: undefined },
+          'origen',
+          MENSAJE_ORIGEN_OBLIGATORIO,
+        ],
+        [
+          'sin destino',
+          { destino: undefined },
+          'destino',
+          MENSAJE_DESTINO_OBLIGATORIO,
+        ],
+        [
+          'origen igual al destino',
+          { destino: idaYVuelta.origen },
+          'destino',
+          MENSAJE_DESTINO_IGUAL_ORIGEN,
+        ],
+        [
+          'con fechaRegreso',
+          { fechaRegreso: '2026-12-15' },
+          'fechaRegreso',
+          MENSAJE_REGRESO_SIN_TIPO_VIAJE,
+        ],
+      ])('%s responde 400 en %s', async (_n, cambio, campo, mensaje) => {
+        const { servicio, query } = preparar();
+        await expect(
+          servicio.buscar(
+            dto({ ...soloIda, ...cambio }),
+            undefined,
+            AHORA_FIJO,
+          ),
+        ).rejects.toMatchObject({
+          estadoHttp: 400,
+          codigo: 'VALIDACION',
+          errores: [{ campo, mensaje }],
+        });
+        expect(query).not.toHaveBeenCalled();
+      });
+
+      it('sin origen, destino ni fechas da un error por campo', async () => {
+        const { servicio } = preparar();
+        await expect(
+          servicio.buscar(
+            dto({ tipoViaje: TipoViaje.SOLO_IDA }),
+            undefined,
+            AHORA_FIJO,
+          ),
+        ).rejects.toMatchObject({
+          errores: [
+            { campo: 'fechaDesde', mensaje: MENSAJE_VIAJE_UN_DIA },
+            { campo: 'origen', mensaje: MENSAJE_ORIGEN_OBLIGATORIO },
+            { campo: 'destino', mensaje: MENSAJE_DESTINO_OBLIGATORIO },
+          ],
+        });
+      });
     });
 
     it('el último día del horizonte se acepta como regreso', async () => {
@@ -331,12 +443,98 @@ describe('BusquedaVuelosService', () => {
       ]);
     });
 
+    it('regresoDe agrega el tope de hoy + 365 como parámetro, también sin fechas', async () => {
+      const llegada = new Date('2026-12-10T13:00:00Z');
+      const { servicio, query } = preparar();
+      query.mockReset();
+      query
+        .mockResolvedValueOnce([
+          {
+            id_ciudad_origen: 'ciudad-origen',
+            id_ciudad_destino: 'ciudad-destino',
+            llegada,
+          },
+        ])
+        .mockResolvedValueOnce([{ n: '0' }])
+        .mockResolvedValueOnce([]);
+      await servicio.buscar(dto({ regresoDe: 101 }), undefined, AHORA_FIJO);
+      const [sql, parametros] = query.mock.calls[1] as [string, unknown[]];
+      expect(sql).toMatch(
+        /\(v\.salida AT TIME ZONE o\.zona_horaria\)::date <= \$4::date/,
+      );
+      expect(sql).not.toContain('2027-11-13');
+      expect(parametros[3]).toBe('2027-11-13');
+    });
+
     it('tipoViaje no agrega condiciones: solo valida y se guarda', async () => {
       const { servicio, query } = preparar();
       await servicio.buscar(dto(idaYVuelta), undefined, AHORA_FIJO);
       const [sql, parametros] = query.mock.calls[0] as [string, unknown[]];
       expect(sql).not.toContain('2026-12-15');
       expect(parametros).not.toContain('2026-12-15');
+    });
+  });
+
+  describe('vuelo elegido del flujo 2 (U15)', () => {
+    it('solo se combina con pasajeros, página, tamaño y orden', async () => {
+      const { servicio, query } = preparar();
+      await expect(
+        servicio.buscar(
+          dto({
+            elegido: 101,
+            pasajeros: 2,
+            pagina: 1,
+            tamano: 1,
+            orden: OrdenBusqueda.SALIDA,
+          }),
+          undefined,
+          AHORA_FIJO,
+        ),
+      ).resolves.toBeDefined();
+      expect(query).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ['origen', { origen: '11111111-1111-4111-8111-111111111111' }],
+      ['destino', { destino: '22222222-2222-4222-8222-222222222222' }],
+      ['fechaDesde', { fechaDesde: '2026-12-10' }],
+      ['fechaHasta', { fechaHasta: '2026-12-10' }],
+      ['horaDesde', { horaDesde: '06:00' }],
+      ['horaHasta', { horaHasta: '12:00' }],
+      ['precioMaximo', { precioMaximo: 500000 }],
+      ['clase', { clase: Clase.PRIMERA }],
+      ['tipo', { tipo: TipoVuelo.NACIONAL }],
+      ['duracionMaxima', { duracionMaxima: 3 }],
+      ['codigo', { codigo: 101 }],
+      ['tipoViaje', { tipoViaje: TipoViaje.SOLO_IDA }],
+      ['fechaRegreso', { fechaRegreso: '2026-12-15' }],
+      ['regresoDe', { regresoDe: 101 }],
+    ])('con %s responde 400 en elegido', async (_n, extra) => {
+      const { servicio, query } = preparar();
+      await expect(
+        servicio.buscar(dto({ elegido: 101, ...extra }), undefined, AHORA_FIJO),
+      ).rejects.toMatchObject({
+        estadoHttp: 400,
+        codigo: 'VALIDACION',
+        errores: expect.arrayContaining([
+          { campo: 'elegido', mensaje: MENSAJE_ELEGIDO_SOLO_PASAJEROS },
+        ]) as unknown,
+      });
+      expect(query).not.toHaveBeenCalled();
+    });
+
+    it('filtra por código con parámetro, sin concatenar, y mantiene U2 y U11', async () => {
+      const { servicio, query } = preparar();
+      await servicio.buscar(
+        dto({ elegido: 4242, pasajeros: 3 }),
+        undefined,
+        AHORA_FIJO,
+      );
+      const [sql, parametros] = query.mock.calls[0] as [string, unknown[]];
+      expect(sql).toMatch(/v\.codigo_vuelo = \$1\b/);
+      expect(sql).not.toContain('4242');
+      expect(sql).toContain('cupos_economica >=');
+      expect(parametros).toEqual([4242, 3]);
     });
   });
 

@@ -10,6 +10,7 @@ import { Ciudad, FichaVuelo } from '../../core/modelos/vuelo';
 import { TipoUsuario } from '../../core/modelos/usuario';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { BusquedaApiService } from '../../core/vuelos/busqueda-api.service';
+import { SelectorRuta } from '../../compartido/selector-ruta/selector-ruta';
 import { rangoFechasVuelo } from '../../core/vuelos/horizonte';
 import { VuelosApiService } from '../../core/vuelos/vuelos-api.service';
 import { BusquedaVuelos } from './busqueda-vuelos';
@@ -99,8 +100,6 @@ function ficha(parcial: Partial<FichaVuelo> = {}): FichaVuelo {
   };
 }
 
-const noEncontrado = () => new HttpErrorResponse({ status: 404 });
-
 describe('BusquedaVuelos', () => {
   const buscar = vi.fn();
   const consultar = vi.fn();
@@ -171,12 +170,16 @@ describe('BusquedaVuelos', () => {
   });
 
   describe('sin criterios (B2.1)', () => {
-    it('muestra el aviso de compra, «Ida:», 1 pasajero y los próximos vuelos por salida', async () => {
+    it('B4.1: muestra el aviso de compra, «Un vuelo espera por ti», «Salen desde/hasta», la nota, 1 pasajero y los próximos vuelos por salida', async () => {
       await abrir('/vuelos');
       expect(buscar).toHaveBeenCalledWith(CRITERIOS_VACIOS, 'SALIDA', 1);
       expect(texto()).toContain('Reservar y comprar llegan en la siguiente iteración.');
       expect(el().querySelectorAll('h1').length).toBe(1);
-      expect(texto(el().querySelector('h1')!).trim()).toBe('flight Ida:');
+      expect(texto(el().querySelector('h1')!).trim()).toBe('flight Un vuelo espera por ti');
+      expect(texto(el().querySelector('label[for="busqueda-fecha-desde"]')!)).toBe('Salen desde');
+      expect(texto(el().querySelector('label[for="busqueda-fecha-hasta"]')!)).toBe('Salen hasta');
+      expect(texto()).toContain('Muestra los vuelos que salen entre estas dos fechas');
+      expect(texto()).not.toContain('Fecha desde');
       expect(el().querySelector('.pasajeros output')?.textContent).toBe('1');
       expect(el().querySelectorAll('app-tarjeta-resultado').length).toBe(2);
       expect(texto(el().querySelector('.resultados__conteo')!)).toBe('Mostrando 1–10 de 23 vuelos');
@@ -189,6 +192,37 @@ describe('BusquedaVuelos', () => {
       buscar.mockResolvedValue(pagina([1, 2, 3, 4, 5, 6]));
       await abrir('/vuelos');
       expect(texto(el().querySelector('.resultados__conteo')!)).toBe('6 vuelos encontrados');
+    });
+  });
+
+  describe('«Elegir vuelo» y sin «Buscar regreso» (B4.2, B4.3)', () => {
+    it('B4.2: están los seis filtros y «Cualquier origen/destino» sigue disponible', async () => {
+      await abrir('/vuelos');
+      for (const c of ['Hora', 'Precio', 'Clase', 'Tipo', 'Duración', 'Código']) {
+        expect(caja(c)).toBeDefined();
+      }
+      const selector = harness.fixture.debugElement.query(By.directive(SelectorRuta));
+      expect(selector.componentInstance.conCualquiera()).toBe(true);
+    });
+
+    it('B4.3: cada tarjeta trae «Elegir vuelo» y «Ver detalle», y no «Buscar regreso»', async () => {
+      await abrir('/vuelos');
+      for (const codigo of [1008, 1011]) {
+        expect(
+          el().querySelector(`button[aria-label="Elegir vuelo: vuelo ${codigo}"]`),
+        ).not.toBeNull();
+        expect(
+          el().querySelector(`a[aria-label="Ver detalle del vuelo ${codigo}"]`),
+        ).not.toBeNull();
+      }
+      expect(texto()).not.toContain('Buscar regreso');
+    });
+
+    it('el botón «Buscar vuelos» comparte la fila con una etiqueta vacía que lo alinea con las cajas', async () => {
+      await abrir('/vuelos');
+      const enviar = el().querySelector('.buscador__enviar')!;
+      expect(enviar.querySelector('.campo__etiqueta--vacia')).not.toBeNull();
+      expect(enviar.querySelector('button.buscador__accion')).not.toBeNull();
     });
   });
 
@@ -265,7 +299,7 @@ describe('BusquedaVuelos', () => {
       await abrir(
         `/vuelos?origen=${ID_BOG}&destino=${ID_MED}&fechaDesde=${F3.iso}&fechaHasta=${F4.iso}&pasajeros=2&clase=PRIMERA&tipo=NACIONAL&horaDesde=06:00&horaHasta=12:00&duracionMaxima=3&codigo=1009&precioMaximo=500000`,
       );
-      expect(texto(el().querySelector('h1')!)).toContain('Ida: Bogotá a Medellín');
+      expect(texto(el().querySelector('h1')!)).toContain('Un vuelo espera por ti');
       expect(el().querySelector<HTMLInputElement>('#busqueda-fecha-desde')!.value).toBe(F3.dmy);
       expect(el().querySelector<HTMLInputElement>('#busqueda-fecha-hasta')!.value).toBe(F4.dmy);
       expect(el().querySelector('.pasajeros output')?.textContent).toBe('2');
@@ -463,19 +497,28 @@ describe('BusquedaVuelos', () => {
     });
   });
 
-  describe('ida y vuelta (013)', () => {
-    it('con viaje=IDA_Y_VUELTA muestra el modo de ida y vuelta y no usa la búsqueda de solo ida', async () => {
-      await abrir(`/vuelos?viaje=IDA_Y_VUELTA&fechaIda=${F1.iso}&fechaRegreso=${F2.iso}`);
-      expect(el().querySelector('app-ida-y-vuelta')).not.toBeNull();
+  describe('flujo 1 (modo viaje)', () => {
+    it('con viaje=IDA_Y_VUELTA muestra el modo viaje y no usa la búsqueda abierta', async () => {
+      await abrir(
+        `/vuelos?viaje=IDA_Y_VUELTA&origen=${ID_BOG}&destino=${ID_MED}&fechaIda=${F1.iso}&fechaRegreso=${F2.iso}`,
+      );
+      expect(el().querySelector('app-modo-viaje')).not.toBeNull();
       expect(el().querySelector('form.buscador')).toBeNull();
       expect(buscar).not.toHaveBeenCalled();
       expect(consultar).toHaveBeenCalled();
       expect(fichaApi).not.toHaveBeenCalled();
     });
 
-    it('sin ese parámetro sigue siendo la búsqueda de solo ida', async () => {
+    it('con viaje=SOLO_IDA también muestra el modo viaje', async () => {
+      await abrir(`/vuelos?viaje=SOLO_IDA&origen=${ID_BOG}&destino=${ID_MED}&fechaIda=${F1.iso}`);
+      expect(el().querySelector('app-modo-viaje')).not.toBeNull();
+      expect(el().querySelector('form.buscador')).toBeNull();
+      expect(buscar).not.toHaveBeenCalled();
+    });
+
+    it('sin ese parámetro sigue siendo la búsqueda abierta (flujo 2)', async () => {
       await abrir('/vuelos');
-      expect(el().querySelector('app-ida-y-vuelta')).toBeNull();
+      expect(el().querySelector('app-modo-viaje')).toBeNull();
       expect(el().querySelector('form.buscador')).not.toBeNull();
       expect(consultar).not.toHaveBeenCalled();
     });
@@ -532,7 +575,8 @@ describe('BusquedaVuelos', () => {
       expect(texto()).not.toContain('Reservar y comprar llegan');
       expect(texto()).not.toContain('tus búsquedas se guardan');
       expect(el().querySelector('app-tarjeta-resultado a.tarjeta__detalle')).not.toBeNull();
-      expect(el().querySelector('app-tarjeta-resultado button.tarjeta__regreso')).not.toBeNull();
+      expect(el().querySelector('app-tarjeta-resultado button.tarjeta__regreso')).toBeNull();
+      expect(el().querySelector('app-tarjeta-resultado button.tarjeta__accion')).toBeNull();
     });
 
     it('root ve el mismo aviso de solo consulta', async () => {
@@ -543,138 +587,24 @@ describe('BusquedaVuelos', () => {
     });
   });
 
-  describe('Buscar regreso (B3)', () => {
-    it('B3.1: invierte la ruta, fija la fecha de llegada y conserva los demás criterios menos el código', async () => {
-      await abrir(`/vuelos?regreso=1005&clase=PRIMERA&pasajeros=2&precioMaximo=800000`);
-      expect(fichaApi).toHaveBeenCalledWith('1005');
-      expect(consulta()).toEqual({
-        regreso: '1005',
-        origen: ID_MED,
-        destino: ID_BOG,
-        fechaDesde: F1.iso,
-        clase: 'PRIMERA',
-        pasajeros: '2',
-        precioMaximo: '800000',
-      });
-      expect(texto()).toContain('Buscando el regreso del vuelo 1005 (Bogotá → Medellín)');
-      expect(texto(el().querySelector('h1')!)).toContain('Ida: Medellín a Bogotá');
-      expect(el().querySelector<HTMLInputElement>('#busqueda-fecha-desde')!.value).toBe(F1.dmy);
-      expect(el().querySelector<HTMLInputElement>('#busqueda-fecha-hasta')!.value).toBe('');
+  describe('URL vieja con ?regreso= (B4.4)', () => {
+    it('se muestra el flujo 2 con el resto de criterios, sin aviso de regreso y sin el parámetro', async () => {
+      await abrir('/vuelos?regreso=1005&clase=PRIMERA&pasajeros=2');
+      expect(consulta()).toEqual({ clase: 'PRIMERA', pasajeros: '2' });
       expect(buscar).toHaveBeenLastCalledWith(
-        {
-          ...CRITERIOS_VACIOS,
-          origen: ID_MED,
-          destino: ID_BOG,
-          fechaDesde: F1.iso,
-          precioMaximo: 800000,
-          clase: 'PRIMERA',
-          pasajeros: 2,
-        },
+        { ...CRITERIOS_VACIOS, clase: 'PRIMERA', pasajeros: 2 },
         'SALIDA',
         1,
       );
-      // No se busca antes de resolver la ruta.
-      expect(buscar).toHaveBeenCalledTimes(1);
-    });
-
-    it('B3.2: la fecha desde es el día de llegada en la hora del destino (puede ser el siguiente)', async () => {
-      fichaApi.mockResolvedValue(
-        ficha({ codigo: 1030, llegada: hora(F2.dmy, '06:10', 'Medellín') }),
-      );
-      await abrir('/vuelos?regreso=1030');
-      expect(consulta()['fechaDesde']).toBe(F2.iso);
-    });
-
-    it('B3.3: desde la ficha, el resto queda con los valores por defecto', async () => {
-      await abrir('/vuelos?regreso=1009');
-      expect(consulta()).toEqual({
-        regreso: '1009',
-        origen: ID_MED,
-        destino: ID_BOG,
-        fechaDesde: F1.iso,
-      });
-      expect(el().querySelector('.pasajeros output')?.textContent).toBe('1');
-    });
-
-    it('desde una tarjeta, «Buscar regreso» conserva los criterios menos código, fechas, origen y destino', async () => {
-      await abrir(
-        `/vuelos?clase=PRIMERA&pasajeros=2&codigo=1005&origen=${ID_BOG}&fechaDesde=${F1.iso}`,
-      );
-      el().querySelector<HTMLButtonElement>('button.tarjeta__regreso')!.click();
-      await asentar();
-      expect(consulta()).toEqual({
-        regreso: '1008',
-        origen: ID_MED,
-        destino: ID_BOG,
-        fechaDesde: F1.iso,
-        clase: 'PRIMERA',
-        pasajeros: '2',
-      });
-      expect(consulta()['codigo']).toBeUndefined();
-    });
-
-    it('B3.4: cambiar un filtro y buscar usa los criterios nuevos y conserva el aviso', async () => {
-      await abrir('/vuelos?regreso=1005');
-      await aplicarEnCaja('Precio', '#filtro-precio', '300000');
-      expect(buscar).toHaveBeenLastCalledWith(
-        {
-          ...CRITERIOS_VACIOS,
-          origen: ID_MED,
-          destino: ID_BOG,
-          fechaDesde: F1.iso,
-          precioMaximo: 300000,
-        },
-        'SALIDA',
-        1,
-      );
-      expect(consulta()['regreso']).toBe('1005');
-      expect(texto()).toContain('Buscando el regreso del vuelo 1005');
-    });
-
-    it('«Limpiar filtros» quita el aviso de regreso', async () => {
-      await abrir('/vuelos?regreso=1005');
-      el().querySelector<HTMLButtonElement>('.filtros__limpiar')!.click();
-      await asentar();
-      expect(consulta()).toEqual({});
-      expect(texto()).not.toContain('Buscando el regreso');
-    });
-
-    it('cambiar el origen o el destino y buscar quita el aviso de regreso', async () => {
-      await abrir('/vuelos?regreso=1005');
-      (
-        harness.routeDebugElement!.componentInstance as unknown as {
-          origen: { set(v: string): void };
-        }
-      ).origen.set(ID_BOG);
-      harness.detectChanges();
-      el().querySelector<HTMLButtonElement>('button.buscador__accion')!.click();
-      await asentar();
-      expect(consulta()['regreso']).toBeUndefined();
-      expect(texto()).not.toContain('Buscando el regreso');
-    });
-
-    it('B3.5: un código no numérico avisa y busca con los demás criterios de la URL', async () => {
-      await abrir('/vuelos?regreso=abc&tipo=NACIONAL');
       expect(fichaApi).not.toHaveBeenCalled();
-      expect(el().querySelector('app-aviso[role="alert"]')?.textContent).toContain(
-        'No encontramos el vuelo abc',
-      );
-      expect(consulta()).toEqual({ tipo: 'NACIONAL' });
-      expect(buscar).toHaveBeenLastCalledWith(
-        { ...CRITERIOS_VACIOS, tipo: 'NACIONAL' },
-        'SALIDA',
-        1,
-      );
+      expect(texto()).not.toContain('regreso del vuelo');
+      expect(el().querySelector('app-aviso[role="alert"]')).toBeNull();
     });
 
-    it('B3.5: un vuelo que no existe (404) avisa y busca sin errores', async () => {
-      fichaApi.mockRejectedValue(noEncontrado());
-      await abrir('/vuelos?regreso=9999');
-      expect(el().querySelector('app-aviso[role="alert"]')?.textContent).toContain(
-        'No encontramos el vuelo 9999',
-      );
-      expect(consulta()).toEqual({});
-      expect(buscar).toHaveBeenLastCalledWith(CRITERIOS_VACIOS, 'SALIDA', 1);
+    it('un código raro o un vuelo que no existe tampoco avisan: el parámetro se descarta', async () => {
+      await abrir('/vuelos?regreso=abc&tipo=NACIONAL');
+      expect(consulta()).toEqual({ tipo: 'NACIONAL' });
+      expect(el().querySelector('app-aviso[role="alert"]')).toBeNull();
       expect(el().querySelector('.carga-error')).toBeNull();
     });
   });

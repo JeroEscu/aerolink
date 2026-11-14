@@ -138,17 +138,5 @@
         </tbody>
       </table>
     </div>
-
-    @if (puedeBuscarRegreso()) {
-      <a
-        mat-stroked-button
-        class="ficha__regreso"
-        [routerLink]="rutaBuscar"
-        [queryParams]="{ regreso: f.codigo }"
-      >
-        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">swap_horiz</mat-icon>
-        Buscar regreso
-      </a>
-    }
   }
 </section>

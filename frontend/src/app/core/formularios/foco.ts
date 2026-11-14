@@ -2,7 +2,7 @@
 export function enfocarPrimerInvalido(contenedor: HTMLElement): void {
   contenedor
     .querySelector<HTMLElement>(
-      'input.ng-invalid, textarea.ng-invalid, mat-select.ng-invalid, mat-checkbox.ng-invalid input',
+      'input.ng-invalid, textarea.ng-invalid, mat-select.ng-invalid, mat-select[aria-invalid="true"], mat-checkbox.ng-invalid input',
     )
     ?.focus();
 }

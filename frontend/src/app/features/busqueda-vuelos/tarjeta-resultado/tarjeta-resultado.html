@@ -72,18 +72,8 @@
           {{ texto }}
         </button>
       }
-    } @else {
-      <button
-        mat-button
-        type="button"
-        class="tarjeta__regreso"
-        [attr.aria-label]="'Buscar regreso del vuelo ' + vuelo().codigo"
-        (click)="elegir.emit(vuelo().codigo)"
-      >
-        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">swap_horiz</mat-icon>
-        Buscar regreso
-      </button>
     }
+    <ng-content select="[acciones-extra]" />
     <a
       mat-stroked-button
       class="tarjeta__detalle"

@@ -202,8 +202,12 @@ describe('Búsqueda de ida y vuelta (e2e, HU-14 ampliada, U12)', () => {
     });
 
     it('B1.3: las reglas de tipoViaje y fechaRegreso responden 400 en su campo, en español', async () => {
+      const bogota = await ciudadPorNombre(ds, 'Bogotá');
+      const medellin = await ciudadPorNombre(ds, 'Medellín');
+      const ruta = { origen: bogota.id, destino: medellin.id };
       const ida = {
         tipoViaje: 'IDA_Y_VUELTA',
+        ...ruta,
         fechaDesde: dia,
         fechaHasta: dia,
       };
@@ -214,19 +218,20 @@ describe('Búsqueda de ida y vuelta (e2e, HU-14 ampliada, U12)', () => {
           'La fecha de regreso es obligatoria en ida y vuelta.',
         ],
         [
-          { tipoViaje: 'IDA_Y_VUELTA', fechaRegreso: dia },
+          { tipoViaje: 'IDA_Y_VUELTA', ...ruta, fechaRegreso: dia },
           'fechaDesde',
-          'En ida y vuelta, la fecha de ida es un solo día.',
+          'La fecha del viaje es un solo día.',
         ],
         [
           {
             tipoViaje: 'IDA_Y_VUELTA',
+            ...ruta,
             fechaDesde: dia,
             fechaHasta: fechaRelativa(11),
             fechaRegreso: fechaRelativa(12),
           },
           'fechaDesde',
-          'En ida y vuelta, la fecha de ida es un solo día.',
+          'La fecha del viaje es un solo día.',
         ],
         [
           { ...ida, fechaRegreso: fechaRelativa(9) },
@@ -244,9 +249,9 @@ describe('Búsqueda de ida y vuelta (e2e, HU-14 ampliada, U12)', () => {
           'La fecha de regreso solo se usa en ida y vuelta.',
         ],
         [
-          { tipoViaje: 'SOLO_IDA' },
+          { tipoViaje: 'SOLO_VUELTA' },
           'tipoViaje',
-          'El tipo de viaje debe ser IDA_Y_VUELTA.',
+          'El tipo de viaje debe ser SOLO_IDA o IDA_Y_VUELTA.',
         ],
       ];
       for (const [consulta, campo, mensaje] of casos) {
@@ -261,6 +266,33 @@ describe('Búsqueda de ida y vuelta (e2e, HU-14 ampliada, U12)', () => {
         ...ida,
         fechaRegreso: fechaRelativa(HORIZONTE_MAXIMO_DIAS),
       }).expect(200);
+    });
+
+    it('B1.3 (U15): ida y vuelta sin origen, sin destino o con la misma ciudad responde 400; ya no hay «Cualquier» con tipo de viaje', async () => {
+      const bogota = await ciudadPorNombre(ds, 'Bogotá');
+      const medellin = await ciudadPorNombre(ds, 'Medellín');
+      const base = {
+        tipoViaje: 'IDA_Y_VUELTA',
+        fechaDesde: dia,
+        fechaHasta: dia,
+        fechaRegreso: dia,
+      };
+      const casos: [Record<string, string>, string, string][] = [
+        [{ ...base, destino: medellin.id }, 'origen', 'Elige el origen.'],
+        [{ ...base, origen: bogota.id }, 'destino', 'Elige el destino.'],
+        [
+          { ...base, origen: bogota.id, destino: bogota.id },
+          'destino',
+          'El destino debe ser distinto del origen.',
+        ],
+      ];
+      for (const [consulta, campo, mensaje] of casos) {
+        const r = await buscar(consulta).expect(400);
+        expect((r.body as CuerpoError).errores).toEqual([{ campo, mensaje }]);
+      }
+      await buscar({ ...base, origen: bogota.id, destino: medellin.id }).expect(
+        200,
+      );
     });
 
     it('B1.4: con 3 pasajeros, un regreso con 2 cupos por clase no aparece (U11)', async () => {
@@ -398,6 +430,8 @@ describe('Búsqueda de ida y vuelta (e2e, HU-14 ampliada, U12)', () => {
         destino: 'Medellín',
       });
       const formulario = {
+        origen: (await ciudadPorNombre(ds, 'Bogotá')).id,
+        destino: (await ciudadPorNombre(ds, 'Medellín')).id,
         fechaDesde: dia,
         fechaHasta: dia,
         tipoViaje: 'IDA_Y_VUELTA',
@@ -417,6 +451,8 @@ describe('Búsqueda de ida y vuelta (e2e, HU-14 ampliada, U12)', () => {
       const cuenta = await crearCuenta(ds);
       const token = firmarToken(cuenta.id);
       const formulario = {
+        origen: (await ciudadPorNombre(ds, 'Bogotá')).id,
+        destino: (await ciudadPorNombre(ds, 'Medellín')).id,
         fechaDesde: dia,
         fechaHasta: dia,
         tipoViaje: 'IDA_Y_VUELTA',
@@ -429,8 +465,8 @@ describe('Búsqueda de ida y vuelta (e2e, HU-14 ampliada, U12)', () => {
     });
   });
 
-  describe('B1.7. Solo ida no cambia', () => {
-    it('una búsqueda de solo ida con rango y filtros se guarda y resuelve como antes', async () => {
+  describe('B1.7. Búsqueda abierta (sin tipo de viaje) no cambia', () => {
+    it('una búsqueda abierta con rango y filtros se guarda y resuelve como antes', async () => {
       const cuenta = await crearCuenta(ds);
       const token = firmarToken(cuenta.id);
       const v = await crearVuelo(ds, {

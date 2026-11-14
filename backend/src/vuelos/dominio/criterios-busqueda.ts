@@ -11,14 +11,16 @@ const PASAJEROS_POR_DEFECTO = 1;
  * guardarlos (U6). Nunca incluye `orden`, `pagina` ni `tamano`. Las claves van
  * siempre en el mismo orden. Devuelve `null` si no queda ninguno.
  *
- * Ida y vuelta (U12): con `regresoDe` nunca se guarda; con `tipoViaje` solo
- * entran los campos del formulario, así los filtros, el código, el orden y la
- * página de los pasos dan los mismos criterios y no generan otra fila (U6).
+ * Flujo 1 (U12, U15): con `tipoViaje` (solo ida o ida y vuelta) solo entran los
+ * campos del formulario, así los filtros, el código, el orden y la página dan
+ * los mismos criterios y no generan otra fila (U6). `regresoDe` (lista de
+ * regreso) y `elegido` (comprobación del vuelo elegido del flujo 2) nunca se
+ * guardan.
  */
 export function criteriosParaGuardar(
   dto: BuscarVuelosDto,
 ): CriteriosGuardados | null {
-  if (dto.regresoDe !== undefined) {
+  if (dto.regresoDe !== undefined || dto.elegido !== undefined) {
     return null;
   }
   const pasajeros =

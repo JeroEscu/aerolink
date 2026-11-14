@@ -9,7 +9,9 @@
 .buscador {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  align-items: end;
+  // Cada campo es etiqueta + caja + una línea para el mensaje: las cajas quedan alineadas por arriba
+  // y un error no mueve a los demás (m5, n2).
+  align-items: start;
   gap: 16px;
   padding: 24px;
   border: 1px solid var(--mat-sys-outline-variant);
@@ -27,6 +29,16 @@
   align-items: center;
   gap: 8px;
   min-height: 52px;
+}
+
+.buscador__accion {
+  min-height: 52px;
+  white-space: nowrap;
+}
+
+// Etiqueta vacía del botón: lo baja a la altura de las cajas. Solo cuando comparte fila con campos.
+.campo__etiqueta--vacia {
+  display: none;
 }
 
 .pasajeros__valor {
@@ -152,6 +164,11 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  // Con dos fechas, los pasajeros y el botón comparten fila.
+  .buscador--ida-y-vuelta .campo__etiqueta--vacia {
+    display: block;
+  }
+
   .tarjetas {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -167,9 +184,13 @@
   .buscador--ida-y-vuelta {
     grid-template-columns: repeat(4, minmax(0, 1fr));
 
-    .buscador__accion {
+    .buscador__enviar {
       grid-column: -2 / -1;
     }
+  }
+
+  .campo__etiqueta--vacia {
+    display: block;
   }
 
   .tarjetas {
@@ -181,7 +202,7 @@
   .buscador--ida-y-vuelta {
     grid-template-columns: repeat(2, minmax(0, 1.2fr)) repeat(2, minmax(0, 1.15fr)) auto auto;
 
-    .buscador__accion {
+    .buscador__enviar {
       grid-column: auto;
     }
   }

@@ -23,13 +23,17 @@
     <app-selector-ruta
       prefijo="inicio"
       [ciudades]="ciudades()"
+      [conCualquiera]="false"
+      [espacioFijo]="true"
+      [errorOrigen]="errorOrigen()"
+      [errorDestino]="errorDestino()"
       [(origen)]="origen"
       [(destino)]="destino"
     />
     @if (idaYVuelta()) {
       <div class="campo">
-        <label class="campo__etiqueta" for="inicio-ida">Ida</label>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <label class="campo__etiqueta" for="inicio-ida">Salida</label>
+        <mat-form-field appearance="outline" subscriptSizing="fixed">
           <input
             matInput
             id="inicio-ida"
@@ -37,6 +41,7 @@
             autocomplete="off"
             [min]="rango.min"
             [max]="rango.max"
+            [errorStateMatcher]="errorAlBuscar"
             [matDatepicker]="selectorIda"
             [appAbrirCalendario]="selectorIda"
           />
@@ -61,9 +66,7 @@
             <mat-error>
               <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
               <span>{{
-                formulario.controls.ida.hasError('required')
-                  ? 'Elige la fecha de ida.'
-                  : mensajeRango
+                formulario.controls.ida.hasError('required') ? 'Elige la fecha' : mensajeRango
               }}</span>
             </mat-error>
           }
@@ -71,7 +74,7 @@
       </div>
       <div class="campo">
         <label class="campo__etiqueta" for="inicio-regreso">Regreso</label>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-form-field appearance="outline" subscriptSizing="fixed">
           <input
             matInput
             id="inicio-regreso"
@@ -79,6 +82,7 @@
             autocomplete="off"
             [min]="minimoRegreso()"
             [max]="rango.max"
+            [errorStateMatcher]="errorAlBuscar"
             [matDatepicker]="selectorRegreso"
             [appAbrirCalendario]="selectorRegreso"
           />
@@ -103,9 +107,7 @@
             <mat-error>
               <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
               <span>{{
-                formulario.controls.regreso.hasError('required')
-                  ? 'Elige la fecha de regreso.'
-                  : mensajeRango
+                formulario.controls.regreso.hasError('required') ? 'Elige el regreso' : mensajeRango
               }}</span>
             </mat-error>
           }
@@ -113,8 +115,8 @@
       </div>
     } @else {
       <div class="campo">
-        <label class="campo__etiqueta" for="inicio-fecha">Fecha desde</label>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <label class="campo__etiqueta" for="inicio-fecha">Fecha</label>
+        <mat-form-field appearance="outline" subscriptSizing="fixed">
           <input
             matInput
             id="inicio-fecha"
@@ -122,6 +124,7 @@
             autocomplete="off"
             [min]="rango.min"
             [max]="rango.max"
+            [errorStateMatcher]="errorAlBuscar"
             [matDatepicker]="selectorFecha"
             [appAbrirCalendario]="selectorFecha"
           />
@@ -145,7 +148,9 @@
           @if (formulario.controls.fecha.invalid) {
             <mat-error>
               <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
-              <span>{{ mensajeRango }}</span>
+              <span>{{
+                formulario.controls.fecha.hasError('required') ? 'Elige la fecha' : mensajeRango
+              }}</span>
             </mat-error>
           }
         </mat-form-field>
@@ -175,7 +180,10 @@
         </button>
       </div>
     </div>
-    <button mat-flat-button type="submit" class="buscador__accion">Buscar vuelos</button>
+    <div class="campo buscador__enviar">
+      <span class="campo__etiqueta campo__etiqueta--vacia" aria-hidden="true">&nbsp;</span>
+      <button mat-flat-button type="submit" class="buscador__accion">Buscar vuelos</button>
+    </div>
   </form>
 
   <div class="destacados__cabecera">

@@ -89,8 +89,8 @@ describe('FichaVuelo', () => {
     expect(texto()).toContain('$ 1.290.000');
     expect(texto()).toContain('$ 3.100.000');
     expect(texto()).toContain('Reservar y comprar llegan en la siguiente iteración');
-    const regreso = el().querySelector<HTMLAnchorElement>('a.ficha__regreso');
-    expect(regreso?.getAttribute('href')).toBe('/vuelos?regreso=1009');
+    expect(el().querySelector('a.ficha__regreso')).toBeNull();
+    expect(texto()).not.toContain('Buscar regreso');
     expect(el().querySelector('button[type="submit"]')).toBeNull();
   });
 
@@ -189,32 +189,34 @@ describe('FichaVuelo', () => {
     expect(el().querySelector('h1')?.textContent).toContain('Vuelo 1009');
   });
 
-  describe('«Buscar regreso» desde ida y vuelta (013)', () => {
+  describe('sin «Buscar regreso» en ningún estado (B7.4)', () => {
     const regreso = () => el().querySelector('a.ficha__regreso');
     const miga = () => el().querySelector<HTMLAnchorElement>('a.miga');
     const estados = [
+      '/vuelos',
+      '/vuelos?clase=PRIMERA',
+      '/vuelos?origen=c-1&fechaDesde=2026-12-01&fechaHasta=2026-12-10&orden=PRECIO_ASC&pagina=2',
+      '/vuelos?clase=PRIMERA&ida=101',
+      '/vuelos?clase=PRIMERA&ida=101&rClase=ECONOMICA&soloIda=1',
+      '/vuelos?ida=101&vuelta=202',
+      '/vuelos?viaje=SOLO_IDA&origen=c-1&destino=c-2&fechaIda=2026-12-01',
+      '/vuelos?viaje=SOLO_IDA&origen=c-1&destino=c-2&fechaIda=2026-12-01&ida=101',
       '/vuelos?viaje=IDA_Y_VUELTA&fechaIda=2026-12-01&fechaRegreso=2026-12-05',
-      '/vuelos?viaje=IDA_Y_VUELTA&fechaIda=2026-12-01&fechaRegreso=2026-12-05&ida=101',
       '/vuelos?viaje=IDA_Y_VUELTA&fechaIda=2026-12-01&fechaRegreso=2026-12-05&ida=101&vuelta=202',
     ];
 
-    it.each(estados)(
-      'B6.3: desde %s no se muestra y volver regresa al mismo estado',
-      async (url) => {
-        await abrir(programado, { volverA: url }, 'CLIENTE');
-        expect(regreso()).toBeNull();
-        expect(texto()).not.toContain('Buscar regreso');
-        expect(miga()?.textContent).toContain('Volver a la búsqueda');
-        expect(miga()?.getAttribute('href')).toBe(url);
-      },
-    );
+    it.each(estados)('desde %s no se muestra y volver regresa al mismo estado', async (url) => {
+      await abrir(programado, { volverA: url }, 'CLIENTE');
+      expect(regreso()).toBeNull();
+      expect(texto()).not.toContain('Buscar regreso');
+      expect(miga()?.textContent).toContain('Volver a la búsqueda');
+      expect(miga()?.getAttribute('href')).toBe(url);
+    });
 
-    it('B6.4: desde solo ida, o entrando directo, sigue visible', async () => {
-      await abrir(programado, { volverA: '/vuelos?clase=PRIMERA' });
-      expect(regreso()).not.toBeNull();
-      TestBed.resetTestingModule();
+    it('entrando directo tampoco se muestra', async () => {
       await abrir(programado, null);
-      expect(regreso()).not.toBeNull();
+      expect(regreso()).toBeNull();
+      expect(texto()).not.toContain('Buscar regreso');
     });
   });
 
@@ -227,8 +229,8 @@ describe('FichaVuelo', () => {
       expect(miga()?.getAttribute('href')).toBe('/noticias?pagina=2');
     });
 
-    it('A1.2: desde la búsqueda conserva criterios, orden, página y regreso', async () => {
-      const url = '/vuelos?origen=c-1&fechaDesde=2026-12-01&orden=PRECIO_ASC&pagina=2&regreso=1009';
+    it('A1.2: desde la búsqueda conserva criterios, orden y página', async () => {
+      const url = '/vuelos?origen=c-1&fechaDesde=2026-12-01&orden=PRECIO_ASC&pagina=2';
       await abrir(programado, { volverA: url }, 'CLIENTE');
       expect(miga()?.textContent).toContain('Volver a la búsqueda');
       expect(miga()?.getAttribute('href')).toBe(url);

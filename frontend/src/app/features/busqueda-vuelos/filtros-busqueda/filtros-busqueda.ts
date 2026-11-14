@@ -21,8 +21,8 @@ function enteroODefecto(texto: string): number | null {
 }
 
 /**
- * «Filtrar por» de la búsqueda (`HU14-V2`, `HU14-V4`): las cajas de hora, precio, clase, tipo,
- * duración y, si `conCodigo`, código del vuelo, y «Limpiar filtros». Cada caja tiene su borrador;
+ * «Filtrar por» de la búsqueda (`HU14-V2`, `HU14-V4`): las cajas de hora, precio, clase, duración y,
+ * si `conTipo`, tipo de vuelo y, si `conCodigo`, código del vuelo, y «Limpiar filtros». Cada caja tiene su borrador;
  * `criterios` (lo que hay en la URL) los restaura cada vez que cambia. Al aplicar o quitar una caja
  * emite `aplicar` con todos los filtros juntos; el padre decide qué hacer con ellos. «Limpiar
  * filtros» emite `limpiarTodo`: qué se quita lo decide el padre (Clarificación 8 de la 013).
@@ -46,8 +46,10 @@ function enteroODefecto(texto: string): number | null {
 export class FiltrosBusqueda {
   /** Criterios de la URL: de ahí salen los valores aplicados. */
   readonly criterios = input.required<CriteriosBusqueda>();
-  /** Muestra la caja «Código del vuelo» (no en ida y vuelta). */
+  /** Muestra la caja «Código del vuelo» (no en el flujo 1 ni en el regreso). */
   readonly conCodigo = input(true);
+  /** Muestra la caja «Tipo de vuelo» (no en el flujo 1 ni en el regreso). */
+  readonly conTipo = input(true);
 
   readonly aplicar = output<FiltrosAplicados>();
   readonly limpiarTodo = output<void>();
@@ -137,7 +139,7 @@ export class FiltrosBusqueda {
       horaHasta: f.horaHasta,
       precioMaximo: enteroODefecto(f.precio),
       clase: f.clase === 'ECONOMICA' || f.clase === 'PRIMERA' ? f.clase : null,
-      tipo: f.tipo === 'NACIONAL' || f.tipo === 'INTERNACIONAL' ? f.tipo : null,
+      tipo: this.conTipo() && (f.tipo === 'NACIONAL' || f.tipo === 'INTERNACIONAL') ? f.tipo : null,
       duracionMaxima: enteroODefecto(f.duracion),
       codigo: this.conCodigo() ? enteroODefecto(f.codigo) : null,
     };
