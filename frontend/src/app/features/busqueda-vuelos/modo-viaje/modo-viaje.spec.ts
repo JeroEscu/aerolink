@@ -393,16 +393,29 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(regreso['fechaDesde']).toBe(R.iso);
     });
 
-    it('B4.3: los filtros siguen aplicados y se pueden cambiar sin perder la ida', async () => {
-      await abrir(`${URL_PASO_2}&precioMaximo=500000`);
+    const regresoPedido = () =>
+      llamadas().filter((p) => p['regresoDe'] !== undefined && p['codigo'] === undefined);
+
+    it('B4.3 (C1): los filtros del regreso van antes de la lista, sin tipo ni código, y se cambian sin perder la ida', async () => {
+      await abrir(`${URL_PASO_2}&rPrecioMaximo=500000`);
+      // Un solo panel de filtros, el del regreso, entre la tarjeta de la ida y la lista.
+      expect(el().querySelectorAll('app-filtros-busqueda').length).toBe(1);
+      const filtros = el().querySelector('app-filtros-busqueda')!;
+      const lista = el().querySelector('app-lista-resultados')!;
+      expect(
+        filtros.compareDocumentPosition(lista) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
       expect(texto(caja('Precio')!)).toContain('Precio: hasta $ 500.000');
+      expect(caja('Hora')).toBeDefined();
+      expect(caja('Clase')).toBeDefined();
+      expect(caja('Duración')).toBeDefined();
+      expect(caja('Tipo')).toBeUndefined();
       expect(caja('Código')).toBeUndefined();
-      const regreso = () =>
-        llamadas().filter((p) => p['regresoDe'] !== undefined && p['codigo'] === undefined);
-      expect(regreso()[0]['precioMaximo']).toBe('500000');
+      expect(regresoPedido()[0]['precioMaximo']).toBe('500000');
       caja('Precio')!.querySelector<HTMLButtonElement>('.filtro__quitar')!.click();
       await asentar();
       expect(consulta()['ida']).toBe('101');
+      expect(consulta()['rPrecioMaximo']).toBeUndefined();
       expect(consulta()['precioMaximo']).toBeUndefined();
       expect(boton('Cambiar ida: vuelo 101')).not.toBeNull();
       // La comprobación de la ida no lleva filtros.
@@ -412,15 +425,84 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       ).toBe(true);
     });
 
-    it('B4.4: «Cambiar ida» vuelve al paso 1 sin ida, sin vuelta y sin página', async () => {
-      await abrir(`${URL_PASO_2}&pagina=2&clase=PRIMERA`);
+    it('C1: «Elegir ida» copia los filtros de la ida a los del regreso (r*) y la lista de ida los conserva', async () => {
+      await abrir(`/vuelos?${BASE}&clase=PRIMERA&precioMaximo=500000&horaDesde=06:00`);
+      boton('Elegir ida: vuelo 101')!.click();
+      await asentar();
+      expect(consulta()).toMatchObject({
+        ida: '101',
+        clase: 'PRIMERA',
+        precioMaximo: '500000',
+        horaDesde: '06:00',
+        rClase: 'PRIMERA',
+        rPrecioMaximo: '500000',
+        rHoraDesde: '06:00',
+      });
+      expect(texto(caja('Clase')!)).toContain('Clase: Primera');
+      const regreso = regresoPedido().pop()!;
+      expect(regreso).toMatchObject({
+        regresoDe: '101',
+        clase: 'PRIMERA',
+        precioMaximo: '500000',
+        horaDesde: '06:00',
+      });
+    });
+
+    it('C1: cambiar un filtro del regreso no toca los de la ida; la consulta usa los r*', async () => {
+      await abrir(`${URL_PASO_2}&clase=PRIMERA&rClase=PRIMERA&pagina=2`);
+      await aplicarEnCaja('Precio', '#filtro-precio', '300000');
+      expect(consulta()).toMatchObject({
+        clase: 'PRIMERA',
+        rClase: 'PRIMERA',
+        rPrecioMaximo: '300000',
+        ida: '101',
+      });
+      expect(consulta()['precioMaximo']).toBeUndefined();
+      expect(consulta()['pagina']).toBeUndefined();
+      expect(regresoPedido().pop()!['precioMaximo']).toBe('300000');
+    });
+
+    it('C1: la consulta del regreso usa los filtros r*, no los de la ida', async () => {
+      await abrir(`${URL_PASO_2}&clase=PRIMERA&precioMaximo=1000&rClase=ECONOMICA`);
+      const regreso = regresoPedido()[0];
+      expect(regreso['clase']).toBe('ECONOMICA');
+      expect(regreso['precioMaximo']).toBeUndefined();
+    });
+
+    it('B4.4 (C1): «Cambiar ida» vuelve al paso 1 sin ida, vuelta, r* ni página, con los filtros de la ida intactos', async () => {
+      await abrir(
+        `${URL_PASO_2}&clase=PRIMERA&precioMaximo=500000&rClase=ECONOMICA&rHoraDesde=06:00`,
+      );
       boton('Cambiar ida: vuelo 101')!.click();
       await asentar();
       expect(consulta()['ida']).toBeUndefined();
       expect(consulta()['vuelta']).toBeUndefined();
       expect(consulta()['pagina']).toBeUndefined();
+      expect(consulta()['rClase']).toBeUndefined();
+      expect(consulta()['rHoraDesde']).toBeUndefined();
       expect(consulta()['clase']).toBe('PRIMERA');
+      expect(consulta()['precioMaximo']).toBe('500000');
       expect(texto(el().querySelector('h1')!)).toContain('Elige tu vuelo de ida');
+      expect(texto(caja('Clase')!)).toContain('Clase: Primera');
+    });
+
+    it('C1: «Limpiar filtros» del panel del regreso borra solo los r* y conserva los de la ida', async () => {
+      await abrir(
+        `${URL_PASO_2}&clase=PRIMERA&rClase=ECONOMICA&rPrecioMaximo=1000&rHoraDesde=06:00&pagina=2&orden=PRECIO_ASC`,
+      );
+      el().querySelector<HTMLButtonElement>('.filtros__limpiar')!.click();
+      await asentar();
+      expect(consulta()).toEqual({
+        viaje: 'IDA_Y_VUELTA',
+        origen: ID_BOG,
+        destino: ID_MED,
+        fechaIda: I.iso,
+        fechaRegreso: R.iso,
+        pasajeros: '2',
+        clase: 'PRIMERA',
+        orden: 'PRECIO_ASC',
+        ida: '101',
+      });
     });
 
     it('B4.5: sin regreso posible, estado vacío con «Cambiar ida» y «Modificar búsqueda»; «Limpiar filtros» solo con filtros', async () => {
@@ -433,16 +515,23 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(vacio()).not.toContain('Limpiar filtros');
     });
 
-    it('B4.5: con filtros el vacío también ofrece «Limpiar filtros»', async () => {
+    it('B4.5 (C1): filtros de la ida sin filtros del regreso no ofrecen «Limpiar filtros» en el vacío', async () => {
       datos.regresos = [];
       await abrir(`${URL_PASO_2}&clase=PRIMERA`);
+      expect(texto(el().querySelector('.vacio')!)).not.toContain('Limpiar filtros');
+    });
+
+    it('B4.5 (C1): con filtros del regreso el vacío ofrece «Limpiar filtros», que borra solo los r*', async () => {
+      datos.regresos = [];
+      await abrir(`${URL_PASO_2}&clase=PRIMERA&rClase=ECONOMICA`);
       expect(texto(el().querySelector('.vacio')!)).toContain('Limpiar filtros');
       const limpiar = Array.from(el().querySelectorAll('.vacio button')).find((b) =>
         b.textContent?.includes('Limpiar filtros'),
       ) as HTMLButtonElement;
       limpiar.click();
       await asentar();
-      expect(consulta()['clase']).toBeUndefined();
+      expect(consulta()['rClase']).toBeUndefined();
+      expect(consulta()['clase']).toBe('PRIMERA');
       expect(consulta()['ida']).toBe('101');
     });
 
@@ -465,7 +554,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
     });
 
     it('B4.7: recargado desde una URL copiada muestra la misma ida, filtros, orden y página', async () => {
-      await abrir(`${URL_PASO_2}&clase=PRIMERA&orden=PRECIO_DESC&pagina=2`);
+      await abrir(`${URL_PASO_2}&rClase=PRIMERA&orden=PRECIO_DESC&pagina=2`);
       expect(boton('Cambiar ida: vuelo 101')).not.toBeNull();
       expect(texto(caja('Clase')!)).toContain('Clase: Primera');
       const regreso = llamadas().find(

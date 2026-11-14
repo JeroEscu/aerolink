@@ -37,7 +37,7 @@ import { mensajeDeError } from '../../core/errores/error-api';
 import { AdaptadorFecha, FORMATOS_FECHA } from '../../core/formularios/adaptador-fecha';
 import { enfocarPrimerInvalido } from '../../core/formularios/foco';
 import { fechaAIso } from '../../core/formularios/validadores';
-import { CRITERIOS_VACIOS, TipoViaje } from '../../core/modelos/busqueda';
+import { CRITERIOS_VACIOS, FILTROS_REGRESO_VACIOS, TipoViaje } from '../../core/modelos/busqueda';
 import { Ciudad, VueloDestacado } from '../../core/modelos/vuelo';
 import { RUTA_BUSCAR_VUELOS, RUTA_INICIO, RUTA_NOTICIAS, rutaFichaVuelo } from '../../core/rutas';
 import { mostrarAvisosDeSesion } from '../../core/sesion/avisos-sesion';
@@ -297,6 +297,7 @@ export class Inicio {
       pagina: 1,
       ida: null,
       vuelta: null,
+      filtrosRegreso: { ...FILTROS_REGRESO_VACIOS },
     });
     void this.router.navigate([RUTA_BUSCAR_VUELOS], { queryParams });
   }

@@ -1,5 +1,5 @@
 import { convertToParamMap } from '@angular/router';
-import { CRITERIOS_VACIOS, EstadoModoViaje } from '../modelos/busqueda';
+import { CRITERIOS_VACIOS, EstadoModoViaje, FILTROS_REGRESO_VACIOS } from '../modelos/busqueda';
 import {
   busquedaCompleta,
   consultaIdaElegida,
@@ -8,6 +8,7 @@ import {
   consultaRegresoElegido,
   esModoViaje,
   estadoModoViaje,
+  filtrosDeLista,
   parametrosInicio,
   parametrosModoViaje,
   parametrosOtrasFechas,
@@ -29,6 +30,7 @@ const BASE: EstadoModoViaje = {
   pagina: 1,
   ida: null,
   vuelta: null,
+  filtrosRegreso: { ...FILTROS_REGRESO_VACIOS },
 };
 
 const SOLO_IDA: EstadoModoViaje = { ...BASE, tipoViaje: 'SOLO_IDA', fechaRegreso: '' };
@@ -65,7 +67,53 @@ describe('estadoModoViaje (URL a estado)', () => {
       pagina: 3,
       ida: 101,
       vuelta: 202,
+      filtrosRegreso: { ...FILTROS_REGRESO_VACIOS },
     });
+  });
+
+  it('C1: lee los filtros del regreso (r*) en ida y vuelta con ida, aparte de los de la lista', () => {
+    const e = leer({
+      viaje: 'IDA_Y_VUELTA',
+      origen: ID_BOG,
+      destino: ID_MED,
+      fechaIda: '2026-12-01',
+      fechaRegreso: '2026-12-05',
+      clase: 'PRIMERA',
+      ida: '101',
+      rHoraDesde: '06:00',
+      rHoraHasta: '12:00',
+      rPrecioMaximo: '300000',
+      rClase: 'ECONOMICA',
+      rDuracionMaxima: '3',
+    });
+    expect(e.criterios.clase).toBe('PRIMERA');
+    expect(e.criterios.horaDesde).toBe('');
+    expect(e.filtrosRegreso).toEqual({
+      horaDesde: '06:00',
+      horaHasta: '12:00',
+      precioMaximo: 300000,
+      clase: 'ECONOMICA',
+      duracionMaxima: 3,
+    });
+  });
+
+  it('C1: los r* se ignoran sin ida, en solo ida y si no son válidos', () => {
+    const r = { rClase: 'ECONOMICA', rPrecioMaximo: '300000' };
+    const doble = {
+      viaje: 'IDA_Y_VUELTA',
+      origen: ID_BOG,
+      destino: ID_MED,
+      fechaIda: '2026-12-01',
+      fechaRegreso: '2026-12-05',
+    };
+    expect(leer({ ...doble, ...r }).filtrosRegreso).toEqual(FILTROS_REGRESO_VACIOS);
+    expect(leer({ ...doble, ...r, viaje: 'SOLO_IDA', ida: '101' }).filtrosRegreso).toEqual(
+      FILTROS_REGRESO_VACIOS,
+    );
+    expect(
+      leer({ ...doble, ida: '101', rClase: 'LUJO', rPrecioMaximo: '-5', rHoraDesde: '25:00' })
+        .filtrosRegreso,
+    ).toEqual(FILTROS_REGRESO_VACIOS);
   });
 
   it('solo ida: lee el tipo y la fecha; fechaRegreso y vuelta se ignoran', () => {
@@ -207,6 +255,37 @@ describe('parametrosModoViaje (estado a URL)', () => {
     });
   });
 
+  it('C1: escribe los filtros del regreso con prefijo r solo con ida, y no los de la lista como r*', () => {
+    const conFiltros: EstadoModoViaje = {
+      ...BASE,
+      criterios: { ...BASE.criterios, clase: 'PRIMERA' },
+      filtrosRegreso: {
+        horaDesde: '06:00',
+        horaHasta: '',
+        precioMaximo: 300000,
+        clase: 'ECONOMICA',
+        duracionMaxima: 3,
+      },
+    };
+    const sinIda = parametrosModoViaje(conFiltros);
+    expect(sinIda['clase']).toBe('PRIMERA');
+    expect(Object.keys(sinIda).some((k) => k.startsWith('r') && k !== 'regreso')).toBe(false);
+    expect(parametrosModoViaje({ ...conFiltros, ida: 101 })).toMatchObject({
+      clase: 'PRIMERA',
+      ida: '101',
+      rHoraDesde: '06:00',
+      rPrecioMaximo: '300000',
+      rClase: 'ECONOMICA',
+      rDuracionMaxima: '3',
+    });
+    expect(parametrosModoViaje({ ...conFiltros, ida: 101 })['rHoraHasta']).toBeUndefined();
+    expect(
+      parametrosModoViaje({ ...SOLO_IDA, ida: 101, filtrosRegreso: conFiltros.filtrosRegreso })[
+        'rClase'
+      ],
+    ).toBeUndefined();
+  });
+
   it('nunca escribe tipo, codigo, fechaDesde ni fechaHasta', () => {
     const p = parametrosModoViaje({
       ...BASE,
@@ -225,7 +304,13 @@ describe('parametrosModoViaje (estado a URL)', () => {
   });
 
   it('estado a URL y de vuelta a estado da lo mismo, con los dos tipos', () => {
-    const doble: EstadoModoViaje = { ...BASE, pagina: 4, ida: 101, orden: 'PRECIO_ASC' };
+    const doble: EstadoModoViaje = {
+      ...BASE,
+      pagina: 4,
+      ida: 101,
+      orden: 'PRECIO_ASC',
+      filtrosRegreso: { ...FILTROS_REGRESO_VACIOS, clase: 'PRIMERA', precioMaximo: 450000 },
+    };
     expect(leer(parametrosModoViaje(doble))).toEqual(doble);
     const solo: EstadoModoViaje = { ...SOLO_IDA, pagina: 2, ida: 101 };
     expect(leer(parametrosModoViaje(solo))).toEqual(solo);
@@ -303,10 +388,15 @@ describe('consultas a GET /api/vuelos', () => {
     });
   });
 
-  it('consultaRegreso: regresoDe, día de regreso, pasajeros, filtros, orden y página; sin ruta ni tipoViaje', () => {
+  it('consultaRegreso: regresoDe, día de regreso, pasajeros, filtros del regreso, orden y página; sin ruta ni tipoViaje', () => {
     const p = consultaRegreso({
       ...BASE,
-      criterios: FILTROS,
+      filtrosRegreso: {
+        ...FILTROS_REGRESO_VACIOS,
+        horaDesde: '06:00',
+        precioMaximo: 500000,
+        clase: 'PRIMERA',
+      },
       orden: 'PRECIO_DESC',
       pagina: 2,
       ida: 101,
@@ -325,6 +415,13 @@ describe('consultas a GET /api/vuelos', () => {
     expect(p['origen']).toBeUndefined();
     expect(p['destino']).toBeUndefined();
     expect(p['tipoViaje']).toBeUndefined();
+  });
+
+  it('C1: consultaRegreso ignora los filtros de la lista de ida', () => {
+    const p = consultaRegreso({ ...BASE, criterios: FILTROS, ida: 101 });
+    expect(p['horaDesde']).toBeUndefined();
+    expect(p['precioMaximo']).toBeUndefined();
+    expect(p['clase']).toBeUndefined();
   });
 
   it('consultaRegresoElegido: regresoDe, día de regreso, pasajeros, codigo y tamano=1', () => {
@@ -366,6 +463,29 @@ describe('consultas a GET /api/vuelos', () => {
     expect(() => consultaRegreso(BASE)).toThrow();
     expect(() => consultaIdaElegida(BASE)).toThrow();
     expect(() => consultaRegresoElegido({ ...BASE, ida: 101 })).toThrow();
+  });
+});
+
+describe('filtrosDeLista', () => {
+  it('C1: copia hora, precio, clase y duración; no tipo ni código ni la ruta', () => {
+    expect(
+      filtrosDeLista({
+        ...CRITERIOS_VACIOS,
+        origen: ID_BOG,
+        horaDesde: '06:00',
+        precioMaximo: 1000,
+        clase: 'PRIMERA',
+        tipo: 'NACIONAL',
+        duracionMaxima: 2,
+        codigo: 7,
+      }),
+    ).toEqual({
+      horaDesde: '06:00',
+      horaHasta: '',
+      precioMaximo: 1000,
+      clase: 'PRIMERA',
+      duracionMaxima: 2,
+    });
   });
 });
 

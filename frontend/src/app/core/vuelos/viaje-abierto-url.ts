@@ -2,6 +2,7 @@ import {
   CRITERIOS_VACIOS,
   EstadoViajeAbierto,
   FILTROS_REGRESO_VACIOS,
+  FiltrosRegreso,
   PasoModoViaje,
 } from '../modelos/busqueda';
 import {
@@ -23,6 +24,33 @@ const NOMBRE_R: Record<string, string> = {
   pagina: 'rPagina',
 };
 
+/** Filtros del regreso (`rHoraDesde`, `rPrecioMaximo`…) a partir de la URL; lo inválido se descarta. */
+export function filtrosRegresoDeUrl(params: ParametrosUrl): FiltrosRegreso {
+  const { horaDesde, horaHasta, precioMaximo, clase, duracionMaxima } = estadoDeUrl({
+    get: (nombre) => (NOMBRE_R[nombre] === undefined ? null : params.get(NOMBRE_R[nombre])),
+  }).criterios;
+  return { horaDesde, horaHasta, precioMaximo, clase, duracionMaxima };
+}
+
+/** Agrega a `salida` los filtros del regreso que estén puestos, con su nombre `r*`. */
+export function agregarFiltrosRegreso(salida: Record<string, string>, f: FiltrosRegreso): void {
+  if (f.horaDesde !== '') {
+    salida[NOMBRE_R['horaDesde']] = f.horaDesde;
+  }
+  if (f.horaHasta !== '') {
+    salida[NOMBRE_R['horaHasta']] = f.horaHasta;
+  }
+  if (f.precioMaximo !== null) {
+    salida[NOMBRE_R['precioMaximo']] = String(f.precioMaximo);
+  }
+  if (f.clase !== null) {
+    salida[NOMBRE_R['clase']] = f.clase;
+  }
+  if (f.duracionMaxima !== null) {
+    salida[NOMBRE_R['duracionMaxima']] = String(f.duracionMaxima);
+  }
+}
+
 /**
  * Estado del flujo 2 a partir de la URL. Los filtros del regreso se leen con las mismas reglas que
  * los de la lista (lo inválido se descarta). `vuelta` y `soloIda` sin `ida` no cuentan, y con
@@ -35,16 +63,12 @@ export function estadoViajeAbierto(params: ParametrosUrl): EstadoViajeAbierto {
   });
   const ida = enteroEntre(params.get('ida'), 1, 999_999_999);
   const vuelta = ida === null ? null : enteroEntre(params.get('vuelta'), 1, 999_999_999);
-  const { horaDesde, horaHasta, precioMaximo, clase, duracionMaxima } = regreso.criterios;
   return {
     criterios: lista.criterios,
     orden: lista.orden,
     pagina: lista.pagina,
     ida,
-    filtrosRegreso:
-      ida === null
-        ? { ...FILTROS_REGRESO_VACIOS }
-        : { horaDesde, horaHasta, precioMaximo, clase, duracionMaxima },
+    filtrosRegreso: ida === null ? { ...FILTROS_REGRESO_VACIOS } : filtrosRegresoDeUrl(params),
     ordenRegreso: ida === null ? 'SALIDA' : regreso.orden,
     paginaRegreso: ida === null ? 1 : regreso.pagina,
     vuelta,
@@ -76,22 +100,7 @@ export function parametrosViajeAbierto(e: EstadoViajeAbierto): Record<string, st
     return salida;
   }
   salida['ida'] = String(e.ida);
-  const f = e.filtrosRegreso;
-  if (f.horaDesde !== '') {
-    salida[NOMBRE_R['horaDesde']] = f.horaDesde;
-  }
-  if (f.horaHasta !== '') {
-    salida[NOMBRE_R['horaHasta']] = f.horaHasta;
-  }
-  if (f.precioMaximo !== null) {
-    salida[NOMBRE_R['precioMaximo']] = String(f.precioMaximo);
-  }
-  if (f.clase !== null) {
-    salida[NOMBRE_R['clase']] = f.clase;
-  }
-  if (f.duracionMaxima !== null) {
-    salida[NOMBRE_R['duracionMaxima']] = String(f.duracionMaxima);
-  }
+  agregarFiltrosRegreso(salida, e.filtrosRegreso);
   if (e.ordenRegreso !== 'SALIDA') {
     salida[NOMBRE_R['orden']] = e.ordenRegreso;
   }

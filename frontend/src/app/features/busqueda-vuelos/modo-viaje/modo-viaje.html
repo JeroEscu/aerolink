@@ -37,7 +37,7 @@
       </button>
     </div>
 
-    @if (paso() !== 'RESUMEN') {
+    @if (paso() === 'LISTA') {
       <app-filtros-busqueda
         class="modo-viaje__filtros"
         [criterios]="estado().criterios"
@@ -126,6 +126,18 @@
               (elegir)="cambiarIda()"
             />
           }
+          <app-filtros-busqueda
+            class="modo-viaje__filtros"
+            [criterios]="criteriosRegreso()"
+            [conCodigo]="false"
+            [conTipo]="false"
+            (aplicar)="alAplicarFiltros($event)"
+            (limpiarTodo)="limpiarFiltros()"
+          />
+          <p class="modo-viaje__nota">
+            Las horas de salida están en la zona de la ciudad de origen y las de llegada, en la del
+            destino.
+          </p>
           @if (pagina(); as p) {
             <app-lista-resultados
               class="paso__lista"

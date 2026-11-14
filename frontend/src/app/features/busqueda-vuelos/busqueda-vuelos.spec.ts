@@ -126,6 +126,8 @@ describe('BusquedaVuelos', () => {
     await asentar();
   }
 
+  const desde = () => el().querySelector<HTMLInputElement>('#busqueda-fecha-desde')!;
+  const hasta = () => el().querySelector<HTMLInputElement>('#busqueda-fecha-hasta')!;
   const caja = (etiqueta: string) =>
     Array.from(el().querySelectorAll('app-filtro-desplegable')).find((c) =>
       c.querySelector('.filtro__boton .filtro__texto')?.textContent?.trim().startsWith(etiqueta),
@@ -279,18 +281,49 @@ describe('BusquedaVuelos', () => {
     });
   });
 
-  describe('sin resultados y «Limpiar filtros» (B2.5)', () => {
-    it('muestra el estado vacío y «Limpiar filtros» deja todo como al abrir', async () => {
+  describe('sin resultados y «Limpiar filtros» (B2.5, C2)', () => {
+    it('C2: «Limpiar filtros» del estado vacío quita solo los filtros; conserva ruta, fechas, pasajeros y orden, y vuelve a la página 1', async () => {
       buscar.mockResolvedValue(pagina([]));
-      await abrir('/vuelos?origen=' + ID_BOG + '&precioMaximo=1000&pasajeros=3&orden=PRECIO_ASC');
+      await abrir(
+        `/vuelos?origen=${ID_BOG}&destino=${ID_MED}&fechaDesde=${F3.iso}&fechaHasta=${F4.iso}&precioMaximo=1000&clase=PRIMERA&tipo=NACIONAL&horaDesde=06:00&duracionMaxima=3&codigo=1009&pasajeros=3&orden=PRECIO_ASC&pagina=3`,
+      );
       expect(texto()).toContain('No encontramos vuelos con estos filtros');
       expect(texto(el().querySelector('.resultados__conteo')!)).toBe('0 vuelos encontrados');
       el().querySelector<HTMLButtonElement>('.vacio button')!.click();
       await asentar();
-      expect(consulta()).toEqual({});
-      expect(buscar).toHaveBeenLastCalledWith(CRITERIOS_VACIOS, 'SALIDA', 1);
-      expect(el().querySelector('.pasajeros output')?.textContent).toBe('1');
+      expect(consulta()).toEqual({
+        origen: ID_BOG,
+        destino: ID_MED,
+        fechaDesde: F3.iso,
+        fechaHasta: F4.iso,
+        pasajeros: '3',
+        orden: 'PRECIO_ASC',
+      });
+      expect(buscar).toHaveBeenLastCalledWith(
+        {
+          ...CRITERIOS_VACIOS,
+          origen: ID_BOG,
+          destino: ID_MED,
+          fechaDesde: F3.iso,
+          fechaHasta: F4.iso,
+          pasajeros: 3,
+        },
+        'PRECIO_ASC',
+        1,
+      );
+      expect(desde().value).toBe(F3.dmy);
+      expect(hasta().value).toBe(F4.dmy);
+      expect(el().querySelector('.pasajeros output')?.textContent).toBe('3');
       expect(caja('Precio').querySelector('.filtro__quitar')).toBeNull();
+    });
+
+    it('C2: «Limpiar filtros» del panel de filtros hace lo mismo', async () => {
+      await abrir(
+        `/vuelos?origen=${ID_BOG}&fechaDesde=${F3.iso}&precioMaximo=1000&codigo=1009&pasajeros=2&pagina=2`,
+      );
+      el().querySelector<HTMLButtonElement>('.filtros__limpiar')!.click();
+      await asentar();
+      expect(consulta()).toEqual({ origen: ID_BOG, fechaDesde: F3.iso, pasajeros: '2' });
     });
   });
 
@@ -352,8 +385,6 @@ describe('BusquedaVuelos', () => {
   });
 
   describe('fechas por calendario (U13)', () => {
-    const desde = () => el().querySelector<HTMLInputElement>('#busqueda-fecha-desde')!;
-    const hasta = () => el().querySelector<HTMLInputElement>('#busqueda-fecha-hasta')!;
     const borrar = (c: string) =>
       el().querySelector<HTMLButtonElement>(`button[aria-label="Borrar la fecha ${c}"]`);
 
@@ -412,7 +443,7 @@ describe('BusquedaVuelos', () => {
       expect(error?.querySelector('mat-icon')?.textContent?.trim()).toBe('error');
     });
 
-    it('A3.5: con un marcador viejo se muestra el error del backend y «Limpiar filtros» lo quita', async () => {
+    it('A3.5: con un marcador viejo se muestra el error del backend; al corregir la fecha desaparece', async () => {
       buscar.mockRejectedValueOnce(
         new HttpErrorResponse({
           status: 400,
@@ -436,12 +467,12 @@ describe('BusquedaVuelos', () => {
         'Revisa los datos',
       );
       expect(el().querySelectorAll('app-tarjeta-resultado').length).toBe(0);
-      Array.from(el().querySelectorAll('button'))
-        .find((b) => b.textContent?.includes('Limpiar filtros'))!
-        .click();
+      desde().value = F3.dmy;
+      desde().dispatchEvent(new Event('input'));
+      el().querySelector<HTMLButtonElement>('button.buscador__accion')!.click();
       await asentar();
-      expect(consulta()).toEqual({});
-      expect(desde().value).toBe('');
+      expect(consulta()).toEqual({ fechaDesde: F3.iso });
+      expect(el().querySelector('.carga-error')).toBeNull();
     });
   });
 

@@ -2,6 +2,8 @@ import {
   CRITERIOS_VACIOS,
   CriteriosBusqueda,
   EstadoModoViaje,
+  FILTROS_REGRESO_VACIOS,
+  FiltrosRegreso,
   PasoModoViaje,
   TipoViaje,
 } from '../modelos/busqueda';
@@ -13,6 +15,7 @@ import {
   parametrosDeCriterios,
   ParametrosUrl,
 } from './criterios-url';
+import { agregarFiltrosRegreso, filtrosRegresoDeUrl } from './viaje-abierto-url';
 
 /** Valores de `viaje` en la URL y de `tipoViaje` en la API. */
 export const VIAJE_SOLO_IDA: TipoViaje = 'SOLO_IDA';
@@ -38,6 +41,7 @@ function criteriosDelModo(c: CriteriosBusqueda): CriteriosBusqueda {
  * Estado del flujo 1 a partir de la URL. Todo valor inválido se descarta (como en
  * `criterios-url.ts`); `vuelta` sin `ida` también, y en solo ida `fechaRegreso` y `vuelta` se
  * ignoran. La URL de este modo no usa `tipo`, `codigo`, `regreso`, `fechaDesde` ni `fechaHasta`.
+ * Los filtros del regreso (`rHoraDesde`…) solo cuentan en ida y vuelta con `ida`.
  */
 export function estadoModoViaje(params: ParametrosUrl): EstadoModoViaje {
   const tipoViaje = tipoViajeDe(params) ?? VIAJE_SOLO_IDA;
@@ -54,6 +58,8 @@ export function estadoModoViaje(params: ParametrosUrl): EstadoModoViaje {
     pagina: base.pagina,
     ida,
     vuelta,
+    filtrosRegreso:
+      ida === null || soloIda ? { ...FILTROS_REGRESO_VACIOS } : filtrosRegresoDeUrl(params),
   };
 }
 
@@ -106,10 +112,19 @@ export function parametrosModoViaje(e: EstadoModoViaje): Record<string, string> 
   if (e.ida !== null) {
     salida['ida'] = String(e.ida);
   }
+  if (e.tipoViaje === VIAJE_IDA_Y_VUELTA && e.ida !== null) {
+    agregarFiltrosRegreso(salida, e.filtrosRegreso);
+  }
   if (e.tipoViaje === VIAJE_IDA_Y_VUELTA && e.vuelta !== null) {
     salida['vuelta'] = String(e.vuelta);
   }
   return salida;
+}
+
+/** Los filtros de la lista de ida (hora, precio, clase y duración), para copiarlos al regreso. */
+export function filtrosDeLista(c: CriteriosBusqueda): FiltrosRegreso {
+  const { horaDesde, horaHasta, precioMaximo, clase, duracionMaxima } = c;
+  return { horaDesde, horaHasta, precioMaximo, clase, duracionMaxima };
 }
 
 /** Criterios sin los filtros (ni el código): ruta y pasajeros tal como estén. */
@@ -173,12 +188,16 @@ export function consultaIdaElegida(e: EstadoModoViaje): Record<string, string> {
   };
 }
 
-/** Paso 2 (ida y vuelta): regreso del vuelo de ida el día de regreso, con filtros, orden y página. */
+/**
+ * Paso 2 (ida y vuelta): regreso del vuelo de ida el día de regreso, con los filtros del regreso
+ * (`r*`, no los de la lista de ida), el orden y la página.
+ */
 export function consultaRegreso(e: EstadoModoViaje): Record<string, string> {
   return {
     ...parametrosDeApi(
       {
         ...criteriosDelModo(e.criterios),
+        ...e.filtrosRegreso,
         origen: '',
         destino: '',
         fechaDesde: e.fechaRegreso,

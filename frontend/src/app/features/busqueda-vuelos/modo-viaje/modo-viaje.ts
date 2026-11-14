@@ -20,7 +20,9 @@ import { AvisoProximaIteracion } from '../../../compartido/aviso-proxima-iteraci
 import { erroresDeCampo, mensajeDeError } from '../../../core/errores/error-api';
 import {
   CRITERIOS_VACIOS,
+  CriteriosBusqueda,
   EstadoModoViaje,
+  FILTROS_REGRESO_VACIOS,
   FiltrosAplicados,
   OrdenBusqueda,
   PaginaBusqueda,
@@ -38,6 +40,7 @@ import {
   consultaRegreso,
   consultaRegresoElegido,
   estadoModoViaje,
+  filtrosDeLista,
   parametrosInicio,
   parametrosModoViaje,
   parametrosOtrasFechas,
@@ -163,15 +166,24 @@ export class ModoViaje {
     return partes.join(' · ');
   });
 
-  /** Hay algún filtro puesto (hora, precio, clase o duración); el flujo 1 no tiene tipo ni código. */
+  /** Los filtros del regreso como criterios, para las cajas de «Filtrar por» del paso de regreso. */
+  protected readonly criteriosRegreso = computed<CriteriosBusqueda>(() => ({
+    ...CRITERIOS_VACIOS,
+    ...this.estado().filtrosRegreso,
+  }));
+
+  /**
+   * Hay algún filtro puesto en el paso actual (hora, precio, clase o duración; el flujo 1 no tiene
+   * tipo ni código): los de la lista de ida, o los `r*` en el paso de regreso.
+   */
   protected readonly hayFiltros = computed(() => {
-    const c = this.estado().criterios;
+    const f = this.paso() === 'REGRESO' ? this.estado().filtrosRegreso : this.estado().criterios;
     return (
-      c.horaDesde !== '' ||
-      c.horaHasta !== '' ||
-      c.precioMaximo !== null ||
-      c.clase !== null ||
-      c.duracionMaxima !== null
+      f.horaDesde !== '' ||
+      f.horaHasta !== '' ||
+      f.precioMaximo !== null ||
+      f.clase !== null ||
+      f.duracionMaxima !== null
     );
   });
 
@@ -226,7 +238,17 @@ export class ModoViaje {
     if (this.paso() === 'LISTA') {
       // En solo ida la página sigue siendo la de la lista, para que «Cambiar vuelo» vuelva a ella.
       const pagina = this.soloIda() ? e.pagina : 1;
-      void this.navegar({ ...e, ida: codigo, vuelta: null, pagina }, { enfocar: true });
+      void this.navegar(
+        {
+          ...e,
+          ida: codigo,
+          vuelta: null,
+          pagina,
+          // Los filtros del regreso arrancan copiados de los de la ida (C1).
+          filtrosRegreso: filtrosDeLista(e.criterios),
+        },
+        { enfocar: true },
+      );
     } else {
       void this.navegar({ ...e, vuelta: codigo }, { enfocar: true });
     }
@@ -234,11 +256,23 @@ export class ModoViaje {
 
   /** «Cambiar vuelo» (solo ida): vuelve a la lista con sus filtros y su página. */
   protected cambiarVuelo(): void {
-    void this.navegar({ ...this.estado(), ida: null, vuelta: null }, { enfocar: true });
+    void this.navegar(
+      { ...this.estado(), ida: null, vuelta: null, filtrosRegreso: { ...FILTROS_REGRESO_VACIOS } },
+      { enfocar: true },
+    );
   }
 
   protected cambiarIda(): void {
-    void this.navegar({ ...this.estado(), ida: null, vuelta: null, pagina: 1 }, { enfocar: true });
+    void this.navegar(
+      {
+        ...this.estado(),
+        ida: null,
+        vuelta: null,
+        pagina: 1,
+        filtrosRegreso: { ...FILTROS_REGRESO_VACIOS },
+      },
+      { enfocar: true },
+    );
   }
 
   protected cambiarRegreso(): void {
@@ -256,8 +290,23 @@ export class ModoViaje {
     });
   }
 
+  /** Aplica las cajas de «Filtrar por»: a los de la ida, o a los `r*` en el paso de regreso (C1). */
   protected alAplicarFiltros(f: FiltrosAplicados): void {
     const e = this.estado();
+    if (this.paso() === 'REGRESO') {
+      void this.navegar({
+        ...e,
+        filtrosRegreso: {
+          horaDesde: f.horaDesde,
+          horaHasta: f.horaHasta,
+          precioMaximo: f.precioMaximo,
+          clase: f.clase,
+          duracionMaxima: f.duracionMaxima,
+        },
+        pagina: 1,
+      });
+      return;
+    }
     void this.navegar({
       ...e,
       criterios: { ...e.criterios, ...f, tipo: null, codigo: null },
@@ -265,9 +314,16 @@ export class ModoViaje {
     });
   }
 
-  /** Clarificación 8 de la 013: quita solo hora, precio, clase y duración. */
+  /**
+   * Clarificación 8 de la 013: quita solo hora, precio, clase y duración. En el paso de regreso
+   * borra solo los `r*` y deja intactos los de la ida (C1).
+   */
   protected limpiarFiltros(): void {
     const e = this.estado();
+    if (this.paso() === 'REGRESO') {
+      void this.navegar({ ...e, filtrosRegreso: { ...FILTROS_REGRESO_VACIOS }, pagina: 1 });
+      return;
+    }
     void this.navegar({
       ...e,
       criterios: {
@@ -386,7 +442,7 @@ export class ModoViaje {
   private async descartarIda(e: EstadoModoViaje): Promise<void> {
     this.noDisponible.set(`El vuelo ${e.ida} ya no está disponible.`);
     await this.navegar(
-      { ...e, ida: null, vuelta: null, pagina: 1 },
+      { ...e, ida: null, vuelta: null, pagina: 1, filtrosRegreso: { ...FILTROS_REGRESO_VACIOS } },
       { reemplazar: true, conservarAviso: true },
     );
   }

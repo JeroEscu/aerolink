@@ -334,10 +334,21 @@ export class BusquedaVuelos {
     );
   }
 
+  /**
+   * «Limpiar filtros» (C2): quita solo los filtros desplegables (hora, precio, clase, tipo, duración
+   * y código). Conserva origen, destino, «Salen desde», «Salen hasta», pasajeros y el orden; vuelve a
+   * la página 1.
+   */
   protected limpiarFiltros(): void {
-    this.noDisponible.set(null);
-    this.sincronizar(CRITERIOS_VACIOS);
-    void this.router.navigate([RUTA_BUSCAR_VUELOS]);
+    this.alAplicarFiltros({
+      horaDesde: CRITERIOS_VACIOS.horaDesde,
+      horaHasta: CRITERIOS_VACIOS.horaHasta,
+      precioMaximo: null,
+      clase: null,
+      tipo: null,
+      duracionMaxima: null,
+      codigo: null,
+    });
   }
 
   protected cambiarPasajeros(delta: number): void {

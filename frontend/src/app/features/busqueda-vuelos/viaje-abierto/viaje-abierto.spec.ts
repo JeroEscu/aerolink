@@ -351,6 +351,23 @@ describe('ViajeAbierto (flujo 2, dentro de /vuelos)', { timeout: 20_000 }, () =>
       expect(consulta()['ida']).toBe('101');
     });
 
+    it('C2: «Limpiar filtros» del panel del regreso borra solo los r*; conserva los de la lista, la ruta y los pasajeros', async () => {
+      await abrir(
+        `/vuelos?${LISTA}&ida=101&rClase=ECONOMICA&rPrecioMaximo=1000&rPagina=2&rOrden=PRECIO_ASC`,
+      );
+      el().querySelector<HTMLButtonElement>('.filtros__limpiar')!.click();
+      await asentar();
+      expect(consulta()).toEqual({
+        origen: ID_BOG,
+        destino: ID_MED,
+        clase: 'PRIMERA',
+        precioMaximo: '500000',
+        pasajeros: '2',
+        ida: '101',
+        rOrden: 'PRECIO_ASC',
+      });
+    });
+
     it('«Continuar solo con ida» del vacío lleva al resumen', async () => {
       datos.regresos = [];
       await abrir(`/vuelos?${LISTA}&ida=101`);

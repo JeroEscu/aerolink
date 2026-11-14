@@ -96,6 +96,11 @@ export interface EstadoModoViaje {
   pagina: number;
   ida: number | null;
   vuelta: number | null;
+  /**
+   * Filtros del paso «Elige tu vuelo de regreso» (ida y vuelta): un juego propio con prefijo `r` en
+   * la URL, copiado de los de la ida al elegirla. Vacíos sin `ida` y en solo ida.
+   */
+  filtrosRegreso: FiltrosRegreso;
 }
 
 /** Las cinco cajas de «Filtrar por» más el código, tal como se aplican juntas. */
