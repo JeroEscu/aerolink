@@ -12,6 +12,7 @@ const TABLAS = [
   'promocion',
   'noticia',
   'busqueda',
+  'carrito',
   'reserva',
   'tiquete',
   'viajero',
@@ -103,12 +104,12 @@ describe('Base de vuelos: esquema, restricciones y semilla (e2e)', () => {
   const insertarViajero = async (idCliente: string | null = null) => {
     contadorViajero += 1;
     const filas: { id_viajero: string }[] = await ds.query(
-      `INSERT INTO viajero (documento, nombres, apellidos, fecha_nacimiento, genero,
-                            telefono, correo, nombre_contacto, telefono_contacto, id_cliente)
-       VALUES ($1, 'Ana', 'Pérez', '1990-05-20', 'FEMENINO', '3001234567',
+      `INSERT INTO viajero (tipo_documento, documento, nombres, apellidos, fecha_nacimiento,
+                            genero, telefono, correo, nombre_contacto, telefono_contacto, id_cliente)
+       VALUES ('OTRO', $1, 'Ana', 'Pérez', '1990-05-20', 'FEMENINO', '3001234567',
                'ana@correo.co', 'Luis Pérez', '3007654321', $2)
        RETURNING id_viajero`,
-      [`DOC${contadorViajero}`, idCliente],
+      [`DOC${String(contadorViajero).padStart(6, '0')}`, idCliente],
     );
     return filas[0].id_viajero;
   };
@@ -121,21 +122,21 @@ describe('Base de vuelos: esquema, restricciones y semilla (e2e)', () => {
       codigo?: string;
       estado?: string;
       vencimiento?: string | null;
-      idCarrito?: string | null;
       origen?: string | null;
     } = {},
   ): Promise<string> => {
     contadorReserva += 1;
     const filas: { id_reserva: string }[] = await ds.query(
-      `INSERT INTO reserva (codigo_reserva, id_cliente, codigo_vuelo, id_carrito,
-                            id_reserva_origen, estado, fecha_vencimiento)
-       VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz)
+      `INSERT INTO reserva (codigo_reserva, id_cliente, codigo_vuelo, id_reserva_origen,
+                            estado, fecha_vencimiento, fecha_pago, fecha_cancelacion)
+       VALUES ($1, $2, $3, $4, $5::varchar, $6::timestamptz,
+               CASE WHEN $5::varchar = 'PAGADA' THEN now() END,
+               CASE WHEN $5::varchar = 'CANCELADA' THEN now() END)
        RETURNING id_reserva`,
       [
         extra.codigo ?? `R${String(contadorReserva).padStart(6, '0')}`,
         idCliente,
         codigoVuelo,
-        extra.idCarrito ?? null,
         extra.origen ?? null,
         extra.estado ?? 'PAGADA',
         extra.vencimiento ?? null,
@@ -159,8 +160,8 @@ describe('Base de vuelos: esquema, restricciones y semilla (e2e)', () => {
     idSilla: string | null = null,
   ): Promise<string> => {
     const filas: { id_tiquete: string }[] = await ds.query(
-      `INSERT INTO tiquete (id_reserva, id_viajero, clase, precio_pagado, id_silla)
-       VALUES ($1, $2, 'ECONOMICA', 100000, $3) RETURNING id_tiquete`,
+      `INSERT INTO tiquete (id_reserva, id_viajero, clase, precio_pagado, porcentaje_descuento, id_silla)
+       VALUES ($1, $2, 'ECONOMICA', 100000, 0, $3) RETURNING id_tiquete`,
       [idReserva, idViajero, idSilla],
     );
     return filas[0].id_tiquete;
@@ -182,15 +183,15 @@ describe('Base de vuelos: esquema, restricciones y semilla (e2e)', () => {
     idReserva: string | null,
   ) =>
     ds.query(
-      `INSERT INTO movimiento_financiero (id_tarjeta, id_reserva, tipo, monto)
-       VALUES ($1, $2, $3, 1000)`,
+      `INSERT INTO movimiento_financiero (id_tarjeta, id_reserva, tipo, monto, saldo_posterior)
+       VALUES ($1, $2, $3, 1000, 1000)`,
       [idTarjeta, idReserva, tipo],
     );
 
   // ---------------------------------------------------------------------- B1
 
   describe('B1: esquema', () => {
-    it('B1.1: las 12 tablas existen con RLS activado', async () => {
+    it('B1.1: las 13 tablas existen con RLS activado', async () => {
       const filas: { relname: string; relrowsecurity: boolean }[] =
         await ds.query(
           `SELECT relname, relrowsecurity FROM pg_class
@@ -327,12 +328,16 @@ describe('Base de vuelos: esquema, restricciones y semilla (e2e)', () => {
       expect(filas[0].n).toBe('0');
     });
 
-    it('B1.4: la reserva acepta un id_carrito sin fila relacionada y rechaza un estado inválido', async () => {
+    it('B1.4: la reserva rechaza un id_carrito sin fila relacionada y un estado inválido', async () => {
       const vuelo = await insertarVuelo();
       const cliente = await insertarCliente();
-      await insertarReserva(vuelo, cliente, {
-        idCarrito: '123e4567-e89b-12d3-a456-426614174000',
-      });
+      await expect(
+        ds.query(
+          `INSERT INTO reserva (id_cliente, codigo_vuelo, id_carrito, estado, clase, cantidad_pasajeros)
+           VALUES ($1, $2, '123e4567-e89b-12d3-a456-426614174000', 'EN_CARRITO', 'ECONOMICA', 1)`,
+          [cliente, vuelo],
+        ),
+      ).rejects.toMatchObject(LLAVE);
       await expect(
         insertarReserva(vuelo, cliente, { estado: 'ABIERTA' }),
       ).rejects.toMatchObject(CHECK);
@@ -482,17 +487,21 @@ describe('Base de vuelos: esquema, restricciones y semilla (e2e)', () => {
       ).rejects.toMatchObject(CHECK);
     });
 
-    it('viajero: documento único y un solo viajero por cliente', async () => {
+    it('viajero: sin claves únicas en documento ni en id_cliente (B2)', async () => {
       const cliente = await insertarCliente();
       await insertarViajero(cliente);
-      await expect(insertarViajero(cliente)).rejects.toMatchObject(UNICO);
-      await expect(
-        ds.query(
-          `INSERT INTO viajero (documento, nombres, apellidos, fecha_nacimiento, genero,
-                                telefono, correo, nombre_contacto, telefono_contacto)
-           VALUES ((SELECT documento FROM viajero LIMIT 1), 'A', 'B', '1990-01-01', 'F', '1', 'a@b.co', 'C', '2')`,
-        ),
-      ).rejects.toMatchObject(UNICO);
+      await insertarViajero(cliente);
+      await ds.query(
+        `INSERT INTO viajero (tipo_documento, documento, nombres, apellidos, fecha_nacimiento, genero,
+                              telefono, correo, nombre_contacto, telefono_contacto)
+         SELECT tipo_documento, documento, 'A', 'B', '1990-01-01', 'FEMENINO', '3001234567',
+                'a@b.co', 'C', '3001234567'
+         FROM viajero LIMIT 1`,
+      );
+      const filas: { n: string }[] = await ds.query(
+        `SELECT count(*) AS n FROM viajero`,
+      );
+      expect(filas[0].n).toBe('3');
     });
 
     it('el precio del tiquete admite 0 y rechaza centavos y negativos', async () => {
@@ -502,8 +511,8 @@ describe('Base de vuelos: esquema, restricciones y semilla (e2e)', () => {
       const viajero = await insertarViajero();
       const insertar = (precio: string) =>
         ds.query(
-          `INSERT INTO tiquete (id_reserva, id_viajero, clase, precio_pagado)
-           VALUES ($1, $2, 'PRIMERA', $3)`,
+          `INSERT INTO tiquete (id_reserva, id_viajero, clase, precio_pagado, porcentaje_descuento)
+           VALUES ($1, $2, 'PRIMERA', $3, 0)`,
           [reserva, viajero, precio],
         );
       await insertar('0');

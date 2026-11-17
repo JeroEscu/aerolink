@@ -18,7 +18,8 @@ import { FuerzaMayorService } from '../src/vuelos/fuerza-mayor.service';
 import { ConfirmarFuerzaMayorDto } from '../src/vuelos/dto/fuerza-mayor.dto';
 import {
   CLIENTES_DEMO,
-  SALDO_TARJETA_DEMO,
+  LAURA,
+  RECARGA_INICIAL_DEMO,
   VUELOS_DEMO,
   compradoresDemo,
   reservasDemo,
@@ -133,14 +134,14 @@ describe('seed:demo (e2e, B6)', () => {
     rmSync(carpeta, { recursive: true, force: true });
   });
 
-  it('B6.1: crea 25 vuelos con sillas y noticias VUELO y PROMOCION, y no envía ningún correo', async () => {
+  it('B6.1: crea 26 vuelos con sillas y noticias VUELO y PROMOCION, y no envía ningún correo', async () => {
     await sembrar();
-    expect(await contar('vuelo')).toBe(25);
+    expect(await contar('vuelo')).toBe(26);
     // Sillas: 150 por nacional y 250 por internacional.
     const sillas: { codigo_vuelo: number; n: string }[] = await ds.query(
       `SELECT codigo_vuelo, count(*) AS n FROM silla GROUP BY codigo_vuelo`,
     );
-    expect(sillas).toHaveLength(25);
+    expect(sillas).toHaveLength(26);
     const tipos: { codigo_vuelo: number; tipo: string }[] = await ds.query(
       `SELECT codigo_vuelo, tipo FROM vuelo`,
     );
@@ -148,7 +149,7 @@ describe('seed:demo (e2e, B6)', () => {
       const tipo = tipos.find((t) => t.codigo_vuelo === s.codigo_vuelo)!.tipo;
       expect(Number(s.n)).toBe(tipo === 'NACIONAL' ? 150 : 250);
     }
-    expect(await contar(`noticia WHERE tipo = 'VUELO'`)).toBe(25);
+    expect(await contar(`noticia WHERE tipo = 'VUELO'`)).toBe(26);
     expect(await contar(`noticia WHERE tipo = 'PROMOCION'`)).toBe(
       VUELOS_DEMO.reduce((s, v) => s + v.promociones.length, 0),
     );
@@ -189,8 +190,8 @@ describe('seed:demo (e2e, B6)', () => {
     const por = (n: number) =>
       pagina.elementos.find((e) => e.codigo === de(n))!;
 
-    // El agotado, el CANCELADO, el REALIZADO y el que sale en minutos no aparecen.
-    for (const oculto of [2, 3, 4, 25]) {
+    // El agotado, el CANCELADO, el REALIZADO y los que salen en minutos (3 y 26) no aparecen.
+    for (const oculto of [2, 3, 4, 25, 26]) {
       expect(pagina.elementos.some((e) => e.codigo === de(oculto))).toBe(false);
     }
     // Cupos descontados.
@@ -228,6 +229,10 @@ describe('seed:demo (e2e, B6)', () => {
     expect(await ficha(25)).toMatchObject({
       estado: 'PROGRAMADO',
       agotado: true,
+    });
+    expect(await ficha(26)).toMatchObject({
+      estado: 'PROGRAMADO',
+      visible: false,
     });
     expect(await ficha(22)).toMatchObject({ agotado: false });
     expect((await ficha(11)).clases!.ECONOMICA.cupos).toBe(3);
@@ -304,7 +309,7 @@ describe('seed:demo (e2e, B6)', () => {
     expect(clientes.every((c) => c.correo.endsWith('@example.test'))).toBe(
       true,
     );
-    for (const c of [CLIENTES_DEMO[0], CLIENTES_DEMO[1], esperados[2]]) {
+    for (const c of [...CLIENTES_DEMO, esperados[4]]) {
       const r = await http()
         .post('/api/auth/iniciar-sesion')
         .set('X-Turnstile-Token', 'valido')
@@ -318,14 +323,9 @@ describe('seed:demo (e2e, B6)', () => {
         `(SELECT DISTINCT contrasena_hash FROM usuario WHERE tipo = 'CLIENTE') h`,
       ),
     ).toBe(1);
-    // Una tarjeta de crédito por cliente, con saldo 500.000.000, y suscripción apagada.
-    const tarjetas: { tipo: string; saldo: string }[] = await ds.query(
-      `SELECT tipo, saldo FROM tarjeta_simulada`,
-    );
-    expect(tarjetas).toHaveLength(esperados.length);
-    for (const t of tarjetas) {
-      expect(t).toEqual({ tipo: 'CREDITO', saldo: `${SALDO_TARJETA_DEMO}.00` });
-    }
+    // Las tarjetas de la tabla; la suscripción a noticias apagada.
+    const tarjetasEsperadas = esperados.flatMap((c) => c.tarjetas);
+    expect(await contar('tarjeta_simulada')).toBe(tarjetasEsperadas.length);
     expect(await contar(`cliente WHERE suscrito_noticias = true`)).toBe(0);
 
     // Reservas: las de la tabla, con su estado y un solo comprador por reserva original.
@@ -341,8 +341,11 @@ describe('seed:demo (e2e, B6)', () => {
     expect(await contar('tiquete')).toBe(
       reservas.reduce((s, r) => s + r.tiquetes.length, 0),
     );
+    // Un registro de viajero por tiquete original; la derivada reutiliza el de su origen (V10).
     expect(await contar('viajero')).toBe(
-      new Set(reservas.flatMap((r) => r.tiquetes.map((t) => t.documento))).size,
+      reservas
+        .filter((r) => r.indiceOrigen === undefined)
+        .reduce((n, r) => n + r.tiquetes.length, 0),
     );
     // Cada reserva PAGADA original tiene su PAGO por el total; las derivadas, ninguno.
     const sinPago: { n: string }[] = await ds.query(
@@ -362,15 +365,16 @@ describe('seed:demo (e2e, B6)', () => {
        WHERE m.monto <> (SELECT sum(t.precio_pagado) FROM tiquete t WHERE t.id_reserva = m.id_reserva)`,
     );
     expect(Number(descuadre[0].n)).toBe(0);
-    expect(await contar(`movimiento_financiero WHERE tipo <> 'PAGO'`)).toBe(0);
-
-    // El saldo NO se descuenta con las ventas sembradas (B5.1).
-    expect(
-      await contar(`tarjeta_simulada WHERE saldo <> ${SALDO_TARJETA_DEMO}`),
-    ).toBe(0);
+    // Una RECARGA por tarjeta vigente con RECARGA y ningún REINTEGRO.
+    expect(await contar(`movimiento_financiero WHERE tipo = 'RECARGA'`)).toBe(
+      tarjetasEsperadas.filter((t) => t.recarga).length,
+    );
+    expect(await contar(`movimiento_financiero WHERE tipo = 'REINTEGRO'`)).toBe(
+      0,
+    );
 
     // El precio pagado es el precio final de la clase al sembrar (con la promoción vigente);
-    // las reservas derivadas copian el de su origen.
+    // las reservas derivadas copian el de su origen. El porcentaje congelado es el mismo.
     const precios: {
       clase: string;
       precio_pagado: string;
@@ -394,6 +398,17 @@ describe('seed:demo (e2e, B6)', () => {
         Math.round((costo * (100 - (p.promocion ?? 0))) / 100),
       );
     }
+    expect(
+      await contar(
+        `tiquete t JOIN reserva r ON r.id_reserva = t.id_reserva
+         WHERE t.porcentaje_descuento <> COALESCE(
+           (SELECT max(p.porcentaje_descuento) FROM promocion p
+            WHERE p.codigo_vuelo = r.codigo_vuelo AND p.activa
+              AND r.id_reserva_origen IS NULL
+              AND (SELECT estado FROM vuelo WHERE codigo_vuelo = r.codigo_vuelo) = 'PROGRAMADO'), 0)
+           AND r.id_reserva_origen IS NULL`,
+      ),
+    ).toBe(0);
     // El vuelo agotado: 150 tiquetes en 30 reservas.
     const agotado: { reservas: string; tiquetes: string }[] = await ds.query(
       `SELECT count(DISTINCT r.id_reserva) AS reservas, count(t.id_tiquete) AS tiquetes
@@ -404,7 +419,7 @@ describe('seed:demo (e2e, B6)', () => {
     expect(agotado[0]).toEqual({ reservas: '30', tiquetes: '150' });
     // Los códigos de reserva son válidos.
     const codigosReserva: { codigo_reserva: string }[] = await ds.query(
-      `SELECT codigo_reserva FROM reserva ORDER BY codigo_reserva`,
+      `SELECT codigo_reserva FROM reserva WHERE estado <> 'EN_CARRITO' ORDER BY codigo_reserva`,
     );
     for (const c of codigosReserva) {
       expect(c.codigo_reserva).toMatch(/^R\d{6,}$/);
@@ -445,9 +460,13 @@ describe('seed:demo (e2e, B6)', () => {
 
     await sembrar();
 
-    expect(await contar('vuelo')).toBe(25);
+    expect(await contar('vuelo')).toBe(26);
     expect(await contar(`vuelo WHERE codigo_vuelo = ${manual.codigo}`)).toBe(0);
-    expect(await contar(`viajero WHERE documento NOT LIKE 'DEMO%'`)).toBe(0);
+    expect(
+      await contar(
+        `viajero WHERE documento NOT LIKE 'DEMO%' AND documento <> '${LAURA.dni}'`,
+      ),
+    ).toBe(0);
     expect(await contar('busqueda')).toBe(0);
     // Un solo juego de clientes de prueba, con las mismas cuentas.
     const totalClientes =
@@ -457,7 +476,11 @@ describe('seed:demo (e2e, B6)', () => {
         `usuario WHERE tipo = 'CLIENTE' AND correo LIKE '%@example.test'`,
       ),
     ).toBe(totalClientes);
-    expect(await contar('tarjeta_simulada')).toBe(totalClientes);
+    expect(await contar('tarjeta_simulada')).toBe(
+      [...CLIENTES_DEMO, ...compradoresDemo(reservasDemo())].flatMap(
+        (c) => c.tarjetas,
+      ).length,
+    );
     // El administrador no se toca.
     const sobrevive: { id_usuario: string }[] = await ds.query(
       `SELECT id_usuario FROM usuario WHERE usuario = 'admin.demo'`,
@@ -614,7 +637,7 @@ describe('seed:demo (e2e, B6)', () => {
       expect(v15.conteos.reservasSinPagar).toBe(2);
     });
 
-    it('B5.3: los datos sembrados cumplen RF-20, RF-26 y RF-27', async () => {
+    it('B5.3: los datos sembrados cumplen RF-20, J4 y RF-27', async () => {
       await sembrar();
       const exceso: { n: string }[] = await ds.query(
         `SELECT count(*) AS n FROM (
@@ -626,10 +649,11 @@ describe('seed:demo (e2e, B6)', () => {
       expect(Number(exceso[0].n)).toBe(0);
       const repetidos: { n: string }[] = await ds.query(
         `SELECT count(*) AS n FROM (
-           SELECT r.id_cliente, r.codigo_vuelo, t.id_viajero
+           SELECT r.codigo_vuelo, v.tipo_documento, v.documento
            FROM reserva r JOIN tiquete t ON t.id_reserva = r.id_reserva
-           WHERE r.estado IN ('PAGADA', 'RESERVADA')
-           GROUP BY r.id_cliente, r.codigo_vuelo, t.id_viajero HAVING count(*) > 1) x`,
+           JOIN viajero v ON v.id_viajero = t.id_viajero
+           WHERE r.estado = 'PAGADA' OR (r.estado = 'RESERVADA' AND r.fecha_vencimiento > now())
+           GROUP BY r.codigo_vuelo, v.tipo_documento, v.documento HAVING count(*) > 1) x`,
       );
       expect(Number(repetidos[0].n)).toBe(0);
       const soloMenores: { n: string }[] = await ds.query(
@@ -677,6 +701,20 @@ describe('seed:demo (e2e, B6)', () => {
       );
       expect(derivada).toHaveLength(1);
       expect(derivada[0].estado).toBe('PAGADA');
+      // La derivada copia la fecha de pago y el porcentaje de su origen (X9).
+      const copia: { n: string }[] = await ds.query(
+        `SELECT count(*) AS n FROM reserva d JOIN reserva o ON o.id_reserva = d.id_reserva_origen
+         WHERE d.fecha_pago IS DISTINCT FROM o.fecha_pago`,
+      );
+      expect(Number(copia[0].n)).toBe(0);
+      const porcentajes: { n: string }[] = await ds.query(
+        `SELECT count(*) AS n FROM tiquete td JOIN reserva d ON d.id_reserva = td.id_reserva
+         JOIN reserva o ON o.id_reserva = d.id_reserva_origen
+         JOIN tiquete tor ON tor.id_reserva = o.id_reserva AND tor.id_viajero = td.id_viajero
+         WHERE td.porcentaje_descuento <> tor.porcentaje_descuento
+            OR td.precio_pagado <> tor.precio_pagado`,
+      );
+      expect(Number(porcentajes[0].n)).toBe(0);
       expect(
         await contar(
           `movimiento_financiero WHERE id_reserva = '${derivada[0].id_reserva}'`,
@@ -768,6 +806,276 @@ describe('seed:demo (e2e, B6)', () => {
       } finally {
         fetchSimulado.mockRestore();
       }
+    });
+  });
+
+  describe('015: saldos coherentes y los casos de Z3 (E6)', () => {
+    const una = async <T>(
+      sql: string,
+      parametros: unknown[] = [],
+    ): Promise<T> => {
+      const filas: T[] = await ds.query(sql, parametros);
+      return filas[0];
+    };
+
+    it('E6.2: cada saldo es la suma de sus movimientos, cada saldo_posterior es el encadenado y hay un solo PAGO por PAGADA original', async () => {
+      await sembrar();
+      const saldos: { saldo: string; suma: string }[] = await ds.query(
+        `SELECT trunc(t.saldo)::text AS saldo,
+                trunc(COALESCE(sum(CASE WHEN m.tipo = 'PAGO' THEN -m.monto ELSE m.monto END), 0))::text AS suma
+         FROM tarjeta_simulada t LEFT JOIN movimiento_financiero m ON m.id_tarjeta = t.id_tarjeta
+         GROUP BY t.id_tarjeta, t.saldo`,
+      );
+      expect(saldos.length).toBeGreaterThan(0);
+      for (const f of saldos) {
+        expect(f.saldo).toBe(f.suma);
+      }
+      // Cada tarjeta vigente parte de la RECARGA de 50.000.000 y nunca queda negativa.
+      expect(
+        await contar(
+          `tarjeta_simulada WHERE saldo > ${RECARGA_INICIAL_DEMO} OR saldo < 0`,
+        ),
+      ).toBe(0);
+      const desencadenados: { n: string }[] = await ds.query(
+        `SELECT count(*) AS n FROM (
+           SELECT m.saldo_posterior,
+                  sum(CASE WHEN m.tipo = 'PAGO' THEN -m.monto ELSE m.monto END)
+                    OVER (PARTITION BY m.id_tarjeta ORDER BY m.fecha, m.numero) AS corrido
+           FROM movimiento_financiero m) x
+         WHERE x.saldo_posterior <> x.corrido`,
+      );
+      expect(Number(desencadenados[0].n)).toBe(0);
+      const pagosPorReserva: { n: string }[] = await ds.query(
+        `SELECT count(*) AS n FROM reserva r
+         WHERE r.estado = 'PAGADA' AND r.id_reserva_origen IS NULL
+           AND (SELECT count(*) FROM movimiento_financiero m
+                WHERE m.id_reserva = r.id_reserva AND m.tipo = 'PAGO') <> 1`,
+      );
+      expect(Number(pagosPorReserva[0].n)).toBe(0);
+      // Cada PAGO lleva la fecha de pago de su reserva.
+      expect(
+        await contar(
+          `movimiento_financiero m JOIN reserva r ON r.id_reserva = m.id_reserva
+           WHERE m.tipo = 'PAGO' AND m.fecha <> r.fecha_pago`,
+        ),
+      ).toBe(0);
+    });
+
+    it('E6.3: toda PAGADA tiene fecha_pago y toda RESERVADA o VENCIDA vence según J6', async () => {
+      await sembrar();
+      expect(
+        await contar(`reserva WHERE estado = 'PAGADA' AND fecha_pago IS NULL`),
+      ).toBe(0);
+      expect(
+        await contar(
+          `reserva r JOIN vuelo v ON v.codigo_vuelo = r.codigo_vuelo
+           WHERE r.estado IN ('RESERVADA', 'VENCIDA')
+             AND r.fecha_vencimiento <> LEAST(
+               r.fecha_creacion + interval '24 hours',
+               v.salida - (CASE v.tipo WHEN 'NACIONAL' THEN 1 ELSE 3 END) * interval '1 hour')`,
+        ),
+      ).toBe(0);
+    });
+
+    it('E6.4: los casos de Z3 de laura.demo y mateo.demo existen', async () => {
+      await sembrar();
+      const cod = await codigos();
+      const laura = await una<{ id_usuario: string }>(
+        `SELECT id_usuario FROM usuario WHERE usuario = 'laura.demo'`,
+      );
+      const deLaura = async (vuelo: number, estado: string) =>
+        ds.query<
+          {
+            id_reserva: string;
+            codigo_reserva: string | null;
+            cerca: boolean;
+          }[]
+        >(
+          `SELECT r.id_reserva, r.codigo_reserva, true AS cerca FROM reserva r
+           WHERE r.id_cliente = $1 AND r.codigo_vuelo = $2 AND r.estado = $3`,
+          [laura.id_usuario, cod[vuelo - 1], estado],
+        );
+
+      // Dos tarjetas: una vigente con saldo y una vencida sin movimientos.
+      const tarjetas: {
+        tipo: string;
+        vencida: boolean;
+        movimientos: string;
+        saldo: string;
+      }[] = await ds.query(
+        `SELECT t.tipo, t.fecha_vencimiento < (now() AT TIME ZONE 'America/Bogota')::date AS vencida,
+                (SELECT count(*) FROM movimiento_financiero m WHERE m.id_tarjeta = t.id_tarjeta)::text AS movimientos,
+                trunc(t.saldo)::text AS saldo
+         FROM tarjeta_simulada t WHERE t.id_cliente = $1 ORDER BY t.tipo`,
+        [laura.id_usuario],
+      );
+      expect(tarjetas).toHaveLength(2);
+      expect(tarjetas[0]).toMatchObject({ tipo: 'CREDITO', vencida: false });
+      expect(Number(tarjetas[0].saldo)).toBeGreaterThan(0);
+      expect(tarjetas[1]).toEqual({
+        tipo: 'DEBITO',
+        vencida: true,
+        movimientos: '0',
+        saldo: '0',
+      });
+      // Último día del mes anterior, en la fecha de Colombia.
+      expect(
+        await contar(
+          `tarjeta_simulada WHERE tipo = 'DEBITO' AND fecha_vencimiento =
+             (date_trunc('month', now() AT TIME ZONE 'America/Bogota') - interval '1 day')::date`,
+        ),
+      ).toBe(1);
+
+      // Vence en pocos minutos.
+      expect(await deLaura(20, 'RESERVADA')).toHaveLength(1);
+      expect(
+        await contar(
+          `reserva WHERE id_cliente = '${laura.id_usuario}' AND estado = 'RESERVADA'
+             AND fecha_vencimiento BETWEEN now() + interval '10 minutes' AND now() + interval '16 minutes'`,
+        ),
+      ).toBe(1);
+      // Ya vencida: estado VENCIDA, vencimiento hace unos dos días.
+      expect(await deLaura(6, 'VENCIDA')).toHaveLength(1);
+      expect(
+        await contar(
+          `reserva WHERE id_cliente = '${laura.id_usuario}' AND estado = 'VENCIDA'
+             AND fecha_vencimiento BETWEEN now() - interval '2 days 5 minutes' AND now() - interval '1 day 23 hours'`,
+        ),
+      ).toBe(1);
+      // Compra de un vuelo que sale en menos de 1 hora (el vuelo 26, nacional).
+      expect(await deLaura(26, 'PAGADA')).toHaveLength(1);
+      expect(
+        await contar(
+          `vuelo WHERE codigo_vuelo = ${cod[25]} AND estado = 'PROGRAMADO' AND tipo = 'NACIONAL'
+             AND salida BETWEEN now() + interval '45 minutes' AND now() + interval '55 minutes'`,
+        ),
+      ).toBe(1);
+      // Compra cancelable: PROGRAMADO y a más de 1 hora.
+      expect(await deLaura(17, 'PAGADA')).toHaveLength(1);
+      expect(
+        await contar(
+          `vuelo WHERE codigo_vuelo = ${cod[16]} AND estado = 'PROGRAMADO' AND salida > now() + interval '1 hour'`,
+        ),
+      ).toBe(1);
+      // Compra de un vuelo realizado.
+      expect(await deLaura(2, 'PAGADA')).toHaveLength(1);
+      expect(
+        await contar(
+          `vuelo WHERE codigo_vuelo = ${cod[1]} AND estado = 'REALIZADO'`,
+        ),
+      ).toBe(1);
+      // Carrito con un ítem de un vuelo sin cupo: clase y cantidad, sin tiquetes ni código.
+      const item = await deLaura(25, 'EN_CARRITO');
+      expect(item).toHaveLength(1);
+      expect(item[0].codigo_reserva).toBeNull();
+      expect(
+        await contar(`tiquete WHERE id_reserva = '${item[0].id_reserva}'`),
+      ).toBe(0);
+      expect(
+        await contar(
+          `reserva r JOIN carrito c ON c.id_carrito = r.id_carrito
+           WHERE r.id_reserva = '${item[0].id_reserva}' AND c.id_cliente = '${laura.id_usuario}'
+             AND r.clase = 'ECONOMICA' AND r.cantidad_pasajeros = 1`,
+        ),
+      ).toBe(1);
+      expect(
+        await contar(
+          `tiquete t JOIN reserva r ON r.id_reserva = t.id_reserva
+           WHERE r.codigo_vuelo = ${cod[24]} AND t.clase = 'ECONOMICA'
+             AND (r.estado = 'PAGADA' OR (r.estado = 'RESERVADA' AND r.fecha_vencimiento > now()))`,
+        ),
+      ).toBe(125);
+      // El primer viajero de cada reserva con tiquetes es Laura (B2).
+      expect(
+        await contar(
+          `viajero WHERE id_cliente = '${laura.id_usuario}' AND documento = '${LAURA.dni}'
+             AND tipo_documento = 'CEDULA_CIUDADANIA'`,
+        ),
+      ).toBe(5);
+
+      // Mateo: cumple 15 años hoy en Colombia, con tarjeta de identidad y una tarjeta con saldo.
+      const mateo = await una<{ id_usuario: string; edad: string }>(
+        `SELECT id_usuario,
+                (fecha_nacimiento = (now() AT TIME ZONE 'America/Bogota')::date - interval '15 years')::text AS edad
+         FROM usuario WHERE usuario = 'mateo.demo' AND tipo_documento = 'TARJETA_IDENTIDAD'
+           AND dni ~ '^[0-9]{10}$'`,
+      );
+      expect(mateo.edad).toBe('true');
+      expect(
+        await contar(
+          `tarjeta_simulada WHERE id_cliente = '${mateo.id_usuario}' AND saldo > 0`,
+        ),
+      ).toBe(1);
+    });
+
+    it('E6.5: dos ejecuciones seguidas dejan el mismo resultado y no borran usuarios que no son clientes de prueba', async () => {
+      const admin = await crearCuenta(ds, {
+        tipo: TipoUsuario.ADMINISTRADOR,
+        correo: 'admin.otro@correo.co',
+        usuario: 'admin.otro',
+        datosPersonales: true,
+      });
+      const foto = async (): Promise<string> =>
+        JSON.stringify([
+          await ds.query(
+            `SELECT u.usuario, t.numero, trunc(t.saldo)::text AS saldo, t.fecha_vencimiento::text AS vence
+             FROM tarjeta_simulada t JOIN usuario u ON u.id_usuario = t.id_cliente
+             ORDER BY u.usuario, t.numero`,
+          ),
+          await ds.query(
+            `SELECT u.usuario, r.estado, v.origen_n, count(t.id_tiquete)::text AS tiquetes
+             FROM reserva r JOIN usuario u ON u.id_usuario = r.id_cliente
+             JOIN (SELECT v.codigo_vuelo, o.nombre || '>' || d.nombre AS origen_n FROM vuelo v
+                   JOIN ciudad o ON o.id_ciudad = v.id_ciudad_origen
+                   JOIN ciudad d ON d.id_ciudad = v.id_ciudad_destino) v ON v.codigo_vuelo = r.codigo_vuelo
+             LEFT JOIN tiquete t ON t.id_reserva = r.id_reserva
+             GROUP BY u.usuario, r.estado, v.origen_n, r.id_reserva ORDER BY 1, 2, 3, 4`,
+          ),
+          await ds.query(
+            `SELECT 'movimientos' AS tabla, tipo AS dato, count(*)::text AS n FROM movimiento_financiero GROUP BY tipo
+             UNION ALL SELECT 'viajero', tipo_documento, count(*)::text FROM viajero GROUP BY tipo_documento
+             UNION ALL SELECT 'carrito', '', count(*)::text FROM carrito
+             UNION ALL SELECT 'promocion', activa::text, count(*)::text FROM promocion GROUP BY activa
+             ORDER BY 1, 2`,
+          ),
+        ]);
+      await sembrar();
+      const primera = await foto();
+      await sembrar();
+      expect(await foto()).toBe(primera);
+      expect(await contar(`usuario WHERE id_usuario = '${admin.id}'`)).toBe(1);
+    });
+
+    it('clarificación 11: borra las tarjetas, viajeros y carritos de todos los clientes, no solo los de prueba', async () => {
+      const cliente = await crearCuenta(ds, {
+        correo: 'cliente.real@correo.co',
+      });
+      const vuelo = await crearVuelo(ds);
+      await ds.query(
+        `INSERT INTO tarjeta_simulada (id_cliente, numero, fecha_vencimiento, titular, tipo, saldo)
+         VALUES ($1, '4999999999999999', '2035-12-31', 'Real', 'CREDITO', 0)`,
+        [cliente.id],
+      );
+      await ds.query(`INSERT INTO carrito (id_cliente) VALUES ($1)`, [
+        cliente.id,
+      ]);
+      await crearViajero(ds, { idCliente: cliente.id });
+      await sembrar();
+      expect(await contar(`usuario WHERE id_usuario = '${cliente.id}'`)).toBe(
+        1,
+      );
+      expect(
+        await contar(`tarjeta_simulada WHERE id_cliente = '${cliente.id}'`),
+      ).toBe(0);
+      expect(await contar(`carrito WHERE id_cliente = '${cliente.id}'`)).toBe(
+        0,
+      );
+      expect(await contar(`viajero WHERE id_cliente = '${cliente.id}'`)).toBe(
+        0,
+      );
+      expect(await contar(`vuelo WHERE codigo_vuelo = ${vuelo.codigo}`)).toBe(
+        0,
+      );
     });
   });
 

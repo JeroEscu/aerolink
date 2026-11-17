@@ -50,10 +50,17 @@ La semilla de root también corre al iniciar la aplicación. Si `ROOT_USUARIO`, 
 
 ## Datos de demostración (`seed:demo`)
 
-`npm run seed:demo` carga unos 25 vuelos con fechas relativas a hoy (nacionales e internacionales, con y sin promoción, uno CANCELADO, uno REALIZADO, uno casi agotado, uno agotado, uno con primera en 0, uno con ventas en ambas clases y uno que sale en minutos), sus sillas, noticias VUELO y PROMOCION, tres imágenes de muestra y los clientes `camila.demo` y `andres.demo` (`@example.test`). No envía correos. Las ventas PAGADAS son de `andres.demo`; `camila.demo` queda libre para probar las búsquedas guardadas.
+`npm run seed:demo` carga 26 vuelos con fechas relativas a hoy (nacionales e internacionales, con y sin promoción, uno CANCELADO, uno REALIZADO, uno casi agotado, uno agotado, uno con primera en 0, uno con ventas en ambas clases y uno que sale en minutos), sus sillas, noticias VUELO y PROMOCION, tres imágenes de muestra y los clientes `camila.demo`, `andres.demo`, `laura.demo` y `mateo.demo` (`@example.test`), más un comprador por reserva. No envía correos. `camila.demo` queda libre para probar las búsquedas guardadas y `andres.demo` compra la reserva de la cancelación sembrada.
+
+**Casos de Z3.** Son de dos clientes:
+
+- `laura.demo` (adulta): una tarjeta de crédito vigente con saldo y una de débito vencida (último día del mes anterior), sin movimientos. Sus reservas: una RESERVADA que vence en unos 15 minutos (vuelo 20), una VENCIDA (vuelo 6), una compra de un vuelo que sale en 50 minutos (vuelo 26, Cali → Bogotá), una compra cancelable de 2 tiquetes (vuelo 17), una compra de un vuelo realizado (vuelo 2) y un carrito con un ítem de un vuelo sin cupo en económica (vuelo 25). El primer viajero de cada reserva es ella.
+- `mateo.demo` (menor de edad: cumple 15 años el día que se corre la semilla, con tarjeta de identidad): una tarjeta con saldo.
+
+Cada tarjeta vigente recibe una RECARGA de 50.000.000; las compras PAGADAS descuentan su saldo con un PAGO y su `saldo_posterior`, de modo que el saldo siempre es la suma de sus movimientos. Los vencimientos de las reservas siguen la regla de las 24 horas (J6) y dependen de la hora en que se corre: **corre `seed:demo` justo antes de mostrar** los casos de la reserva que vence en minutos y del vuelo que sale en 50 minutos.
 
 - Necesita `DEMO_CONTRASENA` en `.env` (contraseña de los clientes de prueba; cumple SEG-1: 8 a 64 caracteres con mayúscula, minúscula, número y carácter especial). Solo la usa este script.
-- **Borra y recrea** todos los datos de vuelos (vuelos, sillas, promociones, noticias, reservas, tiquetes, viajeros, movimientos financieros y resoluciones), las imágenes de los vuelos del almacenamiento y los clientes `@example.test` (con sus tarjetas y búsquedas). No toca administradores ni root. Los códigos de vuelo y de reserva continúan su numeración.
+- **Borra y recrea** todos los datos de vuelos (vuelos, sillas, promociones, noticias, reservas, carritos, tiquetes, viajeros, movimientos financieros y resoluciones), las imágenes de los vuelos del almacenamiento y los clientes `@example.test` (con sus búsquedas). También borra las **tarjetas, viajeros y carritos de todos los clientes**, no solo los de prueba (y, en Supabase, también allí). No toca administradores ni root. Los códigos de vuelo y de reserva continúan su numeración.
 - Corre contra la base y el almacenamiento a los que apunte `.env` (con `STORAGE_MODE=supabase` sube y borra imágenes del bucket `vuelos`): revisa `DB_*` antes de ejecutarlo. Se niega con `NODE_ENV=production`.
 - Es todo o nada: va en una transacción; si algo falla, la base queda como estaba.
 - Las imágenes de muestra están en `semillas/imagenes/` (no se sirven en público; el script las sube con el servicio de almacenamiento).

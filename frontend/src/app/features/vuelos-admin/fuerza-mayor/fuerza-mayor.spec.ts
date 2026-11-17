@@ -38,7 +38,7 @@ function tiquete(
     clase,
     precioPagado: clase === 'ECONOMICA' ? '157250' : '410000',
     tarjetaUltimos4: id === 't2' ? null : '4417',
-    viajero: { idViajero, nombres, apellidos, menor, edad: menor ? 9 : 34 },
+    viajero: { idViajero, nombres, apellidos, menor, edad: menor ? 9 : 34, claveDocumento: `d-${idViajero}` },
   };
 }
 
@@ -126,7 +126,8 @@ function pantalla(parcial: Partial<PantallaFuerzaMayor> = {}): PantallaFuerzaMay
         cupos: { ECONOMICA: 38, PRIMERA: 38 },
       },
     ],
-    ocupacion: [{ idCliente: 'c1', codigoVuelo: 1009, tiquetesPagados: 1, idViajeros: ['v1'] }],
+    ocupacion: [{ idCliente: 'c1', codigoVuelo: 1009, tiquetesPagados: 1 }],
+    documentosActivos: [{ codigoVuelo: 1009, claves: ['d-v1'] }],
     ...parcial,
   };
 }
@@ -308,12 +309,12 @@ describe('FuerzaMayor (HU12)', () => {
     expect(await s.getValueText()).toBe('Reprogramar');
   });
 
-  it('B1.3 (RF-26): la acción por clase deja sin solución al viajero repetido y muestra la razón', async () => {
+  it('B1.3 (RF-26, J4): la acción por clase deja sin solución al documento repetido y muestra la razón', async () => {
     await abrir(pantalla());
     await aplicarClase('Económica', 'Reubicar', /1009/);
     expect(texto()).toContain('1 tiquete no se pudo asignar a este vuelo y quedó sin solución.');
     expect(texto()).not.toContain('1 tiquete no se pudo asignar a este vuelo y quedaron');
-    expect(texto()).toContain('Este viajero ya viaja en el vuelo 1009 con el mismo comprador.');
+    expect(texto()).toContain('Este documento ya tiene un tiquete en este vuelo.');
     expect(texto()).toContain('Revisa el punto marcado antes de confirmar');
     const s = await select('Solución para Laura Gómez');
     expect(await s.getValueText()).toContain('Elige una solución');
@@ -324,9 +325,10 @@ describe('FuerzaMayor (HU12)', () => {
     await abrir(
       pantalla({
         ocupacion: [
-          { idCliente: 'c1', codigoVuelo: 1009, tiquetesPagados: 1, idViajeros: ['v1'] },
-          { idCliente: 'c4', codigoVuelo: 1009, tiquetesPagados: 1, idViajeros: ['v6'] },
+          { idCliente: 'c1', codigoVuelo: 1009, tiquetesPagados: 1 },
+          { idCliente: 'c4', codigoVuelo: 1009, tiquetesPagados: 1 },
         ],
+        documentosActivos: [{ codigoVuelo: 1009, claves: ['d-v1', 'd-v6'] }],
       }),
     );
     await aplicarClase('Económica', 'Reubicar', /1009/);
@@ -334,7 +336,7 @@ describe('FuerzaMayor (HU12)', () => {
     expect(texto()).toContain('La razón está en cada uno.');
   });
 
-  it('B1.3 (RF-26): el selector por tiquete no ofrece el vuelo donde ya viaja ese viajero', async () => {
+  it('B1.3 (RF-26, J4): el selector por tiquete no ofrece el vuelo donde ya viaja ese documento', async () => {
     await abrir(pantalla());
     await elegir('Solución para Laura Gómez', /^Reubicar$/);
     const s = await select('Vuelo nuevo para Laura Gómez');
@@ -453,6 +455,7 @@ describe('FuerzaMayor (HU12)', () => {
         reservas: [],
         candidatos: [],
         ocupacion: [],
+        documentosActivos: [],
         conteos: {
           tiquetesPagados: 0,
           economica: 0,
@@ -761,7 +764,7 @@ describe('FuerzaMayor (HU12)', () => {
       qa('.revisa button.enlace')[0].click();
       await asentar();
       expect(qa('.tiquete').length).toBeGreaterThan(0);
-      expect(texto()).toContain('Este viajero ya viaja en el vuelo 1009 con el mismo comprador.');
+      expect(texto()).toContain('Este documento ya tiene un tiquete en este vuelo.');
     });
   });
 });

@@ -13,6 +13,8 @@ export interface ViajeroFuerzaMayor {
   menor: boolean;
   /** Años cumplidos con la fecha de Colombia */
   edad: number;
+  /** `md5(tipo_documento|documento)`: sirve para comparar documentos sin mostrarlos (J4) */
+  claveDocumento: string;
 }
 
 export interface TiqueteFuerzaMayor {
@@ -45,12 +47,20 @@ export interface CandidatoFuerzaMayor {
   cupos: Record<ClaseVuelo, number>;
 }
 
-/** Lo que un comprador ya tiene en un vuelo candidato (RF-20 y RF-26). */
+/** Lo que un comprador ya tiene en un vuelo candidato (RF-20). */
 export interface OcupacionFuerzaMayor {
   idCliente: string;
   codigoVuelo: number;
   tiquetesPagados: number;
-  idViajeros: string[];
+}
+
+/**
+ * Documentos con un tiquete activo (RESERVADA vigente o PAGADA) en un vuelo candidato, de cualquier
+ * cliente (RF-26, J4). Son claves de comparación, no documentos.
+ */
+export interface DocumentosActivosFuerzaMayor {
+  codigoVuelo: number;
+  claves: string[];
 }
 
 /** `GET /api/admin/vuelos/:codigo/fuerza-mayor`. */
@@ -74,6 +84,7 @@ export interface PantallaFuerzaMayor {
   reservas: ReservaFuerzaMayor[];
   candidatos: CandidatoFuerzaMayor[];
   ocupacion: OcupacionFuerzaMayor[];
+  documentosActivos: DocumentosActivosFuerzaMayor[];
 }
 
 /** Una resolución del cuerpo de `POST /api/admin/vuelos/:codigo/fuerza-mayor`. */

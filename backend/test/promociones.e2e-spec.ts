@@ -356,13 +356,13 @@ describe('Promociones (e2e, HU-13)', () => {
       // Pereira → Bogotá es nacional: 25 de primera y 125 de económica.
       const viajero = await crearViajero(ds);
       await ds.query(
-        `INSERT INTO tiquete (id_reserva, id_viajero, clase, precio_pagado)
-         SELECT $1, $2, 'ECONOMICA', 100000 FROM generate_series(1, 124)`,
+        `INSERT INTO tiquete (id_reserva, id_viajero, clase, precio_pagado, porcentaje_descuento)
+         SELECT $1, $2, 'ECONOMICA', 100000, 0 FROM generate_series(1, 124)`,
         [reserva.id, viajero],
       );
       await ds.query(
-        `INSERT INTO tiquete (id_reserva, id_viajero, clase, precio_pagado)
-         SELECT $1, $2, 'PRIMERA', 200000 FROM generate_series(1, 25)`,
+        `INSERT INTO tiquete (id_reserva, id_viajero, clase, precio_pagado, porcentaje_descuento)
+         SELECT $1, $2, 'PRIMERA', 200000, 0 FROM generate_series(1, 25)`,
         [reserva.id, viajero],
       );
       const antes = (await obtener(v.codigo).expect(200)).body as Promociones;

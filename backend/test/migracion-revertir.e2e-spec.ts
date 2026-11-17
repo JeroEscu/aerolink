@@ -4,6 +4,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { DataSource } from 'typeorm';
 import { crearAppE2e } from './utilidades/crear-app-e2e';
 import { crearCuenta } from './utilidades/fabricas';
+import { crearVuelo } from './utilidades/fabricas-vuelos';
 import { limpiarBase } from './utilidades/limpiar-base';
 import { TipoUsuario } from '../src/common/enums/tipo-usuario.enum';
 
@@ -21,6 +22,14 @@ const NUEVAS = [
   'movimiento_financiero',
   'resolucion_afectacion',
 ];
+const SEIS_DE_RESERVAS = [
+  'resolucion_afectacion',
+  'movimiento_financiero',
+  'tiquete',
+  'reserva',
+  'viajero',
+  'tarjeta_simulada',
+];
 const DEL_SPRINT_1 = [
   'usuario',
   'cliente',
@@ -37,7 +46,7 @@ const npm = (script: string) =>
     stdio: 'pipe',
   });
 
-describe('Migración BaseDeVuelos: revertir y volver a aplicar (e2e)', () => {
+describe('Migraciones BaseDeReservas y BaseDeVuelos: vaciar, revertir y volver a aplicar (e2e)', () => {
   let app: NestExpressApplication;
   let ds: DataSource;
 
@@ -71,13 +80,238 @@ describe('Migración BaseDeVuelos: revertir y volver a aplicar (e2e)', () => {
     return filas[0].n;
   };
 
-  it('B1.1: revertir quita las tablas nuevas y deja las del sprint 1; aplicar de nuevo las devuelve con la semilla', async () => {
+  const conteo = async (tabla: string): Promise<number> => {
+    const filas: { n: string }[] = await ds.query(
+      `SELECT count(*) AS n FROM ${tabla}`,
+    );
+    return Number(filas[0].n);
+  };
+
+  const columnas = async (tabla: string): Promise<string[]> => {
+    const filas: { column_name: string }[] = await ds.query(
+      `SELECT column_name FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = $1`,
+      [tabla],
+    );
+    return filas.map((f) => f.column_name);
+  };
+
+  const restricciones = async (tabla: string): Promise<string[]> => {
+    const filas: { conname: string }[] = await ds.query(
+      `SELECT conname FROM pg_constraint WHERE conrelid = $1::regclass`,
+      [tabla],
+    );
+    return filas.map((f) => f.conname);
+  };
+
+  const estadoDeLaSecuencia = async (): Promise<string> => {
+    const filas: { last_value: string; is_called: boolean }[] = await ds.query(
+      `SELECT last_value, is_called FROM seq_codigo_reserva`,
+    );
+    return `${filas[0].last_value}/${String(filas[0].is_called)}`;
+  };
+
+  /** Siembra las seis tablas con el esquema provisional (BaseDeVuelos). */
+  const sembrarProvisional = async (idCliente: string, codigoVuelo: number) => {
+    const reserva: { id_reserva: string }[] = await ds.query(
+      `INSERT INTO reserva (codigo_reserva, id_cliente, codigo_vuelo, estado)
+       VALUES ('R' || lpad(nextval('seq_codigo_reserva')::text, 6, '0'), $1, $2, 'PAGADA')
+       RETURNING id_reserva`,
+      [idCliente, codigoVuelo],
+    );
+    const viajero: { id_viajero: string }[] = await ds.query(
+      `INSERT INTO viajero (documento, nombres, apellidos, fecha_nacimiento, genero,
+                            telefono, correo, nombre_contacto, telefono_contacto)
+       VALUES ('DOCPROVISIONAL1234567890123456', 'Ana', 'Pérez', '1990-05-20',
+               'Texto libre que ya no es válido', '1', 'a@b.co', 'C', '2')
+       RETURNING id_viajero`,
+    );
+    const tiquete: { id_tiquete: string }[] = await ds.query(
+      `INSERT INTO tiquete (id_reserva, id_viajero, clase, precio_pagado)
+       VALUES ($1, $2, 'ECONOMICA', 1000) RETURNING id_tiquete`,
+      [reserva[0].id_reserva, viajero[0].id_viajero],
+    );
+    const tarjeta: { id_tarjeta: string }[] = await ds.query(
+      `INSERT INTO tarjeta_simulada (id_cliente, numero, fecha_vencimiento, titular, tipo, saldo)
+       VALUES ($1, '4111-1111-1111-1111', '2030-12-15', 'Ana Pérez', 'CREDITO', 1000.5)
+       RETURNING id_tarjeta`,
+      [idCliente],
+    );
+    await ds.query(
+      `INSERT INTO movimiento_financiero (id_tarjeta, id_reserva, tipo, monto)
+       VALUES ($1, $2, 'PAGO', 1000)`,
+      [tarjeta[0].id_tarjeta, reserva[0].id_reserva],
+    );
+    await ds.query(
+      `INSERT INTO resolucion_afectacion (id_tiquete, tipo, monto_reintegrado)
+       VALUES ($1, 'REINTEGRAR', 1000)`,
+      [tiquete[0].id_tiquete],
+    );
+  };
+
+  /** Siembra `carrito` y las seis tablas con el esquema definitivo. */
+  const sembrarDefinitivo = async (idCliente: string, codigoVuelo: number) => {
+    await ds.query(`INSERT INTO carrito (id_cliente) VALUES ($1)`, [idCliente]);
+    const reserva: { id_reserva: string }[] = await ds.query(
+      `INSERT INTO reserva (codigo_reserva, id_cliente, codigo_vuelo, estado, fecha_pago)
+       VALUES ('R' || lpad(nextval('seq_codigo_reserva')::text, 6, '0'), $1, $2, 'PAGADA', now())
+       RETURNING id_reserva`,
+      [idCliente, codigoVuelo],
+    );
+    await ds.query(
+      `INSERT INTO reserva (id_cliente, codigo_vuelo, id_carrito, estado, clase, cantidad_pasajeros)
+       SELECT $1, $2, id_carrito, 'EN_CARRITO', 'ECONOMICA', 2 FROM carrito`,
+      [idCliente, codigoVuelo],
+    );
+    const viajero: { id_viajero: string }[] = await ds.query(
+      `INSERT INTO viajero (tipo_documento, documento, nombres, apellidos, fecha_nacimiento,
+                            genero, telefono, correo, nombre_contacto, telefono_contacto, id_cliente)
+       VALUES ('PASAPORTE', 'ABC12345', 'Ana', 'Pérez', '1990-05-20', 'FEMENINO',
+               '3001234567', 'a@b.co', 'C', '3001234568', $1)
+       RETURNING id_viajero`,
+      [idCliente],
+    );
+    const tiquete: { id_tiquete: string }[] = await ds.query(
+      `INSERT INTO tiquete (id_reserva, id_viajero, clase, precio_pagado, porcentaje_descuento)
+       VALUES ($1, $2, 'ECONOMICA', 1000, 15) RETURNING id_tiquete`,
+      [reserva[0].id_reserva, viajero[0].id_viajero],
+    );
+    const tarjeta: { id_tarjeta: string }[] = await ds.query(
+      `INSERT INTO tarjeta_simulada (id_cliente, numero, fecha_vencimiento, titular, tipo, saldo)
+       VALUES ($1, '4111111111111111', '2030-12-31', 'Ana Pérez', 'CREDITO', 0)
+       RETURNING id_tarjeta`,
+      [idCliente],
+    );
+    await ds.query(
+      `INSERT INTO movimiento_financiero (id_tarjeta, id_reserva, tipo, monto, saldo_posterior)
+       VALUES ($1, $2, 'PAGO', 1000, 0)`,
+      [tarjeta[0].id_tarjeta, reserva[0].id_reserva],
+    );
+    await ds.query(
+      `INSERT INTO resolucion_afectacion (id_tiquete, tipo, monto_reintegrado)
+       VALUES ($1, 'REINTEGRAR', 1000)`,
+      [tiquete[0].id_tiquete],
+    );
+  };
+
+  const comprobarEsquemaDefinitivo = async (conRoot = true) => {
+    expect(await tablasExistentes()).toContain('carrito');
+    expect(await columnas('reserva')).toEqual(
+      expect.arrayContaining([
+        'fecha_pago',
+        'fecha_cancelacion',
+        'clase',
+        'cantidad_pasajeros',
+      ]),
+    );
+    expect(await columnas('tiquete')).toContain('porcentaje_descuento');
+    expect(await columnas('viajero')).toEqual(
+      expect.arrayContaining(['tipo_documento', 'genero_otro']),
+    );
+    expect(await columnas('movimiento_financiero')).toEqual(
+      expect.arrayContaining(['saldo_posterior', 'numero']),
+    );
+    expect(await restricciones('viajero')).not.toContain(
+      'viajero_documento_key',
+    );
+    const rls: { relrowsecurity: boolean }[] = await ds.query(
+      `SELECT relrowsecurity FROM pg_class WHERE relname = 'carrito'`,
+    );
+    expect(rls[0].relrowsecurity).toBe(true);
+    expect(await conteo('ciudad')).toBe(37);
+    if (conRoot) {
+      expect(await cuentasRoot()).toBe('1');
+    }
+  };
+
+  it('E2, E3: vacía las seis tablas al aplicar; revertir restaura BaseDeVuelos y se vuelven a aplicar las dos', async () => {
     await limpiarBase(ds);
     await crearCuenta(ds, { tipo: TipoUsuario.ROOT });
+    const cliente = (await crearCuenta(ds)).id;
     expect(await cuentasRoot()).toBe('1');
     try {
+      // ---- E2: del esquema provisional al definitivo.
+      npm('migration:revert');
+      expect(await tablasExistentes()).not.toContain('carrito');
+      const vuelo = await crearVuelo(ds);
+      await ds.query(
+        `INSERT INTO promocion (codigo_vuelo, porcentaje_descuento) VALUES ($1, 10)`,
+        [vuelo.codigo],
+      );
+      await ds.query(
+        `INSERT INTO noticia (tipo, titulo, contenido, codigo_vuelo)
+         VALUES ('VUELO', 'T', 'C', $1)`,
+        [vuelo.codigo],
+      );
+      await ds.query(
+        `INSERT INTO busqueda (id_cliente, criterios) VALUES ($1, '{}'::jsonb)`,
+        [cliente],
+      );
+      await sembrarProvisional(cliente, vuelo.codigo);
+      for (const tabla of SEIS_DE_RESERVAS) {
+        expect(await conteo(tabla)).toBe(1);
+      }
+      const otras = [
+        'vuelo',
+        'promocion',
+        'noticia',
+        'busqueda',
+        'ciudad',
+        'usuario',
+        'cliente',
+      ];
+      const antes: number[] = [];
+      for (const tabla of otras) {
+        antes.push(await conteo(tabla));
+      }
+      const secuenciaAntes = await estadoDeLaSecuencia();
+
+      npm('migration:run');
+      for (const tabla of [...SEIS_DE_RESERVAS, 'carrito']) {
+        expect({ tabla, filas: await conteo(tabla) }).toEqual({
+          tabla,
+          filas: 0,
+        });
+      }
+      for (const [n, tabla] of otras.entries()) {
+        expect({ tabla, filas: await conteo(tabla) }).toEqual({
+          tabla,
+          filas: antes[n],
+        });
+      }
+      expect(await estadoDeLaSecuencia()).toBe(secuenciaAntes);
+      await comprobarEsquemaDefinitivo();
+
+      // ---- E3: revertir con datos en las tablas de la 015.
+      await sembrarDefinitivo(cliente, vuelo.codigo);
       npm('migration:revert');
       let tablas = await tablasExistentes();
+      expect(tablas).not.toContain('carrito');
+      expect(await columnas('reserva')).not.toContain('fecha_pago');
+      expect(await columnas('tiquete')).not.toContain('porcentaje_descuento');
+      expect(await columnas('viajero')).not.toContain('tipo_documento');
+      expect(await columnas('movimiento_financiero')).not.toContain(
+        'saldo_posterior',
+      );
+      expect(await restricciones('viajero')).toEqual(
+        expect.arrayContaining([
+          'viajero_documento_key',
+          'viajero_id_cliente_key',
+        ]),
+      );
+      const codigo: { is_nullable: string }[] = await ds.query(
+        `SELECT is_nullable FROM information_schema.columns
+         WHERE table_name = 'reserva' AND column_name = 'codigo_reserva'`,
+      );
+      expect(codigo[0].is_nullable).toBe('NO');
+      for (const tabla of SEIS_DE_RESERVAS) {
+        expect(await conteo(tabla)).toBe(0);
+      }
+      expect(await conteo('vuelo')).toBe(1);
+
+      // ---- Segunda reversa: BaseDeVuelos.
+      npm('migration:revert');
+      tablas = await tablasExistentes();
       for (const tabla of NUEVAS) {
         expect(tablas).not.toContain(tabla);
       }
@@ -91,20 +325,41 @@ describe('Migración BaseDeVuelos: revertir y volver a aplicar (e2e)', () => {
       expect(paises[0].n).toBe('249');
       expect(await cuentasRoot()).toBe('1');
 
+      // ---- Se aplican de nuevo las dos.
       npm('migration:run');
       tablas = await tablasExistentes();
       for (const tabla of NUEVAS) {
         expect(tablas).toContain(tabla);
       }
       expect(await secuencia()).toHaveLength(1);
-      const ciudades: { n: string }[] = await ds.query(
-        `SELECT count(*) AS n FROM ciudad`,
-      );
-      expect(ciudades[0].n).toBe('37');
-      expect(await cuentasRoot()).toBe('1');
+      await comprobarEsquemaDefinitivo();
     } finally {
       // Si algo falló a medias, deja la base con todas las migraciones.
       npm('migration:run');
     }
-  }, 120_000);
+  }, 240_000);
+
+  it('E2.3: sobre una base sin tablas (la del CI) las migraciones terminan sin error y dejan el esquema definitivo', async () => {
+    await limpiarBase(ds);
+    try {
+      // Revierte todas las migraciones: queda solo la tabla de migraciones.
+      for (let i = 0; i < 6; i++) {
+        const antes = await tablasExistentes();
+        if (!antes.includes('usuario')) {
+          break;
+        }
+        npm('migration:revert');
+      }
+      const tablas = await tablasExistentes();
+      for (const tabla of [...NUEVAS, ...DEL_SPRINT_1, 'carrito']) {
+        expect(tablas).not.toContain(tabla);
+      }
+      npm('migration:run');
+      await comprobarEsquemaDefinitivo(false);
+      expect(await conteo('reserva')).toBe(0);
+      expect(await conteo('carrito')).toBe(0);
+    } finally {
+      npm('migration:run');
+    }
+  }, 300_000);
 });

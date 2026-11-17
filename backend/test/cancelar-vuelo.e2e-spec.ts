@@ -218,13 +218,13 @@ describe('Cancelar vuelo (e2e, HU-11)', () => {
       await new Promise((resolve) => setTimeout(resolve, 600));
       const codigoReserva = await siguienteCodigoReserva(qr.manager);
       const reserva = (await qr.query(
-        `INSERT INTO reserva (codigo_reserva, id_cliente, codigo_vuelo, estado)
-         VALUES ($1, $2, $3, 'PAGADA') RETURNING id_reserva`,
+        `INSERT INTO reserva (codigo_reserva, id_cliente, codigo_vuelo, estado, fecha_pago)
+         VALUES ($1, $2, $3, 'PAGADA', now()) RETURNING id_reserva`,
         [codigoReserva, cliente, v.codigo],
       )) as { id_reserva: string }[];
       await qr.query(
-        `INSERT INTO tiquete (id_reserva, id_viajero, clase, precio_pagado)
-         VALUES ($1, $2, 'ECONOMICA', 100000)`,
+        `INSERT INTO tiquete (id_reserva, id_viajero, clase, precio_pagado, porcentaje_descuento)
+         VALUES ($1, $2, 'ECONOMICA', 100000, 0)`,
         [reserva[0].id_reserva, viajero],
       );
       await qr.commitTransaction();

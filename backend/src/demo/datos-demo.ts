@@ -22,7 +22,7 @@ export interface PromocionDemo {
 }
 
 export interface VueloDemo {
-  /** Posición en la tabla (1 a 25); el orden de inserción fija el código. */
+  /** Posición en la tabla (1 a 26); el orden de inserción fija el código. */
   numero: number;
   origen: string;
   destino: string;
@@ -71,7 +71,10 @@ export interface CancelacionSembradaDemo {
 
 const programado = EstadoVuelo.PROGRAMADO;
 
-/** Orden de inserción: los 6 últimos son los destacados del inicio (P8). */
+/**
+ * Orden de inserción: los 6 últimos visibles (20 a 25) son los destacados del
+ * inicio (P8); el 26 sale en minutos y U2 lo oculta.
+ */
 export const VUELOS_DEMO: readonly VueloDemo[] = [
   {
     numero: 1,
@@ -397,6 +400,18 @@ export const VUELOS_DEMO: readonly VueloDemo[] = [
     promociones: [],
     ventas: { economica: 125, primera: 25 },
   },
+  {
+    // Z3: sale en 50 minutos (compra de un vuelo que sale en menos de 1 h). U2 lo
+    // oculta de la búsqueda y del inicio, así que no entra a los destacados.
+    numero: 26,
+    origen: 'Cali',
+    destino: 'Bogotá',
+    enMinutos: 50,
+    estado: programado,
+    costoEconomica: 155_000,
+    costoPrimera: 330_000,
+    promociones: [],
+  },
 ];
 
 /** Nombres de las ciudades que usa la tabla (se buscan por nombre en la base). */
@@ -443,21 +458,41 @@ export function salidaDemo(
 /** Un tiquete de la semilla: clase y el viajero (documento) que lo usa. */
 export interface TiqueteSembradoDemo {
   clase: Clase;
+  /** Un registro de `viajero` por tiquete (B2); la reserva derivada reutiliza el de su origen. */
+  numeroViajero: number;
+  tipoDocumento: TipoDocumentoDemo;
   documento: string;
   menor: boolean;
+  /** El viajero es el propio comprador: lleva su documento y su `id_cliente` (B2). */
+  esComprador: boolean;
 }
+
+export type TipoDocumentoDemo =
+  'CEDULA_CIUDADANIA' | 'TARJETA_IDENTIDAD' | 'OTRO';
+
+export type EstadoReservaDemo =
+  'PAGADA' | 'RESERVADA' | 'VENCIDA' | 'EN_CARRITO';
 
 /** Una reserva de la semilla. */
 export interface ReservaDemo {
   numeroVuelo: number;
-  estado: 'PAGADA' | 'RESERVADA';
-  /** Usuario del cliente comprador (uno por reserva, salvo la reserva derivada). */
+  estado: EstadoReservaDemo;
+  /** Usuario del cliente comprador (uno por reserva, salvo la reserva derivada y las de Laura). */
   comprador: string;
   tiquetes: TiqueteSembradoDemo[];
   /** Reserva derivada (011): posición, en la lista, de su reserva de origen. */
   indiceOrigen?: number;
   /** Reserva de origen cuyos tiquetes se reubicaron: todos van al mismo vuelo. */
   reubicadaAVuelo?: number;
+  /**
+   * RESERVADA o VENCIDA: minutos desde su creación (por defecto, 60). El
+   * vencimiento sale de J6: 24 h desde la creación o el cierre de ventas, lo
+   * que ocurra primero.
+   */
+  creadaHaceMinutos?: number;
+  /** EN_CARRITO: clase y cantidad del ítem, sin tiquetes ni código (N5). */
+  clase?: Clase;
+  cantidadPasajeros?: number;
 }
 
 /** Usuario del comprador número `n` (1, 2, 3…): `comprador001.demo`. */
@@ -470,11 +505,12 @@ export const documentoDemo = (n: number): string =>
 
 /**
  * Reparte las ventas y las reservas de cada vuelo (011): un comprador por
- * reserva (RF-20: nadie pasa de 5 tiquetes en un vuelo), un viajero distinto por
- * tiquete (RF-26) y ningún menor sin un adulto en su reserva (RF-27). Los
- * documentos y compradores se numeran en el orden de la lista. La cancelación
- * sembrada agrega la reserva de origen (comprador `CLIENTE_COMPRADOR_DEMO`) y su
- * reserva derivada en el vuelo nuevo, con los mismos viajeros.
+ * reserva (RF-20: nadie pasa de 5 tiquetes en un vuelo), un viajero por tiquete
+ * (B2) y ningún menor sin un adulto en su reserva (RF-27). Los documentos y
+ * compradores se numeran en el orden de la lista. La cancelación sembrada
+ * agrega la reserva de origen (comprador `CLIENTE_COMPRADOR_DEMO`) y su reserva
+ * derivada en el vuelo nuevo, con los mismos viajeros. Al final van las reservas
+ * de `laura.demo` (Z3).
  */
 export function reservasDemo(
   vuelos: readonly VueloDemo[] = VUELOS_DEMO,
@@ -482,13 +518,18 @@ export function reservasDemo(
   const reservas: ReservaDemo[] = [];
   let compradores = 0;
   let viajeros = 0;
+  let documentos = 0;
   const tiquetesDe = (clases: TiqueteExtraDemo[]): TiqueteSembradoDemo[] =>
     clases.map((t) => {
       viajeros += 1;
+      documentos += 1;
       return {
         clase: t.clase,
-        documento: documentoDemo(viajeros),
+        numeroViajero: viajeros,
+        tipoDocumento: 'OTRO',
+        documento: documentoDemo(documentos),
         menor: t.menor ?? false,
+        esComprador: false,
       };
     });
   const agregar = (
@@ -542,7 +583,97 @@ export function reservasDemo(
       });
     }
   }
+
+  // Z3: las reservas de laura.demo. El primer viajero de cada una es ella (B2).
+  const laura = (clase: Clase): TiqueteSembradoDemo => {
+    viajeros += 1;
+    return {
+      clase,
+      numeroViajero: viajeros,
+      tipoDocumento: LAURA.tipoDocumento,
+      documento: LAURA.dni,
+      menor: false,
+      esComprador: true,
+    };
+  };
+  for (const caso of CASOS_LAURA) {
+    const [primero, ...resto] = caso.clases;
+    reservas.push({
+      numeroVuelo: caso.numeroVuelo,
+      estado: caso.estado,
+      comprador: LAURA.usuario,
+      tiquetes:
+        caso.estado === 'EN_CARRITO'
+          ? []
+          : [laura(primero), ...tiquetesDe(resto.map((clase) => ({ clase })))],
+      creadaHaceMinutos: caso.creadaHaceMinutos,
+      ...(caso.estado === 'EN_CARRITO'
+        ? { clase: primero, cantidadPasajeros: caso.clases.length }
+        : {}),
+    });
+  }
   return reservas;
+}
+
+/** Z3 (clarificación 13): las reservas de `laura.demo`, en el orden en que se siembran. */
+const CASOS_LAURA: readonly {
+  caso: string;
+  numeroVuelo: number;
+  estado: EstadoReservaDemo;
+  clases: Clase[];
+  creadaHaceMinutos?: number;
+}[] = [
+  {
+    caso: 'Vence en pocos minutos',
+    numeroVuelo: 20,
+    estado: 'RESERVADA',
+    clases: [Clase.ECONOMICA],
+    // Creada hace 24 h menos 15 min: vence en 15 minutos (J6).
+    creadaHaceMinutos: 24 * 60 - 15,
+  },
+  {
+    caso: 'Ya vencida',
+    numeroVuelo: 6,
+    estado: 'VENCIDA',
+    clases: [Clase.ECONOMICA, Clase.ECONOMICA],
+    // Creada hace 3 días; venció 24 h después.
+    creadaHaceMinutos: 3 * 24 * 60,
+  },
+  {
+    caso: 'Vuelo que sale en menos de 1 h',
+    numeroVuelo: 26,
+    estado: 'PAGADA',
+    clases: [Clase.ECONOMICA],
+  },
+  {
+    caso: 'Compra cancelable',
+    numeroVuelo: 17,
+    estado: 'PAGADA',
+    clases: [Clase.ECONOMICA, Clase.ECONOMICA],
+  },
+  {
+    caso: 'Vuelo realizado',
+    numeroVuelo: 2,
+    estado: 'PAGADA',
+    clases: [Clase.PRIMERA],
+  },
+  {
+    caso: 'Carrito con un vuelo sin cupo',
+    numeroVuelo: 25,
+    estado: 'EN_CARRITO',
+    clases: [Clase.ECONOMICA],
+  },
+];
+
+/** Una tarjeta de un cliente de prueba (clarificaciones 12 y 13). */
+export interface TarjetaDemo {
+  tipo: 'CREDITO' | 'DEBITO';
+  numero: string;
+  titular: string;
+  /** VENCIDA: último día del mes anterior, en la fecha de Colombia. */
+  vencimiento: 'VIGENTE' | 'VENCIDA';
+  /** Con RECARGA inicial (`RECARGA_INICIAL_DEMO`); la vencida no tiene movimientos. */
+  recarga: boolean;
 }
 
 export interface ClienteDemo {
@@ -550,28 +681,76 @@ export interface ClienteDemo {
   correo: string;
   nombres: string;
   apellidos: string;
+  tipoDocumento: 'CEDULA_CIUDADANIA' | 'TARJETA_IDENTIDAD';
   dni: string;
+  /** `AAAA-MM-DD`; si `cumpleHoy` está, se calcula con `fechaNacimientoDemo`. */
   fechaNacimiento: string;
+  /** Años cumplidos hoy en Colombia (cliente menor de edad, Z3). */
+  cumpleHoy?: number;
   genero: 'FEMENINO' | 'MASCULINO';
   direccionFacturacion: string;
-  numeroTarjeta: string;
-  titularTarjeta: string;
+  tarjetas: TarjetaDemo[];
 }
 
-/**
- * Saldo inicial de la tarjeta de cada cliente de prueba (011). Cubre las ventas
- * sembradas, que **no** lo descuentan (sus movimientos PAGO existen igual).
- */
-export const SALDO_TARJETA_DEMO = 500_000_000;
+/** RECARGA inicial de cada tarjeta vigente (clarificación 12). */
+export const RECARGA_INICIAL_DEMO = 50_000_000;
+
+/** Días atrás en que se sembró la RECARGA (antes que cualquier PAGO). */
+export const DIAS_RECARGA_DEMO = 10;
+
+/** Vencimiento de las tarjetas vigentes (X10: último día del mes). */
+export const VENCIMIENTO_VIGENTE_DEMO = '2032-12-31';
 
 /** Dominio de los correos de prueba (T5, BD-5): el seed solo borra clientes con él. */
 export const DOMINIO_DEMO = '@example.test';
 
+const ZONA_COLOMBIA = 'America/Bogota';
+
+/**
+ * Fecha de nacimiento de un cliente: la fija, o los años que debe tener hoy en
+ * Colombia (`cumpleHoy`: cumple años exactamente hoy).
+ */
+export function fechaNacimientoDemo(cliente: ClienteDemo, ahora: Date): string {
+  if (cliente.cumpleHoy === undefined) {
+    return cliente.fechaNacimiento;
+  }
+  return DateTime.fromJSDate(ahora, { zone: ZONA_COLOMBIA })
+    .startOf('day')
+    .minus({ years: cliente.cumpleHoy })
+    .toFormat('yyyy-MM-dd');
+}
+
+/**
+ * Vencimiento de una tarjeta: el fijo de las vigentes o, para la vencida, el
+ * último día del mes anterior en la fecha de Colombia.
+ */
+export function vencimientoTarjetaDemo(
+  tarjeta: TarjetaDemo,
+  ahora: Date,
+): string {
+  if (tarjeta.vencimiento === 'VIGENTE') {
+    return VENCIMIENTO_VIGENTE_DEMO;
+  }
+  return DateTime.fromJSDate(ahora, { zone: ZONA_COLOMBIA })
+    .startOf('month')
+    .minus({ days: 1 })
+    .toFormat('yyyy-MM-dd');
+}
+
+const tarjetaVigente = (numero: string, titular: string): TarjetaDemo => ({
+  tipo: 'CREDITO',
+  numero,
+  titular,
+  vencimiento: 'VIGENTE',
+  recarga: true,
+});
+
 /**
  * Clientes fijos: `camila.demo` queda libre para mostrar las búsquedas
- * guardadas y `andres.demo` compra la reserva de la cancelación sembrada. El
- * resto de los compradores (uno por reserva) se generan con `compradoresDemo`.
- * Lugar de nacimiento: Colombia, Risaralda, Pereira.
+ * guardadas, `andres.demo` compra la reserva de la cancelación sembrada y
+ * `laura.demo` y `mateo.demo` son los de Z3. El resto de los compradores (uno
+ * por reserva) se generan con `compradoresDemo`. Lugar de nacimiento:
+ * Colombia, Risaralda, Pereira.
  */
 export const CLIENTES_DEMO: readonly ClienteDemo[] = [
   {
@@ -579,29 +758,69 @@ export const CLIENTES_DEMO: readonly ClienteDemo[] = [
     correo: `camila.demo${DOMINIO_DEMO}`,
     nombres: 'Camila',
     apellidos: 'Rojas Demo',
+    tipoDocumento: 'CEDULA_CIUDADANIA',
     dni: '1000000001',
     fechaNacimiento: '1995-04-12',
     genero: 'FEMENINO',
     direccionFacturacion: 'Calle 10 # 5-20, Pereira',
-    numeroTarjeta: '4000000000000001',
-    titularTarjeta: 'Camila Rojas',
+    tarjetas: [tarjetaVigente('4000000000000001', 'Camila Rojas')],
   },
   {
     usuario: 'andres.demo',
     correo: `andres.demo${DOMINIO_DEMO}`,
     nombres: 'Andrés',
     apellidos: 'Gómez Demo',
+    tipoDocumento: 'CEDULA_CIUDADANIA',
     dni: '1000000002',
     fechaNacimiento: '1992-09-30',
     genero: 'MASCULINO',
     direccionFacturacion: 'Carrera 7 # 12-34, Pereira',
-    numeroTarjeta: '4000000000000002',
-    titularTarjeta: 'Andrés Gómez',
+    tarjetas: [tarjetaVigente('4000000000000002', 'Andrés Gómez')],
+  },
+  {
+    // Adulta con todo Z3: dos tarjetas (una con saldo y una vencida sin
+    // movimientos), reservas, compras y un carrito.
+    usuario: 'laura.demo',
+    correo: `laura.demo${DOMINIO_DEMO}`,
+    nombres: 'Laura',
+    apellidos: 'Vargas Demo',
+    tipoDocumento: 'CEDULA_CIUDADANIA',
+    dni: '1000000003',
+    fechaNacimiento: '1994-03-08',
+    genero: 'FEMENINO',
+    direccionFacturacion: 'Avenida 3 # 8-15, Pereira',
+    tarjetas: [
+      tarjetaVigente('4000000000000003', 'Laura Vargas'),
+      {
+        tipo: 'DEBITO',
+        numero: '5000000000000004',
+        titular: 'Laura Vargas',
+        vencimiento: 'VENCIDA',
+        recarga: false,
+      },
+    ],
+  },
+  {
+    // Menor de edad: cumple 15 años hoy; una tarjeta con saldo.
+    usuario: 'mateo.demo',
+    correo: `mateo.demo${DOMINIO_DEMO}`,
+    nombres: 'Mateo',
+    apellidos: 'Vargas Demo',
+    tipoDocumento: 'TARJETA_IDENTIDAD',
+    dni: '1000000005',
+    fechaNacimiento: '2011-01-01',
+    cumpleHoy: 15,
+    genero: 'MASCULINO',
+    direccionFacturacion: 'Avenida 3 # 8-15, Pereira',
+    tarjetas: [tarjetaVigente('4000000000000005', 'Mateo Vargas')],
   },
 ];
 
 /** Cliente que compra la reserva de la cancelación sembrada. */
 export const CLIENTE_COMPRADOR_DEMO = 'andres.demo';
+
+/** `laura.demo`, dueña de los casos de Z3. */
+export const LAURA = CLIENTES_DEMO[2];
 
 /**
  * Compradores generados, uno por reserva (`comprador001.demo`…), con datos
@@ -620,12 +839,17 @@ export function compradoresDemo(
       correo: `${usuario}${DOMINIO_DEMO}`,
       nombres: 'Comprador',
       apellidos: `Demo ${String(n).padStart(3, '0')}`,
+      tipoDocumento: 'CEDULA_CIUDADANIA',
       dni: String(2_000_000_000 + n),
       fechaNacimiento: '1990-06-15',
       genero: n % 2 === 0 ? 'FEMENINO' : 'MASCULINO',
       direccionFacturacion: 'Calle 1 # 2-3, Pereira',
-      numeroTarjeta: String(4_100_000_000_000_000 + n),
-      titularTarjeta: `Comprador Demo ${String(n).padStart(3, '0')}`,
+      tarjetas: [
+        tarjetaVigente(
+          String(4_100_000_000_000_000 + n),
+          `Comprador Demo ${String(n).padStart(3, '0')}`,
+        ),
+      ],
     };
   });
 }

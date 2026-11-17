@@ -5,7 +5,7 @@ import { MAX_TIQUETES_POR_CLIENTE_Y_VUELO } from '../constantes-vuelos';
 
 /**
  * Reglas puras del lote de resoluciones de una cancelación por fuerza mayor
- * (HU-12; V9, V10, RF-20, RF-26, RF-27). No tocan la base ni el reloj: reciben
+ * (HU-12; V9, V10, RF-20, J4, RF-27). No tocan la base ni el reloj: reciben
  * los datos con la forma de `GET /admin/vuelos/:codigo/fuerza-mayor`. El
  * frontend tiene una copia en `lote.ts` con la misma tabla de casos
  * (`lote-fuerza-mayor.casos.ts`); si cambia una regla, cambian las dos.
@@ -18,7 +18,11 @@ export interface TiqueteLote {
   clase: Clase;
   /** Dígitos enteros (DAT-3). */
   precioPagado: string;
-  viajero: { idViajero: string; menor: boolean };
+  /**
+   * `claveDocumento` es `md5(tipo_documento|documento)`: sirve para comparar
+   * documentos (J4) sin mostrarlos.
+   */
+  viajero: { idViajero: string; menor: boolean; claveDocumento: string };
 }
 
 /** Reserva PAGADA con tiquetes por resolver. */
@@ -35,18 +39,24 @@ export interface CandidatoLote {
   cupos: Record<Clase, number>;
 }
 
-/** Lo que ya ocupa un cliente en un vuelo candidato (RF-20, RF-26). */
+/** Lo que ya ocupa un cliente en un vuelo candidato (RF-20). */
 export interface OcupacionLote {
   idCliente: string;
   codigoVuelo: number;
   tiquetesPagados: number;
-  idViajeros: string[];
+}
+
+/** Claves de documento de los tiquetes activos de cualquier cliente en un vuelo candidato (J4). */
+export interface DocumentosActivosLote {
+  codigoVuelo: number;
+  claves: string[];
 }
 
 export interface DatosLote {
   reservas: ReservaLote[];
   candidatos: CandidatoLote[];
   ocupacion: OcupacionLote[];
+  documentosActivos: DocumentosActivosLote[];
 }
 
 export interface ResolucionLote {
@@ -116,8 +126,8 @@ export const mensajeMenorSinUnificar = (codigoReserva: string): string =>
   `La reserva ${codigoReserva} incluye un menor: todos sus tiquetes deben tener la misma solución y el mismo vuelo.`;
 export const mensajeExcedeTiquetes = (codigo: number): string =>
   `El comprador ya tendría más de ${MAX_TIQUETES_POR_CLIENTE_Y_VUELO} tiquetes en el vuelo ${codigo}.`;
-export const mensajeViajeroRepetido = (codigo: number): string =>
-  `Este viajero ya viaja en el vuelo ${codigo} con el mismo comprador.`;
+export const MENSAJE_DOCUMENTO_REPETIDO =
+  'Este documento ya tiene un tiquete en este vuelo.';
 export const mensajeCupoInsuficiente = (
   codigo: number,
   clase: Clase,
@@ -184,7 +194,7 @@ export function conjuntoCompleto(
 }
 
 /**
- * Valida el lote (V9, V10, RF-20, RF-26, RF-27) y el cupo acumulado por vuelo
+ * Valida el lote (V9, V10, RF-20, J4, RF-27) y el cupo acumulado por vuelo
  * nuevo y clase. Los índices de `resoluciones[i]` son los del arreglo recibido.
  * Los tiquetes desconocidos se ignoran: `conjuntoCompleto` ya los rechaza.
  */
@@ -203,7 +213,7 @@ export function validarLote(
   const trasladadas: {
     i: number;
     idCliente: string;
-    idViajero: string;
+    claveDocumento: string;
     clase: Clase;
     codigo: number;
   }[] = [];
@@ -240,7 +250,7 @@ export function validarLote(
     trasladadas.push({
       i,
       idCliente: t.reserva.idCliente,
-      idViajero: t.tiquete.viajero.idViajero,
+      claveDocumento: t.tiquete.viajero.claveDocumento,
       clase: t.tiquete.clase,
       codigo: candidato.codigo,
     });
@@ -284,17 +294,18 @@ export function validarLote(
     }
   }
 
-  // RF-26: el mismo viajero del mismo cliente no puede quedar dos veces.
+  // J4: un documento no puede quedar dos veces en el mismo vuelo nuevo, ni
+  // coincidir con un tiquete activo de cualquier cliente.
+  const activos = new Map(
+    datos.documentosActivos.map((d) => [d.codigoVuelo, new Set(d.claves)]),
+  );
   const vistos = new Set<string>();
   for (const t of trasladadas) {
-    const ya = ocupacion
-      .get(`${t.idCliente}|${t.codigo}`)
-      ?.idViajeros.includes(t.idViajero);
-    const llave = `${t.idCliente}|${t.codigo}|${t.idViajero}`;
-    if (ya || vistos.has(llave)) {
+    const llave = `${t.codigo}|${t.claveDocumento}`;
+    if (activos.get(t.codigo)?.has(t.claveDocumento) || vistos.has(llave)) {
       validacion.push({
         campo: campoResolucion(t.i),
-        mensaje: mensajeViajeroRepetido(t.codigo),
+        mensaje: MENSAJE_DOCUMENTO_REPETIDO,
       });
     }
     vistos.add(llave);
@@ -374,7 +385,7 @@ export function agruparTrasladados(
  * reserva no está en conflicto; los demás son pendientes y no suman a conteos,
  * total a reintegrar, cupos ni reservas nuevas. Pendiente es: sin solución, con
  * una solución que `validarLote` rechaza para ese tiquete (vuelo sin elegir o no
- * candidato, acción equivocada, RF-20, RF-26) o de una reserva con un menor sin
+ * candidato, acción equivocada, RF-20, J4) o de una reserva con un menor sin
  * unificar (V9, RF-27). Los errores de cupo acumulado no hacen pendiente a nadie.
  */
 export function resumirLote(

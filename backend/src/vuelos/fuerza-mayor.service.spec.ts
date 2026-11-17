@@ -16,9 +16,15 @@ function crear(
     vuelo?: Partial<{ estado: EstadoVuelo; salida: Date; version: number }>;
     ventas?: boolean;
     sinVuelo?: boolean;
+    /** Respuesta a medida de una sentencia; `undefined` sigue con las de siempre. */
+    respuesta?: (sql: string) => unknown;
   } = {},
 ) {
   const query = jest.fn((sql: string) => {
+    const propia = opciones.respuesta?.(sql);
+    if (propia !== undefined) {
+      return Promise.resolve(propia);
+    }
     if (sql.includes('FROM vuelo v')) {
       return Promise.resolve([
         {
@@ -184,5 +190,138 @@ describe('FuerzaMayorService (orden de las comprobaciones, V7, V9)', () => {
     const { servicio, dataSource } = crear({ ventas: false });
     await errorDe(servicio.obtener(1011, AHORA));
     expect(dataSource.transaction.mock.calls[0][0]).toBe('REPEATABLE READ');
+  });
+});
+
+describe('FuerzaMayorService: orden de las sentencias (X16, W6)', () => {
+  const reservaConDosTiquetes = [
+    {
+      id_reserva: 'r1',
+      codigo_reserva: 'R000001',
+      id_cliente: 'c1',
+      comprador_nombres: 'Ana',
+      comprador_apellidos: 'Pérez',
+      id_tiquete: 't1',
+      clase: 'ECONOMICA',
+      precio_pagado: '100000',
+      porcentaje_descuento: 0,
+      id_viajero: 'v1',
+      clave_documento: 'd1',
+      nombres: 'Ana',
+      apellidos: 'Pérez',
+      fecha_nacimiento: '1990-01-01',
+    },
+    {
+      id_reserva: 'r1',
+      codigo_reserva: 'R000001',
+      id_cliente: 'c1',
+      comprador_nombres: 'Ana',
+      comprador_apellidos: 'Pérez',
+      id_tiquete: 't2',
+      clase: 'ECONOMICA',
+      precio_pagado: '50000',
+      porcentaje_descuento: 0,
+      id_viajero: 'v2',
+      clave_documento: 'd2',
+      nombres: 'Luis',
+      apellidos: 'Pérez',
+      fecha_nacimiento: '1991-01-01',
+    },
+  ];
+
+  const respuesta = (sql: string): unknown => {
+    if (sql.includes('JOIN usuario u')) return reservaConDosTiquetes;
+    if (sql.includes('WITH RECURSIVE cadena')) {
+      return [
+        { id_tiquete: 't1', id_tarjeta: 'tarjeta-b', ultimos4: '1111' },
+        { id_tiquete: 't2', id_tarjeta: 'tarjeta-a', ultimos4: '2222' },
+      ];
+    }
+    if (sql.includes('FROM tarjeta_simulada') && sql.includes('FOR UPDATE')) {
+      return [
+        { id_tarjeta: 'tarjeta-a', saldo: '1000' },
+        { id_tarjeta: 'tarjeta-b', saldo: '2000' },
+      ];
+    }
+    if (sql.includes('RETURNING')) return [[], 0];
+    return undefined;
+  };
+
+  it('E5.1: bloquea vuelos, luego tarjetas en orden de id, y solo después escribe; encadena los saldos', async () => {
+    const { servicio, query, disponibilidad } = crear({ respuesta });
+    await servicio.confirmar(
+      1011,
+      dto({
+        resoluciones: [
+          { idTiquete: 't1', tipo: 'REINTEGRAR' },
+          { idTiquete: 't2', tipo: 'REINTEGRAR' },
+        ] as ConfirmarFuerzaMayorDto['resoluciones'],
+      }),
+      AHORA,
+    );
+    const llamadas = query.mock.calls.map(
+      (c) => [String(c[0]), c[1]] as [string, unknown[] | undefined],
+    );
+    const ordenes = query.mock.invocationCallOrder;
+    const iBloqueo = llamadas.findIndex(
+      ([sql]) =>
+        sql.includes('FROM tarjeta_simulada') && sql.includes('FOR UPDATE'),
+    );
+    const iPrimeraEscritura = llamadas.findIndex(([sql]) =>
+      /^s*(INSERT|UPDATE)/.test(sql),
+    );
+    expect(iBloqueo).toBeGreaterThan(-1);
+    expect(iBloqueo).toBeLessThan(iPrimeraEscritura);
+    expect(llamadas[iBloqueo][0]).toMatch(/ORDER BY id_tarjeta FOR UPDATE/);
+    expect(llamadas[iBloqueo][1]).toEqual([['tarjeta-a', 'tarjeta-b']]);
+    // Los vuelos se bloquean antes que las tarjetas.
+    expect(
+      disponibilidad.bloquearVuelos.mock.invocationCallOrder[0],
+    ).toBeLessThan(ordenes[iBloqueo]);
+
+    const movimientos = llamadas.filter(([sql]) =>
+      sql.includes('INSERT INTO movimiento_financiero'),
+    );
+    expect(movimientos.map(([, p]) => p)).toEqual([
+      ['tarjeta-a', 'r1', '50000', '51000'],
+      ['tarjeta-b', 'r1', '100000', '102000'],
+    ]);
+    const saldos = llamadas.filter(([sql]) =>
+      sql.includes('UPDATE tarjeta_simulada SET saldo'),
+    );
+    expect(saldos.map(([, p]) => p)).toEqual([
+      ['tarjeta-a', '51000'],
+      ['tarjeta-b', '102000'],
+    ]);
+    // Cada UPDATE de saldo va después de los movimientos de su tarjeta.
+    expect(llamadas.indexOf(saldos[0])).toBeGreaterThan(
+      llamadas.indexOf(movimientos[0]),
+    );
+  });
+
+  it('una tarjeta que ya no existe al bloquear: 409 CONFLICTO sin escribir', async () => {
+    const { servicio, query } = crear({
+      respuesta: (sql) =>
+        sql.includes('FROM tarjeta_simulada') && sql.includes('FOR UPDATE')
+          ? [{ id_tarjeta: 'tarjeta-a', saldo: '1000' }]
+          : respuesta(sql),
+    });
+    const e = await errorDe(
+      servicio.confirmar(
+        1011,
+        dto({
+          resoluciones: [
+            { idTiquete: 't1', tipo: 'REINTEGRAR' },
+            { idTiquete: 't2', tipo: 'REINTEGRAR' },
+          ] as ConfirmarFuerzaMayorDto['resoluciones'],
+        }),
+        AHORA,
+      ),
+    );
+    expect(e.estadoHttp).toBe(409);
+    expect(e.codigo).toBe('CONFLICTO');
+    expect(
+      query.mock.calls.some(([sql]) => /^s*(INSERT|UPDATE)/.test(String(sql))),
+    ).toBe(false);
   });
 });
