@@ -92,8 +92,17 @@ describe('Disponibilidad de vuelos (e2e)', () => {
     await reservar(EstadoReserva.RESERVADA, Clase.ECONOMICA, 1, futuro());
     await reservar(EstadoReserva.RESERVADA, Clase.PRIMERA, 2, pasado());
     await reservar(EstadoReserva.RESERVADA, Clase.ECONOMICA, 3, pasado());
-    await reservar(EstadoReserva.EN_CARRITO, Clase.PRIMERA, 4);
-    await reservar(EstadoReserva.EN_CARRITO, Clase.ECONOMICA, 4);
+    // Un ítem del carrito no tiene tiquetes (N5): no resta cupos. Un carrito por cliente.
+    for (const clase of [Clase.PRIMERA, Clase.ECONOMICA]) {
+      await crearReserva(ds, {
+        codigoVuelo: vuelo.codigo,
+        idCliente: await crearCliente(ds),
+        estado: EstadoReserva.EN_CARRITO,
+        clase,
+        cantidadPasajeros: 4,
+        tiquetes: [],
+      });
+    }
     await reservar(EstadoReserva.VENCIDA, Clase.PRIMERA, 2);
     await reservar(EstadoReserva.VENCIDA, Clase.ECONOMICA, 2);
     await reservar(EstadoReserva.CANCELADA, Clase.PRIMERA, 2);
@@ -106,7 +115,6 @@ describe('Disponibilidad de vuelos (e2e)', () => {
 
   describe('tieneVentas', () => {
     it.each([
-      [EstadoReserva.EN_CARRITO, undefined],
       [EstadoReserva.VENCIDA, undefined],
       [EstadoReserva.CANCELADA, undefined],
       [EstadoReserva.RESERVADA, pasado()],
@@ -135,6 +143,18 @@ describe('Disponibilidad de vuelos (e2e)', () => {
         tiquetes: tiquetes(Clase.PRIMERA, 1),
       });
       expect(await servicio.tieneVentas(vuelo.codigo)).toBe(true);
+    });
+
+    it('B5.3: un ítem EN_CARRITO (sin tiquetes) no cuenta como venta', async () => {
+      const vuelo = await crearVuelo(ds);
+      await crearReserva(ds, {
+        codigoVuelo: vuelo.codigo,
+        idCliente: await crearCliente(ds),
+        estado: EstadoReserva.EN_CARRITO,
+        cantidadPasajeros: 3,
+        tiquetes: [],
+      });
+      expect(await servicio.tieneVentas(vuelo.codigo)).toBe(false);
     });
 
     it('un vuelo sin reservas no tiene ventas', async () => {
@@ -303,19 +323,20 @@ describe('Disponibilidad de vuelos (e2e)', () => {
     const idCliente = await crearCliente(ds);
     await ds.transaction(async (manager) => {
       const reserva: { id_reserva: string }[] = await manager.query(
-        `INSERT INTO reserva (codigo_reserva, id_cliente, codigo_vuelo, estado)
-         VALUES ('R900001', $1, $2, 'PAGADA') RETURNING id_reserva`,
+        `INSERT INTO reserva (codigo_reserva, id_cliente, codigo_vuelo, estado, fecha_pago)
+         VALUES ('R900001', $1, $2, 'PAGADA', now()) RETURNING id_reserva`,
         [idCliente, vuelo.codigo],
       );
       const viajero: { id_viajero: string }[] = await manager.query(
-        `INSERT INTO viajero (documento, nombres, apellidos, fecha_nacimiento, genero, telefono,
-                              correo, nombre_contacto, telefono_contacto)
-         VALUES ('TX1', 'A', 'B', '1990-01-01', 'F', '1', 'a@b.co', 'C', '2')
+        `INSERT INTO viajero (tipo_documento, documento, nombres, apellidos, fecha_nacimiento, genero,
+                              telefono, correo, nombre_contacto, telefono_contacto)
+         VALUES ('OTRO', 'TX00001', 'A', 'B', '1990-01-01', 'FEMENINO', '3001234567', 'a@b.co', 'C',
+                 '3001234568')
          RETURNING id_viajero`,
       );
       await manager.query(
-        `INSERT INTO tiquete (id_reserva, id_viajero, clase, precio_pagado)
-         VALUES ($1, $2, 'PRIMERA', 1000)`,
+        `INSERT INTO tiquete (id_reserva, id_viajero, clase, precio_pagado, porcentaje_descuento)
+         VALUES ($1, $2, 'PRIMERA', 1000, 0)`,
         [reserva[0].id_reserva, viajero[0].id_viajero],
       );
       expect(await servicio.tieneVentas(vuelo.codigo, manager)).toBe(true);

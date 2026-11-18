@@ -118,6 +118,11 @@ export class ViajeroFuerzaMayorDto {
   nombres: string;
   apellidos: string;
   menor: boolean;
+  /**
+   * `md5(tipo_documento|documento)`: permite comparar documentos (J4) sin
+   * mostrarlos. No protege el dato; solo evita exponerlo en pantalla.
+   */
+  claveDocumento: string;
   /** Años cumplidos con la fecha de Colombia. */
   edad: number;
 }
@@ -156,7 +161,12 @@ export class OcupacionFuerzaMayorDto {
   idCliente: string;
   codigoVuelo: number;
   tiquetesPagados: number;
-  idViajeros: string[];
+}
+
+export class DocumentosActivosFuerzaMayorDto {
+  codigoVuelo: number;
+  /** Claves de los tiquetes que cuentan como venta de cualquier cliente (J4). */
+  claves: string[];
 }
 
 export class PantallaFuerzaMayorDto {
@@ -165,6 +175,7 @@ export class PantallaFuerzaMayorDto {
   reservas: ReservaFuerzaMayorDto[];
   candidatos: CandidatoFuerzaMayorDto[];
   ocupacion: OcupacionFuerzaMayorDto[];
+  documentosActivos: DocumentosActivosFuerzaMayorDto[];
 }
 
 /* ---------- Salida de POST /api/admin/vuelos/:codigo/fuerza-mayor ---------- */

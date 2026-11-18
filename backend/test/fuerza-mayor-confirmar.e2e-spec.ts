@@ -106,8 +106,8 @@ describe('Cancelación por fuerza mayor: confirmar y correos (e2e, HU-12, T7 y T
     });
     if (cantidad > 1) {
       await ds.query(
-        `INSERT INTO tiquete (id_reserva, id_viajero, clase, precio_pagado)
-         SELECT $1::uuid, t.id_viajero, $2::varchar, 100000
+        `INSERT INTO tiquete (id_reserva, id_viajero, clase, precio_pagado, porcentaje_descuento)
+         SELECT $1::uuid, t.id_viajero, $2::varchar, 100000, 0
          FROM tiquete t, generate_series(1, $4::int) WHERE t.id_tiquete = $3::uuid`,
         [r.id, clase, r.idsTiquete[0], cantidad - 1],
       );
@@ -375,7 +375,8 @@ describe('Cancelación por fuerza mayor: confirmar y correos (e2e, HU-12, T7 y T
 
   it('B2.3: el reintegro guarda el monto, crea un REINTEGRO en la tarjeta del PAGO y sube el saldo exactamente', async () => {
     const m = await montar();
-    expect(await saldo(m.tarjetaB)).toBe('1000000');
+    // El PAGO sembrado ya descontó el saldo (W2, W6).
+    expect(await saldo(m.tarjetaB)).toBe('842750');
     await confirmar(m.v.codigo, cuerpoDe(loteCompleto(m))).expect(200);
     const res: { monto_reintegrado: string }[] = await ds.query(
       `SELECT trunc(monto_reintegrado)::text AS monto_reintegrado
@@ -400,8 +401,176 @@ describe('Cancelación por fuerza mayor: confirmar y correos (e2e, HU-12, T7 y T
         tipo: 'REINTEGRO',
       },
     ]);
-    expect(await saldo(m.tarjetaB)).toBe('1157250');
-    expect(await saldo(m.tarjetaA)).toBe('1000000'); // la de A no se tocó
+    expect(await saldo(m.tarjetaB)).toBe('1000000');
+    expect(await saldo(m.tarjetaA)).toBe('442750'); // la de A no se tocó
+  });
+
+  describe('X9 y X16: el modelo definitivo de reservas', () => {
+    const movimientos = async (idTarjeta: string) => {
+      const f: { monto: string; saldo_posterior: string; tipo: string }[] =
+        await ds.query(
+          `SELECT tipo, trunc(monto)::text AS monto,
+                  trunc(saldo_posterior)::text AS saldo_posterior
+           FROM movimiento_financiero WHERE id_tarjeta = $1 ORDER BY numero`,
+          [idTarjeta],
+        );
+      return f;
+    };
+
+    it('E4.1: la RESERVADA vigente queda CANCELADA con fecha_cancelacion; la vencida no se toca', async () => {
+      const m = await montar();
+      await confirmar(m.v.codigo, cuerpoDe(loteCompleto(m))).expect(200);
+      const f: {
+        id_reserva: string;
+        estado: string;
+        cancelada_ahora: boolean | null;
+      }[] = await ds.query(
+        `SELECT id_reserva, estado,
+                fecha_cancelacion BETWEEN now() - interval '1 minute' AND now() AS cancelada_ahora
+         FROM reserva WHERE id_reserva = ANY($1::uuid[])`,
+        [[m.rc.id, m.rd.id]],
+      );
+      const porId = new Map(f.map((x) => [x.id_reserva, x]));
+      expect(porId.get(m.rc.id)).toMatchObject({
+        estado: 'CANCELADA',
+        cancelada_ahora: true,
+      });
+      expect(porId.get(m.rd.id)).toMatchObject({
+        estado: 'RESERVADA',
+        cancelada_ahora: null,
+      });
+    });
+
+    it('E4.2: la reserva nueva copia fecha_pago y cada tiquete nuevo, precio, viajero y porcentaje', async () => {
+      const m = await montar();
+      await ds.query(
+        `UPDATE reserva SET fecha_pago = '2026-01-05T10:00:00Z' WHERE id_reserva = $1`,
+        [m.ra.id],
+      );
+      await ds.query(
+        `UPDATE tiquete SET porcentaje_descuento = 15 WHERE id_reserva = $1`,
+        [m.ra.id],
+      );
+      await confirmar(m.v.codigo, cuerpoDe(loteCompleto(m))).expect(200);
+      const nuevos: {
+        fecha_pago: Date;
+        porcentaje_descuento: number;
+        precio: string;
+        mismo_viajero: boolean;
+      }[] = await ds.query(
+        `SELECT r.fecha_pago, t.porcentaje_descuento, trunc(t.precio_pagado)::text AS precio,
+                EXISTS (SELECT 1 FROM tiquete o WHERE o.id_reserva = $1
+                        AND o.id_viajero = t.id_viajero
+                        AND o.precio_pagado = t.precio_pagado) AS mismo_viajero
+         FROM reserva r JOIN tiquete t ON t.id_reserva = r.id_reserva
+         WHERE r.id_reserva_origen = $1`,
+        [m.ra.id],
+      );
+      expect(nuevos).toHaveLength(3);
+      for (const n of nuevos) {
+        expect(new Date(n.fecha_pago).toISOString()).toBe(
+          '2026-01-05T10:00:00.000Z',
+        );
+        expect(n.porcentaje_descuento).toBe(15);
+        expect(n.mismo_viajero).toBe(true);
+      }
+      expect(nuevos.map((n) => n.precio).sort()).toEqual([
+        '100000',
+        '157250',
+        '300000',
+      ]);
+    });
+
+    it('E4.3 y E5.3: los REINTEGRO de una tarjeta encadenan saldo_posterior en orden y el saldo es la suma de sus movimientos', async () => {
+      const m = await montar();
+      const antes = BigInt(await saldo(m.tarjetaA));
+      const lote: Resolucion[] = [
+        { idTiquete: m.ra.idsTiquete[0], tipo: 'REINTEGRAR' },
+        { idTiquete: m.ra.idsTiquete[1], tipo: 'REINTEGRAR' },
+        { idTiquete: m.ra.idsTiquete[2], tipo: 'REINTEGRAR' },
+        { idTiquete: m.rb.idsTiquete[0], tipo: 'REINTEGRAR' },
+      ];
+      await confirmar(m.v.codigo, cuerpoDe(lote)).expect(200);
+      const movs = (await movimientos(m.tarjetaA)).filter(
+        (x) => x.tipo === 'REINTEGRO',
+      );
+      expect(movs).toEqual([
+        {
+          tipo: 'REINTEGRO',
+          monto: '157250',
+          saldo_posterior: String(antes + 157250n),
+        },
+        {
+          tipo: 'REINTEGRO',
+          monto: '100000',
+          saldo_posterior: String(antes + 257250n),
+        },
+        {
+          tipo: 'REINTEGRO',
+          monto: '300000',
+          saldo_posterior: String(antes + 557250n),
+        },
+      ]);
+      expect(await saldo(m.tarjetaA)).toBe(String(antes + 557250n));
+      for (const t of [m.tarjetaA, m.tarjetaB]) {
+        const suma: { s: string }[] = await ds.query(
+          `SELECT trunc(sum(CASE WHEN tipo = 'PAGO' THEN -monto ELSE monto END))::text AS s
+           FROM movimiento_financiero WHERE id_tarjeta = $1`,
+          [t],
+        );
+        expect(suma[0].s).toBe(await saldo(t));
+      }
+    });
+
+    it('E4.4: una tarjeta vencida recibe el reintegro igual (W4)', async () => {
+      const m = await montar();
+      await ds.query(
+        `UPDATE tarjeta_simulada SET fecha_vencimiento = '2020-01-31' WHERE id_tarjeta = $1`,
+        [m.tarjetaB],
+      );
+      await confirmar(m.v.codigo, cuerpoDe(loteCompleto(m))).expect(200);
+      expect(await saldo(m.tarjetaB)).toBe('1000000');
+      const movs = await movimientos(m.tarjetaB);
+      expect(movs[movs.length - 1]).toEqual({
+        tipo: 'REINTEGRO',
+        monto: '157250',
+        saldo_posterior: '1000000',
+      });
+    });
+
+    it('E4.7: el lote J4 rechaza el documento activo de otro cliente en el vuelo nuevo', async () => {
+      const m = await montar();
+      const doc: { tipo_documento: string; documento: string }[] =
+        await ds.query(
+          `SELECT v.tipo_documento, v.documento FROM tiquete t
+           JOIN viajero v ON v.id_viajero = t.id_viajero WHERE t.id_tiquete = $1`,
+          [m.ra.idsTiquete[0]],
+        );
+      const otro = await cliente('otro@correo.co');
+      const viajero = await crearViajero(ds, {
+        tipoDocumento: doc[0].tipo_documento,
+        documento: doc[0].documento,
+        idCliente: otro,
+      });
+      await crearReserva(ds, {
+        codigoVuelo: m.n1.codigo,
+        idCliente: otro,
+        estado: EstadoReserva.PAGADA,
+        idsViajero: [viajero],
+        tiquetes: [{ clase: Clase.ECONOMICA }],
+      });
+      const r = await confirmar(m.v.codigo, cuerpoDe(loteCompleto(m))).expect(
+        400,
+      );
+      expect(
+        (r.body as { errores: { campo: string; mensaje: string }[] }).errores,
+      ).toEqual([
+        {
+          campo: 'resoluciones[0]',
+          mensaje: 'Este documento ya tiene un tiquete en este vuelo.',
+        },
+      ]);
+    });
   });
 
   it('B2.4 y B2.8: un T′ en una reserva derivada se reintegra a la tarjeta del PAGO de la cadena; el T ya resuelto no vuelve a resolverse', async () => {
@@ -595,7 +764,7 @@ describe('Cancelación por fuerza mayor: confirmar y correos (e2e, HU-12, T7 y T
       ]);
     });
 
-    it('RF-26: el mismo viajero del mismo cliente ya viaja en el vuelo nuevo: 400', async () => {
+    it('J4: el mismo documento ya tiene un tiquete activo en el vuelo nuevo: 400', async () => {
       const m = await montar();
       const viajeroRepetido: { id_viajero: string }[] = await ds.query(
         `SELECT id_viajero FROM tiquete WHERE id_tiquete = $1`,
@@ -618,7 +787,7 @@ describe('Cancelación por fuerza mayor: confirmar y correos (e2e, HU-12, T7 y T
       expect(errores(r)).toEqual([
         {
           campo: 'resoluciones[0]',
-          mensaje: `Este viajero ya viaja en el vuelo ${m.n1.codigo} con el mismo comprador.`,
+          mensaje: 'Este documento ya tiene un tiquete en este vuelo.',
         },
       ]);
     });
@@ -781,7 +950,7 @@ describe('Cancelación por fuerza mayor: confirmar y correos (e2e, HU-12, T7 y T
         codigoVuelo: codigo,
         idCliente,
         estado: EstadoReserva.PAGADA,
-        idTarjeta: await crearTarjeta(ds, idCliente, 0),
+        idTarjeta: await crearTarjeta(ds, idCliente, 1_000_000),
         tiquetes: [{ clase: Clase.ECONOMICA }, { clase: Clase.ECONOMICA }],
       });
     };
@@ -868,7 +1037,7 @@ describe('Cancelación por fuerza mayor: confirmar y correos (e2e, HU-12, T7 y T
         codigoVuelo: codigo,
         idCliente,
         estado: EstadoReserva.PAGADA,
-        idTarjeta: await crearTarjeta(ds, idCliente, 0),
+        idTarjeta: await crearTarjeta(ds, idCliente, 1_000_000),
         tiquetes: [{ clase: Clase.ECONOMICA }],
       });
     };

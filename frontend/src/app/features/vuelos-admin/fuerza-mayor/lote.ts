@@ -1,6 +1,7 @@
 import {
   AccionCandidato,
   CandidatoFuerzaMayor,
+  DocumentosActivosFuerzaMayor,
   OcupacionFuerzaMayor,
   PantallaFuerzaMayor,
   ReservaFuerzaMayor,
@@ -10,7 +11,7 @@ import {
 import { ClaseVuelo, formatoPesos } from '../../../core/modelos/vuelo';
 
 /**
- * Lógica pura del lote de fuerza mayor (HU-12; V9, V10, RF-20, RF-26, RF-27). Es la copia del
+ * Lógica pura del lote de fuerza mayor (HU-12; V9, V10, RF-20, RF-26 con J4, RF-27). Es la copia del
  * navegador de `backend/src/vuelos/dominio/lote-fuerza-mayor.ts`: las dos cumplen la misma tabla
  * de casos (`lote.casos.ts`). Solo da buena experiencia; el backend valida siempre (ARQ-5).
  */
@@ -31,7 +32,7 @@ export interface TiqueteLote {
   idTiquete: string;
   clase: ClaseVuelo;
   precioPagado: string;
-  viajero: { idViajero: string; menor: boolean };
+  viajero: { idViajero: string; menor: boolean; claveDocumento: string };
 }
 
 export interface ReservaLote {
@@ -51,6 +52,7 @@ export interface DatosLote {
   reservas: ReservaLote[];
   candidatos: CandidatoLote[];
   ocupacion: OcupacionFuerzaMayor[];
+  documentosActivos: DocumentosActivosFuerzaMayor[];
 }
 
 export type ResolucionLote = ResolucionEnvio;
@@ -102,8 +104,9 @@ export const mensajeMenorSinUnificar = (codigoReserva: string): string =>
   `La reserva ${codigoReserva} incluye un menor: todos sus tiquetes deben tener la misma solución y el mismo vuelo.`;
 export const mensajeExcedeTiquetes = (codigo: number): string =>
   `El comprador ya tendría más de ${MAX_TIQUETES_POR_CLIENTE_Y_VUELO} tiquetes en el vuelo ${codigo}.`;
-export const mensajeViajeroRepetido = (codigo: number): string =>
-  `Este viajero ya viaja en el vuelo ${codigo} con el mismo comprador.`;
+/** J4: no dice de quién es el otro tiquete. */
+export const mensajeDocumentoRepetido = (): string =>
+  'Este documento ya tiene un tiquete en este vuelo.';
 export const mensajeCupoInsuficiente = (
   codigo: number,
   clase: ClaseVuelo,
@@ -115,6 +118,16 @@ export const mensajeCupoInsuficiente = (
 /** Suma exacta de enteros escritos como cadena de dígitos (DAT-3). */
 export function sumarDigitos(valores: string[]): string {
   return valores.reduce((s, v) => s + BigInt(v), 0n).toString();
+}
+
+function clavesActivasPorVuelo(
+  documentos: DocumentosActivosFuerzaMayor[],
+): Map<number, Set<string>> {
+  const porVuelo = new Map<number, Set<string>>();
+  for (const d of documentos) {
+    porVuelo.set(d.codigoVuelo, new Set([...(porVuelo.get(d.codigoVuelo) ?? []), ...d.claves]));
+  }
+  return porVuelo;
 }
 
 function indicarTiquetes(reservas: ReservaLote[]) {
@@ -162,7 +175,7 @@ export function cuposPorVueloClase(
 }
 
 /**
- * Valida el lote (V9, V10, RF-20, RF-26, RF-27) y el cupo acumulado por vuelo y clase, igual que
+ * Valida el lote (V9, V10, RF-20, RF-26 con J4, RF-27) y el cupo acumulado por vuelo y clase, igual que
  * el backend. Los índices de `resoluciones[i]` son los del arreglo recibido. Un tiquete sin
  * resolución no cuenta en la comprobación de la reserva con un menor (el navegador lo trata
  * aparte como falta; el backend exige el lote completo).
@@ -173,7 +186,8 @@ export function validarLote(datos: DatosLote, resoluciones: ResolucionLote[]): E
   const ocupacion = new Map(datos.ocupacion.map((o) => [`${o.idCliente}|${o.codigoVuelo}`, o]));
   const validacion: ErrorCampo[] = [];
 
-  const trasladadas: { i: number; idCliente: string; idViajero: string; codigo: number }[] = [];
+  const trasladadas: { i: number; idCliente: string; claveDocumento: string; codigo: number }[] =
+    [];
   resoluciones.forEach((r, i) => {
     const t = tiquetes.get(r.idTiquete);
     if (!t || r.tipo === 'REINTEGRAR') {
@@ -204,7 +218,7 @@ export function validarLote(datos: DatosLote, resoluciones: ResolucionLote[]): E
     trasladadas.push({
       i,
       idCliente: t.reserva.idCliente,
-      idViajero: t.tiquete.viajero.idViajero,
+      claveDocumento: t.tiquete.viajero.claveDocumento,
       codigo: candidato.codigo,
     });
   });
@@ -245,13 +259,14 @@ export function validarLote(datos: DatosLote, resoluciones: ResolucionLote[]): E
     }
   }
 
-  // RF-26: el mismo viajero del mismo cliente no puede quedar dos veces.
+  // RF-26 con J4: un documento no puede tener dos tiquetes activos en un vuelo, de cualquier
+  // cliente, ni quedar dos veces en el lote hacia el mismo vuelo.
+  const activos = clavesActivasPorVuelo(datos.documentosActivos);
   const vistos = new Set<string>();
   for (const t of trasladadas) {
-    const ya = ocupacion.get(`${t.idCliente}|${t.codigo}`)?.idViajeros.includes(t.idViajero);
-    const llave = `${t.idCliente}|${t.codigo}|${t.idViajero}`;
-    if (ya || vistos.has(llave)) {
-      validacion.push({ campo: campoResolucion(t.i), mensaje: mensajeViajeroRepetido(t.codigo) });
+    const llave = `${t.codigo}|${t.claveDocumento}`;
+    if (activos.get(t.codigo)?.has(t.claveDocumento) || vistos.has(llave)) {
+      validacion.push({ campo: campoResolucion(t.i), mensaje: mensajeDocumentoRepetido() });
     }
     vistos.add(llave);
   }
@@ -357,7 +372,7 @@ export interface Solucion {
 /** `idTiquete` → solución. Un tiquete ausente no tiene solución. */
 export type Soluciones = Readonly<Record<string, Solucion>>;
 
-/** `idTiquete` → razón por la que la acción por clase no se aplicó (RF-20 o RF-26). */
+/** `idTiquete` → razón por la que la acción por clase no se aplicó (RF-20 o RF-26 (J4)). */
 export type Razones = Readonly<Record<string, string>>;
 
 /** Una solución está completa si es REINTEGRAR o ya tiene vuelo nuevo. */
@@ -366,10 +381,7 @@ export function solucionCompleta(s: Solucion | undefined): s is Solucion {
 }
 
 /** Resoluciones completas, en el orden de las reservas (así se envían al backend). */
-export function resolucionesDe(
-  reservas: ReservaLote[],
-  soluciones: Soluciones,
-): ResolucionLote[] {
+export function resolucionesDe(reservas: ReservaLote[], soluciones: Soluciones): ResolucionLote[] {
   const lista: ResolucionLote[] = [];
   for (const reserva of reservas) {
     for (const t of reserva.tiquetes) {
@@ -402,13 +414,17 @@ export function asignar(
   return { soluciones: nuevas, razones: sinRazon };
 }
 
-/** Por qué el vuelo no sirve para estos tiquetes de un mismo comprador (RF-20, RF-26), o null. */
+/**
+ * Por qué el vuelo no sirve para estos tiquetes de un mismo comprador (RF-20, RF-26 con J4), o
+ * null. `extra.tiquetes` son los del comprador ya asignados a ese vuelo; `extra.claves`, los
+ * documentos ya asignados a ese vuelo por cualquier comprador del lote.
+ */
 function razonDeReglas(
   datos: DatosLote,
   idCliente: string,
   tiquetes: TiqueteLote[],
   codigo: number,
-  extra: { tiquetes: number; viajeros: Set<string> } = { tiquetes: 0, viajeros: new Set() },
+  extra: { tiquetes: number; claves: Set<string> } = { tiquetes: 0, claves: new Set() },
 ): string | null {
   const ocupacion = datos.ocupacion.find(
     (o) => o.idCliente === idCliente && o.codigoVuelo === codigo,
@@ -417,16 +433,20 @@ function razonDeReglas(
   if (previos + tiquetes.length > MAX_TIQUETES_POR_CLIENTE_Y_VUELO) {
     return mensajeExcedeTiquetes(codigo);
   }
-  const yaViajan = new Set([...(ocupacion?.idViajeros ?? []), ...extra.viajeros]);
-  if (tiquetes.some((t) => yaViajan.has(t.viajero.idViajero))) {
-    return mensajeViajeroRepetido(codigo);
+  const activas = clavesActivasPorVuelo(datos.documentosActivos).get(codigo);
+  if (
+    tiquetes.some(
+      (t) => activas?.has(t.viajero.claveDocumento) || extra.claves.has(t.viajero.claveDocumento),
+    )
+  ) {
+    return mensajeDocumentoRepetido();
   }
   return null;
 }
 
 /**
  * «Aplicar a la clase» (Clarificación 1): reemplaza lo elegido en esa clase. Los tiquetes para los
- * que el vuelo no sirve (RF-20 o RF-26, contando los que ya se le asignaron) quedan sin solución,
+ * que el vuelo no sirve (RF-20 o RF-26 (J4), contando los que ya se le asignaron) quedan sin solución,
  * con su razón; los demás reciben la solución. No limita por cupo: eso es un error en vivo.
  */
 export function aplicarPorClase(
@@ -452,13 +472,13 @@ export function aplicarPorClase(
     return { soluciones: nuevas, razones: nuevasRazones };
   }
   const codigo = solucion.codigoVueloNuevo;
-  // Lo que cada comprador ya lleva a ese vuelo desde fuera de esta clase y lo que se va sumando.
-  const acumulado = new Map<string, { tiquetes: number; viajeros: Set<string> }>();
+  // Lo que ya va a ese vuelo desde fuera de esta clase y lo que se va sumando: tiquetes por
+  // comprador (RF-20) y documentos de todo el lote (J4).
+  const porComprador = new Map<string, number>();
+  const claves = new Set<string>();
   const sumar = (idCliente: string, t: TiqueteLote) => {
-    const a = acumulado.get(idCliente) ?? { tiquetes: 0, viajeros: new Set<string>() };
-    a.tiquetes += 1;
-    a.viajeros.add(t.viajero.idViajero);
-    acumulado.set(idCliente, a);
+    porComprador.set(idCliente, (porComprador.get(idCliente) ?? 0) + 1);
+    claves.add(t.viajero.claveDocumento);
   };
   const porId = indicarTiquetes(datos.reservas);
   for (const [id, s] of Object.entries(nuevas)) {
@@ -469,8 +489,8 @@ export function aplicarPorClase(
   }
   for (const { reserva, tiquete } of de) {
     const razon = razonDeReglas(datos, reserva.idCliente, [tiquete], codigo, {
-      tiquetes: acumulado.get(reserva.idCliente)?.tiquetes ?? 0,
-      viajeros: acumulado.get(reserva.idCliente)?.viajeros ?? new Set(),
+      tiquetes: porComprador.get(reserva.idCliente) ?? 0,
+      claves,
     });
     if (razon === null) {
       nuevas[tiquete.idTiquete] = { ...solucion };
@@ -506,7 +526,7 @@ function detalleCupos(c: CandidatoFuerzaMayor, clases: ClaseVuelo[]): string {
 
 /**
  * Candidatos con la acción elegida para unos tiquetes de un mismo comprador. Con `ocultar` se
- * quitan los que incumplen RF-20 o RF-26 para ellos (Clarificación 1); `conservar` es el vuelo ya
+ * quitan los que incumplen RF-20 o RF-26 (J4) para ellos (Clarificación 1); `conservar` es el vuelo ya
  * elegido, que se mantiene aunque la regla lo oculte para que el selector no quede vacío.
  */
 export function opcionesDeVuelo(
@@ -566,7 +586,9 @@ export function calcularFaltas(
 export function textoFaltan(f: Faltas): string | null {
   const partes: string[] = [];
   if (f.tiquetes > 0) {
-    partes.push(`${f.tiquetes} ${f.tiquetes === 1 ? 'tiquete sin solución' : 'tiquetes sin solución'}`);
+    partes.push(
+      `${f.tiquetes} ${f.tiquetes === 1 ? 'tiquete sin solución' : 'tiquetes sin solución'}`,
+    );
   }
   if (f.motivo) {
     partes.push('el motivo');
@@ -615,11 +637,7 @@ function nombreViajero(t: TiqueteConNombre): string {
   return `${t.viajero.nombres} ${t.viajero.apellidos}`.trim() || 'un viajero';
 }
 
-function errorDeCampo(
-  datos: PantallaFuerzaMayor,
-  ids: string[],
-  e: ErrorCampo,
-): ErrorLote | null {
+function errorDeCampo(datos: PantallaFuerzaMayor, ids: string[], e: ErrorCampo): ErrorLote | null {
   const reservas = datos.reservas;
   const tiquetes = new Map<string, TiqueteConNombre>();
   for (const r of reservas) {
@@ -772,9 +790,7 @@ export function textoRevisa(puntos: ErrorLote[]): string | null {
 
 /** Valor que muestra el selector de solución de una reserva con un menor. */
 export type SolucionDeReserva =
-  | { estado: 'SIN_ELEGIR' }
-  | { estado: 'DISTINTAS' }
-  | { estado: 'UNIFICADA'; solucion: Solucion };
+  { estado: 'SIN_ELEGIR' } | { estado: 'DISTINTAS' } | { estado: 'UNIFICADA'; solucion: Solucion };
 
 /**
  * Solución común de los tiquetes de una reserva: unificada si todos tienen la misma, distintas si

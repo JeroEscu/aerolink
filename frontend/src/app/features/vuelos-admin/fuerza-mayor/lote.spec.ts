@@ -23,7 +23,6 @@ import {
   validarLote,
 } from './lote';
 
-
 describe('lote: misma tabla de casos que el backend', () => {
   for (const caso of CASOS_LOTE) {
     it(caso.nombre, () => {
@@ -61,15 +60,18 @@ function tiquete(
     clase,
     precioPagado: clase === 'ECONOMICA' ? '157250' : '410000',
     tarjetaUltimos4: '4417',
-    viajero: { idViajero: viajero, nombres: `Nombre ${viajero}`, apellidos: 'Apellido', menor, edad: menor ? 9 : 30 },
+    viajero: {
+      idViajero: viajero,
+      nombres: `Nombre ${viajero}`,
+      apellidos: 'Apellido',
+      menor,
+      edad: menor ? 9 : 30,
+      claveDocumento: `d-${viajero}`,
+    },
   };
 }
 
-function reserva(
-  id: string,
-  cliente: string,
-  tiquetes: TiqueteFuerzaMayor[],
-): ReservaFuerzaMayor {
+function reserva(id: string, cliente: string, tiquetes: TiqueteFuerzaMayor[]): ReservaFuerzaMayor {
   return {
     idReserva: id,
     codigoReserva: `R${id}`,
@@ -84,6 +86,7 @@ function pantalla(
   reservas: ReservaFuerzaMayor[],
   candidatos: PantallaFuerzaMayor['candidatos'],
   ocupacion: PantallaFuerzaMayor['ocupacion'] = [],
+  documentosActivos: PantallaFuerzaMayor['documentosActivos'] = [],
 ): PantallaFuerzaMayor {
   return {
     vuelo: {
@@ -105,6 +108,7 @@ function pantalla(
     reservas,
     candidatos,
     ocupacion,
+    documentosActivos,
   };
 }
 
@@ -155,23 +159,53 @@ describe('lote: aplicar por clase (Clarificación 1)', () => {
       'C9',
       ['t1', 't2', 't3', 't4', 't5', 't6', 't7'].map((id, i) => tiquete(id, 'ECONOMICA', `w${i}`)),
     );
-    const d = pantalla([cliente], [candidato(1020, 'REPROGRAMAR', 50, 0)], [
-      { idCliente: 'C9', codigoVuelo: 1020, tiquetesPagados: 1, idViajeros: ['otro'] },
-    ]);
-    const r = aplicarPorClase(d, {}, {}, 'ECONOMICA', { tipo: 'REPROGRAMAR', codigoVueloNuevo: 1020 });
+    const d = pantalla(
+      [cliente],
+      [candidato(1020, 'REPROGRAMAR', 50, 0)],
+      [{ idCliente: 'C9', codigoVuelo: 1020, tiquetesPagados: 1 }],
+    );
+    const r = aplicarPorClase(d, {}, {}, 'ECONOMICA', {
+      tipo: 'REPROGRAMAR',
+      codigoVueloNuevo: 1020,
+    });
     // 1 previo + 4 trasladados = 5; los otros 3 no caben.
     expect(Object.keys(r.soluciones)).toEqual(['t1', 't2', 't3', 't4']);
     expect(Object.keys(r.razones)).toEqual(['t5', 't6', 't7']);
     expect(r.razones['t5']).toBe('El comprador ya tendría más de 5 tiquetes en el vuelo 1020.');
   });
 
-  it('RF-26: el viajero que ya viaja en el vuelo con el mismo comprador queda sin solución', () => {
-    const d = pantalla(reservas, [candidato(1020, 'REPROGRAMAR', 10, 0)], [
-      { idCliente: 'C1', codigoVuelo: 1020, tiquetesPagados: 1, idViajeros: ['v1'] },
-    ]);
-    const r = aplicarPorClase(d, {}, {}, 'ECONOMICA', { tipo: 'REPROGRAMAR', codigoVueloNuevo: 1020 });
+  it('J4: el documento con tiquete activo en el vuelo queda sin solución, sea de quien sea', () => {
+    const d = pantalla(
+      reservas,
+      [candidato(1020, 'REPROGRAMAR', 10, 0)],
+      [{ idCliente: 'C7', codigoVuelo: 1020, tiquetesPagados: 1 }],
+      [{ codigoVuelo: 1020, claves: ['d-v1'] }],
+    );
+    const r = aplicarPorClase(d, {}, {}, 'ECONOMICA', {
+      tipo: 'REPROGRAMAR',
+      codigoVueloNuevo: 1020,
+    });
     expect(Object.keys(r.soluciones)).toEqual(['t3']);
-    expect(r.razones['t1']).toBe('Este viajero ya viaja en el vuelo 1020 con el mismo comprador.');
+    expect(r.razones['t1']).toBe('Este documento ya tiene un tiquete en este vuelo.');
+  });
+
+  it('J4: el mismo documento en dos compradores del lote no pasa dos veces al mismo vuelo', () => {
+    const mismos = [
+      reserva('a', 'C1', [tiquete('t1', 'ECONOMICA', 'p')]),
+      reserva('b', 'C2', [
+        {
+          ...tiquete('t2', 'ECONOMICA', 'q'),
+          viajero: { ...tiquete('t2', 'ECONOMICA', 'q').viajero, claveDocumento: 'd-p' },
+        },
+      ]),
+    ];
+    const d = pantalla(mismos, [candidato(1020, 'REPROGRAMAR', 10, 0)]);
+    const r = aplicarPorClase(d, {}, {}, 'ECONOMICA', {
+      tipo: 'REPROGRAMAR',
+      codigoVueloNuevo: 1020,
+    });
+    expect(Object.keys(r.soluciones)).toEqual(['t1']);
+    expect(r.razones['t2']).toBe('Este documento ya tiene un tiquete en este vuelo.');
   });
 
   it('cuenta lo que el comprador ya lleva al vuelo desde la otra clase', () => {
@@ -180,11 +214,16 @@ describe('lote: aplicar por clase (Clarificación 1)', () => {
       tiquete('t2', 'ECONOMICA', 'w2'),
       tiquete('t3', 'PRIMERA', 'w3'),
     ]);
-    const d = pantalla([cliente], [candidato(1020, 'REPROGRAMAR', 50, 50)], [
-      { idCliente: 'C9', codigoVuelo: 1020, tiquetesPagados: 3, idViajeros: [] },
-    ]);
+    const d = pantalla(
+      [cliente],
+      [candidato(1020, 'REPROGRAMAR', 50, 50)],
+      [{ idCliente: 'C9', codigoVuelo: 1020, tiquetesPagados: 3 }],
+    );
     const base: Soluciones = { t3: { tipo: 'REPROGRAMAR', codigoVueloNuevo: 1020 } };
-    const r = aplicarPorClase(d, base, {}, 'ECONOMICA', { tipo: 'REPROGRAMAR', codigoVueloNuevo: 1020 });
+    const r = aplicarPorClase(d, base, {}, 'ECONOMICA', {
+      tipo: 'REPROGRAMAR',
+      codigoVueloNuevo: 1020,
+    });
     // 3 previos + t3 = 4; solo cabe uno más.
     expect(Object.keys(r.soluciones).sort()).toEqual(['t1', 't3']);
     expect(Object.keys(r.razones)).toEqual(['t2']);
@@ -214,7 +253,8 @@ describe('lote: opciones de vuelo nuevo', () => {
       candidato(1015, 'REUBICAR', 5, 0),
       candidato(1020, 'REPROGRAMAR', 5, 5),
     ],
-    [{ idCliente: 'C1', codigoVuelo: 1009, tiquetesPagados: 1, idViajeros: ['v1'] }],
+    [{ idCliente: 'C1', codigoVuelo: 1009, tiquetesPagados: 1 }],
+    [{ codigoVuelo: 1009, claves: ['d-v1'] }],
   );
 
   it('solo ofrece los de la acción elegida y marca sin cupo el de la clase vacía', () => {
@@ -225,10 +265,10 @@ describe('lote: opciones de vuelo nuevo', () => {
     expect(op[1].detalle).toBe('Sin cupos en primera');
   });
 
-  it('RF-26: oculta el vuelo donde ya viaja el viajero, salvo el ya elegido', () => {
-    expect(opcionesDeVuelo(datos, 'REUBICAR', r.tiquetes, r).map((o) => o.candidato.codigo)).toEqual([
-      1015,
-    ]);
+  it('J4: oculta el vuelo donde ya viaja ese documento, salvo el ya elegido', () => {
+    expect(
+      opcionesDeVuelo(datos, 'REUBICAR', r.tiquetes, r).map((o) => o.candidato.codigo),
+    ).toEqual([1015]);
     expect(
       opcionesDeVuelo(datos, 'REUBICAR', r.tiquetes, r, 1009).map((o) => o.candidato.codigo),
     ).toEqual([1009, 1015]);
@@ -238,10 +278,7 @@ describe('lote: opciones de vuelo nuevo', () => {
 describe('lote: faltas y errores en vivo', () => {
   const reservas = [
     reserva('a', 'C1', [tiquete('t1', 'ECONOMICA', 'v1')]),
-    reserva('b', 'C2', [
-      tiquete('t2', 'PRIMERA', 'v2'),
-      tiquete('t3', 'ECONOMICA', 'v3', true),
-    ]),
+    reserva('b', 'C2', [tiquete('t2', 'PRIMERA', 'v2'), tiquete('t3', 'ECONOMICA', 'v3', true)]),
     reserva('c', 'C3', [tiquete('t4', 'ECONOMICA', 'v4'), tiquete('t5', 'ECONOMICA', 'v5')]),
   ];
   const datos = pantalla(reservas, [
@@ -265,7 +302,11 @@ describe('lote: faltas y errores en vivo', () => {
   });
 
   it('un tiquete con vuelo por elegir sigue faltando', () => {
-    const f = calcularFaltas(reservas, { t1: { tipo: 'REPROGRAMAR', codigoVueloNuevo: null } }, 'Motivo válido');
+    const f = calcularFaltas(
+      reservas,
+      { t1: { tipo: 'REPROGRAMAR', codigoVueloNuevo: null } },
+      'Motivo válido',
+    );
     expect(f.tiquetes).toBe(5);
     expect(f.motivo).toBe(false);
   });
@@ -289,12 +330,7 @@ describe('lote: faltas y errores en vivo', () => {
     ).not.toContain('tiquete:t5');
     const errores = erroresEnVivo(datos, soluciones, {}, 'Clima', ['ECONOMICA']);
     const puntos = puntosDe(errores);
-    expect(puntos.map((p) => p.punto)).toEqual([
-      'motivo',
-      'vuelo:1019',
-      'reserva:b',
-      'tiquete:t5',
-    ]);
+    expect(puntos.map((p) => p.punto)).toEqual(['motivo', 'vuelo:1019', 'reserva:b', 'tiquete:t5']);
     expect(errores.find((e) => e.punto === 'motivo')?.mensaje).toBe(
       'El motivo debe tener entre 10 y 300 caracteres (ahora tiene 5).',
     );
@@ -350,7 +386,10 @@ describe('lote: faltas y errores en vivo', () => {
 });
 
 describe('lote: solución de una reserva con un menor', () => {
-  const r = reserva('b', 'C2', [tiquete('t2', 'PRIMERA', 'v2'), tiquete('t3', 'ECONOMICA', 'v3', true)]);
+  const r = reserva('b', 'C2', [
+    tiquete('t2', 'PRIMERA', 'v2'),
+    tiquete('t3', 'ECONOMICA', 'v3', true),
+  ]);
   const a = { tipo: 'REUBICAR' as const, codigoVueloNuevo: 1001 };
   const b = { tipo: 'REINTEGRAR' as const, codigoVueloNuevo: null };
 
@@ -369,14 +408,21 @@ describe('lote: errores del servidor ubicados en la pantalla', () => {
   const datos = pantalla(reservas, [candidato(1019, 'REPROGRAMAR', 2, 2)]);
 
   it('entiende los campos de forma, de regla, de reserva y de vuelo', () => {
-    const { errores, sinUbicar } = ubicarErroresDelServidor(datos, ['t2', 't1'], [
-      { campo: 'resoluciones.0.tipo', mensaje: 'Elige una solución: reprogramar, reubicar o reintegrar.' },
-      { campo: 'resoluciones[1]', mensaje: 'Elige el vuelo nuevo.' },
-      { campo: 'reserva:a', mensaje: 'Menor.' },
-      { campo: 'vuelo:1019:ECONOMICA', mensaje: 'Sin cupo.' },
-      { campo: 'motivo', mensaje: 'Motivo.' },
-      { campo: 'version', mensaje: 'Versión.' },
-    ]);
+    const { errores, sinUbicar } = ubicarErroresDelServidor(
+      datos,
+      ['t2', 't1'],
+      [
+        {
+          campo: 'resoluciones.0.tipo',
+          mensaje: 'Elige una solución: reprogramar, reubicar o reintegrar.',
+        },
+        { campo: 'resoluciones[1]', mensaje: 'Elige el vuelo nuevo.' },
+        { campo: 'reserva:a', mensaje: 'Menor.' },
+        { campo: 'vuelo:1019:ECONOMICA', mensaje: 'Sin cupo.' },
+        { campo: 'motivo', mensaje: 'Motivo.' },
+        { campo: 'version', mensaje: 'Versión.' },
+      ],
+    );
     expect(errores.map((e) => e.punto)).toEqual([
       'tiquete:t2',
       'tiquete:t1',

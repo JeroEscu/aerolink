@@ -208,7 +208,7 @@ export class FuerzaMayor {
   protected readonly resoluciones = computed(() =>
     resolucionesDe(this.reservas(), this.soluciones()),
   );
-  protected readonly resumen = computed(() => resumirLote({ reservas: this.reservas(), candidatos: this.datos()?.candidatos ?? [], ocupacion: this.datos()?.ocupacion ?? [] }, this.resoluciones()));
+  protected readonly resumen = computed(() => resumirLote({ reservas: this.reservas(), candidatos: this.datos()?.candidatos ?? [], ocupacion: this.datos()?.ocupacion ?? [], documentosActivos: this.datos()?.documentosActivos ?? [] }, this.resoluciones()));
   protected readonly resueltos = computed(() => this.resumen().resueltos);
   /** Reservas con un menor sin unificar: código para mostrar e id para saltar. */
   protected readonly porCorregir = computed(() => {
@@ -367,7 +367,7 @@ export class FuerzaMayor {
     if (d === null || tipo === null || tipo === 'REINTEGRAR') {
       return [];
     }
-    const modelo = { viajero: { idViajero: '', menor: false }, idTiquete: '', precioPagado: '0' };
+    const modelo = { viajero: { idViajero: '', menor: false, claveDocumento: '' }, idTiquete: '', precioPagado: '0' };
     return opcionesDeVuelo(d, tipo, [{ ...modelo, clase }], null);
   }
 

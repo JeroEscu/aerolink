@@ -54,6 +54,7 @@ interface Pantalla {
       tarjetaUltimos4: string | null;
       viajero: {
         idViajero: string;
+        claveDocumento: string;
         nombres: string;
         apellidos: string;
         menor: boolean;
@@ -73,8 +74,8 @@ interface Pantalla {
     idCliente: string;
     codigoVuelo: number;
     tiquetesPagados: number;
-    idViajeros: string[];
   }[];
+  documentosActivos: { codigoVuelo: number; claves: string[] }[];
 }
 
 describe('Cancelación por fuerza mayor: pantalla (e2e, HU-12, T6)', () => {
@@ -101,8 +102,8 @@ describe('Cancelación por fuerza mayor: pantalla (e2e, HU-12, T6)', () => {
     });
     if (cantidad > 1) {
       await ds.query(
-        `INSERT INTO tiquete (id_reserva, id_viajero, clase, precio_pagado)
-         SELECT $1::uuid, t.id_viajero, $2::varchar, 100000
+        `INSERT INTO tiquete (id_reserva, id_viajero, clase, precio_pagado, porcentaje_descuento)
+         SELECT $1::uuid, t.id_viajero, $2::varchar, 100000, 0
          FROM tiquete t, generate_series(1, $4::int) WHERE t.id_tiquete = $3::uuid`,
         [r.id, clase, r.idsTiquete[0], cantidad - 1],
       );
@@ -194,7 +195,17 @@ describe('Cancelación por fuerza mayor: pantalla (e2e, HU-12, T6)', () => {
       true,
     );
     // Sin datos sensibles del comprador.
-    expect(JSON.stringify(cuerpo)).not.toMatch(/correo|dni|documento/i);
+    // La clave del documento (md5) y la lista de documentos activos solo sirven
+    // para comparar (J4): no traen el documento.
+    const sinClaves = JSON.stringify(cuerpo).replace(
+      /claveDocumento|documentosActivos/g,
+      '',
+    );
+    expect(sinClaves).not.toMatch(/correo|dni|documento/i);
+    expect(sinClaves).not.toMatch(/V0000/);
+    for (const t of tiquetes) {
+      expect(t.viajero.claveDocumento).toMatch(/^[0-9a-f]{32}$/);
+    }
   });
 
   it('B1.1: la reserva con un menor lo marca (adulto en primera y menor de 9 años en económica)', async () => {
@@ -315,7 +326,7 @@ describe('Cancelación por fuerza mayor: pantalla (e2e, HU-12, T6)', () => {
     expect(candidatos[4].cupos).toEqual({ ECONOMICA: 0, PRIMERA: 25 });
   });
 
-  it('B1.3: la ocupación trae, por comprador y candidato, los tiquetes pagados y los viajeros que ya viajan (pagadas y reservadas vigentes)', async () => {
+  it('B1.3: la ocupación trae, por comprador y candidato, los tiquetes pagados; documentosActivos trae las claves de los tiquetes activos de cualquier cliente (J4)', async () => {
     const v = await crearVuelo(ds, {
       origen: 'Bogotá',
       destino: 'Medellín',
@@ -375,7 +386,23 @@ describe('Cancelación por fuerza mayor: pantalla (e2e, HU-12, T6)', () => {
       codigoVuelo: otro.codigo,
       tiquetesPagados: 2,
     });
-    expect([...ocupacion[0].idViajeros].sort()).toEqual([v1, v2, v3].sort());
+    expect(ocupacion[0]).not.toHaveProperty('idViajeros');
+    const claves: { id_viajero: string; clave: string }[] = await ds.query(
+      `SELECT id_viajero, md5(tipo_documento || '|' || documento) AS clave
+       FROM viajero WHERE id_viajero = ANY($1::uuid[])`,
+      [[v1, v2, v3, v4]],
+    );
+    const clave = (id: string) =>
+      claves.find((x) => x.id_viajero === id)!.clave;
+    // Pagadas y reservadas vigentes de cualquier cliente cuentan; la vencida no.
+    const activos = (r.body as Pantalla).documentosActivos;
+    expect(activos).toHaveLength(1);
+    expect(activos[0].codigoVuelo).toBe(otro.codigo);
+    expect(activos[0].claves).toHaveLength(4);
+    expect(activos[0].claves).toEqual(
+      expect.arrayContaining([clave(v1), clave(v2), clave(v3)]),
+    );
+    expect(activos[0].claves).not.toContain(clave(v4));
   });
 
   it('B1.1: la tarjeta de un T′ sale de la cadena id_reserva_origen, de uno y de dos saltos', async () => {

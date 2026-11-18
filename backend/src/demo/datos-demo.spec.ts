@@ -6,13 +6,16 @@ import {
   CLIENTE_COMPRADOR_DEMO,
   DOMINIO_DEMO,
   IMAGENES_DEMO,
-  SALDO_TARJETA_DEMO,
+  LAURA,
+  RECARGA_INICIAL_DEMO,
   TIQUETES_POR_RESERVA,
   VUELOS_DEMO,
   compradoresDemo,
   documentoDemo,
+  fechaNacimientoDemo,
   reservasDemo,
   salidaDemo,
+  vencimientoTarjetaDemo,
 } from './datos-demo';
 
 const vuelo = (n: number) => VUELOS_DEMO.find((v) => v.numero === n)!;
@@ -25,9 +28,9 @@ const EXTRANJERAS = [
 ];
 
 describe('datos de seed:demo', () => {
-  it('son 25 vuelos numerados de 1 a 25 en orden', () => {
+  it('son 26 vuelos numerados de 1 a 26 en orden', () => {
     expect(VUELOS_DEMO.map((v) => v.numero)).toEqual(
-      Array.from({ length: 25 }, (_, i) => i + 1),
+      Array.from({ length: 26 }, (_, i) => i + 1),
     );
   });
 
@@ -90,8 +93,8 @@ describe('datos de seed:demo', () => {
     expect(vuelo(25).ventas).toEqual({ economica: 125, primera: 25 });
   });
 
-  it('los 6 últimos son vuelos programados con salida futura, para los destacados', () => {
-    const ultimos = VUELOS_DEMO.slice(-6);
+  it('los 6 últimos visibles (20 a 25) son vuelos programados con salida futura, para los destacados; el 26 sale en minutos', () => {
+    const ultimos = VUELOS_DEMO.slice(-7, -1);
     expect(ultimos.map((v) => v.numero)).toEqual([20, 21, 22, 23, 24, 25]);
     for (const v of ultimos) {
       expect(v.estado).toBe(EstadoVuelo.PROGRAMADO);
@@ -110,17 +113,22 @@ describe('datos de seed:demo', () => {
     expect(IMAGENES_DEMO).toHaveLength(3);
   });
 
-  it('dos clientes de prueba con correo @example.test y datos únicos', () => {
+  it('cuatro clientes de prueba con correo @example.test y datos únicos', () => {
     expect(CLIENTES_DEMO.map((c) => c.usuario)).toEqual([
       'camila.demo',
       'andres.demo',
+      'laura.demo',
+      'mateo.demo',
     ]);
     for (const c of CLIENTES_DEMO) {
       expect(c.correo.endsWith(DOMINIO_DEMO)).toBe(true);
       expect(c.usuario.length).toBeLessThanOrEqual(30);
     }
-    expect(new Set(CLIENTES_DEMO.map((c) => c.dni)).size).toBe(2);
-    expect(new Set(CLIENTES_DEMO.map((c) => c.numeroTarjeta)).size).toBe(2);
+    expect(new Set(CLIENTES_DEMO.map((c) => c.dni)).size).toBe(4);
+    expect(
+      new Set(CLIENTES_DEMO.flatMap((c) => c.tarjetas.map((t) => t.numero)))
+        .size,
+    ).toBe(5);
   });
 
   describe('reservasDemo (011)', () => {
@@ -141,14 +149,16 @@ describe('datos de seed:demo', () => {
         .flatMap((r) => r.tiquetes)
         .filter((t) => !clase || t.clase === clase).length;
 
-    it('el saldo de las tarjetas es de 500.000.000', () => {
-      expect(SALDO_TARJETA_DEMO).toBe(500_000_000);
+    it('cada tarjeta vigente se siembra con una RECARGA de 50.000.000', () => {
+      expect(RECARGA_INICIAL_DEMO).toBe(50_000_000);
     });
 
     it('el vuelo agotado reparte 150 tiquetes en 30 reservas, un comprador cada una', () => {
       expect(deVuelo(25, 'PAGADA')).toHaveLength(30);
       expect(tiquetes(25, 'PAGADA')).toBe(150);
-      expect(new Set(deVuelo(25).map((r) => r.comprador)).size).toBe(30);
+      expect(new Set(deVuelo(25, 'PAGADA').map((r) => r.comprador)).size).toBe(
+        30,
+      );
     });
 
     it('cada reserva de venta tiene de 1 a 5 tiquetes de una sola clase', () => {
@@ -282,7 +292,8 @@ describe('datos de seed:demo', () => {
         const originales = reservas.filter(
           (r) =>
             r.indiceOrigen === undefined &&
-            r.comprador !== CLIENTE_COMPRADOR_DEMO,
+            r.comprador !== CLIENTE_COMPRADOR_DEMO &&
+            r.comprador !== LAURA.usuario,
         );
         expect(new Set(originales.map((r) => r.comprador)).size).toBe(
           originales.length,
@@ -292,20 +303,20 @@ describe('datos de seed:demo', () => {
         expect(new Set(compradores.map((c) => c.dni)).size).toBe(
           compradores.length,
         );
-        expect(new Set(compradores.map((c) => c.numeroTarjeta)).size).toBe(
+        expect(new Set(compradores.map((c) => c.tarjetas[0].numero)).size).toBe(
           compradores.length,
         );
         for (const c of compradores) {
           expect(c.correo.endsWith(DOMINIO_DEMO)).toBe(true);
           expect(c.usuario.length).toBeLessThanOrEqual(30);
-          expect(c.numeroTarjeta).toHaveLength(16);
+          expect(c.tarjetas[0].numero).toHaveLength(16);
         }
       });
 
-      it('cada viajero (documento) es una sola persona: solo se repite en la reserva derivada', () => {
+      it('cada viajero de prueba (DEMO…) es una sola persona; solo laura.demo repite su documento (un registro por tiquete)', () => {
         const porDocumento = new Map<string, number>();
         for (const r of reservas.filter((x) => x.indiceOrigen === undefined)) {
-          for (const t of r.tiquetes) {
+          for (const t of r.tiquetes.filter((x) => !x.esComprador)) {
             porDocumento.set(
               t.documento,
               (porDocumento.get(t.documento) ?? 0) + 1,
@@ -313,6 +324,133 @@ describe('datos de seed:demo', () => {
           }
         }
         expect(Math.max(...porDocumento.values())).toBe(1);
+      });
+    });
+
+    describe('Z3: laura.demo y mateo.demo (clarificaciones 13 a 16)', () => {
+      const deLaura = reservas.filter((r) => r.comprador === LAURA.usuario);
+      const caso = (numeroVuelo: number) =>
+        deLaura.find((r) => r.numeroVuelo === numeroVuelo)!;
+      const ahora = new Date('2026-11-16T15:00:00Z');
+
+      it('Z3 completo: las seis reservas de Laura, cada una en su vuelo', () => {
+        expect(
+          deLaura.map((r) => [r.numeroVuelo, r.estado, r.tiquetes.length]),
+        ).toEqual([
+          [20, 'RESERVADA', 1],
+          [6, 'VENCIDA', 2],
+          [26, 'PAGADA', 1],
+          [17, 'PAGADA', 2],
+          [2, 'PAGADA', 1],
+          [25, 'EN_CARRITO', 0],
+        ]);
+        expect(caso(20).creadaHaceMinutos).toBe(24 * 60 - 15);
+        expect(caso(6).creadaHaceMinutos).toBe(3 * 24 * 60);
+        expect(caso(2).tiquetes[0].clase).toBe(Clase.PRIMERA);
+        expect(caso(17).tiquetes.map((t) => t.clase)).toEqual([
+          Clase.ECONOMICA,
+          Clase.ECONOMICA,
+        ]);
+        expect(caso(25)).toMatchObject({
+          clase: Clase.ECONOMICA,
+          cantidadPasajeros: 1,
+        });
+      });
+
+      it('el primer viajero de cada reserva con tiquetes es Laura, con su documento (B2)', () => {
+        for (const r of deLaura.filter((x) => x.estado !== 'EN_CARRITO')) {
+          expect(r.tiquetes[0]).toMatchObject({
+            esComprador: true,
+            tipoDocumento: LAURA.tipoDocumento,
+            documento: LAURA.dni,
+          });
+          expect(r.tiquetes.slice(1).every((t) => !t.esComprador)).toBe(true);
+        }
+        // Un registro de viajero por tiquete: nunca el mismo número dos veces.
+        const numeros = deLaura.flatMap((r) =>
+          r.tiquetes.map((t) => t.numeroViajero),
+        );
+        expect(new Set(numeros).size).toBe(numeros.length);
+      });
+
+      it('J3 y J4: nadie pasa de 5 tiquetes y ningún documento activo se repite en un vuelo', () => {
+        const porVuelo = new Map<string, number>();
+        const documentos = new Set<string>();
+        for (const r of reservas.filter(
+          (x) => x.estado === 'PAGADA' || x.estado === 'RESERVADA',
+        )) {
+          // La reserva reubicada ya no cuenta: su derivada ocupa su lugar.
+          if (r.reubicadaAVuelo !== undefined) continue;
+          for (const t of r.tiquetes) {
+            const llave = `${r.numeroVuelo}|${t.tipoDocumento}|${t.documento}`;
+            expect(documentos.has(llave)).toBe(false);
+            documentos.add(llave);
+          }
+          const v = `${r.comprador}|${r.numeroVuelo}`;
+          porVuelo.set(v, (porVuelo.get(v) ?? 0) + r.tiquetes.length);
+        }
+        expect(Math.max(...porVuelo.values())).toBeLessThanOrEqual(5);
+      });
+
+      it('el vuelo 26 sale en 50 minutos, es nacional y no entra en los destacados', () => {
+        expect(vuelo(26)).toMatchObject({
+          origen: 'Cali',
+          destino: 'Bogotá',
+          enMinutos: 50,
+          estado: EstadoVuelo.PROGRAMADO,
+        });
+        expect(EXTRANJERAS).not.toContain(vuelo(26).origen);
+        expect(EXTRANJERAS).not.toContain(vuelo(26).destino);
+        expect(vuelo(26).promociones).toEqual([]);
+        // Sale a menos de 1 h: U2 lo oculta, así que los destacados son 20 a 25.
+        expect(vuelo(26).enMinutos).toBeLessThan(60);
+      });
+
+      it('Laura: una tarjeta de crédito vigente con RECARGA y una de débito vencida sin movimientos', () => {
+        expect(
+          LAURA.tarjetas.map((t) => [t.tipo, t.vencimiento, t.recarga]),
+        ).toEqual([
+          ['CREDITO', 'VIGENTE', true],
+          ['DEBITO', 'VENCIDA', false],
+        ]);
+        // Último día del mes anterior, en la fecha de Colombia.
+        expect(vencimientoTarjetaDemo(LAURA.tarjetas[1], ahora)).toBe(
+          '2026-10-31',
+        );
+        // 1 de noviembre 00:30 en Colombia (05:30 UTC): todavía noviembre.
+        expect(
+          vencimientoTarjetaDemo(
+            LAURA.tarjetas[1],
+            new Date('2026-11-01T05:30:00Z'),
+          ),
+        ).toBe('2026-10-31');
+        // 02:00 UTC del 1 de noviembre es todavía 31 de octubre en Colombia.
+        expect(
+          vencimientoTarjetaDemo(
+            LAURA.tarjetas[1],
+            new Date('2026-11-01T02:00:00Z'),
+          ),
+        ).toBe('2026-09-30');
+        expect(vencimientoTarjetaDemo(LAURA.tarjetas[0], ahora)).toBe(
+          '2032-12-31',
+        );
+      });
+
+      it('Mateo: cumple 15 años hoy en Colombia, con tarjeta de identidad de 10 dígitos y una tarjeta con RECARGA', () => {
+        const mateo = CLIENTES_DEMO.find((c) => c.usuario === 'mateo.demo')!;
+        expect(mateo.tipoDocumento).toBe('TARJETA_IDENTIDAD');
+        expect(mateo.dni).toMatch(/^[0-9]{10}$/);
+        expect(mateo.tarjetas).toHaveLength(1);
+        expect(mateo.tarjetas[0]).toMatchObject({
+          vencimiento: 'VIGENTE',
+          recarga: true,
+        });
+        expect(fechaNacimientoDemo(mateo, ahora)).toBe('2011-11-16');
+        // 02:00 UTC del 17 todavía es 16 de noviembre en Colombia.
+        expect(
+          fechaNacimientoDemo(mateo, new Date('2026-11-17T02:00:00Z')),
+        ).toBe('2011-11-16');
+        expect(fechaNacimientoDemo(LAURA, ahora)).toBe('1994-03-08');
       });
     });
 

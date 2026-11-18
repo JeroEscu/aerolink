@@ -18,6 +18,8 @@ import {
   textoSalida,
   tituloNoticiaCancelacion,
 } from '../noticias/plantillas-noticia';
+import { bloquearTarjetas } from '../finanzas/dominio/bloqueo-tarjetas';
+import { encadenarSaldos } from '../finanzas/dominio/saldos';
 import { formatearCodigoReserva } from '../reservas/codigo-reserva';
 import {
   DatosCorreosFuerzaMayor,
@@ -40,6 +42,8 @@ import {
 import { HoraVuelo, horaVuelo } from './dominio/hora-vuelo';
 import {
   CandidatoLote,
+  DocumentosActivosLote,
+  OcupacionLote,
   ResolucionLote,
   ReservaLote,
   TiqueteLote,
@@ -47,7 +51,6 @@ import {
   agruparTrasladados,
   conjuntoCompleto,
   resumirLote,
-  sumarDigitos,
   validarLote,
 } from './dominio/lote-fuerza-mayor';
 import {
@@ -97,6 +100,8 @@ interface VueloCancelado {
 /** Tiquete por resolver, con lo que necesita la pantalla y la confirmación. */
 interface TiqueteCargado extends TiqueteLote {
   idViajero: string;
+  /** Porcentaje congelado del tiquete (B5); se copia al trasladarlo (X9). */
+  porcentajeDescuento: number;
   tarjetaUltimos4: string | null;
   idTarjeta: string | null;
   viajero: TiqueteLote['viajero'] & {
@@ -156,6 +161,10 @@ export class FuerzaMayorService {
         [...new Set(reservas.map((r) => r.idCliente))],
         candidatos.map((c) => c.codigo),
       );
+      const documentosActivos = await this.cargarDocumentosActivos(
+        manager,
+        candidatos.map((c) => c.codigo),
+      );
       const resumen = await this.disponibilidad.resumenVentas(codigo, manager);
       const tiquetes = reservas.flatMap((r) => r.tiquetes);
       return {
@@ -199,6 +208,7 @@ export class FuerzaMayorService {
           cupos: { ECONOMICA: c.cupos.ECONOMICA, PRIMERA: c.cupos.PRIMERA },
         })),
         ocupacion,
+        documentosActivos,
       };
     });
   }
@@ -276,10 +286,17 @@ export class FuerzaMayorService {
           [...new Set(reservas.map((r) => r.idCliente))],
           codigosNuevos,
         );
-        const errores = validarLote(
-          { reservas, candidatos, ocupacion },
-          resoluciones,
+        const documentosActivos = await this.cargarDocumentosActivos(
+          manager,
+          codigosNuevos,
         );
+        const datosLote = {
+          reservas,
+          candidatos,
+          ocupacion,
+          documentosActivos,
+        };
+        const errores = validarLote(datosLote, resoluciones);
         if (errores.validacion.length > 0) {
           throw new ErrorApi(
             400,
@@ -315,6 +332,27 @@ export class FuerzaMayorService {
           }
         }
 
+        // X16: las tarjetas se bloquean (en orden ascendente de id) después de
+        // los vuelos y antes de cualquier escritura: un INSERT en
+        // `movimiento_financiero` ya toma un bloqueo sobre la tarjeta.
+        const reintegros = resoluciones
+          .filter((r) => r.tipo === TipoResolucion.REINTEGRAR)
+          .map((r) => {
+            const { r: reserva, t } = porId.get(r.idTiquete)!;
+            return {
+              idTarjeta: t.idTarjeta!,
+              idReserva: reserva.idReserva,
+              monto: t.precioPagado,
+            };
+          });
+        const saldos = await bloquearTarjetas(
+          manager,
+          reintegros.map((x) => x.idTarjeta),
+        );
+        if (reintegros.some((x) => !saldos.has(x.idTarjeta))) {
+          throw new ErrorApi(409, CODIGOS_ERROR.CONFLICTO, MENSAJE_SIN_TARJETA);
+        }
+
         // 1. El vuelo y sus promociones.
         await manager.query(
           `UPDATE vuelo SET estado = $1, version = version + 1 WHERE codigo_vuelo = $2`,
@@ -337,10 +375,13 @@ export class FuerzaMayorService {
         if (grupos.length > 0) {
           const nuevas: { id_reserva: string; codigo_reserva: string }[] =
             await manager.query(
-              `INSERT INTO reserva (codigo_reserva, id_cliente, codigo_vuelo, id_reserva_origen, estado)
-               SELECT u.codigo_reserva, u.id_cliente, u.codigo_vuelo, u.id_origen, 'PAGADA'
+              `INSERT INTO reserva (codigo_reserva, id_cliente, codigo_vuelo, id_reserva_origen,
+                                    estado, fecha_pago)
+               SELECT u.codigo_reserva, u.id_cliente, u.codigo_vuelo, u.id_origen, 'PAGADA',
+                      o.fecha_pago
                FROM unnest($1::varchar[], $2::uuid[], $3::int[], $4::uuid[])
                     AS u(codigo_reserva, id_cliente, codigo_vuelo, id_origen)
+               JOIN reserva o ON o.id_reserva = u.id_origen
                RETURNING id_reserva, codigo_reserva`,
               [
                 codigosReserva,
@@ -360,19 +401,21 @@ export class FuerzaMayorService {
                 idViajero: t.idViajero,
                 clase: t.clase,
                 precio: t.precioPagado,
+                porcentaje: t.porcentajeDescuento,
               };
             }),
           );
           await manager.query(
-            `INSERT INTO tiquete (id_reserva, id_viajero, clase, precio_pagado)
-             SELECT u.id_reserva, u.id_viajero, u.clase, u.precio
-             FROM unnest($1::uuid[], $2::uuid[], $3::varchar[], $4::numeric[])
-                  AS u(id_reserva, id_viajero, clase, precio)`,
+            `INSERT INTO tiquete (id_reserva, id_viajero, clase, precio_pagado, porcentaje_descuento)
+             SELECT u.id_reserva, u.id_viajero, u.clase, u.precio, u.porcentaje
+             FROM unnest($1::uuid[], $2::uuid[], $3::varchar[], $4::numeric[], $5::smallint[])
+                  AS u(id_reserva, id_viajero, clase, precio, porcentaje)`,
             [
               filas.map((f) => f.idReserva),
               filas.map((f) => f.idViajero),
               filas.map((f) => f.clase),
               filas.map((f) => f.precio),
+              filas.map((f) => f.porcentaje),
             ],
           );
         }
@@ -401,48 +444,34 @@ export class FuerzaMayorService {
           );
         }
 
-        // 4. Reintegros: un movimiento por tiquete y el saldo de cada tarjeta.
-        const reintegros = resoluciones
-          .filter((r) => r.tipo === TipoResolucion.REINTEGRAR)
-          .map((r) => {
-            const { r: reserva, t } = porId.get(r.idTiquete)!;
-            return {
-              idTarjeta: t.idTarjeta!,
-              idReserva: reserva.idReserva,
-              monto: t.precioPagado,
-            };
-          });
-        if (reintegros.length > 0) {
-          await manager.query(
-            `INSERT INTO movimiento_financiero (id_tarjeta, id_reserva, tipo, monto)
-             SELECT u.id_tarjeta, u.id_reserva, 'REINTEGRO', u.monto
-             FROM unnest($1::uuid[], $2::uuid[], $3::numeric[])
-                  AS u(id_tarjeta, id_reserva, monto)`,
-            [
-              reintegros.map((x) => x.idTarjeta),
-              reintegros.map((x) => x.idReserva),
-              reintegros.map((x) => x.monto),
-            ],
+        // 4. Reintegros (W4, W6): un movimiento por tiquete con su
+        // `saldo_posterior` encadenado desde el saldo bloqueado. Las tarjetas van
+        // en orden ascendente de id y los movimientos se insertan de uno en uno,
+        // para que `numero` siga el orden del encadenamiento. Una tarjeta vencida
+        // recibe el reintegro igual (W4).
+        const porTarjeta = new Map<string, typeof reintegros>();
+        for (const x of reintegros) {
+          porTarjeta.set(x.idTarjeta, [
+            ...(porTarjeta.get(x.idTarjeta) ?? []),
+            x,
+          ]);
+        }
+        for (const idTarjeta of [...porTarjeta.keys()].sort()) {
+          const movimientos = porTarjeta.get(idTarjeta)!;
+          const posteriores = encadenarSaldos(
+            saldos.get(idTarjeta)!,
+            movimientos.map((m) => m.monto),
           );
-          const porTarjeta = new Map<string, string[]>();
-          for (const x of reintegros) {
-            porTarjeta.set(x.idTarjeta, [
-              ...(porTarjeta.get(x.idTarjeta) ?? []),
-              x.monto,
-            ]);
+          for (const [i, m] of movimientos.entries()) {
+            await manager.query(
+              `INSERT INTO movimiento_financiero (id_tarjeta, id_reserva, tipo, monto, saldo_posterior)
+               VALUES ($1, $2, 'REINTEGRO', $3, $4)`,
+              [idTarjeta, m.idReserva, m.monto, posteriores[i]],
+            );
           }
-          const tarjetas = [...porTarjeta.keys()].sort();
-          // Bloqueo en orden para no interbloquearse con otro lote.
           await manager.query(
-            `SELECT 1 FROM tarjeta_simulada WHERE id_tarjeta = ANY($1::uuid[])
-             ORDER BY id_tarjeta FOR UPDATE`,
-            [tarjetas],
-          );
-          await manager.query(
-            `UPDATE tarjeta_simulada t SET saldo = t.saldo + u.suma
-             FROM unnest($1::uuid[], $2::numeric[]) AS u(id_tarjeta, suma)
-             WHERE t.id_tarjeta = u.id_tarjeta`,
-            [tarjetas, tarjetas.map((id) => sumarDigitos(porTarjeta.get(id)!))],
+            `UPDATE tarjeta_simulada SET saldo = $2 WHERE id_tarjeta = $1`,
+            [idTarjeta, posteriores[posteriores.length - 1]],
           );
         }
 
@@ -451,7 +480,7 @@ export class FuerzaMayorService {
           { id_reserva: string; codigo_reserva: string; id_cliente: string }[],
           number,
         ] = await manager.query(
-          `UPDATE reserva SET estado = 'CANCELADA'
+          `UPDATE reserva SET estado = 'CANCELADA', fecha_cancelacion = now()
            WHERE codigo_vuelo = $1 AND estado = 'RESERVADA' AND fecha_vencimiento > now()
            RETURNING id_reserva, codigo_reserva, id_cliente`,
           [codigo],
@@ -485,10 +514,7 @@ export class FuerzaMayorService {
           canceladas: canceladas[0],
         });
 
-        const resumen = resumirLote(
-          { reservas, candidatos, ocupacion },
-          resoluciones,
-        );
+        const resumen = resumirLote(datosLote, resoluciones);
         const resultado: ResultadoFuerzaMayorDto = {
           codigo,
           estado: EstadoVuelo.CANCELADO,
@@ -600,7 +626,9 @@ export class FuerzaMayorService {
       id_tiquete: string;
       clase: Clase;
       precio_pagado: string;
+      porcentaje_descuento: number;
       id_viajero: string;
+      clave_documento: string;
       nombres: string;
       apellidos: string;
       fecha_nacimiento: string;
@@ -608,7 +636,9 @@ export class FuerzaMayorService {
       `SELECT r.id_reserva, r.codigo_reserva, r.id_cliente,
               u.nombres AS comprador_nombres, u.apellidos AS comprador_apellidos,
               t.id_tiquete, t.clase, trunc(t.precio_pagado)::text AS precio_pagado,
-              v.id_viajero, v.nombres, v.apellidos,
+              t.porcentaje_descuento::int AS porcentaje_descuento,
+              v.id_viajero, md5(v.tipo_documento || '|' || v.documento) AS clave_documento,
+              v.nombres, v.apellidos,
               to_char(v.fecha_nacimiento, 'YYYY-MM-DD') AS fecha_nacimiento
        FROM reserva r
        JOIN usuario u ON u.id_usuario = r.id_cliente
@@ -658,10 +688,12 @@ export class FuerzaMayorService {
         clase: f.clase,
         precioPagado: f.precio_pagado,
         idViajero: f.id_viajero,
+        porcentajeDescuento: f.porcentaje_descuento,
         tarjetaUltimos4: tarjeta?.ultimos4 ?? null,
         idTarjeta: tarjeta?.id_tarjeta ?? null,
         viajero: {
           idViajero: f.id_viajero,
+          claveDocumento: f.clave_documento,
           nombres: f.nombres,
           apellidos: f.apellidos,
           menor,
@@ -743,19 +775,12 @@ export class FuerzaMayorService {
     return candidatos;
   }
 
-  /** Lo que cada comprador del lote ya tiene en los vuelos candidatos (RF-20, RF-26). */
+  /** Lo que cada comprador del lote ya tiene en los vuelos candidatos (RF-20). */
   private async cargarOcupacion(
     manager: EntityManager,
     idsCliente: string[],
     codigosVuelo: number[],
-  ): Promise<
-    {
-      idCliente: string;
-      codigoVuelo: number;
-      tiquetesPagados: number;
-      idViajeros: string[];
-    }[]
-  > {
+  ): Promise<OcupacionLote[]> {
     if (idsCliente.length === 0 || codigosVuelo.length === 0) {
       return [];
     }
@@ -763,11 +788,9 @@ export class FuerzaMayorService {
       id_cliente: string;
       codigo_vuelo: number;
       tiquetes_pagados: number;
-      id_viajeros: string[];
     }[] = await manager.query(
       `SELECT r.id_cliente, r.codigo_vuelo,
-              (count(*) FILTER (WHERE r.estado = 'PAGADA'))::int AS tiquetes_pagados,
-              array_agg(DISTINCT t.id_viajero::text) AS id_viajeros
+              (count(*) FILTER (WHERE r.estado = 'PAGADA'))::int AS tiquetes_pagados
        FROM reserva r
        JOIN tiquete t ON t.id_reserva = r.id_reserva
        WHERE r.id_cliente = ANY($1::uuid[]) AND r.codigo_vuelo = ANY($2::int[])
@@ -780,7 +803,36 @@ export class FuerzaMayorService {
       idCliente: f.id_cliente,
       codigoVuelo: f.codigo_vuelo,
       tiquetesPagados: f.tiquetes_pagados,
-      idViajeros: f.id_viajeros,
+    }));
+  }
+
+  /**
+   * J4: claves de documento (`md5(tipo|documento)`) de los tiquetes que cuentan
+   * como venta (PAGADA o RESERVADA vigente) de cualquier cliente en cada vuelo
+   * candidato. No expone documentos.
+   */
+  private async cargarDocumentosActivos(
+    manager: EntityManager,
+    codigosVuelo: number[],
+  ): Promise<DocumentosActivosLote[]> {
+    if (codigosVuelo.length === 0) {
+      return [];
+    }
+    const filas: { codigo_vuelo: number; claves: string[] }[] =
+      await manager.query(
+        `SELECT r.codigo_vuelo,
+                array_agg(DISTINCT md5(v.tipo_documento || '|' || v.documento)) AS claves
+         FROM reserva r
+         JOIN tiquete t ON t.id_reserva = r.id_reserva
+         JOIN viajero v ON v.id_viajero = t.id_viajero
+         WHERE r.codigo_vuelo = ANY($1::int[]) AND ${CUENTA_COMO_VENTA('r')}
+         GROUP BY r.codigo_vuelo
+         ORDER BY r.codigo_vuelo`,
+        [codigosVuelo],
+      );
+    return filas.map((f) => ({
+      codigoVuelo: f.codigo_vuelo,
+      claves: [...f.claves].sort(),
     }));
   }
 

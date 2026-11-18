@@ -118,10 +118,11 @@ export async function crearCliente(ds: DataSource): Promise<string> {
 
 let contadorViajero = 0;
 
-/** Crea un viajero con documento único. */
+/** Crea un viajero con documento único (modelo definitivo: tipo de documento, B2). */
 export async function crearViajero(
   ds: DataSource,
   datos: Partial<{
+    tipoDocumento: string;
     documento: string;
     nombres: string;
     apellidos: string;
@@ -132,12 +133,13 @@ export async function crearViajero(
 ): Promise<string> {
   contadorViajero += 1;
   const filas: { id_viajero: string }[] = await ds.query(
-    `INSERT INTO viajero (documento, nombres, apellidos, fecha_nacimiento, genero, telefono,
-                          correo, nombre_contacto, telefono_contacto, id_cliente)
-     VALUES ($1, $2, $3, $6, 'FEMENINO', '3001234567', $4, 'Luis Pérez',
-             '3007654321', $5)
+    `INSERT INTO viajero (tipo_documento, documento, nombres, apellidos, fecha_nacimiento, genero,
+                          telefono, correo, nombre_contacto, telefono_contacto, id_cliente)
+     VALUES ($1, $2, $3, $4, $7, 'FEMENINO', '3001234567', $5, 'Luis Pérez',
+             '3007654321', $6)
      RETURNING id_viajero`,
     [
+      datos.tipoDocumento ?? 'OTRO',
       datos.documento ?? `V${String(contadorViajero).padStart(8, '0')}`,
       datos.nombres ?? 'Ana',
       datos.apellidos ?? 'Pérez',
@@ -151,36 +153,93 @@ export async function crearViajero(
 
 let contadorTarjeta = 0;
 
-/** Crea una tarjeta de crédito con el saldo dado. */
+export interface OpcionesTarjeta {
+  tipo?: 'CREDITO' | 'DEBITO';
+  /** Último día de un mes (X10); por defecto 2035-12-31. */
+  fechaVencimiento?: string;
+}
+
+/**
+ * Crea una tarjeta (crédito por defecto). Con `saldo > 0` registra una RECARGA
+ * con su `saldo_posterior`, para que el saldo sea siempre la suma de sus
+ * movimientos (W2, W6).
+ */
 export async function crearTarjeta(
   ds: DataSource,
   idCliente: string,
   saldo = 0,
+  opciones: OpcionesTarjeta = {},
 ): Promise<string> {
   contadorTarjeta += 1;
   const filas: { id_tarjeta: string }[] = await ds.query(
     `INSERT INTO tarjeta_simulada (id_cliente, numero, fecha_vencimiento, titular, tipo, saldo)
-     VALUES ($1, $2, '2035-12-31', 'Ana Pérez', 'CREDITO', $3)
+     VALUES ($1, $2, $3, 'Ana Pérez', $4, 0)
      RETURNING id_tarjeta`,
-    [idCliente, String(4000000000000000 + contadorTarjeta), saldo],
+    [
+      idCliente,
+      String(4000000000000000 + contadorTarjeta),
+      opciones.fechaVencimiento ?? '2035-12-31',
+      opciones.tipo ?? 'CREDITO',
+    ],
   );
-  return filas[0].id_tarjeta;
+  const id = filas[0].id_tarjeta;
+  if (saldo > 0) {
+    await ds.query(
+      `INSERT INTO movimiento_financiero (id_tarjeta, tipo, monto, saldo_posterior)
+       VALUES ($1, 'RECARGA', $2, $2)`,
+      [id, saldo],
+    );
+    await ds.query(
+      `UPDATE tarjeta_simulada SET saldo = $2 WHERE id_tarjeta = $1`,
+      [id, saldo],
+    );
+  }
+  return id;
+}
+
+/** Crea el carrito del cliente, o devuelve el que ya tiene (B6). */
+export async function crearCarrito(
+  ds: DataSource,
+  idCliente: string,
+): Promise<string> {
+  const filas: { id_carrito: string }[] = await ds.query(
+    `INSERT INTO carrito (id_cliente) VALUES ($1)
+     ON CONFLICT (id_cliente) DO UPDATE SET id_cliente = EXCLUDED.id_cliente
+     RETURNING id_carrito`,
+    [idCliente],
+  );
+  return filas[0].id_carrito;
 }
 
 export interface TiquetePrueba {
   clase: Clase;
   idSilla?: string;
   precioPagado?: number;
+  /** Porcentaje congelado del tiquete (B5); 0 por defecto. */
+  porcentajeDescuento?: number;
 }
 
 export interface OpcionesReserva {
   codigoVuelo: number;
   idCliente: string;
   estado: EstadoReserva;
-  /** Obligatorio para RESERVADA; para las demás es opcional. */
+  /** Obligatorio para RESERVADA; para VENCIDA, por defecto hace una hora. */
   fechaVencimiento?: Date | null;
+  /** PAGADA: por defecto, ahora. */
+  fechaPago?: Date;
+  /** CANCELADA: por defecto, ahora. */
+  fechaCancelacion?: Date;
+  /**
+   * EN_CARRITO: ítem del carrito del cliente (se crea o reutiliza), sin tiquetes
+   * ni código (N5). Por defecto, económica para un pasajero.
+   */
+  clase?: Clase;
+  cantidadPasajeros?: number;
   tiquetes: TiquetePrueba[];
-  /** Con PAGADA, registra un movimiento PAGO de esta tarjeta por el total. */
+  /**
+   * Con PAGADA, registra un movimiento PAGO de esta tarjeta por el total que
+   * DESCUENTA su saldo y guarda `saldo_posterior`. Lanza error si no alcanza.
+   */
   idTarjeta?: string;
   /** Reserva derivada de otra (011): lleva `id_reserva_origen` y no tiene PAGO propio. */
   idReservaOrigen?: string;
@@ -190,6 +249,7 @@ export interface OpcionesReserva {
 
 export interface ReservaCreada {
   id: string;
+  /** Vacío en un ítem EN_CARRITO (no tiene código). */
   codigo: string;
   idsTiquete: string[];
 }
@@ -199,18 +259,38 @@ export async function crearReserva(
   ds: DataSource,
   opciones: OpcionesReserva,
 ): Promise<ReservaCreada> {
-  const codigo = await siguienteCodigoReserva(ds.manager);
+  const enCarrito = opciones.estado === EstadoReserva.EN_CARRITO;
+  const codigo = enCarrito ? null : await siguienteCodigoReserva(ds.manager);
+  const ahora = new Date();
+  const vencimiento =
+    opciones.fechaVencimiento ??
+    (opciones.estado === EstadoReserva.VENCIDA
+      ? new Date(ahora.getTime() - 60 * 60 * 1000)
+      : null);
+  const idCarrito = enCarrito
+    ? await crearCarrito(ds, opciones.idCliente)
+    : null;
   const filas: { id_reserva: string }[] = await ds.query(
     `INSERT INTO reserva (codigo_reserva, id_cliente, codigo_vuelo, estado, fecha_vencimiento,
-                          id_reserva_origen)
-     VALUES ($1, $2, $3, $4, $5, $6) RETURNING id_reserva`,
+                          id_reserva_origen, fecha_pago, fecha_cancelacion, id_carrito, clase,
+                          cantidad_pasajeros)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id_reserva`,
     [
       codigo,
       opciones.idCliente,
       opciones.codigoVuelo,
       opciones.estado,
-      opciones.fechaVencimiento ?? null,
+      vencimiento,
       opciones.idReservaOrigen ?? null,
+      opciones.estado === EstadoReserva.PAGADA
+        ? (opciones.fechaPago ?? ahora)
+        : null,
+      opciones.estado === EstadoReserva.CANCELADA
+        ? (opciones.fechaCancelacion ?? ahora)
+        : null,
+      idCarrito,
+      enCarrito ? (opciones.clase ?? Clase.ECONOMICA) : null,
+      enCarrito ? (opciones.cantidadPasajeros ?? 1) : null,
     ],
   );
   const id = filas[0].id_reserva;
@@ -220,13 +300,15 @@ export async function crearReserva(
     const precio = t.precioPagado ?? 100000;
     total += precio;
     const tiquete: { id_tiquete: string }[] = await ds.query(
-      `INSERT INTO tiquete (id_reserva, id_viajero, clase, precio_pagado, id_silla)
-       VALUES ($1, $2, $3, $4, $5) RETURNING id_tiquete`,
+      `INSERT INTO tiquete (id_reserva, id_viajero, clase, precio_pagado, porcentaje_descuento,
+                            id_silla)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id_tiquete`,
       [
         id,
         opciones.idsViajero?.[i] ?? (await crearViajero(ds)),
         t.clase,
         precio,
+        t.porcentajeDescuento ?? 0,
         t.idSilla ?? null,
       ],
     );
@@ -237,13 +319,29 @@ export async function crearReserva(
     opciones.idTarjeta &&
     total > 0
   ) {
+    const tarjeta: { saldo: string }[] = await ds.query(
+      `SELECT trunc(saldo)::text AS saldo FROM tarjeta_simulada
+       WHERE id_tarjeta = $1 FOR UPDATE`,
+      [opciones.idTarjeta],
+    );
+    const saldo = BigInt(tarjeta[0].saldo);
+    if (saldo < BigInt(total)) {
+      throw new Error(
+        `La tarjeta de prueba tiene saldo ${saldo} y el PAGO es de ${total}: crea la tarjeta con más saldo.`,
+      );
+    }
+    const posterior = (saldo - BigInt(total)).toString();
     await ds.query(
-      `INSERT INTO movimiento_financiero (id_tarjeta, id_reserva, tipo, monto)
-       VALUES ($1, $2, 'PAGO', $3)`,
-      [opciones.idTarjeta, id, total],
+      `INSERT INTO movimiento_financiero (id_tarjeta, id_reserva, tipo, monto, saldo_posterior, fecha)
+       VALUES ($1, $2, 'PAGO', $3, $4, $5)`,
+      [opciones.idTarjeta, id, total, posterior, opciones.fechaPago ?? ahora],
+    );
+    await ds.query(
+      `UPDATE tarjeta_simulada SET saldo = $2 WHERE id_tarjeta = $1`,
+      [opciones.idTarjeta, posterior],
     );
   }
-  return { id, codigo, idsTiquete };
+  return { id, codigo: codigo ?? '', idsTiquete };
 }
 
 /** Crea una noticia (por defecto VUELO) de un vuelo; `fecha` permite ordenar por publicación. */
