@@ -54,4 +54,14 @@ describe('BilleteraApiService', () => {
     peticion.flush(tarjeta, { status: 201, statusText: 'Created' });
     expect(await promesa).toEqual(tarjeta);
   });
+
+  it('recargar() hace POST /billetera/tarjetas/:id/recargas con { monto }', async () => {
+    const promesa = servicio.recargar('t-1', 100000);
+    const peticion = http.expectOne(`${base}/tarjetas/t-1/recargas`);
+    expect(peticion.request.method).toBe('POST');
+    expect(peticion.request.body).toEqual({ monto: 100000 });
+    const cuerpo = { tarjeta: {}, movimiento: {} };
+    peticion.flush(cuerpo, { status: 201, statusText: 'Created' });
+    expect(await promesa).toEqual(cuerpo);
+  });
 });

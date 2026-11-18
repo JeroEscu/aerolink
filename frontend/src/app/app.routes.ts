@@ -141,5 +141,14 @@ export const routes: Routes = [
         (m) => m.RegistrarTarjeta,
       ),
   },
+  {
+    path: 'billetera/tarjetas/:id/recargar',
+    title: 'Recargar tarjeta · Aerolink',
+    canActivate: [rolGuard('CLIENTE')],
+    loadComponent: () =>
+      import('./features/billetera/recargar-tarjeta/recargar-tarjeta').then(
+        (m) => m.RecargarTarjeta,
+      ),
+  },
   { path: '**', redirectTo: '' },
 ];

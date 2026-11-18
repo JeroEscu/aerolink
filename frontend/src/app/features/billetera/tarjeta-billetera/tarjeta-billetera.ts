@@ -1,11 +1,14 @@
 import { Component, computed, input, output } from '@angular/core';
+import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
+import { RouterLink } from '@angular/router';
 import {
   datoTarjeta,
   pesosDeCadena,
   Tarjeta,
   textoVencimiento,
 } from '../../../core/modelos/billetera';
+import { rutaRecargar } from '../../../core/rutas';
 
 /**
  * Tarjeta de la lista «Mis tarjetas» (tarjeta seleccionable de `DESIGN.md`): un botón con
@@ -13,7 +16,7 @@ import {
  */
 @Component({
   selector: 'app-tarjeta-billetera',
-  imports: [MatIcon],
+  imports: [MatButton, MatIcon, RouterLink],
   templateUrl: './tarjeta-billetera.html',
   styleUrl: './tarjeta-billetera.scss',
   host: { '[class.elegida]': 'elegida()', '[class.vencida]': 'tarjeta().vencida' },
@@ -25,5 +28,6 @@ export class TarjetaBilletera {
 
   protected readonly dato = computed(() => datoTarjeta(this.tarjeta()));
   protected readonly vencimiento = computed(() => textoVencimiento(this.tarjeta().vencimiento));
+  protected readonly rutaRecarga = computed(() => rutaRecargar(this.tarjeta().id));
   protected readonly saldo = computed(() => pesosDeCadena(this.tarjeta().saldo));
 }

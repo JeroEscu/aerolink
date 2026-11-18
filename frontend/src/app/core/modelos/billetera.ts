@@ -51,6 +51,12 @@ export interface DatosRegistrarTarjeta {
   saldoInicial?: number;
 }
 
+/** Respuesta 201 de `POST /api/billetera/tarjetas/:id/recargas`. */
+export interface RespuestaRecarga {
+  tarjeta: Tarjeta;
+  movimiento: Movimiento;
+}
+
 /** Aviso de éxito que viaja en el estado de la navegación hacia `/billetera`. */
 export interface AvisoBilletera {
   titulo: string;

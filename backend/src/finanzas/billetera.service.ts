@@ -1,15 +1,21 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, QueryFailedError } from 'typeorm';
+import { TipoMovimiento } from '../common/enums/tipo-movimiento.enum';
 import { CODIGOS_ERROR } from '../common/errores/codigos-error';
 import { ErrorApi } from '../common/errores/error-api';
 import { MENSAJE_VALIDACION } from '../common/errores/fabrica-errores-validacion';
 import { hoyEnColombia } from '../common/validaciones/fecha-nacimiento';
-import { BilleteraDto, TarjetaDto } from './dto/billetera.dto';
+import { BilleteraDto, RecargaDto, TarjetaDto } from './dto/billetera.dto';
+import { bloquearTarjetas } from './dominio/bloqueo-tarjetas';
+import { encadenarSaldos } from './dominio/saldos';
+import { formatoPesos } from './dominio/formato-pesos';
 import { RegistrarTarjetaDto } from './dto/registrar-tarjeta.dto';
 import {
   ANIOS_VENCIMIENTO,
   MAX_TARJETAS_VIGENTES,
+  SALDO_MAXIMO,
+  disponibleParaRecargar,
   esMenor,
   ultimoDiaDelMes,
   vencimientoPasado,
@@ -21,6 +27,9 @@ export const MENSAJE_MENOR_DE_EDAD =
 export const MENSAJE_TARJETA_REPETIDA =
   'Ya registraste una tarjeta con ese número.';
 export const MENSAJE_LIMITE_TARJETAS = `Ya tienes ${MAX_TARJETAS_VIGENTES} tarjetas vigentes.`;
+export const MENSAJE_TARJETA_NO_ENCONTRADA = 'No se encontró la tarjeta.';
+export const MENSAJE_TARJETA_VENCIDA =
+  'No se puede recargar una tarjeta vencida.';
 export const MENSAJE_VENCIMIENTO_PASADO =
   'La tarjeta ya está vencida. Elige un mes y un año que no hayan pasado.';
 export const mensajeVencimientoLejano = (anioMaximo: number) =>
@@ -130,6 +139,92 @@ export class BilleteraService {
       }
       throw error;
     }
+  }
+
+  /**
+   * Recarga (CU-24, W3, W6). Orden: edad, propiedad sin bloqueo, bloqueo de la
+   * tarjeta (X16), vigencia y tope con la fila bloqueada, INSERT de la RECARGA
+   * y UPDATE del saldo: el saldo nunca cambia sin su movimiento.
+   */
+  async recargar(
+    idCliente: string,
+    idTarjeta: string,
+    monto: number,
+  ): Promise<RecargaDto> {
+    if (await this.esMenorDeEdad(this.dataSource, idCliente)) {
+      throw this.menorDeEdad();
+    }
+    const hoy = hoyEnColombia();
+    return this.dataSource.transaction(async (manager) => {
+      // La dueña de la tarjeta no cambia nunca: se comprueba sin bloquear.
+      const propia: unknown[] = await manager.query(
+        `SELECT 1 FROM tarjeta_simulada WHERE id_tarjeta = $1 AND id_cliente = $2`,
+        [idTarjeta, idCliente],
+      );
+      if (propia.length === 0) {
+        throw new ErrorApi(
+          404,
+          CODIGOS_ERROR.NO_ENCONTRADO,
+          MENSAJE_TARJETA_NO_ENCONTRADA,
+        );
+      }
+      const saldos = await bloquearTarjetas(manager, [idTarjeta]);
+      const saldoActual = saldos.get(idTarjeta);
+      if (saldoActual === undefined) {
+        throw new ErrorApi(
+          404,
+          CODIGOS_ERROR.NO_ENCONTRADO,
+          MENSAJE_TARJETA_NO_ENCONTRADA,
+        );
+      }
+      const [{ vencida }]: { vencida: boolean }[] = await manager.query(
+        `SELECT (fecha_vencimiento < $2::date) AS vencida
+         FROM tarjeta_simulada WHERE id_tarjeta = $1`,
+        [idTarjeta, hoy],
+      );
+      if (vencida) {
+        throw new ErrorApi(
+          409,
+          CODIGOS_ERROR.TARJETA_VENCIDA,
+          MENSAJE_TARJETA_VENCIDA,
+        );
+      }
+      const [saldoNuevo] = encadenarSaldos(saldoActual, [String(monto)]);
+      if (BigInt(saldoNuevo) > BigInt(SALDO_MAXIMO)) {
+        throw new ErrorApi(
+          409,
+          CODIGOS_ERROR.SALDO_MAXIMO,
+          `La recarga supera el saldo máximo. Una tarjeta no puede tener más de $ ${formatoPesos(SALDO_MAXIMO)}. A esta tarjeta puedes sumarle hasta $ ${formatoPesos(disponibleParaRecargar(saldoActual))}.`,
+        );
+      }
+      const [mov]: { id_movimiento: string; fecha: Date }[] =
+        await manager.query(
+          `INSERT INTO movimiento_financiero (id_tarjeta, tipo, monto, saldo_posterior)
+           VALUES ($1, 'RECARGA', $2, $3)
+           RETURNING id_movimiento, fecha`,
+          [idTarjeta, monto, saldoNuevo],
+        );
+      await manager.query(
+        `UPDATE tarjeta_simulada SET saldo = $2 WHERE id_tarjeta = $1`,
+        [idTarjeta, saldoNuevo],
+      );
+      // Un UPDATE ... RETURNING de TypeORM devuelve [filas, cantidad]: se relee.
+      const [fila]: FilaTarjeta[] = await manager.query(
+        `SELECT ${columnasTarjeta('$2')} FROM tarjeta_simulada WHERE id_tarjeta = $1`,
+        [idTarjeta, hoy],
+      );
+      return {
+        tarjeta: aDto(fila),
+        movimiento: {
+          id: mov.id_movimiento,
+          tipo: TipoMovimiento.RECARGA,
+          monto: String(monto),
+          fecha: new Date(mov.fecha).toISOString(),
+          saldoPosterior: saldoNuevo,
+          reserva: null,
+        },
+      };
+    });
   }
 
   private async insertar(

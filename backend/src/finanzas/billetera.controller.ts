@@ -1,11 +1,34 @@
-import { Body, Controller, Get, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+} from '@nestjs/common';
 import { Roles } from '../auth/decoradores/roles.decorator';
 import { UsuarioActual } from '../auth/decoradores/usuario-actual.decorator';
 import type { UsuarioAutenticado } from '../auth/usuario-autenticado';
+import { CODIGOS_ERROR } from '../common/errores/codigos-error';
+import { ErrorApi } from '../common/errores/error-api';
 import { TipoUsuario } from '../common/enums/tipo-usuario.enum';
-import { BilleteraService } from './billetera.service';
-import { BilleteraDto, TarjetaDto } from './dto/billetera.dto';
+import {
+  BilleteraService,
+  MENSAJE_TARJETA_NO_ENCONTRADA,
+} from './billetera.service';
+import { BilleteraDto, RecargaDto, TarjetaDto } from './dto/billetera.dto';
+import { RecargarDto } from './dto/recargar.dto';
 import { RegistrarTarjetaDto } from './dto/registrar-tarjeta.dto';
+
+/** Un id que no es UUID no es de ninguna tarjeta: 404 en español. */
+const IdTarjeta = new ParseUUIDPipe({
+  exceptionFactory: () =>
+    new ErrorApi(
+      404,
+      CODIGOS_ERROR.NO_ENCONTRADO,
+      MENSAJE_TARJETA_NO_ENCONTRADA,
+    ),
+});
 
 /** Billetera del cliente (CU-23 a CU-25). Solo clientes (K7). */
 @Controller('billetera')
@@ -26,5 +49,14 @@ export class BilleteraController {
     @Body() dto: RegistrarTarjetaDto,
   ): Promise<TarjetaDto> {
     return this.servicio.registrar(usuario.id, dto);
+  }
+
+  @Post('tarjetas/:id/recargas')
+  recargar(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Param('id', IdTarjeta) id: string,
+    @Body() dto: RecargarDto,
+  ): Promise<RecargaDto> {
+    return this.servicio.recargar(usuario.id, id, dto.monto);
   }
 }

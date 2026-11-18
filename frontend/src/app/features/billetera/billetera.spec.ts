@@ -112,11 +112,14 @@ describe('PaginaBilletera', () => {
     expect(elegidas()[0]).toContain('9999');
   });
 
-  it('la vencida lleva la insignia «Vencida» y no ofrece «Recargar»', async () => {
+  it('solo las vigentes ofrecen «Recargar»; la vencida lleva la insignia «Vencida»', async () => {
     await abrir(adulto(tres));
     expect(el().querySelectorAll('.insignia-vencida').length).toBe(1);
     expect(texto()).toContain('No se puede recargar una tarjeta vencida.');
-    expect(texto()).not.toContain('Recargar');
+    const recargas = Array.from(el().querySelectorAll('a.tarjeta__recargar')).map((a) =>
+      a.getAttribute('href'),
+    );
+    expect(recargas).toEqual(['/billetera/tarjetas/a/recargar', '/billetera/tarjetas/b/recargar']);
   });
 
   it('elegir otra tarjeta pone ?tarjeta= y reinicia tipo y pagina', async () => {

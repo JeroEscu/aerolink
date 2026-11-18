@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { Tarjeta } from '../../../core/modelos/billetera';
 import { TarjetaBilletera } from './tarjeta-billetera';
 
@@ -18,6 +19,8 @@ describe('TarjetaBilletera', () => {
   const el = () => fixture.nativeElement as HTMLElement;
   const texto = () => (el().textContent ?? '').replace(/\s+/g, ' ');
 
+  beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter([])] }));
+
   async function pintar(t: Tarjeta, elegida = false) {
     fixture = TestBed.createComponent(TarjetaBilletera);
     fixture.componentRef.setInput('tarjeta', t);
@@ -33,6 +36,16 @@ describe('TarjetaBilletera', () => {
     expect(texto()).toContain('$ 1.485.000');
     expect(texto()).not.toContain('Vencida');
     expect(texto()).not.toContain('No se puede recargar');
+  });
+
+  it('la vigente ofrece «Recargar» hacia la pantalla de recarga de esa tarjeta', async () => {
+    await pintar(tarjeta());
+    const enlace = el().querySelector<HTMLAnchorElement>('a.tarjeta__recargar')!;
+    expect(enlace.textContent).toContain('Recargar');
+    expect(enlace.getAttribute('href')).toBe('/billetera/tarjetas/t1/recargar');
+    expect(enlace.getAttribute('aria-label')).toBe('Recargar Débito •••• 4417');
+    // «Recargar» no queda dentro del botón que elige la tarjeta.
+    expect(el().querySelector('button a')).toBeNull();
   });
 
   it('es un botón con aria-pressed que refleja si está elegida y emite su id', async () => {
@@ -57,5 +70,6 @@ describe('TarjetaBilletera', () => {
     expect(texto()).toContain('Vencida');
     expect(texto()).toContain('No se puede recargar una tarjeta vencida.');
     expect(texto()).not.toContain('Recargar');
+    expect(el().querySelector('a')).toBeNull();
   });
 });

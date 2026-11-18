@@ -1,0 +1,166 @@
+:host {
+  display: block;
+}
+
+.miga {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0 0 8px;
+  color: var(--mat-sys-tertiary);
+  font-weight: 700;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.bloque {
+  display: flex;
+  margin-bottom: 24px;
+}
+
+.titulo-aviso {
+  display: block;
+}
+
+// Contenido a la izquierda y la tarjeta de resumen a la derecha; en móvil, debajo.
+.recarga {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .recarga {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+}
+
+.recarga__formulario {
+  min-width: 0;
+}
+
+// La tarjeta que se recarga, sobre Fondo y con su saldo actual.
+.tarjeta {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 32px;
+  padding: 16px 24px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+  background-color: var(--mat-sys-surface-container);
+
+  p {
+    margin: 0;
+  }
+}
+
+.tarjeta__datos {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.tarjeta__dato {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.tarjeta__detalle {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+}
+
+.tarjeta__saldo {
+  text-align: right;
+}
+
+.tarjeta__monto {
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.campo {
+  margin-bottom: 24px;
+}
+
+.prefijo {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.resumen__titulo {
+  margin: 0 0 16px;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+// Tarjeta de resumen: filas «etiqueta en Texto secundario, valor en Marino 700» separadas por Línea.
+.filas {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 8px 24px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+}
+
+.fila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+
+  dt {
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  dd {
+    min-width: 0;
+    margin: 0;
+    font-weight: 700;
+    text-align: right;
+  }
+}
+
+.fila--total {
+  min-height: 72px;
+  border-bottom: 0;
+
+  dt {
+    color: var(--mat-sys-on-surface);
+    font-weight: 700;
+  }
+
+  dd {
+    font-size: 30px;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 599px) {
+  .acciones > * {
+    flex: 1 1 100%;
+  }
+
+  .tarjeta {
+    flex-wrap: wrap;
+  }
+
+  .tarjeta__saldo {
+    width: 100%;
+    text-align: left;
+  }
+}

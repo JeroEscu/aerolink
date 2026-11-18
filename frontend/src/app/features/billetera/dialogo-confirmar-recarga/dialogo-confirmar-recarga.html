@@ -1,0 +1,31 @@
+<div class="marca" aria-hidden="true">
+  <mat-icon fontSet="material-symbols-outlined">add_card</mat-icon>
+</div>
+<h2 mat-dialog-title>Confirmar recarga</h2>
+<mat-dialog-content>
+  <p class="texto">Revisa los datos. La recarga se aplica de inmediato.</p>
+  <dl class="filas">
+    <div class="fila">
+      <dt>Tarjeta</dt>
+      <dd>{{ tarjeta }}</dd>
+    </div>
+    <div class="fila">
+      <dt>Monto a recargar</dt>
+      <dd>+ {{ monto }}</dd>
+    </div>
+    <div class="fila">
+      <dt>Saldo actual</dt>
+      <dd>{{ saldoActual }}</dd>
+    </div>
+    <div class="fila">
+      <dt>Saldo resultante</dt>
+      <dd>{{ saldoResultante }}</dd>
+    </div>
+  </dl>
+</mat-dialog-content>
+<mat-dialog-actions>
+  <button mat-stroked-button type="button" [mat-dialog-close]="false" cdkFocusInitial>
+    Cancelar
+  </button>
+  <button mat-flat-button type="button" [mat-dialog-close]="true">Confirmar recarga</button>
+</mat-dialog-actions>

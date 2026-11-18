@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { Billetera, DatosRegistrarTarjeta, Tarjeta } from '../modelos/billetera';
+import { Billetera, DatosRegistrarTarjeta, RespuestaRecarga, Tarjeta } from '../modelos/billetera';
 
 /** Billetera del cliente (HU-20 a HU-22). Solo rol CLIENTE; el backend valida siempre. */
 @Injectable({ providedIn: 'root' })
@@ -16,5 +16,11 @@ export class BilleteraApiService {
 
   registrar(datos: DatosRegistrarTarjeta): Promise<Tarjeta> {
     return firstValueFrom(this.http.post<Tarjeta>(`${this.base}/tarjetas`, datos));
+  }
+
+  recargar(idTarjeta: string, monto: number): Promise<RespuestaRecarga> {
+    return firstValueFrom(
+      this.http.post<RespuestaRecarga>(`${this.base}/tarjetas/${idTarjeta}/recargas`, { monto }),
+    );
   }
 }

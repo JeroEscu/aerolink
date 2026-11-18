@@ -1,0 +1,73 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  // Nunca más alto que la ventana: el contenido se desplaza y las acciones quedan visibles.
+  max-height: 90dvh;
+}
+
+mat-dialog-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+}
+
+mat-dialog-actions {
+  flex: none;
+}
+
+.marca {
+  display: flex;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  margin: 16px 24px 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--mat-sys-corner-full);
+  background-color: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+.texto {
+  margin: 0 0 16px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+// Caja de resumen sobre Fondo, con filas separadas por Línea.
+.filas {
+  margin: 0;
+  padding: 0 16px;
+  border-radius: var(--mat-sys-corner-medium);
+  background-color: var(--mat-sys-surface-container);
+}
+
+.fila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  dt {
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 700;
+    text-align: right;
+  }
+}
+
+@media (max-width: 599px) {
+  mat-dialog-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 12px;
+  }
+}

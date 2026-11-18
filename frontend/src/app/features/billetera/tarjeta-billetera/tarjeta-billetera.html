@@ -1,23 +1,36 @@
-<button
-  type="button"
-  class="tarjeta"
-  [attr.aria-pressed]="elegida()"
-  (click)="elegir.emit(tarjeta().id)"
->
-  <span class="tarjeta__cabecera">
-    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">credit_card</mat-icon>
-    <span class="tarjeta__dato">{{ dato() }}</span>
+<div class="tarjeta">
+  <button
+    type="button"
+    class="tarjeta__seleccion"
+    [attr.aria-pressed]="elegida()"
+    (click)="elegir.emit(tarjeta().id)"
+  >
+    <span class="tarjeta__cabecera">
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">credit_card</mat-icon>
+      <span class="tarjeta__dato">{{ dato() }}</span>
+      @if (tarjeta().vencida) {
+        <span class="insignia-vencida">
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">event_busy</mat-icon>
+          Vencida
+        </span>
+      }
+    </span>
+    <span class="tarjeta__detalle">{{ tarjeta().titular }} · Vence {{ vencimiento() }}</span>
+    <span class="tarjeta__etiqueta">Saldo</span>
+    <span class="tarjeta__saldo">{{ saldo() }}</span>
     @if (tarjeta().vencida) {
-      <span class="insignia-vencida">
-        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">event_busy</mat-icon>
-        Vencida
-      </span>
+      <span class="tarjeta__nota">No se puede recargar una tarjeta vencida.</span>
     }
-  </span>
-  <span class="tarjeta__detalle">{{ tarjeta().titular }} · Vence {{ vencimiento() }}</span>
-  <span class="tarjeta__etiqueta">Saldo</span>
-  <span class="tarjeta__saldo">{{ saldo() }}</span>
-  @if (tarjeta().vencida) {
-    <span class="tarjeta__nota">No se puede recargar una tarjeta vencida.</span>
+  </button>
+  @if (!tarjeta().vencida) {
+    <a
+      mat-stroked-button
+      class="tarjeta__recargar"
+      [routerLink]="rutaRecarga()"
+      [attr.aria-label]="'Recargar ' + dato()"
+    >
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">add</mat-icon>
+      Recargar
+    </a>
   }
-</button>
+</div>

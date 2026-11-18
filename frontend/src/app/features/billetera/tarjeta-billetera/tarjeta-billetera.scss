@@ -3,22 +3,20 @@
 }
 
 // Tarjeta seleccionable: borde Línea y radio de 12 px; la elegida pasa a Cian suave con borde
-// Marino de 2 px; la vencida va sobre Fondo y con su razón visible.
+// Marino de 2 px; la vencida va sobre Fondo y con su razón visible. El botón que elige cubre toda
+// la tarjeta (con ::after) y «Recargar», que es otro control, queda encima.
 .tarjeta {
+  position: relative;
   display: flex;
   box-sizing: border-box;
-  width: 100%;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  gap: 16px;
   padding: 24px;
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: var(--mat-sys-corner-medium);
   background-color: var(--mat-sys-surface);
   color: var(--mat-sys-on-surface);
-  cursor: pointer;
-  font: var(--mat-sys-body-large);
-  text-align: left;
 }
 
 :host(.vencida) .tarjeta {
@@ -31,9 +29,40 @@
   background-color: var(--mat-sys-primary-container);
 }
 
-.tarjeta:focus-visible {
+.tarjeta__seleccion {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: var(--mat-sys-body-large);
+  text-align: left;
+}
+
+.tarjeta__seleccion::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.tarjeta__seleccion:focus-visible {
+  outline: none;
+}
+
+.tarjeta__seleccion:focus-visible::after {
   outline: 2px solid var(--mat-sys-primary);
   outline-offset: 2px;
+}
+
+.tarjeta__recargar {
+  position: relative;
+  z-index: 1;
 }
 
 .tarjeta__cabecera {

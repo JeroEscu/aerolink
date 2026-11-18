@@ -9,10 +9,10 @@ import {
   saldoInicialValido,
 } from '../dominio/reglas-billetera';
 
-export const MENSAJE_TIPO_TARJETA = 'Elige crédito o débito.';
+export const MENSAJE_TIPO_TARJETA = 'Elige si es crédito o débito.';
 export const MENSAJE_NUMERO_TARJETA = 'El número debe tener 16 dígitos.';
-export const MENSAJE_MES = 'Elige el mes de vencimiento.';
-export const MENSAJE_ANIO = 'Elige el año de vencimiento.';
+export const MENSAJE_MES = 'Elige el mes y el año de vencimiento.';
+export const MENSAJE_ANIO = 'Elige el mes y el año de vencimiento.';
 export const MENSAJE_TITULAR =
   'Escribe de 2 a 60 letras. Solo se admiten tildes, espacios, apóstrofo y guion.';
 export const MENSAJE_SALDO_INICIAL = `El saldo inicial debe estar entre $ ${RECARGA_MINIMA.toLocaleString('es-CO')} y $ ${RECARGA_MAXIMA.toLocaleString('es-CO')}.`;
