@@ -5,6 +5,12 @@ export const RUTA_RECUPERAR_CONTRASENA = '/recuperar-contrasena';
 export const RUTA_RESTABLECER_CONTRASENA = '/restablecer-contrasena';
 export const RUTA_BUSCAR_VUELOS = '/vuelos';
 export const RUTA_NOTICIAS = '/noticias';
+/** Billetera del cliente (HU-20 a HU-22). */
+export const RUTA_BILLETERA = '/billetera';
+export const RUTA_REGISTRAR_TARJETA = '/billetera/registrar-tarjeta';
+/** Recarga de una tarjeta (HU-21). */
+export const rutaRecargar = (idTarjeta: string): string =>
+  `/billetera/tarjetas/${idTarjeta}/recargar`;
 // Las crea la feature 004; mientras no existan, el comodín lleva a RUTA_INICIO.
 export const RUTA_ADMINISTRADORES = '/administradores';
 export const RUTA_COMPLETAR_REGISTRO = '/completar-registro';

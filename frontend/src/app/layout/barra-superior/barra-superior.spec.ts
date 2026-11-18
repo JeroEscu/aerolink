@@ -115,6 +115,7 @@ describe('BarraSuperior', () => {
       [
         ['Buscar vuelos', '/vuelos'],
         ['Noticias', '/noticias'],
+        ['Billetera', '/billetera'],
       ],
     ],
     [

@@ -993,7 +993,7 @@ describe('seed:demo (e2e, B6)', () => {
         ),
       ).toBe(5);
 
-      // Mateo: cumple 15 años hoy en Colombia, con tarjeta de identidad y una tarjeta con saldo.
+      // Mateo: cumple 15 años hoy en Colombia, con tarjeta de identidad y sin tarjetas (016).
       const mateo = await una<{ id_usuario: string; edad: string }>(
         `SELECT id_usuario,
                 (fecha_nacimiento = (now() AT TIME ZONE 'America/Bogota')::date - interval '15 years')::text AS edad
@@ -1003,9 +1003,9 @@ describe('seed:demo (e2e, B6)', () => {
       expect(mateo.edad).toBe('true');
       expect(
         await contar(
-          `tarjeta_simulada WHERE id_cliente = '${mateo.id_usuario}' AND saldo > 0`,
+          `tarjeta_simulada WHERE id_cliente = '${mateo.id_usuario}'`,
         ),
-      ).toBe(1);
+      ).toBe(0);
     });
 
     it('E6.5: dos ejecuciones seguidas dejan el mismo resultado y no borran usuarios que no son clientes de prueba', async () => {

@@ -55,7 +55,7 @@ La semilla de root también corre al iniciar la aplicación. Si `ROOT_USUARIO`, 
 **Casos de Z3.** Son de dos clientes:
 
 - `laura.demo` (adulta): una tarjeta de crédito vigente con saldo y una de débito vencida (último día del mes anterior), sin movimientos. Sus reservas: una RESERVADA que vence en unos 15 minutos (vuelo 20), una VENCIDA (vuelo 6), una compra de un vuelo que sale en 50 minutos (vuelo 26, Cali → Bogotá), una compra cancelable de 2 tiquetes (vuelo 17), una compra de un vuelo realizado (vuelo 2) y un carrito con un ítem de un vuelo sin cupo en económica (vuelo 25). El primer viajero de cada reserva es ella.
-- `mateo.demo` (menor de edad: cumple 15 años el día que se corre la semilla, con tarjeta de identidad): una tarjeta con saldo.
+- `mateo.demo` (menor de edad: cumple 15 años el día que se corre la semilla, con tarjeta de identidad): sin tarjetas, porque un menor no puede registrarlas ni recargar (O4); en la billetera ve solo el aviso.
 
 Cada tarjeta vigente recibe una RECARGA de 50.000.000; las compras PAGADAS descuentan su saldo con un PAGO y su `saldo_posterior`, de modo que el saldo siempre es la suma de sus movimientos. Los vencimientos de las reservas siguen la regla de las 24 horas (J6) y dependen de la hora en que se corre: **corre `seed:demo` justo antes de mostrar** los casos de la reserva que vence en minutos y del vuelo que sale en 50 minutos.
 

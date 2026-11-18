@@ -801,7 +801,7 @@ export const CLIENTES_DEMO: readonly ClienteDemo[] = [
     ],
   },
   {
-    // Menor de edad: cumple 15 años hoy; una tarjeta con saldo.
+    // Menor de edad: cumple 15 años hoy; sin tarjetas (016, O4: no puede registrarlas).
     usuario: 'mateo.demo',
     correo: `mateo.demo${DOMINIO_DEMO}`,
     nombres: 'Mateo',
@@ -812,7 +812,7 @@ export const CLIENTES_DEMO: readonly ClienteDemo[] = [
     cumpleHoy: 15,
     genero: 'MASCULINO',
     direccionFacturacion: 'Avenida 3 # 8-15, Pereira',
-    tarjetas: [tarjetaVigente('4000000000000005', 'Mateo Vargas')],
+    tarjetas: [],
   },
 ];
 

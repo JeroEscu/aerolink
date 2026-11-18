@@ -1,6 +1,7 @@
 import { TipoUsuario } from '../core/modelos/usuario';
 import {
   RUTA_ADMINISTRADORES,
+  RUTA_BILLETERA,
   RUTA_BUSCAR_VUELOS,
   RUTA_CUENTA,
   RUTA_NOTICIAS,
@@ -32,6 +33,12 @@ const NOTICIAS: OpcionMenu = {
   ruta: RUTA_NOTICIAS,
   icono: 'notifications',
 };
+const BILLETERA: OpcionMenu = {
+  etiqueta: 'Billetera',
+  etiquetaMovil: 'Billetera',
+  ruta: RUTA_BILLETERA,
+  icono: 'account_balance_wallet',
+};
 const PERFIL: OpcionMenu = {
   etiqueta: 'Perfil',
   etiquetaMovil: 'Perfil',
@@ -50,7 +57,7 @@ export function opcionesDeMenu(rol: TipoUsuario | null, pendiente: boolean): Opc
   }
   switch (rol) {
     case 'CLIENTE':
-      return [BUSCAR, NOTICIAS, PERFIL];
+      return [BUSCAR, NOTICIAS, BILLETERA, PERFIL];
     case 'ADMINISTRADOR':
       return [
         { etiqueta: 'Vuelos', etiquetaMovil: 'Vuelos', ruta: RUTA_VUELOS_ADMIN, icono: 'flight' },

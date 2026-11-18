@@ -1,0 +1,227 @@
+import { Injectable } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource, EntityManager, QueryFailedError } from 'typeorm';
+import { CODIGOS_ERROR } from '../common/errores/codigos-error';
+import { ErrorApi } from '../common/errores/error-api';
+import { MENSAJE_VALIDACION } from '../common/errores/fabrica-errores-validacion';
+import { hoyEnColombia } from '../common/validaciones/fecha-nacimiento';
+import { BilleteraDto, TarjetaDto } from './dto/billetera.dto';
+import { RegistrarTarjetaDto } from './dto/registrar-tarjeta.dto';
+import {
+  ANIOS_VENCIMIENTO,
+  MAX_TARJETAS_VIGENTES,
+  esMenor,
+  ultimoDiaDelMes,
+  vencimientoPasado,
+  vencimientoValido,
+} from './dominio/reglas-billetera';
+
+export const MENSAJE_MENOR_DE_EDAD =
+  'Debes ser mayor de edad para registrar tarjetas y recargar saldo.';
+export const MENSAJE_TARJETA_REPETIDA =
+  'Ya registraste una tarjeta con ese número.';
+export const MENSAJE_LIMITE_TARJETAS = `Ya tienes ${MAX_TARJETAS_VIGENTES} tarjetas vigentes.`;
+export const MENSAJE_VENCIMIENTO_PASADO =
+  'La tarjeta ya está vencida. Elige un mes y un año que no hayan pasado.';
+export const mensajeVencimientoLejano = (anioMaximo: number) =>
+  `Elige un año hasta ${anioMaximo}.`;
+
+interface FilaTarjeta {
+  id_tarjeta: string;
+  tipo: TarjetaDto['tipo'];
+  ultimos4: string;
+  titular: string;
+  vencimiento: string;
+  vencida: boolean;
+  saldo: string;
+}
+
+/**
+ * Columnas de una tarjeta sin el número completo: solo salen sus últimos 4
+ * dígitos (W1). `hoy` es el marcador del parámetro con la fecha de hoy en
+ * Colombia (X10).
+ */
+const columnasTarjeta = (hoy: string) => `
+  id_tarjeta, tipo, right(numero, 4) AS ultimos4, titular,
+  to_char(fecha_vencimiento, 'YYYY-MM') AS vencimiento,
+  (fecha_vencimiento < ${hoy}::date) AS vencida,
+  trunc(saldo)::text AS saldo`;
+
+const aDto = (f: FilaTarjeta): TarjetaDto => ({
+  id: f.id_tarjeta,
+  tipo: f.tipo,
+  ultimos4: f.ultimos4,
+  titular: f.titular,
+  vencimiento: f.vencimiento,
+  vencida: f.vencida,
+  saldo: f.saldo,
+});
+
+/**
+ * Billetera del cliente (HU-20 a HU-22).
+ *
+ * Bloqueo de `cliente`: solo lo toma el registro, para serializar el tope de
+ * 5 tarjetas vigentes de un mismo cliente. Esa transacción no toca vuelos ni
+ * tarjetas existentes, así que no choca con el orden de X16. Una feature
+ * futura que bloquee `cliente` después de las tarjetas podría interbloquear.
+ */
+@Injectable()
+export class BilleteraService {
+  constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
+
+  async consultar(idCliente: string): Promise<BilleteraDto> {
+    const hoy = hoyEnColombia();
+    const menorDeEdad = await this.esMenorDeEdad(this.dataSource, idCliente);
+    const filas: FilaTarjeta[] = await this.dataSource.query(
+      `SELECT ${columnasTarjeta('$2')}
+       FROM tarjeta_simulada
+       WHERE id_cliente = $1
+       ORDER BY (fecha_vencimiento < $2::date) ASC, fecha_vencimiento ASC, id_tarjeta ASC`,
+      [idCliente, hoy],
+    );
+    return { menorDeEdad, tarjetas: filas.map(aDto) };
+  }
+
+  async registrar(
+    idCliente: string,
+    dto: RegistrarTarjetaDto,
+  ): Promise<TarjetaDto> {
+    // 1. Edad: el menor no abre transacción.
+    if (await this.esMenorDeEdad(this.dataSource, idCliente)) {
+      throw this.menorDeEdad();
+    }
+    const hoy = hoyEnColombia();
+    this.validarVencimiento(dto.anioVencimiento, dto.mesVencimiento, hoy);
+
+    try {
+      return await this.dataSource.transaction(async (manager) => {
+        // 2. Serializa los registros del mismo cliente (A20.6).
+        await manager.query(
+          `SELECT 1 FROM cliente WHERE id_cliente = $1 FOR UPDATE`,
+          [idCliente],
+        );
+        // 3. Número repetido, vigente o vencido (W1).
+        const repetida: unknown[] = await manager.query(
+          `SELECT 1 FROM tarjeta_simulada WHERE id_cliente = $1 AND numero = $2`,
+          [idCliente, dto.numero],
+        );
+        if (repetida.length > 0) {
+          throw this.tarjetaRepetida();
+        }
+        // 4. Tope de vigentes (X11).
+        const [{ total }]: { total: string }[] = await manager.query(
+          `SELECT count(*)::text AS total FROM tarjeta_simulada
+           WHERE id_cliente = $1 AND fecha_vencimiento >= $2::date`,
+          [idCliente, hoy],
+        );
+        if (Number(total) >= MAX_TARJETAS_VIGENTES) {
+          throw new ErrorApi(
+            409,
+            CODIGOS_ERROR.LIMITE_TARJETAS,
+            MENSAJE_LIMITE_TARJETAS,
+          );
+        }
+        // 5. Tarjeta y, si hay saldo inicial, su RECARGA (W2).
+        return this.insertar(manager, idCliente, dto, hoy);
+      });
+    } catch (error) {
+      if (this.esNumeroRepetido(error)) {
+        throw this.tarjetaRepetida();
+      }
+      throw error;
+    }
+  }
+
+  private async insertar(
+    manager: EntityManager,
+    idCliente: string,
+    dto: RegistrarTarjetaDto,
+    hoy: string,
+  ): Promise<TarjetaDto> {
+    const saldoInicial = dto.saldoInicial ?? 0;
+    const filas: FilaTarjeta[] = await manager.query(
+      `INSERT INTO tarjeta_simulada
+         (id_cliente, numero, fecha_vencimiento, titular, tipo, saldo)
+       VALUES ($1, $2, $3::date, $4, $5, 0)
+       RETURNING ${columnasTarjeta('$6')}`,
+      [
+        idCliente,
+        dto.numero,
+        ultimoDiaDelMes(dto.anioVencimiento, dto.mesVencimiento),
+        dto.titular,
+        dto.tipo,
+        hoy,
+      ],
+    );
+    const tarjeta = filas[0];
+    if (saldoInicial > 0) {
+      // El movimiento va antes que el saldo, como en la recarga.
+      await manager.query(
+        `INSERT INTO movimiento_financiero (id_tarjeta, tipo, monto, saldo_posterior)
+         VALUES ($1, 'RECARGA', $2, $2)`,
+        [tarjeta.id_tarjeta, saldoInicial],
+      );
+      await manager.query(
+        `UPDATE tarjeta_simulada SET saldo = $2 WHERE id_tarjeta = $1`,
+        [tarjeta.id_tarjeta, saldoInicial],
+      );
+      tarjeta.saldo = String(saldoInicial);
+    }
+    return aDto(tarjeta);
+  }
+
+  private validarVencimiento(anio: number, mes: number, hoy: string): void {
+    if (vencimientoValido(anio, mes, hoy)) {
+      return;
+    }
+    const anioHoy = Number(hoy.slice(0, 4));
+    const mensaje =
+      anio < anioHoy || vencimientoPasado(anio, mes, hoy)
+        ? MENSAJE_VENCIMIENTO_PASADO
+        : mensajeVencimientoLejano(anioHoy + ANIOS_VENCIMIENTO);
+    throw new ErrorApi(400, CODIGOS_ERROR.VALIDACION, MENSAJE_VALIDACION, [
+      { campo: 'vencimiento', mensaje },
+    ]);
+  }
+
+  /** Lee la fecha de nacimiento (todo cliente la tiene) y calcula la edad. */
+  private async esMenorDeEdad(
+    ejecutor: DataSource | EntityManager,
+    idCliente: string,
+  ): Promise<boolean> {
+    const filas: { fecha_nacimiento: string }[] = await ejecutor.query(
+      `SELECT fecha_nacimiento::text AS fecha_nacimiento
+       FROM usuario WHERE id_usuario = $1`,
+      [idCliente],
+    );
+    return esMenor(filas[0].fecha_nacimiento);
+  }
+
+  private menorDeEdad(): ErrorApi {
+    return new ErrorApi(
+      403,
+      CODIGOS_ERROR.MENOR_DE_EDAD,
+      MENSAJE_MENOR_DE_EDAD,
+    );
+  }
+
+  private tarjetaRepetida(): ErrorApi {
+    return new ErrorApi(
+      409,
+      CODIGOS_ERROR.TARJETA_REPETIDA,
+      MENSAJE_TARJETA_REPETIDA,
+    );
+  }
+
+  private esNumeroRepetido(error: unknown): boolean {
+    if (!(error instanceof QueryFailedError)) {
+      return false;
+    }
+    const origen = error.driverError as
+      { code?: string; constraint?: string } | undefined;
+    return (
+      origen?.code === '23505' &&
+      origen.constraint === 'uq_tarjeta_cliente_numero'
+    );
+  }
+}
