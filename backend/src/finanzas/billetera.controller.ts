@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   ParseUUIDPipe,
+  Query,
   Post,
 } from '@nestjs/common';
 import { Roles } from '../auth/decoradores/roles.decorator';
@@ -16,7 +17,13 @@ import {
   BilleteraService,
   MENSAJE_TARJETA_NO_ENCONTRADA,
 } from './billetera.service';
-import { BilleteraDto, RecargaDto, TarjetaDto } from './dto/billetera.dto';
+import {
+  BilleteraDto,
+  PaginaMovimientosDto,
+  RecargaDto,
+  TarjetaDto,
+} from './dto/billetera.dto';
+import { FiltroMovimientosDto } from './dto/filtro-movimientos.dto';
 import { RecargarDto } from './dto/recargar.dto';
 import { RegistrarTarjetaDto } from './dto/registrar-tarjeta.dto';
 
@@ -58,5 +65,14 @@ export class BilleteraController {
     @Body() dto: RecargarDto,
   ): Promise<RecargaDto> {
     return this.servicio.recargar(usuario.id, id, dto.monto);
+  }
+
+  @Get('tarjetas/:id/movimientos')
+  movimientos(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Param('id', IdTarjeta) id: string,
+    @Query() consulta: FiltroMovimientosDto,
+  ): Promise<PaginaMovimientosDto> {
+    return this.servicio.movimientos(usuario.id, id, consulta);
   }
 }

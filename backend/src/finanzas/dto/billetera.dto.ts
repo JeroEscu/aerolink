@@ -36,3 +36,11 @@ export class RecargaDto {
   tarjeta: TarjetaDto;
   movimiento: MovimientoDto;
 }
+
+/** Página de movimientos. Una página fuera de rango trae `elementos: []`. */
+export class PaginaMovimientosDto {
+  elementos: MovimientoDto[];
+  total: number;
+  pagina: number;
+  tamano: number;
+}

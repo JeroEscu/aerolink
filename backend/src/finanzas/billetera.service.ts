@@ -6,7 +6,13 @@ import { CODIGOS_ERROR } from '../common/errores/codigos-error';
 import { ErrorApi } from '../common/errores/error-api';
 import { MENSAJE_VALIDACION } from '../common/errores/fabrica-errores-validacion';
 import { hoyEnColombia } from '../common/validaciones/fecha-nacimiento';
-import { BilleteraDto, RecargaDto, TarjetaDto } from './dto/billetera.dto';
+import {
+  BilleteraDto,
+  PaginaMovimientosDto,
+  RecargaDto,
+  TarjetaDto,
+} from './dto/billetera.dto';
+import { FiltroMovimientosDto } from './dto/filtro-movimientos.dto';
 import { bloquearTarjetas } from './dominio/bloqueo-tarjetas';
 import { encadenarSaldos } from './dominio/saldos';
 import { formatoPesos } from './dominio/formato-pesos';
@@ -27,6 +33,8 @@ export const MENSAJE_MENOR_DE_EDAD =
 export const MENSAJE_TARJETA_REPETIDA =
   'Ya registraste una tarjeta con ese número.';
 export const MENSAJE_LIMITE_TARJETAS = `Ya tienes ${MAX_TARJETAS_VIGENTES} tarjetas vigentes.`;
+/** Tamaño fijo de página de movimientos (W5). */
+export const TAMANO_PAGINA_MOVIMIENTOS = 10;
 export const MENSAJE_TARJETA_NO_ENCONTRADA = 'No se encontró la tarjeta.';
 export const MENSAJE_TARJETA_VENCIDA =
   'No se puede recargar una tarjeta vencida.';
@@ -225,6 +233,84 @@ export class BilleteraService {
         },
       };
     });
+  }
+
+  /**
+   * Movimientos de una tarjeta propia (W5): del más reciente al más antiguo,
+   * de 10 en 10, con filtro opcional por tipo. No exige mayoría de edad.
+   * Una tarjeta ajena o inexistente da 404 (K7).
+   */
+  async movimientos(
+    idCliente: string,
+    idTarjeta: string,
+    consulta: FiltroMovimientosDto,
+  ): Promise<PaginaMovimientosDto> {
+    const propia: unknown[] = await this.dataSource.query(
+      `SELECT 1 FROM tarjeta_simulada WHERE id_tarjeta = $1 AND id_cliente = $2`,
+      [idTarjeta, idCliente],
+    );
+    if (propia.length === 0) {
+      throw new ErrorApi(
+        404,
+        CODIGOS_ERROR.NO_ENCONTRADO,
+        MENSAJE_TARJETA_NO_ENCONTRADA,
+      );
+    }
+    const pagina = consulta.pagina ?? 1;
+    const parametros: unknown[] = [idTarjeta];
+    let filtro = '';
+    if (consulta.tipo) {
+      parametros.push(consulta.tipo);
+      filtro = `AND m.tipo = $${parametros.length}`;
+    }
+    const [{ total }]: { total: string }[] = await this.dataSource.query(
+      `SELECT count(*)::text AS total FROM movimiento_financiero m
+       WHERE m.id_tarjeta = $1 ${filtro}`,
+      parametros,
+    );
+    const filas: {
+      id_movimiento: string;
+      tipo: TipoMovimiento;
+      monto: string;
+      fecha: Date;
+      saldo_posterior: string;
+      codigo_reserva: string | null;
+      origen: string | null;
+      destino: string | null;
+    }[] = await this.dataSource.query(
+      `SELECT m.id_movimiento, m.tipo, trunc(m.monto)::text AS monto, m.fecha,
+              trunc(m.saldo_posterior)::text AS saldo_posterior,
+              r.codigo_reserva, o.nombre AS origen, d.nombre AS destino
+       FROM movimiento_financiero m
+       LEFT JOIN reserva r ON r.id_reserva = m.id_reserva
+       LEFT JOIN vuelo v ON v.codigo_vuelo = r.codigo_vuelo
+       LEFT JOIN ciudad o ON o.id_ciudad = v.id_ciudad_origen
+       LEFT JOIN ciudad d ON d.id_ciudad = v.id_ciudad_destino
+       WHERE m.id_tarjeta = $1 ${filtro}
+       ORDER BY m.fecha DESC, m.numero DESC
+       LIMIT ${TAMANO_PAGINA_MOVIMIENTOS} OFFSET $${parametros.length + 1}`,
+      [...parametros, (pagina - 1) * TAMANO_PAGINA_MOVIMIENTOS],
+    );
+    return {
+      elementos: filas.map((f) => ({
+        id: f.id_movimiento,
+        tipo: f.tipo,
+        monto: f.monto,
+        fecha: new Date(f.fecha).toISOString(),
+        saldoPosterior: f.saldo_posterior,
+        reserva:
+          f.codigo_reserva === null
+            ? null
+            : {
+                codigo: f.codigo_reserva,
+                origen: f.origen ?? '',
+                destino: f.destino ?? '',
+              },
+      })),
+      total: Number(total),
+      pagina,
+      tamano: TAMANO_PAGINA_MOVIMIENTOS,
+    };
   }
 
   private async insertar(

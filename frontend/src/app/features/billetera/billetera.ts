@@ -16,9 +16,10 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Aviso } from '../../compartido/aviso/aviso';
 import { BilleteraApiService } from '../../core/billetera/billetera-api.service';
 import { mensajeDeError } from '../../core/errores/error-api';
-import { AvisoBilletera, Billetera, Tarjeta } from '../../core/modelos/billetera';
+import { AvisoBilletera, Billetera, Tarjeta, TipoMovimiento } from '../../core/modelos/billetera';
 import { RUTA_REGISTRAR_TARJETA } from '../../core/rutas';
 import { AvisoMenor } from './aviso-menor/aviso-menor';
+import { MovimientosTarjeta, TIPOS_MOVIMIENTO } from './movimientos-tarjeta/movimientos-tarjeta';
 import { TarjetaBilletera } from './tarjeta-billetera/tarjeta-billetera';
 
 /**
@@ -43,11 +44,20 @@ function avisoDelEstado(estado: unknown): AvisoBilletera | null {
  * Billetera (HU-22, y el resultado de HU-20 y HU-21): «Mis tarjetas» con la elegida en la URL
  * (`?tarjeta=`). El aviso de éxito llega en `history.state` y se borra de ahí para que al recargar
  * la página desaparezca. El cliente menor de edad ve solo el título y un aviso (O4).
- * Los movimientos de la tarjeta los agrega la HU-22 (T12).
+ * Los movimientos de la elegida (`tipo` y `pagina` también en la URL) los muestra `movimientos-tarjeta`.
  */
 @Component({
   selector: 'app-billetera',
-  imports: [RouterLink, MatButton, MatIcon, MatProgressBar, Aviso, AvisoMenor, TarjetaBilletera],
+  imports: [
+    RouterLink,
+    MatButton,
+    MatIcon,
+    MatProgressBar,
+    Aviso,
+    AvisoMenor,
+    MovimientosTarjeta,
+    TarjetaBilletera,
+  ],
   templateUrl: './billetera.html',
   styleUrl: './billetera.scss',
 })
@@ -65,6 +75,9 @@ export class PaginaBilletera {
   protected readonly error = signal<string | null>(null);
   protected readonly aviso = signal<AvisoBilletera | null>(null);
   private readonly idUrl = signal<string | null>(null);
+  /** Filtro y página de los movimientos, de la URL (un valor no válido es «todos» y la 1) */
+  protected readonly tipo = signal<TipoMovimiento | null>(null);
+  protected readonly paginaMovimientos = signal(1);
 
   protected readonly menor = computed(() => this.datos()?.menorDeEdad === true);
   protected readonly tarjetas = computed(() => this.datos()?.tarjetas ?? []);
@@ -76,6 +89,11 @@ export class PaginaBilletera {
     this.aviso.set(this.tomarAviso());
     this.ruta.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       this.idUrl.set(params.get('tarjeta'));
+      const tipo = params.get('tipo') as TipoMovimiento | null;
+      this.tipo.set(tipo !== null && TIPOS_MOVIMIENTO.includes(tipo) ? tipo : null);
+      const pagina = params.get('pagina');
+      const numero = pagina !== null && /^\d{1,7}$/.test(pagina) ? Number(pagina) : 1;
+      this.paginaMovimientos.set(numero >= 1 ? numero : 1);
     });
     void this.cargar();
   }
@@ -99,6 +117,23 @@ export class PaginaBilletera {
         this.cargando.set(false);
       }
     }
+  }
+
+  /** Cambiar el filtro vuelve a la primera página. */
+  protected cambiarTipo(tipo: TipoMovimiento | null): void {
+    void this.router.navigate([], {
+      relativeTo: this.ruta,
+      queryParams: { tipo, pagina: null },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  protected cambiarPagina(pagina: number): void {
+    void this.router.navigate([], {
+      relativeTo: this.ruta,
+      queryParams: { pagina: pagina > 1 ? pagina : null },
+      queryParamsHandling: 'merge',
+    });
   }
 
   /** Con un aviso de éxito, el foco va al título: la página queda arriba y el aviso a la vista. */

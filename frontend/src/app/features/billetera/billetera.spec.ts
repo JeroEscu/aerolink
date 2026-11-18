@@ -23,6 +23,7 @@ describe('PaginaBilletera', () => {
   let fixture: ComponentFixture<unknown>;
   let anfitrion: HTMLElement;
   const consultar = vi.fn();
+  const movimientos = vi.fn();
 
   const el = () => anfitrion;
   const texto = () => (el().textContent ?? '').replace(/\s+/g, ' ');
@@ -35,6 +36,8 @@ describe('PaginaBilletera', () => {
 
   async function abrir(respuesta: Billetera | Error, url = '/billetera') {
     consultar.mockReset();
+    movimientos.mockReset();
+    movimientos.mockResolvedValue({ elementos: [], total: 0, pagina: 1, tamano: 10 });
     if (respuesta instanceof Error) {
       consultar.mockRejectedValue(respuesta);
     } else {
@@ -43,7 +46,7 @@ describe('PaginaBilletera', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'billetera', component: PaginaBilletera }]),
-        { provide: BilleteraApiService, useValue: { consultar } },
+        { provide: BilleteraApiService, useValue: { consultar, movimientos } },
       ],
     });
     const harness = await RouterTestingHarness.create();
@@ -132,6 +135,35 @@ describe('PaginaBilletera', () => {
     expect(elegidas()[0]).toContain('2222');
   });
 
+  it('A22.2: los movimientos son los de la tarjeta elegida; el tipo y la página salen de la URL', async () => {
+    await abrir(adulto(tres), '/billetera?tarjeta=b&tipo=PAGO&pagina=2');
+    expect(el().querySelector('app-movimientos-tarjeta')).not.toBeNull();
+    expect(movimientos).toHaveBeenCalledWith('b', 2, 'PAGO');
+  });
+
+  it('sin tipo ni pagina válidos pide todos los movimientos de la primera página', async () => {
+    await abrir(adulto(tres), '/billetera?tipo=OTRA&pagina=abc');
+    expect(movimientos).toHaveBeenCalledWith('a', 1, null);
+  });
+
+  it('cambiar de tarjeta reinicia el filtro y la página y pide los movimientos de la nueva', async () => {
+    await abrir(adulto(tres), '/billetera?tarjeta=a&tipo=PAGO&pagina=3');
+    botones()[1].click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(movimientos).toHaveBeenLastCalledWith('b', 1, null);
+  });
+
+  it('cambiar el filtro pone ?tipo= y vuelve a la primera página; cambiar de página pone ?pagina=', async () => {
+    await abrir(adulto(tres), '/billetera?tarjeta=a&pagina=2');
+    const router = TestBed.inject(Router);
+    el().querySelectorAll<HTMLButtonElement>('mat-button-toggle button')[1].click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(router.url).toBe('/billetera?tarjeta=a&tipo=RECARGA');
+  });
+
   it('el cliente menor de edad ve solo el título y el aviso: sin botón, lista ni movimientos', async () => {
     await abrir({ menorDeEdad: true, tarjetas: tres });
     expect(el().querySelectorAll('h1').length).toBe(1);
@@ -141,6 +173,8 @@ describe('PaginaBilletera', () => {
     expect(texto()).not.toContain('Registrar tarjeta');
     expect(texto()).not.toContain('Mis tarjetas');
     expect(botones().length).toBe(0);
+    expect(el().querySelector('app-movimientos-tarjeta')).toBeNull();
+    expect(movimientos).not.toHaveBeenCalled();
   });
 
   it('sin tarjetas muestra «Aún no tienes tarjetas» con «Registrar tarjeta» (HU22-V3)', async () => {

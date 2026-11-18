@@ -1,0 +1,161 @@
+<section class="movimientos" aria-labelledby="titulo-movimientos">
+  <div class="cabecera">
+    <div class="cabecera__titulos">
+      <h2 class="titulo-seccion" id="titulo-movimientos" tabindex="-1" #titulo>Movimientos</h2>
+      <p class="cabecera__tarjeta">{{ dato() }}</p>
+    </div>
+    <mat-button-toggle-group
+      class="selector-pildora filtro"
+      aria-label="Filtrar los movimientos por tipo"
+      hideSingleSelectionIndicator
+      [value]="filtroActual()"
+      (change)="alCambiarFiltro($event.value)"
+    >
+      @for (f of filtros; track f.valor) {
+        <mat-button-toggle [value]="f.valor">{{ f.texto }}</mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+  </div>
+
+  <p class="contador" role="status">{{ contador() }}</p>
+
+  <div class="progreso">
+    @if (cargando()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Cargando los movimientos" />
+    }
+  </div>
+
+  @if (error(); as texto) {
+    <div class="carga-error">
+      <app-aviso tipo="error">{{ texto }}</app-aviso>
+      <button mat-flat-button type="button" (click)="reintentar()">Reintentar</button>
+    </div>
+  }
+
+  @if (datos(); as d) {
+    @if (d.total === 0) {
+      @if (tipo() === null) {
+        <div class="vacio" role="status">
+          <div class="vacio__icono" aria-hidden="true">
+            <mat-icon fontSet="material-symbols-outlined">receipt_long</mat-icon>
+          </div>
+          <h3 class="vacio__titulo">Esta tarjeta aún no tiene movimientos</h3>
+          <p class="vacio__texto">
+            Aquí verás las recargas, los pagos y los reintegros de la tarjeta.
+          </p>
+          @if (!tarjeta().vencida) {
+            <a mat-flat-button [routerLink]="rutaRecarga()">
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">add</mat-icon>
+              Recargar
+            </a>
+          }
+        </div>
+      } @else {
+        <div class="vacio" role="status">
+          <div class="vacio__icono" aria-hidden="true">
+            <mat-icon fontSet="material-symbols-outlined">receipt_long</mat-icon>
+          </div>
+          <h3 class="vacio__titulo">{{ sinResultados() }}</h3>
+          <button mat-stroked-button type="button" (click)="alCambiarFiltro('TODOS')">
+            Ver todos los movimientos
+          </button>
+        </div>
+      }
+    } @else {
+      <div class="contenido" [class.contenido--cargando]="cargando()">
+        <!-- Escritorio: tabla -->
+        <div class="tabla">
+          <table>
+            <caption class="solo-lectores">
+              Movimientos de
+              {{
+                dato()
+              }}
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Fecha y hora</th>
+                <th scope="col">Tipo</th>
+                <th scope="col">Detalle</th>
+                <th scope="col" class="num">Monto</th>
+                <th scope="col" class="num">Saldo después</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (m of d.elementos; track m.id) {
+                <tr>
+                  <td>
+                    <span class="fecha">{{ m.fecha | date: 'dd/MM/yyyy' : '-0500' }}</span>
+                    <span class="hora">{{ m.fecha | date: 'HH:mm' : '-0500' }}</span>
+                  </td>
+                  <td>
+                    <span class="insignia">
+                      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">{{
+                        insignia(m).icono
+                      }}</mat-icon>
+                      {{ insignia(m).texto }}
+                    </span>
+                  </td>
+                  <td class="detalle">
+                    @if (m.reserva; as r) {
+                      <strong>{{ r.codigo }}</strong> ·
+                      <span class="ruta">{{ r.origen }} → {{ r.destino }}</span>
+                    } @else if (m.tipo === 'RECARGA') {
+                      <span class="detalle--recarga">Recarga de saldo</span>
+                    } @else {
+                      —
+                    }
+                  </td>
+                  <td class="num monto">{{ monto(m) }}</td>
+                  <td class="num">{{ saldoDespues(m) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Móvil: lista de tarjetas -->
+        <ul class="lista" [attr.aria-label]="'Movimientos de ' + dato()">
+          @for (m of d.elementos; track m.id) {
+            <li class="movimiento">
+              <div class="movimiento__cabecera">
+                <span class="insignia">
+                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">{{
+                    insignia(m).icono
+                  }}</mat-icon>
+                  {{ insignia(m).texto }}
+                </span>
+                <span class="hora">
+                  {{ m.fecha | date: 'dd/MM/yyyy' : '-0500' }} ·
+                  {{ m.fecha | date: 'HH:mm' : '-0500' }}
+                </span>
+              </div>
+              <p class="movimiento__monto monto">{{ monto(m) }}</p>
+              <p class="detalle">
+                @if (m.reserva; as r) {
+                  <strong>{{ r.codigo }}</strong> ·
+                  <span class="ruta">{{ r.origen }} → {{ r.destino }}</span>
+                } @else if (m.tipo === 'RECARGA') {
+                  <span class="detalle--recarga">Recarga de saldo</span>
+                } @else {
+                  —
+                }
+              </p>
+              <p class="movimiento__saldo">
+                Saldo después: <strong>{{ saldoDespues(m) }}</strong>
+              </p>
+            </li>
+          }
+        </ul>
+      </div>
+
+      <app-paginador-numerado
+        [pagina]="d.pagina"
+        [total]="d.total"
+        [tamano]="d.tamano"
+        etiqueta="Páginas de movimientos"
+        (cambio)="alCambiarPagina($event)"
+      />
+    }
+  }
+</section>

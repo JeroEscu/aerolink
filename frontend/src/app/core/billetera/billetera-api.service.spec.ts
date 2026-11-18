@@ -5,6 +5,8 @@ import { environment } from '../../../environments/environment';
 import { Billetera, Tarjeta } from '../modelos/billetera';
 import { BilleteraApiService } from './billetera-api.service';
 
+const URL_MOV = `${environment.apiUrl}/billetera/tarjetas/t-1/movimientos`;
+
 describe('BilleteraApiService', () => {
   let servicio: BilleteraApiService;
   let http: HttpTestingController;
@@ -63,5 +65,24 @@ describe('BilleteraApiService', () => {
     const cuerpo = { tarjeta: {}, movimiento: {} };
     peticion.flush(cuerpo, { status: 201, statusText: 'Created' });
     expect(await promesa).toEqual(cuerpo);
+  });
+
+  it('movimientos() hace GET con la página y, si hay filtro, el tipo', async () => {
+    const promesa = servicio.movimientos('t-1', 2, 'PAGO');
+    const peticion = http.expectOne((r) => r.url === URL_MOV);
+    expect(peticion.request.method).toBe('GET');
+    expect(peticion.request.params.get('pagina')).toBe('2');
+    expect(peticion.request.params.get('tipo')).toBe('PAGO');
+    const cuerpo = { elementos: [], total: 0, pagina: 2, tamano: 10 };
+    peticion.flush(cuerpo);
+    expect(await promesa).toEqual(cuerpo);
+  });
+
+  it('movimientos() sin filtro no manda tipo', async () => {
+    const promesa = servicio.movimientos('t-1', 1);
+    const peticion = http.expectOne((r) => r.url === URL_MOV);
+    expect(peticion.request.params.has('tipo')).toBe(false);
+    peticion.flush({ elementos: [], total: 0, pagina: 1, tamano: 10 });
+    await promesa;
   });
 });
