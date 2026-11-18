@@ -55,7 +55,7 @@ function crear(opciones: {
         { fecha_nacimiento: opciones.nacimiento ?? ADULTO },
       ]);
     }
-    if (texto.includes('FOR UPDATE')) {
+    if (texto.includes('FOR NO KEY UPDATE')) {
       return Promise.resolve([{ '?column?': 1 }]);
     }
     if (texto.includes('AND numero =')) {
@@ -92,7 +92,7 @@ describe('BilleteraService.registrar', () => {
     const inicios = sentencias.map((s) => s.slice(0, 30));
     expect(inicios[0]).toContain('SELECT fecha_nacimiento');
     expect(inicios[1]).toBe('BEGIN');
-    expect(sentencias[2]).toMatch(/FROM cliente .* FOR UPDATE/);
+    expect(sentencias[2]).toMatch(/FROM cliente .* FOR NO KEY UPDATE/);
     expect(sentencias[3]).toContain('AND numero =');
     expect(sentencias[4]).toContain('count(*)');
     expect(sentencias[5]).toMatch(/^INSERT INTO tarjeta_simulada/);

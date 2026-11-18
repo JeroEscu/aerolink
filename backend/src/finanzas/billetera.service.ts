@@ -112,9 +112,10 @@ export class BilleteraService {
 
     try {
       return await this.dataSource.transaction(async (manager) => {
-        // 2. Serializa los registros del mismo cliente (A20.6).
+        // 2. Serializa los registros del mismo cliente (A20.6). NO KEY UPDATE
+        //    no frena a quien solo referencia la fila (reservas, carrito: KEY SHARE).
         await manager.query(
-          `SELECT 1 FROM cliente WHERE id_cliente = $1 FOR UPDATE`,
+          `SELECT 1 FROM cliente WHERE id_cliente = $1 FOR NO KEY UPDATE`,
           [idCliente],
         );
         // 3. Número repetido, vigente o vencido (W1).

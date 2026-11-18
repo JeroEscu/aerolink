@@ -46,7 +46,7 @@ describe('Billetera: concurrencia (e2e, PRU-7)', () => {
 
     const barrera = await bloquearFila(
       ds,
-      `SELECT 1 FROM cliente WHERE id_cliente = $1 FOR UPDATE`,
+      `SELECT 1 FROM cliente WHERE id_cliente = $1 FOR NO KEY UPDATE`,
       [cliente.id],
     );
     let respuestas;

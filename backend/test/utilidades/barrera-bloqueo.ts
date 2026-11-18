@@ -21,8 +21,10 @@ export async function bloquearFila(
   sql: string,
   parametros: unknown[] = [],
 ): Promise<Barrera> {
-  if (!/FOR UPDATE/i.test(sql)) {
-    throw new Error('La sentencia de la barrera debe terminar en FOR UPDATE.');
+  if (!/FOR (NO KEY )?UPDATE/i.test(sql)) {
+    throw new Error(
+      'La sentencia de la barrera debe terminar en FOR UPDATE o FOR NO KEY UPDATE.',
+    );
   }
   const runner = ds.createQueryRunner();
   await runner.connect();
