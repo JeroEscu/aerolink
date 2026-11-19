@@ -43,4 +43,9 @@ export class ReservasApiService {
   detalle(id: string): Promise<Reserva> {
     return firstValueFrom(this.http.get<Reserva>(`${this.base}/${id}`));
   }
+
+  /** Cancela la reserva completa (sin cuerpo). 409 `RESERVA_VENCIDA` o `RESERVA_NO_CANCELABLE`. */
+  cancelar(id: string): Promise<Reserva> {
+    return firstValueFrom(this.http.post<Reserva>(`${this.base}/${id}/cancelacion`, null));
+  }
 }

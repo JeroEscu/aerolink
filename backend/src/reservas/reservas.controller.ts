@@ -14,6 +14,7 @@ import type { UsuarioAutenticado } from '../auth/usuario-autenticado';
 import { TipoUsuario } from '../common/enums/tipo-usuario.enum';
 import { CODIGOS_ERROR } from '../common/errores/codigos-error';
 import { ErrorApi } from '../common/errores/error-api';
+import { CancelacionReservaService } from './cancelacion-reserva.service';
 import { ConfirmarReservaDto } from './dto/confirmar-reserva.dto';
 import { CotizacionDto } from './dto/cotizacion.dto';
 import { CotizarReservaDto } from './dto/cotizar-reserva.dto';
@@ -47,6 +48,7 @@ export class ReservasController {
   constructor(
     private readonly reservas: ReservasService,
     private readonly misViajes: MisViajesService,
+    private readonly cancelacion: CancelacionReservaService,
   ) {}
 
   @Post('cotizacion')
@@ -86,5 +88,14 @@ export class ReservasController {
     @Param('id', IdReserva) id: string,
   ): Promise<ReservaDto> {
     return this.misViajes.detalle(usuario.id, id);
+  }
+
+  @Post(':id/cancelacion')
+  @HttpCode(200)
+  cancelar(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Param('id', IdReserva) id: string,
+  ): Promise<ReservaDto> {
+    return this.cancelacion.cancelar(usuario.id, id);
   }
 }

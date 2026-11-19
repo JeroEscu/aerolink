@@ -2,11 +2,17 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { Clase } from '../src/common/enums/clase.enum';
+import { EstadoReserva } from '../src/common/enums/estado-reserva.enum';
+import { TipoUsuario } from '../src/common/enums/tipo-usuario.enum';
 import { CuerpoError } from '../src/common/errores/error-api';
 import { bloquearFila, esperarBloqueados } from './utilidades/barrera-bloqueo';
 import { crearAppE2e } from './utilidades/crear-app-e2e';
 import { crearCuenta } from './utilidades/fabricas';
-import { crearVuelo } from './utilidades/fabricas-vuelos';
+import {
+  crearReserva,
+  crearTarjeta,
+  crearVuelo,
+} from './utilidades/fabricas-vuelos';
 import { firmarToken } from './utilidades/firmar-token';
 import { limpiarBase } from './utilidades/limpiar-base';
 import {
@@ -153,6 +159,82 @@ describe('Reservas: concurrencia (e2e, PRU-7, BD-6)', () => {
     expect(codigoDe(r.find((x) => x.status === 409))).toBe('LIMITE_TIQUETES');
     expect(await contar(`SELECT count(*)::text AS n FROM tiquete`)).toBe(3);
   }, 60_000);
+
+  it('R6.6: cancelar una reserva y la fuerza mayor del mismo vuelo a la vez terminan sin 500 ni interbloqueo, con una sola fecha_cancelacion', async () => {
+    // Varias rondas: el orden en que se cruzan no es fijo.
+    for (let ronda = 0; ronda < 3; ronda++) {
+      await limpiarBase(ds);
+      const adminRonda = await crearCuenta(ds, {
+        tipo: TipoUsuario.ADMINISTRADOR,
+        datosPersonales: true,
+      });
+      const tokenRonda = firmarToken(adminRonda.id);
+      const vuelo = await crearVuelo(ds);
+      const dueno = await cliente();
+      const comprador = await cliente();
+      const tarjeta = await crearTarjeta(ds, comprador.id, 1_000_000);
+      const pagada = await crearReserva(ds, {
+        codigoVuelo: vuelo.codigo,
+        idCliente: comprador.id,
+        estado: EstadoReserva.PAGADA,
+        idTarjeta: tarjeta,
+        tiquetes: [{ clase: Clase.ECONOMICA, precioPagado: 100_000 }],
+      });
+      const reservada = await crearReserva(ds, {
+        codigoVuelo: vuelo.codigo,
+        idCliente: dueno.id,
+        estado: EstadoReserva.RESERVADA,
+        fechaVencimiento: new Date(Date.now() + 10 * 3_600_000),
+        tiquetes: [{ clase: Clase.ECONOMICA, precioPagado: 100_000 }],
+      });
+      const r = await cruzar(vuelo.codigo, [
+        () =>
+          request(app.getHttpServer())
+            .post(`/api/reservas/${reservada.id}/cancelacion`)
+            .set('Authorization', `Bearer ${firmarToken(dueno.id)}`)
+            .then((x) => x),
+        () =>
+          request(app.getHttpServer())
+            .post(`/api/admin/vuelos/${vuelo.codigo}/fuerza-mayor`)
+            .set('Authorization', `Bearer ${tokenRonda}`)
+            .send({
+              version: 1,
+              motivo: 'Cierre del aeropuerto por tormenta eléctrica',
+              resoluciones: pagada.idsTiquete.map((idTiquete) => ({
+                idTiquete,
+                tipo: 'REINTEGRAR',
+              })),
+            })
+            .then((x) => x),
+      ]);
+      const [cancelacion, fuerzaMayor] = r;
+      expect(fuerzaMayor.status).toBe(200);
+      expect([200, 409]).toContain(cancelacion.status);
+      expect(JSON.stringify(r.map((x) => x.body as unknown))).not.toMatch(
+        /40P01|deadlock/i,
+      );
+      if (cancelacion.status === 409) {
+        // La fuerza mayor ganó el bloqueo: ya estaba CANCELADA.
+        expect(codigoDe(cancelacion)).toBe('RESERVA_NO_CANCELABLE');
+      }
+      const filas: { estado: string; fecha_cancelacion: Date | null }[] =
+        await ds.query(
+          `SELECT estado, fecha_cancelacion FROM reserva WHERE id_reserva = $1`,
+          [reservada.id],
+        );
+      expect(filas).toHaveLength(1);
+      expect(filas[0].estado).toBe('CANCELADA');
+      expect(filas[0].fecha_cancelacion).not.toBeNull();
+      if (cancelacion.status === 200) {
+        // Ganó la cancelación: la fuerza mayor no pisó su fecha.
+        expect(
+          new Date(
+            (cancelacion.body as { fechaCancelacion: string }).fechaCancelacion,
+          ).getTime(),
+        ).toBe(new Date(filas[0].fecha_cancelacion).getTime());
+      }
+    }
+  }, 120_000);
 
   it('dos ida y vuelta con los vuelos en orden contrario no se interbloquean (X16)', async () => {
     const ida = await crearVuelo(ds);

@@ -1,0 +1,55 @@
+<mat-dialog-content class="contenido">
+  <div class="icono" aria-hidden="true">
+    <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
+  </div>
+  <h2 mat-dialog-title class="titulo">¿Cancelar esta reserva?</h2>
+  <p class="texto">Se cancelará la reserva completa, con todos sus pasajeros.</p>
+
+  <dl class="filas">
+    <div class="fila">
+      <dt>Reserva</dt>
+      <dd class="codigo-reserva">{{ datos.codigo }}</dd>
+    </div>
+    <div class="fila">
+      <dt>Vuelo</dt>
+      <dd>{{ datos.vuelo.codigo }} · {{ datos.vuelo.origen }} → {{ datos.vuelo.destino }}</dd>
+    </div>
+    <div class="fila">
+      <dt>Salida</dt>
+      <dd>{{ datos.vuelo.salida.fecha }} · {{ datos.vuelo.salida.hora }}</dd>
+    </div>
+    <div class="fila">
+      <dt>Clase</dt>
+      <dd>{{ clase() }}</dd>
+    </div>
+    <div class="fila">
+      <dt>Pasajeros</dt>
+      <dd>{{ datos.pasajeros }}</dd>
+    </div>
+    <div class="fila">
+      <dt>Total de la reserva</dt>
+      <dd>{{ total() }}</dd>
+    </div>
+  </dl>
+
+  <app-aviso tipo="aviso" class="nota">
+    Se liberan los cupos y no se puede deshacer. Como no has pagado, no hay cobro ni reintegro.
+  </app-aviso>
+
+  @if (error(); as texto) {
+    <app-aviso tipo="error" class="error">{{ texto }}</app-aviso>
+  }
+</mat-dialog-content>
+<mat-dialog-actions>
+  <button mat-stroked-button type="button" mat-dialog-close cdkFocusInitial>Volver</button>
+  <button
+    mat-flat-button
+    type="button"
+    class="accion-destructiva"
+    [disabled]="procesando()"
+    (click)="confirmar()"
+  >
+    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+    {{ procesando() ? 'Cancelando…' : 'Cancelar reserva' }}
+  </button>
+</mat-dialog-actions>

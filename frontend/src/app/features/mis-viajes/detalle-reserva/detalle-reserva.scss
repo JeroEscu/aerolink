@@ -202,6 +202,11 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
+.panel__cancelar {
+  width: 100%;
+  margin-top: 16px;
+}
+
 @media (min-width: 600px) {
   .vuelo__horas {
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);

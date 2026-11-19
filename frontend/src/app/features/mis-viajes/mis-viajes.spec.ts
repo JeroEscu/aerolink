@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
@@ -21,8 +22,9 @@ const doce = (desde: number, cuantas: number) =>
     reservaLista({ id: `id-${desde + i}`, codigo: `R${String(desde + i).padStart(6, '0')}` }),
   );
 
-describe('MisViajes (HU-15, R5)', () => {
+describe('MisViajes (HU-15, R5; HU-16, R6)', () => {
   const listar = vi.fn();
+  const cancelar = vi.fn();
   let harness: RouterTestingHarness;
 
   const el = () => harness.fixture.nativeElement as HTMLElement;
@@ -55,7 +57,7 @@ describe('MisViajes (HU-15, R5)', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'mis-viajes', component: MisViajes }]),
-        { provide: ReservasApiService, useValue: { listar } },
+        { provide: ReservasApiService, useValue: { listar, cancelar } },
       ],
     });
   });
@@ -195,5 +197,159 @@ describe('MisViajes (HU-15, R5)', () => {
       .click();
     await asentar();
     expect(tarjetas().length).toBe(1);
+  });
+
+  describe('cancelar (R6.1 a R6.4)', () => {
+    const botonesCancelar = () =>
+      Array.from(el().querySelectorAll<HTMLButtonElement>('app-tarjeta-reserva button'));
+    const enDialogo = () => document.querySelector('.cdk-overlay-container')!;
+    const botonDialogo = (t: string) =>
+      Array.from(
+        document.querySelectorAll<HTMLButtonElement>(
+          '.cdk-overlay-container mat-dialog-actions button',
+        ),
+      ).find((b) => b.textContent?.includes(t))!;
+    const esperar = () => new Promise((r) => setTimeout(r, 40));
+    /** Espera a que se cumpla algo (los diálogos cierran tras su animación de salida). */
+    const hasta = async (condicion: () => boolean) => {
+      for (let i = 0; i < 100 && !condicion(); i++) {
+        await new Promise((r) => setTimeout(r, 20));
+        harness.detectChanges();
+      }
+    };
+    const textoDialogos = () => document.querySelector('.cdk-overlay-container')?.textContent ?? '';
+    const MENSAJE =
+      'La reserva R000130 ya venció. Superó su plazo de pago (17/11/2026 a las 09:41). Ya no se puede cancelar.';
+
+    async function abrirDialogo(): Promise<void> {
+      botonesCancelar()[0].click();
+      await esperar();
+      await asentar();
+    }
+
+    beforeEach(async () => {
+      cancelar.mockReset();
+      await abrir(
+        pagina([
+          reservaLista({ id: 'a', codigo: 'R000130' }),
+          reservaLista({ id: 'b', codigo: 'R000129' }),
+        ]),
+      );
+    });
+
+    afterEach(() => TestBed.inject(MatDialog).closeAll());
+
+    it('cada tarjeta tiene «Cancelar» con nombre accesible', () => {
+      expect(botonesCancelar().map((b) => b.getAttribute('aria-label'))).toEqual([
+        'Cancelar la reserva R000130',
+        'Cancelar la reserva R000129',
+      ]);
+    });
+
+    it('R6.1: el diálogo muestra los datos y el aviso, con el foco en «Volver»', async () => {
+      await abrirDialogo();
+      await hasta(() => enDialogo().contains(document.activeElement));
+      const d = texto(enDialogo());
+      expect(d).toContain('¿Cancelar esta reserva?');
+      expect(d).toContain('R000130');
+      expect(d).toContain('1055 · Medellín → Bogotá');
+      expect(d).toContain('26/11/2026 · 06:40');
+      expect(d).toContain('Económica');
+      expect(d).toContain('$ 306.000');
+      expect(d).toContain(
+        'Se liberan los cupos y no se puede deshacer. Como no has pagado, no hay cobro ni reintegro.',
+      );
+      expect(enDialogo().contains(document.activeElement)).toBe(true);
+    });
+
+    it('R6.2: «Volver» cierra sin llamar a la API ni recargar', async () => {
+      await abrirDialogo();
+      botonDialogo('Volver').click();
+      await esperar();
+      await asentar();
+      expect(cancelar).not.toHaveBeenCalled();
+      expect(listar).toHaveBeenCalledTimes(1);
+      expect(el().querySelector('.exito')).toBeNull();
+    });
+
+    it('R6.3: al confirmar avisa sin mencionar el historial, recarga y actualiza el contador', async () => {
+      cancelar.mockResolvedValue({ id: 'a', codigo: 'R000130', etiqueta: 'CANCELADA' });
+      listar.mockResolvedValue(pagina([reservaLista({ id: 'b', codigo: 'R000129' })]));
+      await abrirDialogo();
+      botonDialogo('Cancelar reserva').click();
+      await hasta(() => el().querySelector('.exito') !== null);
+      await asentar();
+      expect(cancelar).toHaveBeenCalledWith('a');
+      expect(listar).toHaveBeenCalledTimes(2);
+      const aviso = texto(el().querySelector('.exito')!);
+      expect(aviso).toContain('Reserva R000130 cancelada. Liberamos los cupos.');
+      expect(aviso).not.toContain('istorial');
+      expect(tarjetas().length).toBe(1);
+      expect(texto(el().querySelector('mat-button-toggle')!)).toContain('Reservas (1)');
+    });
+
+    it('el botón queda deshabilitado mientras procesa y no envía dos veces', async () => {
+      let resolver!: (v: unknown) => void;
+      cancelar.mockReturnValue(new Promise((r) => (resolver = r)));
+      await abrirDialogo();
+      const boton = botonDialogo('Cancelar reserva');
+      boton.click();
+      boton.click();
+      await asentar();
+      expect(cancelar).toHaveBeenCalledTimes(1);
+      expect(botonDialogo('Cancelando').disabled).toBe(true);
+      resolver({ id: 'a', codigo: 'R000130' });
+      await esperar();
+      await asentar();
+    });
+
+    it('R6.4: RESERVA_VENCIDA abre «La reserva ya venció» con solo «Entendido», que recarga', async () => {
+      cancelar.mockRejectedValue(
+        new HttpErrorResponse({
+          status: 409,
+          error: { codigo: 'RESERVA_VENCIDA', mensaje: MENSAJE },
+        }),
+      );
+      await abrirDialogo();
+      botonDialogo('Cancelar reserva').click();
+      await hasta(() => textoDialogos().includes('La reserva ya venció'));
+      await asentar();
+      const d = texto(enDialogo());
+      expect(d).toContain('La reserva ya venció');
+      expect(d).toContain(MENSAJE);
+      expect(d).not.toContain('istorial');
+      const botones = Array.from(
+        document.querySelectorAll<HTMLButtonElement>(
+          '.cdk-overlay-container mat-dialog-actions button',
+        ),
+      );
+      expect(botones.map((b) => b.textContent?.trim())).toEqual(['Entendido']);
+      expect(listar).toHaveBeenCalledTimes(1);
+      listar.mockResolvedValue(pagina([reservaLista({ id: 'b', codigo: 'R000129' })]));
+      botones[0].click();
+      await hasta(() => listar.mock.calls.length === 2);
+      await asentar();
+      expect(listar).toHaveBeenCalledTimes(2);
+      expect(tarjetas().length).toBe(1);
+      expect(el().querySelector('.exito')).toBeNull();
+    });
+
+    it('otros errores se muestran en el diálogo, que sigue abierto para reintentar', async () => {
+      cancelar.mockRejectedValue(
+        new HttpErrorResponse({
+          status: 409,
+          error: {
+            codigo: 'RESERVA_NO_CANCELABLE',
+            mensaje: 'La reserva R000130 ya está cancelada.',
+          },
+        }),
+      );
+      await abrirDialogo();
+      botonDialogo('Cancelar reserva').click();
+      await esperar();
+      await asentar();
+      expect(texto(enDialogo())).toContain('La reserva R000130 ya está cancelada.');
+      expect(botonDialogo('Cancelar reserva').disabled).toBe(false);
+    });
   });
 });

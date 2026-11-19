@@ -1,0 +1,27 @@
+.icono {
+  display: flex;
+  width: 56px;
+  height: 56px;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--mat-sys-corner-full);
+  background-color: var(--mat-sys-primary-container);
+}
+
+.titulo {
+  padding: 0;
+  margin: 16px 0 8px;
+}
+
+.texto {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 599px) {
+  mat-dialog-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

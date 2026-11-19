@@ -4,6 +4,12 @@
     Tus reservas, tus compras y el historial de tus vuelos.
   </p>
 
+  @if (aviso(); as exito) {
+    <app-aviso class="exito" tipo="exito">
+      <strong>{{ exito.titulo }}</strong> {{ exito.texto }}
+    </app-aviso>
+  }
+
   <mat-button-toggle-group
     class="selector-pildora pestanas"
     aria-label="Secciones de Mis viajes"
@@ -56,7 +62,18 @@
       <ul class="reservas" [class.reservas--cargando]="cargando()" aria-label="Reservas vigentes">
         @for (r of d.elementos; track r.id) {
           <li>
-            <app-tarjeta-reserva [reserva]="r" />
+            <app-tarjeta-reserva [reserva]="r">
+              <button
+                acciones
+                mat-stroked-button
+                type="button"
+                [attr.aria-label]="'Cancelar la reserva ' + r.codigo"
+                (click)="cancelar(r)"
+              >
+                <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+                Cancelar
+              </button>
+            </app-tarjeta-reserva>
           </li>
         }
       </ul>

@@ -11,6 +11,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatAnchor, MatButton } from '@angular/material/button';
 import { MatButtonToggle, MatButtonToggleGroup } from '@angular/material/button-toggle';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { MatProgressBar } from '@angular/material/progress-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -18,9 +19,14 @@ import { Aviso } from '../../compartido/aviso/aviso';
 import { AvisoProximaIteracion } from '../../compartido/aviso-proxima-iteracion/aviso-proxima-iteracion';
 import { PaginadorNumerado } from '../../compartido/paginador-numerado/paginador-numerado';
 import { mensajeDeError } from '../../core/errores/error-api';
-import { PaginaReservas } from '../../core/modelos/reserva';
+import { AvisoMisViajes, PaginaReservas, ReservaLista } from '../../core/modelos/reserva';
 import { ReservasApiService } from '../../core/reservas/reservas-api.service';
 import { RUTA_BUSCAR_VUELOS } from '../../core/rutas';
+import {
+  DialogoCancelarReserva,
+  ResultadoCancelacion,
+} from './dialogo-cancelar-reserva/dialogo-cancelar-reserva';
+import { DialogoReservaVencida } from './dialogo-reserva-vencida/dialogo-reserva-vencida';
 import { TarjetaReserva } from './tarjeta-reserva/tarjeta-reserva';
 
 /** Id del aviso que explica por qué Compras e Historial están deshabilitadas. */
@@ -31,11 +37,21 @@ export function paginaDeUrl(valor: string | null): number {
   return valor !== null && /^\d{1,7}$/.test(valor) && Number(valor) >= 1 ? Number(valor) : 1;
 }
 
+/** Lee el aviso de éxito que dejó el detalle al volver a la lista (`history.state`). */
+function avisoDelEstado(estado: unknown): AvisoMisViajes | null {
+  const aviso = (estado as { aviso?: Partial<AvisoMisViajes> } | null)?.aviso;
+  return typeof aviso?.titulo === 'string' && typeof aviso.texto === 'string'
+    ? { titulo: aviso.titulo, texto: aviso.texto }
+    : null;
+}
+
 /**
  * Mis viajes (`HU19-V1`, HU-15): tres pestañas en píldora; solo Reservas funciona en esta feature.
  * Compras e Historial están deshabilitadas pero siguen siendo accesibles (`aria-disabled`, enfocables
  * y descritas por un aviso que dice que llegan pronto). La pestaña Reservas lista las vigentes, de la
- * más reciente a la más antigua, de 10 en 10 (`?pagina=` en la URL). Sin «Pagar» hasta la 018.
+ * más reciente a la más antigua, de 10 en 10 (`?pagina=` en la URL). «Cancelar» abre la confirmación
+ * (`HU16-V1`); si la reserva venció con la pantalla abierta, el diálogo `HU16-V3` («Entendido») recarga
+ * la lista. Sin «Pagar» hasta la 018.
  */
 @Component({
   selector: 'app-mis-viajes',
@@ -58,6 +74,7 @@ export function paginaDeUrl(valor: string | null): number {
 export class MisViajes {
   private readonly api = inject(ReservasApiService);
   private readonly router = inject(Router);
+  private readonly dialogo = inject(MatDialog);
   private readonly ruta = inject(ActivatedRoute);
   private readonly injector = inject(Injector);
   private readonly anfitrion = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -70,10 +87,12 @@ export class MisViajes {
   protected readonly datos = signal<PaginaReservas | null>(null);
   protected readonly cargando = signal(true);
   protected readonly error = signal<string | null>(null);
+  protected readonly aviso = signal<AvisoMisViajes | null>(null);
 
   private solicitud = 0;
 
   constructor() {
+    this.aviso.set(this.tomarAviso());
     this.ruta.queryParamMap.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe((params) => {
       this.pagina.set(paginaDeUrl(params.get('pagina')));
       void this.cargar();
@@ -107,6 +126,48 @@ export class MisViajes {
         afterNextRender(() => this.describirPestanasDeshabilitadas(), { injector: this.injector });
       }
     }
+  }
+
+  /** `HU16-V1`: confirma y cancela; luego avisa y recarga, o informa que ya venció (`HU16-V3`). */
+  protected async cancelar(reserva: ReservaLista): Promise<void> {
+    const resultado = await new Promise<ResultadoCancelacion | undefined>((resolver) =>
+      this.dialogo
+        .open<DialogoCancelarReserva, ReservaLista, ResultadoCancelacion>(DialogoCancelarReserva, {
+          data: reserva,
+        })
+        .afterClosed()
+        .subscribe(resolver),
+    );
+    if (resultado?.tipo === 'cancelada') {
+      this.aviso.set({
+        titulo: `Reserva ${resultado.reserva.codigo} cancelada.`,
+        texto: 'Liberamos los cupos.',
+      });
+      await this.cargar();
+      this.titulo()?.nativeElement.focus({ preventScroll: true });
+    } else if (resultado?.tipo === 'vencida') {
+      this.aviso.set(null);
+      await new Promise<void>((resolver) =>
+        this.dialogo
+          .open(DialogoReservaVencida, { data: { mensaje: resultado.mensaje } })
+          .afterClosed()
+          .subscribe(() => resolver()),
+      );
+      await this.cargar();
+      this.titulo()?.nativeElement.focus({ preventScroll: true });
+    }
+  }
+
+  /** Toma el aviso del estado y lo quita del historial: al recargar la página no vuelve. */
+  private tomarAviso(): AvisoMisViajes | null {
+    const estado = this.router.currentNavigation()?.extras.state ?? history.state;
+    const aviso = avisoDelEstado(estado);
+    if (aviso !== null && history.state?.aviso !== undefined) {
+      const resto = { ...(history.state as Record<string, unknown>) };
+      delete resto['aviso'];
+      history.replaceState(resto, '');
+    }
+    return aviso;
   }
 
   protected irAPagina(pagina: number, reemplazar = false): Promise<boolean> {

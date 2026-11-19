@@ -112,6 +112,17 @@
               <strong>{{ plazo() }}</strong>
             </app-aviso>
             <p class="panel__nota">El precio quedó congelado cuando reservaste.</p>
+            @if (r.puedeCancelar) {
+              <button
+                mat-stroked-button
+                type="button"
+                class="panel__cancelar"
+                (click)="cancelar(r)"
+              >
+                <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+                Cancelar reserva
+              </button>
+            }
           }
           @case ('VENCIDA') {
             <app-aviso tipo="aviso" class="panel__estado">

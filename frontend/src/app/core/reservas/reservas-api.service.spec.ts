@@ -81,4 +81,13 @@ describe('ReservasApiService', () => {
     peticion.flush({ id: 'abc-123' });
     expect((await promesa).id).toBe('abc-123');
   });
+
+  it('cancelar() hace POST /reservas/:id/cancelacion sin cuerpo', async () => {
+    const promesa = servicio.cancelar('abc-123');
+    const peticion = http.expectOne(`${base}/abc-123/cancelacion`);
+    expect(peticion.request.method).toBe('POST');
+    expect(peticion.request.body).toBeNull();
+    peticion.flush({ id: 'abc-123', etiqueta: 'CANCELADA', puedeCancelar: false });
+    expect((await promesa).etiqueta).toBe('CANCELADA');
+  });
 });
