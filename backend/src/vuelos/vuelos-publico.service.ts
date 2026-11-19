@@ -15,6 +15,7 @@ import {
   visibleSegunU2,
 } from './dominio/estado-efectivo';
 import { horaVuelo } from './dominio/hora-vuelo';
+import { cuposClaseSql } from './dominio/cupos';
 import { precioVueloSql } from './dominio/precio';
 import { FichaVueloDto } from './dto/ficha-vuelo.dto';
 import { VueloDestacadoDto } from './dto/vuelo-destacado.dto';
@@ -42,6 +43,8 @@ interface FilaVuelo {
   promocion: number | null;
   precio_economica: string;
   precio_primera: string;
+  cupos_economica?: number;
+  cupos_primera?: number;
 }
 
 const DESDE = `FROM vuelo v
@@ -63,29 +66,37 @@ export class VuelosPublicoService {
     private readonly almacenamiento: AlmacenamientoService,
   ) {}
 
-  /** Los vuelos PROGRAMADO visibles de mayor código, hasta 6 (P8). */
+  /**
+   * Los vuelos PROGRAMADO visibles con cupo en al menos una clase, de mayor
+   * código, hasta 6 (P8, O6). El filtro va antes del LIMIT: un agotado no deja
+   * huecos. «Desde» es la económica si tiene cupo y, si no, la primera.
+   */
   async destacados(): Promise<VueloDestacadoDto[]> {
+    const economica = cuposClaseSql('v', Clase.ECONOMICA);
+    const primera = cuposClaseSql('v', Clase.PRIMERA);
     const filas: FilaVuelo[] = await this.dataSource.query(
-      `SELECT ${COLUMNAS} ${DESDE}
+      `SELECT ${COLUMNAS},
+              ${economica} AS cupos_economica,
+              ${primera} AS cupos_primera
+       ${DESDE}
        WHERE ${efectivamenteProgramado('v')} AND ${visibleSegunU2('v')}
+         AND (${economica} > 0 OR ${primera} > 0)
        ORDER BY v.codigo_vuelo DESC
        LIMIT ${CANTIDAD_DESTACADOS}`,
     );
-    const cupos = await this.disponibilidad.cuposDeVuelos(
-      filas.map((f) => f.codigo_vuelo),
-    );
     return filas.map((f) => {
-      const c = cupos.get(f.codigo_vuelo);
+      const conEconomica = (f.cupos_economica ?? 0) > 0;
       return {
         codigo: f.codigo_vuelo,
         tipo: f.tipo,
         origen: f.origen,
         destino: f.destino,
         salida: horaVuelo(new Date(f.salida), f.zona_origen, f.origen),
-        costoEconomica: Number(f.costo_economica),
+        costoDesde: Number(conEconomica ? f.costo_economica : f.costo_primera),
         promocion: f.promocion,
-        precioEconomica: Number(f.precio_economica),
-        agotado: !!c && c[Clase.PRIMERA] <= 0 && c[Clase.ECONOMICA] <= 0,
+        precioDesde: Number(
+          conEconomica ? f.precio_economica : f.precio_primera,
+        ),
         imagenUrl: this.almacenamiento.urlImagenVuelo(f.imagen),
       };
     });

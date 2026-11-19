@@ -72,8 +72,8 @@ export interface CancelacionSembradaDemo {
 const programado = EstadoVuelo.PROGRAMADO;
 
 /**
- * Orden de inserción: los 6 últimos visibles (20 a 25) son los destacados del
- * inicio (P8); el 26 sale en minutos y U2 lo oculta.
+ * Orden de inserción: el inicio (P8) muestra los vuelos 19 a 24, porque el 25
+ * queda agotado y no sale (O6); el 26 sale en minutos y U2 lo oculta.
  */
 export const VUELOS_DEMO: readonly VueloDemo[] = [
   {

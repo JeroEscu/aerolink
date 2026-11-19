@@ -237,14 +237,11 @@ describe('seed:demo (e2e, B6)', () => {
     expect(await ficha(22)).toMatchObject({ agotado: false });
     expect((await ficha(11)).clases!.ECONOMICA.cupos).toBe(3);
 
-    // El inicio: los 6 últimos, el 25 como agotado.
+    // El inicio (O6): el 25 está agotado y no sale; entran los 6 siguientes con cupo.
     const destacados = await http().get('/api/vuelos/destacados').expect(200);
     expect(
-      (destacados.body as { codigo: number; agotado: boolean }[]).map((d) => [
-        d.codigo,
-        d.agotado,
-      ]),
-    ).toEqual([25, 24, 23, 22, 21, 20].map((n) => [de(n), n === 25]));
+      (destacados.body as { codigo: number }[]).map((d) => d.codigo),
+    ).toEqual([24, 23, 22, 21, 20, 19].map((n) => de(n)));
   });
 
   it('B6.2: la hora de cada vuelo se muestra en la zona de su origen', async () => {

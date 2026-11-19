@@ -1,8 +1,10 @@
 import { DataSource } from 'typeorm';
 import { AlmacenamientoService } from '../almacenamiento/almacenamiento.service';
+import { Clase } from '../common/enums/clase.enum';
 import { EstadoVuelo } from '../common/enums/estado-vuelo.enum';
 import { ErrorApi } from '../common/errores/error-api';
 import { DisponibilidadService } from './disponibilidad.service';
+import { cuposClaseSql } from './dominio/cupos';
 import { precioVueloSql } from './dominio/precio';
 import { VuelosPublicoService } from './vuelos-publico.service';
 
@@ -73,32 +75,92 @@ describe('VuelosPublicoService', () => {
     expect(parametros).toEqual([1005]);
   });
 
-  it('HU-13: los destacados traen el porcentaje y el precio final junto al costo base', async () => {
-    const { servicio, query } = crear(jest.fn().mockResolvedValue([fila()]));
+  it('HU-13: los destacados traen el porcentaje y el precio «desde» junto al costo base', async () => {
+    const { servicio, query } = crear(
+      jest
+        .fn()
+        .mockResolvedValue([fila({ cupos_economica: 150, cupos_primera: 20 })]),
+    );
     const [d] = await servicio.destacados();
     expect(d).toMatchObject({
-      costoEconomica: 210000,
+      costoDesde: 210000,
       promocion: 25,
-      precioEconomica: 157500,
+      precioDesde: 157500,
     });
     const sql = (query.mock.calls[0] as [string])[0];
     expect(sql).toContain(precioVueloSql('v'));
   });
 
-  it('HU-13: sin promoción el precio de los destacados es el costo base y el porcentaje es null', async () => {
+  it('HU-13: sin promoción el precio «desde» es el costo base y el porcentaje es null', async () => {
     const { servicio } = crear(
-      jest
-        .fn()
-        .mockResolvedValue([
-          fila({ promocion: null, precio_economica: '210000' }),
-        ]),
+      jest.fn().mockResolvedValue([
+        fila({
+          promocion: null,
+          precio_economica: '210000',
+          cupos_economica: 5,
+          cupos_primera: 0,
+        }),
+      ]),
     );
     const [d] = await servicio.destacados();
     expect(d).toMatchObject({
-      costoEconomica: 210000,
+      costoDesde: 210000,
       promocion: null,
-      precioEconomica: 210000,
+      precioDesde: 210000,
     });
+  });
+
+  it('O6: con la económica en 0 y primera con cupo, «desde» es el costo y el precio de primera', async () => {
+    const { servicio } = crear(
+      jest
+        .fn()
+        .mockResolvedValue([fila({ cupos_economica: 0, cupos_primera: 3 })]),
+    );
+    const [d] = await servicio.destacados();
+    expect(d).toMatchObject({
+      costoDesde: 480000,
+      promocion: 25,
+      precioDesde: 360000,
+    });
+  });
+
+  it('O6: el DTO no trae agotado, costoEconomica ni precioEconomica', async () => {
+    const { servicio } = crear(
+      jest
+        .fn()
+        .mockResolvedValue([fila({ cupos_economica: 1, cupos_primera: 1 })]),
+    );
+    const [d] = await servicio.destacados();
+    expect(Object.keys(d).sort()).toEqual(
+      [
+        'codigo',
+        'costoDesde',
+        'destino',
+        'imagenUrl',
+        'origen',
+        'precioDesde',
+        'promocion',
+        'salida',
+        'tipo',
+      ].sort(),
+    );
+  });
+
+  it('O6: el filtro de cupos va en el WHERE, antes del LIMIT, y no hay consulta aparte de cupos', async () => {
+    const cuposDeVuelos = jest.fn();
+    const query = jest.fn().mockResolvedValue([]);
+    const servicio = new VuelosPublicoService(
+      { query } as unknown as DataSource,
+      { cuposDeVuelos } as unknown as DisponibilidadService,
+      {} as unknown as AlmacenamientoService,
+    );
+    await servicio.destacados();
+    const sql = (query.mock.calls[0] as [string])[0];
+    const donde = sql.slice(sql.indexOf('WHERE'), sql.indexOf('ORDER BY'));
+    expect(donde).toContain(cuposClaseSql('v', Clase.ECONOMICA));
+    expect(donde).toContain(cuposClaseSql('v', Clase.PRIMERA));
+    expect(sql.indexOf('ORDER BY')).toBeLessThan(sql.indexOf('LIMIT'));
+    expect(cuposDeVuelos).not.toHaveBeenCalled();
   });
 
   it('HU-13: la ficha de un PROGRAMADO trae promoción y, por clase, costo base y precio final', async () => {

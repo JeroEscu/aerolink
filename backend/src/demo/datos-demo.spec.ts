@@ -93,7 +93,7 @@ describe('datos de seed:demo', () => {
     expect(vuelo(25).ventas).toEqual({ economica: 125, primera: 25 });
   });
 
-  it('los 6 últimos visibles (20 a 25) son vuelos programados con salida futura, para los destacados; el 26 sale en minutos', () => {
+  it('los 6 últimos visibles (20 a 25) son vuelos programados con salida futura; el inicio muestra 19 a 24 porque el 25 queda agotado (O6); el 26 sale en minutos', () => {
     const ultimos = VUELOS_DEMO.slice(-7, -1);
     expect(ultimos.map((v) => v.numero)).toEqual([20, 21, 22, 23, 24, 25]);
     for (const v of ultimos) {

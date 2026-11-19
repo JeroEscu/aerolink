@@ -213,8 +213,14 @@
         <div class="vacio__icono" aria-hidden="true">
           <mat-icon fontSet="material-symbols-outlined">flight</mat-icon>
         </div>
-        <h3 class="vacio__titulo">Aún no hay vuelos programados</h3>
-        <p class="vacio__texto">Cuando se programen vuelos nuevos, aparecerán aquí.</p>
+        <h3 class="vacio__titulo">No hay vuelos con cupos por ahora</h3>
+        <p class="vacio__texto">
+          Cuando haya vuelos con cupos disponibles, aparecerán aquí. Mientras tanto, puedes buscar
+          entre todos los vuelos.
+        </p>
+        <div class="vacio__acciones">
+          <a mat-flat-button [routerLink]="rutaBuscar">Ver todos los vuelos</a>
+        </div>
       </div>
     } @else {
       <ul class="tarjetas">
@@ -238,21 +244,14 @@
               <p class="tarjeta__salida">
                 {{ v.salida.fecha }} · {{ v.salida.hora }} · {{ v.salida.zona }}
               </p>
-              @if (v.agotado) {
-                <span class="agotado">
-                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">block</mat-icon>
-                  Agotado
-                </span>
-              } @else {
-                <p class="tarjeta__desde">Desde</p>
-                <p class="tarjeta__precio">
-                  <app-precio-promocion
-                    [costo]="v.costoEconomica"
-                    [precio]="v.precioEconomica"
-                    [porcentaje]="v.promocion"
-                  />
-                </p>
-              }
+              <p class="tarjeta__desde">Desde</p>
+              <p class="tarjeta__precio">
+                <app-precio-promocion
+                  [costo]="v.costoDesde"
+                  [precio]="v.precioDesde"
+                  [porcentaje]="v.promocion"
+                />
+              </p>
             </div>
           </li>
         }
