@@ -5,6 +5,8 @@ import { By } from '@angular/platform-browser';
 import { provideRouter, Router, RouterLink } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
+import { BilleteraApiService } from '../../../core/billetera/billetera-api.service';
+import { ReservasApiService } from '../../../core/reservas/reservas-api.service';
 import { PaginaBusqueda, ResultadoBusqueda } from '../../../core/modelos/busqueda';
 import { TipoUsuario } from '../../../core/modelos/usuario';
 import { Ciudad } from '../../../core/modelos/vuelo';
@@ -171,6 +173,11 @@ describe('ViajeAbierto (flujo 2, dentro de /vuelos)', { timeout: 20_000 }, () =>
           useValue: { ciudades: () => Promise.resolve(CIUDADES), ficha: vi.fn() },
         },
         { provide: SesionService, useValue: { rol } },
+        {
+          provide: BilleteraApiService,
+          useValue: { consultar: () => Promise.resolve({ menorDeEdad: false, tarjetas: [] }) },
+        },
+        { provide: ReservasApiService, useValue: { cotizar: vi.fn() } },
       ],
     });
   });
@@ -224,7 +231,8 @@ describe('ViajeAbierto (flujo 2, dentro de /vuelos)', { timeout: 20_000 }, () =>
       expect(boton('Elegir regreso: vuelo 201')).not.toBeNull();
       expect(boton('Elegir regreso: vuelo 202')).not.toBeNull();
       expect(texto()).not.toContain('Buscar regreso');
-      expect(el().querySelector('app-aviso-proxima-iteracion')).not.toBeNull();
+      expect(el().querySelector('app-aviso-proxima-iteracion')).toBeNull();
+      expect(texto()).not.toContain('Reservar y comprar llegan');
     });
 
     it('comprueba la ida con `elegido` y pide el regreso con `regresoDe` y los filtros copiados', async () => {
@@ -445,13 +453,12 @@ describe('ViajeAbierto (flujo 2, dentro de /vuelos)', { timeout: 20_000 }, () =>
       await asentar();
       expect(consulta()['soloIda']).toBe('1');
       expect(texto(titulo()!)).toContain('Resumen de tu viaje');
-      expect(el().querySelectorAll('app-tarjeta-resultado').length).toBe(1);
+      expect(el().querySelectorAll('app-resumen-viaje .vuelo').length).toBe(1);
       expect(boton('Cambiar ida: vuelo 101')).not.toBeNull();
       expect(boton('Agregar regreso: vuelo 101')).not.toBeNull();
-      expect(el().querySelector('a.tarjeta__detalle')).not.toBeNull();
-      expect(texto(el().querySelector('.resumen-viaje__pasajeros')!).trim()).toBe('Pasajeros: 2');
-      expect(el().querySelectorAll('app-aviso-proxima-iteracion').length).toBe(1);
-      expect(texto()).not.toContain('Total');
+      expect(el().querySelector('a.vuelo__detalle')).not.toBeNull();
+      expect(texto(el().querySelector('app-panel-tu-viaje')!)).toMatch(/2 pasajeros × \$ [\d.]+/);
+      expect(el().querySelectorAll('app-aviso-proxima-iteracion').length).toBe(0);
       // El resumen solo comprueba la ida.
       expect(llamadas().at(-1)).toEqual({ elegido: '101', pasajeros: '2' });
     });
@@ -462,7 +469,7 @@ describe('ViajeAbierto (flujo 2, dentro de /vuelos)', { timeout: 20_000 }, () =>
       await asentar();
       expect(consulta()['vuelta']).toBe('202');
       expect(texto(titulo()!)).toContain('Resumen de tu viaje');
-      expect(el().querySelectorAll('app-tarjeta-resultado').length).toBe(2);
+      expect(el().querySelectorAll('app-resumen-viaje .vuelo').length).toBe(2);
       expect(boton('Cambiar ida: vuelo 101')).not.toBeNull();
       expect(boton('Cambiar regreso: vuelo 202')).not.toBeNull();
       expect(botonConTexto('Agregar regreso')).toBeUndefined();
@@ -477,10 +484,10 @@ describe('ViajeAbierto (flujo 2, dentro de /vuelos)', { timeout: 20_000 }, () =>
     it('B6.3: un vuelo con promoción muestra el costo tachado, el porcentaje y el precio final', async () => {
       datos.promocion = 20;
       await abrir(`/vuelos?${LISTA}&ida=101&soloIda=1`);
-      const t = texto(el().querySelector('app-tarjeta-resultado')!);
+      const t = texto(el().querySelector('app-resumen-viaje .vuelo')!);
       expect(t).toContain('20');
       expect(
-        el().querySelector('app-tarjeta-resultado s, app-tarjeta-resultado del'),
+        el().querySelector('app-resumen-viaje .vuelo s, app-resumen-viaje .vuelo del'),
       ).not.toBeNull();
       expect(t).toContain('160.000');
     });
@@ -524,7 +531,7 @@ describe('ViajeAbierto (flujo 2, dentro de /vuelos)', { timeout: 20_000 }, () =>
 
     it('con `vuelta`, `soloIda` se ignora y se ven las dos tarjetas', async () => {
       await abrir(`/vuelos?${LISTA}&ida=101&vuelta=201&soloIda=1`);
-      expect(el().querySelectorAll('app-tarjeta-resultado').length).toBe(2);
+      expect(el().querySelectorAll('app-resumen-viaje .vuelo').length).toBe(2);
     });
   });
 

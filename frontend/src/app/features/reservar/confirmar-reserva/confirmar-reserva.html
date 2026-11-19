@@ -1,0 +1,150 @@
+<section class="contenedor">
+  <h1 class="titulo-pagina confirmar__titulo" tabindex="-1" #encabezado>
+    Revisa y confirma tu viaje
+  </h1>
+  <p class="subtitulo-pagina confirmar__ayuda">
+    Último paso: confirma tu reserva para retener los cupos.
+  </p>
+
+  <div class="progreso">
+    @if (cargando()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Cargando el resumen" />
+    }
+  </div>
+
+  @if (cotizacion(); as c) {
+    @if (cambios(); as cambio) {
+      <app-aviso tipo="aviso" class="confirmar__aviso">
+        <strong class="confirmar__aviso-titulo">El precio cambió.</strong>
+        Revisa el total nuevo antes de confirmar. No se creó ninguna reserva ni se retuvo ningún
+        cupo.
+        <ul class="cambios">
+          @for (v of cambio.vuelos; track v.codigo) {
+            <li>
+              Vuelo {{ v.codigo }}: antes {{ pesos(v.antes) }}, ahora
+              <strong>{{ pesos(v.ahora) }}</strong> por tiquete.
+            </li>
+          }
+        </ul>
+        <span class="cambios__total">
+          Total anterior {{ pesos(cambio.totalAntes) }} · Total nuevo
+          <strong>{{ pesos(c.total) }}</strong>
+        </span>
+      </app-aviso>
+    }
+
+    @if (errorServidor(); as texto) {
+      <app-aviso tipo="error" class="confirmar__aviso">
+        <strong class="confirmar__aviso-titulo">No se pudo confirmar la reserva.</strong>
+        {{ texto }} No se creó ninguna reserva ni se retuvo ningún cupo.
+      </app-aviso>
+    }
+
+    <div class="confirmar">
+      <div class="confirmar__contenido">
+        @for (t of tarjetas(); track t.vuelo.codigo) {
+          <article class="vuelo" [attr.aria-label]="t.etiqueta + ' ' + t.vuelo.codigo">
+            <p class="vuelo__identificacion">
+              <span class="vuelo__etiqueta">{{ t.etiqueta }}</span>
+              <span class="vuelo__codigo"
+                >Vuelo <strong>{{ t.vuelo.codigo }}</strong></span
+              >
+              <span class="vuelo__clase">{{ t.clase }}</span>
+            </p>
+            <h2 class="vuelo__ruta">{{ t.vuelo.origen }} → {{ t.vuelo.destino }}</h2>
+            <div class="vuelo__horas">
+              <div>
+                <p class="vuelo__dato-etiqueta">Salida · {{ t.vuelo.salida.fecha }}</p>
+                <p class="vuelo__dato">
+                  {{ t.vuelo.salida.hora }} · {{ t.vuelo.salida.ciudad }}, {{ t.vuelo.salida.zona }}
+                </p>
+              </div>
+              <p class="vuelo__duracion">
+                <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">schedule</mat-icon>
+                <span class="solo-lectores">Duración </span>{{ t.duracion }}
+              </p>
+              <div>
+                <p class="vuelo__dato-etiqueta">Llegada · {{ t.vuelo.llegada.fecha }}</p>
+                <p class="vuelo__dato">
+                  {{ t.vuelo.llegada.hora }} · {{ t.vuelo.llegada.ciudad }},
+                  {{ t.vuelo.llegada.zona }}
+                </p>
+              </div>
+            </div>
+            <app-aviso tipo="aviso" class="vuelo__plazo">
+              <strong>Si reservas, pagas antes del {{ t.plazo }}</strong>
+            </app-aviso>
+            <div class="vuelo__precio">
+              <div>
+                <p class="vuelo__precio-titulo">Precio por tiquete</p>
+                <p class="vuelo__dato-etiqueta">
+                  {{ textoPasajeros() }} × {{ pesos(t.vuelo.precioTiquete) }}
+                  @if (t.vuelo.porcentajeDescuento > 0) {
+                    · con {{ t.vuelo.porcentajeDescuento }} % de descuento
+                  }
+                </p>
+              </div>
+              <p class="vuelo__precio-valor">{{ pesos(t.vuelo.subtotal) }}</p>
+            </div>
+          </article>
+        }
+
+        <section aria-labelledby="titulo-viajeros">
+          <h2 class="titulo-seccion" id="titulo-viajeros">Viajeros</h2>
+          <ol class="viajeros">
+            @for (v of viajeros(); track $index) {
+              <li class="viajero">
+                <span class="viajero__numero" aria-hidden="true">{{ $index + 1 }}</span>
+                <span class="viajero__datos">
+                  <strong class="viajero__nombre">{{ nombreCompleto(v) }}</strong>
+                  <span class="viajero__documento">{{ documento(v) }}</span>
+                </span>
+              </li>
+            }
+          </ol>
+          <button mat-stroked-button type="button" class="editar" (click)="editarViajeros()">
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">edit</mat-icon>
+            Editar viajeros
+          </button>
+        </section>
+
+        <section class="total" aria-label="Total de la reserva">
+          <div class="total__fila">
+            <span class="total__etiqueta">Total de la reserva</span>
+            <strong class="total__valor">{{ pesos(c.total) }}</strong>
+          </div>
+          <p class="total__ayuda">
+            {{ ayudaTotal() }}
+          </p>
+        </section>
+      </div>
+
+      <aside class="opcion" aria-labelledby="titulo-opcion">
+        <h2 class="opcion__titulo" id="titulo-opcion">
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">schedule</mat-icon>
+          Reservar ahora, pagar después
+        </h2>
+        <p class="opcion__texto">
+          Retenemos los cupos y congelamos el precio por 24 horas o hasta el cierre de ventas del
+          vuelo, lo que ocurra primero. Si no pagas antes del plazo, la reserva vence y se liberan
+          los cupos.
+        </p>
+        <button
+          mat-flat-button
+          type="button"
+          class="opcion__accion"
+          [disabled]="confirmando()"
+          [attr.aria-busy]="confirmando()"
+          (click)="confirmar()"
+        >
+          @if (confirmando()) {
+            <mat-spinner diameter="20" aria-hidden="true" />
+          } @else {
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">schedule</mat-icon>
+          }
+          {{ confirmando() ? 'Confirmando…' : textoBoton() }}
+        </button>
+      </aside>
+    </div>
+  }
+</section>

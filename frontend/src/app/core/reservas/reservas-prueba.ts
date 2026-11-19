@@ -1,0 +1,72 @@
+import { Reserva, ReservaLista } from '../modelos/reserva';
+
+/** Datos de ejemplo para las pruebas de las pantallas de reservas (no se usan en la aplicación). */
+
+export const hora = (fecha: string, h: string, ciudad: string) => ({
+  instante: '2026-11-26T11:40:00.000Z',
+  fecha,
+  hora: h,
+  ciudad,
+  zona: 'UTC-5',
+});
+
+export function reserva(parcial: Partial<Reserva> = {}): Reserva {
+  return {
+    id: '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b',
+    codigo: 'R000123',
+    etiqueta: 'RESERVADA',
+    vuelo: {
+      codigo: 1055,
+      tipo: 'NACIONAL',
+      origen: 'Medellín',
+      destino: 'Bogotá',
+      salida: hora('26/11/2026', '06:40', 'Medellín'),
+      llegada: hora('26/11/2026', '07:45', 'Bogotá'),
+      duracionMinutos: 65,
+    },
+    clase: 'ECONOMICA',
+    viajeros: [
+      {
+        nombres: 'Camila',
+        apellidos: 'Restrepo Gil',
+        tipoDocumento: 'CEDULA_CIUDADANIA',
+        documento: '1088254763',
+      },
+      {
+        nombres: 'Julián David',
+        apellidos: 'Restrepo Gil',
+        tipoDocumento: 'PASAPORTE',
+        documento: 'PE084512',
+      },
+    ],
+    precioTiquete: '153000',
+    porcentajeDescuento: 10,
+    pasajeros: 2,
+    total: '306000',
+    fechaCreacion: '2026-11-16T14:41:00.000Z',
+    // 14:41 UTC = 09:41 en Colombia
+    fechaVencimiento: '2026-11-17T14:41:00.000Z',
+    fechaCancelacion: null,
+    puedeCancelar: true,
+    ...parcial,
+  };
+}
+
+export function reservaLista(parcial: Partial<ReservaLista> = {}): ReservaLista {
+  return {
+    id: '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b',
+    codigo: 'R000123',
+    vuelo: {
+      codigo: 1055,
+      origen: 'Medellín',
+      destino: 'Bogotá',
+      salida: hora('26/11/2026', '06:40', 'Medellín'),
+    },
+    clase: 'ECONOMICA',
+    pasajeros: 2,
+    total: '306000',
+    fechaVencimiento: '2026-11-17T14:41:00.000Z',
+    venceHoy: false,
+    ...parcial,
+  };
+}

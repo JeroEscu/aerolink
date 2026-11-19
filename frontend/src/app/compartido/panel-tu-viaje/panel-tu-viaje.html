@@ -1,0 +1,20 @@
+<section class="panel" aria-labelledby="panel-titulo">
+  <h2 class="panel__titulo" id="panel-titulo">{{ titulo() }}</h2>
+  <ul class="panel__lineas">
+    @for (l of lineas(); track l.titulo) {
+      <li class="linea">
+        <div class="linea__texto">
+          <p class="linea__titulo">{{ l.titulo }}</p>
+          <p class="linea__detalle">{{ l.detalle }}</p>
+          <p class="linea__detalle">{{ pasajeros(l.pasajeros) }} × {{ pesos(l.precio) }}</p>
+        </div>
+        <p class="linea__subtotal">{{ pesos(l.subtotal) }}</p>
+      </li>
+    }
+  </ul>
+  <div class="panel__total">
+    <span class="panel__total-etiqueta">Total</span>
+    <strong class="panel__total-valor">{{ pesos(total()) }}</strong>
+  </div>
+  <div class="panel__acciones"><ng-content /></div>
+</section>

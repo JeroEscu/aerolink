@@ -603,5 +603,23 @@ describe('Registro (asistente de 4 pasos)', () => {
       expect(sesion.fotoNoGuardada()).toBe(true);
       expect(navegar).toHaveBeenCalledWith('/');
     });
+
+    it('HU-15: un cliente que venía del resumen del viaje vuelve a él al registrarse', async () => {
+      const resumen = '/vuelos?viaje=SOLO_IDA&ida=1001&claseIda=ECONOMICA';
+      sesion.volverTrasEntrar.set(resumen);
+      await irAlPaso4();
+      await marcarCasilla('Acepto el');
+      resolverCaptcha();
+      await pulsar('Crear cuenta');
+      http.expectOne(URL_REGISTRO).flush({
+        token: 'jwt',
+        expiraEn: '2026-10-18T13:00:00Z',
+        usuario: usuarioRespuesta,
+        fotoGuardada: null,
+      });
+      await asentar();
+      expect(navegar).toHaveBeenCalledWith(resumen);
+      expect(sesion.volverTrasEntrar()).toBeNull();
+    });
   });
 });

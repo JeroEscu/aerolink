@@ -154,6 +154,18 @@ describe('IniciarSesion (HU-2)', () => {
       expect(navegar).toHaveBeenCalledWith(ruta);
     });
 
+    it('HU-15: un cliente que venía del resumen del viaje vuelve a él', async () => {
+      const resumen = '/vuelos?viaje=SOLO_IDA&ida=1001&claseIda=PRIMERA';
+      sesion.volverTrasEntrar.set(resumen);
+      await llenarYEnviar();
+      http
+        .expectOne(URL_LOGIN)
+        .flush({ token: 'jwt', expiraEn: 'x', usuario: usuario('CLIENTE', 'ACTIVO') });
+      await asentar();
+      expect(navegar).toHaveBeenCalledWith(resumen);
+      expect(sesion.volverTrasEntrar()).toBeNull();
+    });
+
     it('HU-2.2: reinicia el CAPTCHA tras cada respuesta y no inicia sesión si se rechaza', async () => {
       await llenarYEnviar();
       http

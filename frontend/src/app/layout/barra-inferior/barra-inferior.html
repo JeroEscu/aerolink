@@ -5,6 +5,7 @@
         class="inferior__opcion"
         [routerLink]="opcion.ruta"
         routerLinkActive="inferior__opcion--activa"
+        [class.inferior__opcion--afin]="esAfin(opcion)"
         ariaCurrentWhenActive="page"
       >
         <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">{{

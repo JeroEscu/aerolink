@@ -1,0 +1,66 @@
+:host {
+  display: block;
+}
+
+// Tarjeta de un viajero: borde Línea y radio de 12 px.
+.viajero {
+  box-sizing: border-box;
+  padding: 24px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+  background-color: var(--mat-sys-surface);
+}
+
+.viajero__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.viajero__titulo {
+  margin: 0;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.viajero__subtitulo {
+  margin: 24px 0 16px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.viajero__fila {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.viajero__fila:first-of-type {
+  margin-top: 0;
+}
+
+.viajero__subtitulo + .viajero__fila {
+  margin-top: 0;
+}
+
+@media (min-width: 600px) {
+  .viajero__fila {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 24px;
+  }
+
+  .viajero__fila--una {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 599px) {
+  .viajero {
+    padding: 16px;
+  }
+}

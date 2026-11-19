@@ -1,8 +1,10 @@
 import { Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatAnchor, MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatToolbar } from '@angular/material/toolbar';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { Avatar } from '../../compartido/avatar/avatar';
 import {
   RUTA_CUENTA,
@@ -12,7 +14,7 @@ import {
   RUTA_REGISTRO,
 } from '../../core/rutas';
 import { SesionService } from '../../core/sesion/sesion.service';
-import { opcionesDeMenu } from '../opciones-menu';
+import { esRutaAfin, OpcionMenu, opcionesDeMenu } from '../opciones-menu';
 
 /**
  * Barra superior según el usuario: visitante (logotipo, «Iniciar sesión» y «Registrarse»); con
@@ -27,6 +29,14 @@ import { opcionesDeMenu } from '../opciones-menu';
 })
 export class BarraSuperior {
   protected readonly sesion = inject(SesionService);
+  private readonly router = inject(Router);
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((e) => e instanceof NavigationEnd),
+      map(() => this.router.url),
+    ),
+    { initialValue: this.router.url },
+  );
   protected readonly rutaIniciarSesion = RUTA_INICIAR_SESION;
   protected readonly rutaRegistro = RUTA_REGISTRO;
 
@@ -75,6 +85,11 @@ export class BarraSuperior {
     }
     return (u.usuario ?? '').slice(0, 2).toUpperCase();
   });
+
+  /** Opción resaltada por una ruta afín (el recorrido de reserva mantiene «Buscar vuelos»). */
+  protected esAfin(opcion: OpcionMenu): boolean {
+    return esRutaAfin(opcion, this.url());
+  }
 
   protected cerrarSesion(): void {
     this.sesion.cerrarSesion();

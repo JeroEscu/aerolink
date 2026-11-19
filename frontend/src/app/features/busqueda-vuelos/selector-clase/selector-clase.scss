@@ -1,0 +1,127 @@
+:host {
+  display: block;
+}
+
+.clases {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+// Tarjeta seleccionable (DESIGN.md §5): borde Línea y radio de 12 px; la elegida pasa a Cian suave
+// con borde Marino de 2 px; la que no alcanza va sobre Fondo, con su razón visible.
+.opcion {
+  position: relative;
+  display: flex;
+  box-sizing: border-box;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+  background-color: var(--mat-sys-surface);
+  cursor: pointer;
+}
+
+.opcion--elegida {
+  padding: 15px;
+  border: 2px solid var(--mat-sys-primary);
+  background-color: var(--mat-sys-primary-container);
+}
+
+.opcion--sin-cupos {
+  background-color: var(--mat-sys-surface-container);
+  color: var(--mat-sys-on-surface-variant);
+  cursor: not-allowed;
+}
+
+// El botón de radio nativo cubre la tarjeta sin verse: conserva teclado y lectores de pantalla.
+.opcion__radio {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.opcion:has(.opcion__radio:focus-visible) {
+  outline: 2px solid var(--mat-sys-primary);
+  outline-offset: 2px;
+}
+
+.opcion__marca {
+  display: flex;
+  flex: none;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+  border: 2px solid var(--mat-sys-outline);
+  border-radius: 50%;
+  background-color: var(--mat-sys-surface);
+}
+
+.opcion--elegida .opcion__marca {
+  border-color: var(--mat-sys-primary);
+}
+
+.opcion--elegida .opcion__marca::after {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background-color: var(--mat-sys-primary);
+}
+
+.opcion__cuerpo {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.opcion__nombre {
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.opcion__precio {
+  font-size: 23px;
+  line-height: 1.25;
+}
+
+.opcion__detalle {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+  line-height: 1.43;
+}
+
+.opcion--sin-cupos .opcion__detalle {
+  font-weight: 700;
+}
+
+.opcion__detalle mat-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+}
+
+@media (max-width: 599px) {
+  .clases {
+    grid-template-columns: 1fr;
+  }
+
+  .opcion__nombre,
+  .opcion__precio {
+    font-size: 19px;
+  }
+}

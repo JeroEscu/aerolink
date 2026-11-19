@@ -1,9 +1,4 @@
 <section class="contenedor viaje-abierto">
-  <app-aviso-proxima-iteracion
-    class="viaje-abierto__aviso"
-    texto="Reservar y comprar llegan en la siguiente iteración. Por ahora puedes consultar vuelos, precios y cupos."
-  />
-
   @if (noDisponible(); as texto) {
     <app-aviso tipo="error" class="viaje-abierto__aviso">{{ texto }}</app-aviso>
   }
@@ -107,8 +102,15 @@
         [pasajeros]="pasajeros()"
         [volverA]="urlActual()"
         modo="IDA_ABIERTA"
+        [claseIda]="clasesUrl().claseIda"
+        [filtroClaseIda]="estado().criterios.clase"
+        [menorDeEdad]="reserva.menorDeEdad()"
+        [error]="reserva.error()"
+        [procesando]="reserva.procesando()"
         (cambiarIda)="cambiarIda.emit()"
         (agregarRegreso)="agregarRegreso()"
+        (cambiarClase)="cambiarClase($event)"
+        (reservar)="reservar($event)"
       />
     } @else if (vueloVuelta(); as vuelta) {
       <app-resumen-viaje
@@ -116,8 +118,17 @@
         [vuelta]="vuelta"
         [pasajeros]="pasajeros()"
         [volverA]="urlActual()"
+        [claseIda]="clasesUrl().claseIda"
+        [claseVuelta]="clasesUrl().claseVuelta"
+        [filtroClaseIda]="estado().criterios.clase"
+        [filtroClaseVuelta]="estado().filtrosRegreso.clase"
+        [menorDeEdad]="reserva.menorDeEdad()"
+        [error]="reserva.error()"
+        [procesando]="reserva.procesando()"
         (cambiarIda)="cambiarIda.emit()"
         (cambiarRegreso)="cambiarRegreso()"
+        (cambiarClase)="cambiarClase($event)"
+        (reservar)="reservar($event)"
       />
     }
   }

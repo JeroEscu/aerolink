@@ -1,0 +1,57 @@
+:host {
+  display: block;
+}
+
+.viajeros__titulo {
+  margin-bottom: 8px;
+}
+
+.viajeros__ayuda {
+  margin-bottom: 24px;
+}
+
+// Dos columnas (DESIGN.md §7.3): los viajeros a la izquierda y «Tu viaje» a la derecha; en móvil, debajo.
+.reservar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+
+.reservar__formulario {
+  display: grid;
+  gap: 24px;
+}
+
+.reservar__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+}
+
+mat-spinner {
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
+@media (min-width: 1024px) {
+  .reservar {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+
+  .reservar__lateral {
+    position: sticky;
+    top: 16px;
+  }
+}
+
+@media (max-width: 599px) {
+  .reservar__acciones {
+    flex-direction: column-reverse;
+  }
+
+  .reservar__acciones button {
+    width: 100%;
+  }
+}

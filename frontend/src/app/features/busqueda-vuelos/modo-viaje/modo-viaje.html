@@ -4,11 +4,6 @@
       Estás consultando como {{ rol() === 'ROOT' ? 'root' : 'administrador' }}: ves los mismos
       vuelos, precios y cupos que un cliente, pero sin acciones de compra ni guardado de búsquedas.
     </app-aviso>
-  } @else {
-    <app-aviso-proxima-iteracion
-      class="modo-viaje__aviso"
-      texto="Reservar y comprar llegan en la siguiente iteración. Por ahora puedes consultar vuelos, precios y cupos."
-    />
   }
 
   @if (noDisponible(); as texto) {
@@ -184,7 +179,14 @@
                 [pasajeros]="estado().criterios.pasajeros"
                 [volverA]="urlActual()"
                 modo="SOLO_IDA"
+                [claseIda]="clasesUrl().claseIda"
+                [filtroClaseIda]="estado().criterios.clase"
+                [menorDeEdad]="reserva.menorDeEdad()"
+                [error]="reserva.error()"
+                [procesando]="reserva.procesando()"
                 (cambiarVuelo)="cambiarVuelo()"
+                (cambiarClase)="cambiarClase($event)"
+                (reservar)="reservar($event)"
               />
             } @else if (vueloVuelta(); as vuelta) {
               <app-resumen-viaje
@@ -192,8 +194,17 @@
                 [vuelta]="vuelta"
                 [pasajeros]="estado().criterios.pasajeros"
                 [volverA]="urlActual()"
+                [claseIda]="clasesUrl().claseIda"
+                [claseVuelta]="clasesUrl().claseVuelta"
+                [filtroClaseIda]="estado().criterios.clase"
+                [filtroClaseVuelta]="estado().filtrosRegreso.clase"
+                [menorDeEdad]="reserva.menorDeEdad()"
+                [error]="reserva.error()"
+                [procesando]="reserva.procesando()"
                 (cambiarIda)="cambiarIda()"
                 (cambiarRegreso)="cambiarRegreso()"
+                (cambiarClase)="cambiarClase($event)"
+                (reservar)="reservar($event)"
               />
             }
           }

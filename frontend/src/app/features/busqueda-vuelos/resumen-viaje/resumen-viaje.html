@@ -1,48 +1,121 @@
 <div class="resumen-viaje">
-  @if (vuelta(); as regreso) {
-    <p class="resumen-viaje__etiqueta">Vuelo de ida</p>
-    <app-tarjeta-resultado
-      [vuelo]="ida()"
-      [volverA]="volverA()"
-      accion="CAMBIAR_IDA"
-      (elegir)="cambiarIda.emit()"
-    />
-    <p class="resumen-viaje__etiqueta">Vuelo de regreso</p>
-    <app-tarjeta-resultado
-      [vuelo]="regreso"
-      [volverA]="volverA()"
-      accion="CAMBIAR_REGRESO"
-      (elegir)="cambiarRegreso.emit()"
-    />
-  } @else if (modo() === 'SOLO_IDA') {
-    <p class="resumen-viaje__etiqueta">Tu vuelo</p>
-    <app-tarjeta-resultado
-      [vuelo]="ida()"
-      [volverA]="volverA()"
-      accion="CAMBIAR_VUELO"
-      (elegir)="cambiarVuelo.emit()"
-    />
-  } @else {
-    <p class="resumen-viaje__etiqueta">Vuelo de ida</p>
-    <app-tarjeta-resultado
-      [vuelo]="ida()"
-      [volverA]="volverA()"
-      accion="CAMBIAR_IDA"
-      (elegir)="cambiarIda.emit()"
-    >
-      <button
-        acciones-extra
-        mat-flat-button
-        type="button"
-        class="resumen-viaje__agregar"
-        [attr.aria-label]="'Agregar regreso: vuelo ' + ida().codigo"
-        (click)="agregarRegreso.emit()"
-      >
-        Agregar regreso
-      </button>
-    </app-tarjeta-resultado>
-  }
-  <p class="resumen-viaje__pasajeros">
-    Pasajeros: <strong>{{ pasajeros() }}</strong>
-  </p>
+  <div class="resumen-viaje__vuelos">
+    @for (t of tarjetas(); track t.tramo) {
+      <article class="vuelo" [attr.aria-label]="t.etiqueta + ' ' + t.vuelo.codigo">
+        <header class="vuelo__cabecera">
+          <p class="vuelo__identificacion">
+            <span class="vuelo__etiqueta">{{ t.etiqueta }}</span>
+            <span class="vuelo__codigo"
+              >Vuelo <strong>{{ t.vuelo.codigo }}</strong></span
+            >
+          </p>
+          <div class="vuelo__acciones">
+            <a
+              mat-button
+              class="vuelo__detalle"
+              [routerLink]="ficha(t.vuelo.codigo)"
+              [state]="estadoFicha()"
+              [attr.aria-label]="'Ver detalle del vuelo ' + t.vuelo.codigo"
+            >
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">visibility</mat-icon>
+              Ver detalle
+            </a>
+            <button
+              mat-stroked-button
+              type="button"
+              class="vuelo__cambiar"
+              [attr.aria-label]="t.textoAccion + ': vuelo ' + t.vuelo.codigo"
+              (click)="cambiar(t.accion)"
+            >
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">swap_horiz</mat-icon>
+              {{ t.textoAccion }}
+            </button>
+            @if (t.agregarRegreso) {
+              <button
+                mat-flat-button
+                type="button"
+                [attr.aria-label]="'Agregar regreso: vuelo ' + t.vuelo.codigo"
+                (click)="agregarRegreso.emit()"
+              >
+                Agregar regreso
+              </button>
+            }
+          </div>
+        </header>
+
+        <h2 class="vuelo__ruta">{{ t.vuelo.origen }} → {{ t.vuelo.destino }}</h2>
+        <div class="vuelo__horas">
+          <div>
+            <p class="vuelo__dato-etiqueta">Salida · {{ t.vuelo.salida.fecha }}</p>
+            <p class="vuelo__dato">
+              {{ t.vuelo.salida.hora }} · {{ t.vuelo.salida.ciudad }}, {{ t.vuelo.salida.zona }}
+            </p>
+          </div>
+          <p class="vuelo__duracion">
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">schedule</mat-icon>
+            <span class="solo-lectores">Duración </span>{{ t.duracion }}
+          </p>
+          <div>
+            <p class="vuelo__dato-etiqueta">Llegada · {{ t.vuelo.llegada.fecha }}</p>
+            <p class="vuelo__dato">
+              {{ t.vuelo.llegada.hora }} · {{ t.vuelo.llegada.ciudad }}, {{ t.vuelo.llegada.zona }}
+            </p>
+          </div>
+        </div>
+
+        <p class="vuelo__clase-etiqueta">Clase</p>
+        <app-selector-clase
+          [vuelo]="t.vuelo"
+          [pasajeros]="pasajeros()"
+          [clase]="t.clase"
+          [nombre]="'clase-' + t.tramo"
+          (cambio)="cambiarClase.emit({ tramo: t.tramo, clase: $event })"
+        />
+
+        <div class="vuelo__subtotal">
+          <div>
+            <p class="vuelo__subtotal-titulo">Subtotal del vuelo</p>
+            <p class="vuelo__dato-etiqueta">{{ textoPasajeros() }} × {{ pesos(t.precio) }}</p>
+          </div>
+          <p class="vuelo__subtotal-valor">{{ pesos(t.subtotal) }}</p>
+        </div>
+      </article>
+    }
+  </div>
+
+  <aside class="resumen-viaje__lateral" aria-label="Tu viaje">
+    @if (error(); as texto) {
+      <app-aviso tipo="error" class="resumen-viaje__error">{{ texto }}</app-aviso>
+    }
+    <app-panel-tu-viaje [lineas]="lineas()" [total]="total()">
+      @if (menorDeEdad()) {
+        <app-aviso tipo="informacion">
+          No puedes reservar con esta cuenta. Para reservar debes ser mayor de edad. Puedes seguir
+          consultando vuelos.
+        </app-aviso>
+      } @else {
+        @if (dosVuelos()) {
+          <p class="ayuda">Aplica a los dos vuelos del resumen.</p>
+        }
+        <button
+          mat-flat-button
+          type="button"
+          class="reservar"
+          [disabled]="procesando()"
+          [attr.aria-busy]="procesando()"
+          (click)="alReservar()"
+        >
+          @if (procesando()) {
+            <mat-spinner diameter="20" aria-hidden="true" />
+          } @else {
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+              >confirmation_number</mat-icon
+            >
+          }
+          {{ procesando() ? 'Comprobando…' : 'Reservar' }}
+        </button>
+        <p class="ayuda">Ingresas los viajeros y, al final, retienes tus cupos por 24 horas.</p>
+      }
+    </app-panel-tu-viaje>
+  </aside>
 </div>

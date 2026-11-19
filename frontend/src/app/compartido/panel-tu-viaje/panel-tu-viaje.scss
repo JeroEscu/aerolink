@@ -1,0 +1,92 @@
+:host {
+  display: block;
+}
+
+// Tarjeta de resumen: borde Línea y radio de 12 px; el total va sobre una línea Marino de 2 px.
+.panel {
+  box-sizing: border-box;
+  padding: 24px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+  background-color: var(--mat-sys-surface);
+}
+
+.panel__titulo {
+  margin: 0 0 16px;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.panel__lineas {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.linea {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+.linea:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.linea__texto {
+  min-width: 0;
+}
+
+.linea__texto p,
+.linea__subtotal {
+  margin: 0;
+}
+
+.linea__titulo {
+  font-weight: 700;
+}
+
+.linea__detalle {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+  line-height: 1.43;
+}
+
+.linea__subtotal {
+  flex: none;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.panel__total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 2px solid var(--mat-sys-primary);
+}
+
+.panel__total-etiqueta {
+  font-weight: 700;
+}
+
+.panel__total-valor {
+  font-size: 30px;
+  line-height: 1.15;
+}
+
+.panel__acciones:not(:empty) {
+  margin-top: 16px;
+}
+
+@media (max-width: 599px) {
+  .panel__total-valor {
+    font-size: 23px;
+  }
+}

@@ -1,0 +1,72 @@
+<section class="contenedor">
+  <h1 class="titulo-pagina mis-viajes__titulo" tabindex="-1" #titulo>Mis viajes</h1>
+  <p class="subtitulo-pagina mis-viajes__ayuda">
+    Tus reservas, tus compras y el historial de tus vuelos.
+  </p>
+
+  <mat-button-toggle-group
+    class="selector-pildora pestanas"
+    aria-label="Secciones de Mis viajes"
+    hideSingleSelectionIndicator
+    disabledInteractive
+    value="RESERVAS"
+  >
+    <mat-button-toggle value="RESERVAS">
+      Reservas{{ datos() !== null ? ' (' + datos()!.total + ')' : '' }}
+    </mat-button-toggle>
+    <mat-button-toggle value="COMPRAS" disabled>Compras</mat-button-toggle>
+    <mat-button-toggle value="HISTORIAL" disabled>Historial</mat-button-toggle>
+  </mat-button-toggle-group>
+  <app-aviso-proxima-iteracion
+    class="mis-viajes__proximamente"
+    [id]="idAviso"
+    texto="Compras e Historial llegan pronto. Por ahora puedes ver y cancelar tus reservas."
+  />
+
+  <div class="progreso">
+    @if (cargando()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Cargando tus reservas" />
+    }
+  </div>
+
+  @if (error(); as texto) {
+    <div class="carga-error">
+      <app-aviso tipo="error">{{ texto }}</app-aviso>
+      <button mat-flat-button type="button" (click)="cargar()">Reintentar</button>
+    </div>
+  }
+
+  @if (datos(); as d) {
+    @if (d.total === 0) {
+      <div class="vacio" role="status">
+        <div class="vacio__icono" aria-hidden="true">
+          <mat-icon fontSet="material-symbols-outlined">calendar_today</mat-icon>
+        </div>
+        <h2 class="vacio__titulo">No tienes reservas vigentes</h2>
+        <p class="vacio__texto">Reserva un vuelo para retener tus cupos por 24 horas.</p>
+        <a mat-flat-button [routerLink]="rutaBuscar">
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">search</mat-icon>
+          Buscar vuelos
+        </a>
+      </div>
+    } @else {
+      <p class="solo-lectores" role="status">
+        Mostrando {{ d.elementos.length }} de {{ d.total }} reservas vigentes
+      </p>
+      <ul class="reservas" [class.reservas--cargando]="cargando()" aria-label="Reservas vigentes">
+        @for (r of d.elementos; track r.id) {
+          <li>
+            <app-tarjeta-reserva [reserva]="r" />
+          </li>
+        }
+      </ul>
+      <app-paginador-numerado
+        [pagina]="d.pagina"
+        [total]="d.total"
+        [tamano]="d.tamano"
+        etiqueta="Páginas de reservas"
+        (cambio)="alCambiarPagina($event)"
+      />
+    }
+  }
+</section>

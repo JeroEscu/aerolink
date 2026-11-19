@@ -1,0 +1,46 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import {
+  Cotizacion,
+  PaginaReservas,
+  PedidoCotizacion,
+  PedidoReserva,
+  Reserva,
+  RespuestaReservas,
+  ViajeroEntrada,
+} from '../modelos/reserva';
+
+/** Reservas del cliente (HU-15, HU-16). Solo rol CLIENTE; el backend valida siempre. */
+@Injectable({ providedIn: 'root' })
+export class ReservasApiService {
+  private readonly http = inject(HttpClient);
+  private readonly base = `${environment.apiUrl}/reservas`;
+
+  /** Comprueba edad, venta, cupos y límite sin crear nada; devuelve los precios y el total. */
+  cotizar(pedido: PedidoCotizacion): Promise<Cotizacion> {
+    return firstValueFrom(this.http.post<Cotizacion>(`${this.base}/cotizacion`, pedido));
+  }
+
+  /** 204 si los viajeros cumplen las reglas; si no, el error trae el campo (`viajeros.0.documento`). */
+  validarViajeros(vuelos: number[], viajeros: ViajeroEntrada[]): Promise<void> {
+    return firstValueFrom(
+      this.http.post<void>(`${this.base}/validacion-viajeros`, { vuelos, viajeros }),
+    );
+  }
+
+  confirmar(pedido: PedidoReserva): Promise<RespuestaReservas> {
+    return firstValueFrom(this.http.post<RespuestaReservas>(this.base, pedido));
+  }
+
+  /** Reservas vigentes, 10 por página, de la más reciente a la más antigua. */
+  listar(pagina: number): Promise<PaginaReservas> {
+    const params = new HttpParams().set('pagina', pagina);
+    return firstValueFrom(this.http.get<PaginaReservas>(this.base, { params }));
+  }
+
+  detalle(id: string): Promise<Reserva> {
+    return firstValueFrom(this.http.get<Reserva>(`${this.base}/${id}`));
+  }
+}

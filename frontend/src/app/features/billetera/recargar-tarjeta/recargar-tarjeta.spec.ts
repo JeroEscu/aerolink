@@ -42,7 +42,7 @@ describe('RecargarTarjeta', () => {
   const el = () => anfitrion;
   const q = <T extends HTMLElement = HTMLElement>(s: string) => el().querySelector<T>(s);
   const texto = () => (el().textContent ?? '').replace(/\s+/g, ' ');
-  /** Valor de una fila del resumen («Recarga», «Saldo que quedará»…). */
+  /** Valor de una fila del resumen («Recarga», «Saldo nuevo»…). */
   const fila = (etiqueta: string) =>
     Array.from(el().querySelectorAll('.resumen .fila'))
       .find((f) => f.querySelector('dt')?.textContent?.trim() === etiqueta)
@@ -107,7 +107,7 @@ describe('RecargarTarjeta', () => {
     expect(texto()).toContain('Monto a recargar');
     expect(texto()).toContain('Entre $ 10.000 y $ 50.000.000 por recarga.');
     expect(fila('Recarga')).toBe('—');
-    expect(fila('Saldo que quedará')).toBe('—');
+    expect(fila('Saldo nuevo')).toBe('—');
     expect(boton().textContent).toContain('Recargar');
     expect(boton().disabled).toBe(false);
   });
@@ -117,7 +117,7 @@ describe('RecargarTarjeta', () => {
     await escribir('200000');
     expect(q<HTMLInputElement>('#monto')!.value).toBe('200.000');
     expect(fila('Recarga')).toBe('+ $ 200.000');
-    expect(fila('Saldo que quedará')).toBe('$ 1.685.000');
+    expect(fila('Saldo nuevo')).toBe('$ 1.685.000');
     expect(boton().disabled).toBe(false);
   });
 
@@ -130,7 +130,7 @@ describe('RecargarTarjeta', () => {
       await asentar();
       expect(texto()).toContain('El monto debe estar entre $ 10.000 y $ 50.000.000.');
       expect(boton().disabled).toBe(true);
-      expect(fila('Saldo que quedará')).toBe('—');
+      expect(fila('Saldo nuevo')).toBe('—');
       expect(abrirDialogo).not.toHaveBeenCalled();
     },
   );
@@ -144,12 +144,12 @@ describe('RecargarTarjeta', () => {
     expect(aviso?.textContent).toContain('A esta tarjeta puedes sumarle hasta $ 49.999.');
     expect(boton().disabled).toBe(true);
     expect(fila('Recarga')).toBe('—');
-    expect(fila('Saldo que quedará')).toBe('—');
+    expect(fila('Saldo nuevo')).toBe('—');
     // Lo que falta, si es al menos 10.000, se acepta: 49.999 deja el saldo en el máximo.
     await escribir('49999');
     expect(q('app-aviso.aviso--error')).toBeNull();
     expect(boton().disabled).toBe(false);
-    expect(fila('Saldo que quedará')).toBe('$ 999.999.999');
+    expect(fila('Saldo nuevo')).toBe('$ 999.999.999');
   });
 
   it('con el campo vacío, «Recargar» muestra el error de obligatorio y no abre el diálogo', async () => {

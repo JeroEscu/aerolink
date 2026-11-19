@@ -10,6 +10,7 @@
             class="barra__enlace"
             [routerLink]="opcion.ruta"
             routerLinkActive="barra__enlace--activo"
+            [class.barra__enlace--afin]="esAfin(opcion)"
             ariaCurrentWhenActive="page"
             >{{ opcion.etiqueta }}</a
           >

@@ -140,7 +140,7 @@ export class IniciarSesion {
       // Un token de CAPTCHA sirve una sola vez, sea cual sea la respuesta (HU-2.2).
       this.captcha().reiniciar();
     }
-    await this.router.navigateByUrl(this.sesion.rutaDeInicio());
+    await this.router.navigateByUrl(this.sesion.rutaTrasEntrar());
   }
 
   private mostrarError(err: unknown): void {

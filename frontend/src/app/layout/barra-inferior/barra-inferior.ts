@@ -1,8 +1,10 @@
 import { Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatIcon } from '@angular/material/icon';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { SesionService } from '../../core/sesion/sesion.service';
-import { opcionesDeMenu } from '../opciones-menu';
+import { esRutaAfin, OpcionMenu, opcionesDeMenu } from '../opciones-menu';
 
 /** Barra inferior de móvil (menos de 600 px): icono y etiqueta de cada opción del rol (`AP-V4`). */
 @Component({
@@ -13,7 +15,20 @@ import { opcionesDeMenu } from '../opciones-menu';
 })
 export class BarraInferior {
   private readonly sesion = inject(SesionService);
+  private readonly router = inject(Router);
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((e) => e instanceof NavigationEnd),
+      map(() => this.router.url),
+    ),
+    { initialValue: this.router.url },
+  );
   protected readonly opciones = computed(() =>
     opcionesDeMenu(this.sesion.rol(), this.sesion.pendiente()),
   );
+
+  /** Opción resaltada por una ruta afín (el recorrido de reserva mantiene «Buscar»). */
+  protected esAfin(opcion: OpcionMenu): boolean {
+    return esRutaAfin(opcion, this.url());
+  }
 }

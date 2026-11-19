@@ -1,0 +1,382 @@
+import { NestExpressApplication } from '@nestjs/platform-express';
+import request from 'supertest';
+import { DataSource } from 'typeorm';
+import { Clase } from '../src/common/enums/clase.enum';
+import { EstadoReserva } from '../src/common/enums/estado-reserva.enum';
+import { TipoUsuario } from '../src/common/enums/tipo-usuario.enum';
+import { CuerpoError } from '../src/common/errores/error-api';
+import { hoyEnColombia } from '../src/common/validaciones/fecha-nacimiento';
+import { crearAppE2e } from './utilidades/crear-app-e2e';
+import { crearCuenta } from './utilidades/fabricas';
+import {
+  crearPromocion,
+  crearReserva,
+  crearViajero,
+  crearVuelo,
+} from './utilidades/fabricas-vuelos';
+import { firmarToken } from './utilidades/firmar-token';
+import { limpiarBase } from './utilidades/limpiar-base';
+import { nacidoHaceAnios } from './utilidades/reservas-prueba';
+
+const HORA_MS = 3_600_000;
+const enHoras = (h: number) => new Date(Date.now() + h * HORA_MS);
+
+interface ItemLista {
+  id: string;
+  codigo: string;
+  vuelo: {
+    codigo: number;
+    origen: string;
+    destino: string;
+    salida: { zona: string };
+  };
+  clase: string;
+  pasajeros: number;
+  total: string;
+  fechaVencimiento: string;
+  venceHoy: boolean;
+}
+
+interface Pagina {
+  elementos: ItemLista[];
+  total: number;
+  pagina: number;
+  tamano: number;
+}
+
+interface Detalle {
+  id: string;
+  codigo: string;
+  etiqueta: string;
+  clase: string;
+  pasajeros: number;
+  precioTiquete: string;
+  porcentajeDescuento: number;
+  total: string;
+  fechaCancelacion: string | null;
+  puedeCancelar: boolean;
+  vuelo: { codigo: number; llegada: { zona: string }; duracionMinutos: number };
+  viajeros: {
+    nombres: string;
+    apellidos: string;
+    tipoDocumento: string;
+    documento: string;
+  }[];
+}
+
+describe('Reservas: Mis viajes, lista y detalle (e2e, HU-15 R5)', () => {
+  let app: NestExpressApplication;
+  let ds: DataSource;
+  let idCliente: string;
+  let token: string;
+  let vueloId: number;
+
+  const http = () => request(app.getHttpServer());
+  const get = (ruta: string, tk: string | null = token) => {
+    const r = http().get(ruta);
+    if (tk) {
+      r.set('Authorization', `Bearer ${tk}`);
+    }
+    return r;
+  };
+
+  /** Crea una reserva del cliente con un tiquete por elemento de `clases`. */
+  const reservar = async (
+    estado: EstadoReserva,
+    opciones: {
+      vencimiento?: Date;
+      clases?: Clase[];
+      precio?: number;
+      porcentaje?: number;
+      cliente?: string;
+      codigoVuelo?: number;
+      creada?: Date;
+    } = {},
+  ) => {
+    const r = await crearReserva(ds, {
+      codigoVuelo: opciones.codigoVuelo ?? vueloId,
+      idCliente: opciones.cliente ?? idCliente,
+      estado,
+      fechaVencimiento:
+        estado === EstadoReserva.RESERVADA
+          ? (opciones.vencimiento ?? enHoras(10))
+          : undefined,
+      tiquetes: (opciones.clases ?? [Clase.ECONOMICA]).map((clase) => ({
+        clase,
+        precioPagado: opciones.precio ?? 100000,
+        porcentajeDescuento: opciones.porcentaje ?? 0,
+      })),
+    });
+    if (opciones.creada) {
+      await ds.query(
+        `UPDATE reserva SET fecha_creacion = $2 WHERE id_reserva = $1`,
+        [r.id, opciones.creada],
+      );
+    }
+    return r;
+  };
+
+  beforeAll(async () => {
+    app = await crearAppE2e();
+    ds = app.get(DataSource);
+  });
+
+  afterAll(async () => {
+    await limpiarBase(ds);
+    await app.close();
+  });
+
+  beforeEach(async () => {
+    await limpiarBase(ds);
+    const c = await crearCuenta(ds, { fechaNacimiento: nacidoHaceAnios(30) });
+    idCliente = c.id;
+    token = firmarToken(c.id);
+    vueloId = (await crearVuelo(ds)).codigo;
+  });
+
+  describe('GET /api/reservas', () => {
+    it('R5.2: lista solo las RESERVADA vigentes del cliente, de la más reciente a la más antigua', async () => {
+      const antigua = await reservar(EstadoReserva.RESERVADA, {
+        creada: enHoras(-5),
+      });
+      const reciente = await reservar(EstadoReserva.RESERVADA, {
+        creada: enHoras(-1),
+        clases: [Clase.PRIMERA, Clase.PRIMERA],
+        precio: 250000,
+      });
+      // Todo lo demás no aparece.
+      await reservar(EstadoReserva.RESERVADA, { vencimiento: enHoras(-1) });
+      await reservar(EstadoReserva.VENCIDA);
+      await reservar(EstadoReserva.CANCELADA);
+      await reservar(EstadoReserva.PAGADA);
+      await reservar(EstadoReserva.EN_CARRITO);
+      const otro = await crearCuenta(ds);
+      await reservar(EstadoReserva.RESERVADA, { cliente: otro.id });
+
+      const r = await get('/api/reservas');
+      expect(r.status).toBe(200);
+      const p = r.body as Pagina;
+      expect(p.total).toBe(2);
+      expect(p.pagina).toBe(1);
+      expect(p.tamano).toBe(10);
+      expect(p.elementos.map((e) => e.codigo)).toEqual([
+        reciente.codigo,
+        antigua.codigo,
+      ]);
+      expect(p.elementos[0]).toMatchObject({
+        id: reciente.id,
+        clase: 'PRIMERA',
+        pasajeros: 2,
+        total: '500000',
+        vuelo: {
+          codigo: vueloId,
+          origen: 'Pereira',
+          destino: 'Bogotá',
+          salida: { zona: 'UTC-5' },
+        },
+      });
+      expect(
+        new Date(p.elementos[0].fechaVencimiento).getTime(),
+      ).toBeGreaterThan(Date.now());
+    });
+
+    it('R5.4: con 12 reservas, la página 1 trae 10 y la 2 trae 2; el total es 12', async () => {
+      const base = Date.now();
+      for (let i = 0; i < 12; i++) {
+        await reservar(EstadoReserva.RESERVADA, {
+          creada: new Date(base - i * 60_000),
+        });
+      }
+      const uno = (await get('/api/reservas?pagina=1')).body as Pagina;
+      const dos = (await get('/api/reservas?pagina=2')).body as Pagina;
+      expect(uno.elementos).toHaveLength(10);
+      expect(dos.elementos).toHaveLength(2);
+      expect(uno.total).toBe(12);
+      expect(dos.total).toBe(12);
+      expect(dos.pagina).toBe(2);
+      const ids = [...uno.elementos, ...dos.elementos].map((e) => e.id);
+      expect(new Set(ids).size).toBe(12);
+    });
+
+    it('una página que pasa de la última devuelve elementos vacíos con el total', async () => {
+      await reservar(EstadoReserva.RESERVADA);
+      const p = (await get('/api/reservas?pagina=5')).body as Pagina;
+      expect(p.elementos).toEqual([]);
+      expect(p.total).toBe(1);
+      expect(p.pagina).toBe(5);
+    });
+
+    it('R5.5: un cliente sin reservas vigentes recibe la lista vacía', async () => {
+      const p = (await get('/api/reservas')).body as Pagina;
+      expect(p).toEqual({ elementos: [], total: 0, pagina: 1, tamano: 10 });
+    });
+
+    it('una página inválida es 400', async () => {
+      for (const pagina of ['0', 'x', '-1']) {
+        const r = await get(`/api/reservas?pagina=${pagina}`);
+        expect(r.status).toBe(400);
+        expect((r.body as CuerpoError).codigo).toBe('VALIDACION');
+      }
+    });
+
+    it('R5.3: venceHoy es verdadero si el plazo cae en el día de Colombia de hoy', async () => {
+      const hoy = hoyEnColombia();
+      const manana = new Date(
+        new Date(`${hoy}T12:00:00-05:00`).getTime() + 24 * HORA_MS,
+      )
+        .toISOString()
+        .slice(0, 10);
+      const venceHoy = await reservar(EstadoReserva.RESERVADA, {
+        vencimiento: new Date(`${hoy}T23:59:59-05:00`),
+        creada: enHoras(-1),
+      });
+      const venceManana = await reservar(EstadoReserva.RESERVADA, {
+        vencimiento: new Date(`${manana}T00:00:00-05:00`),
+        creada: enHoras(-2),
+      });
+      const p = (await get('/api/reservas')).body as Pagina;
+      const porCodigo = new Map(p.elementos.map((e) => [e.codigo, e.venceHoy]));
+      expect(porCodigo.get(venceHoy.codigo)).toBe(true);
+      expect(porCodigo.get(venceManana.codigo)).toBe(false);
+    });
+
+    it('no incluye en el total reservas vencidas aunque la tarea no haya corrido', async () => {
+      await reservar(EstadoReserva.RESERVADA, { vencimiento: enHoras(-0.01) });
+      const p = (await get('/api/reservas')).body as Pagina;
+      expect(p.total).toBe(0);
+    });
+  });
+
+  describe('GET /api/reservas/:id', () => {
+    it('R5.6: una RESERVADA vigente con vuelo, viajeros, precio congelado y total', async () => {
+      await crearPromocion(ds, vueloId, 50); // el precio de la reserva no cambia (J10)
+      const v1 = await crearViajero(ds, {
+        tipoDocumento: 'PASAPORTE',
+        documento: 'AB123456',
+        nombres: 'Luis',
+        apellidos: 'Gómez',
+      });
+      const v2 = await crearViajero(ds, {
+        tipoDocumento: 'CEDULA_CIUDADANIA',
+        documento: '12345678',
+        nombres: 'Ana',
+        apellidos: 'Pérez',
+      });
+      const { id, codigo } = await crearReserva(ds, {
+        codigoVuelo: vueloId,
+        idCliente,
+        estado: EstadoReserva.RESERVADA,
+        fechaVencimiento: enHoras(10),
+        tiquetes: [
+          {
+            clase: Clase.ECONOMICA,
+            precioPagado: 189000,
+            porcentajeDescuento: 10,
+          },
+          {
+            clase: Clase.ECONOMICA,
+            precioPagado: 189000,
+            porcentajeDescuento: 10,
+          },
+        ],
+        idsViajero: [v1, v2],
+      });
+      const r = await get(`/api/reservas/${id}`);
+      expect(r.status).toBe(200);
+      const d = r.body as Detalle;
+      expect(d).toMatchObject({
+        id,
+        codigo,
+        etiqueta: 'RESERVADA',
+        clase: 'ECONOMICA',
+        pasajeros: 2,
+        precioTiquete: '189000',
+        porcentajeDescuento: 10,
+        total: '378000',
+        fechaCancelacion: null,
+        puedeCancelar: true,
+      });
+      expect(d.vuelo.codigo).toBe(vueloId);
+      expect(d.vuelo.llegada.zona).toBe('UTC-5');
+      expect(d.vuelo.duracionMinutos).toBeGreaterThan(0);
+      expect(d.viajeros).toEqual([
+        {
+          nombres: 'Ana',
+          apellidos: 'Pérez',
+          tipoDocumento: 'CEDULA_CIUDADANIA',
+          documento: '12345678',
+        },
+        {
+          nombres: 'Luis',
+          apellidos: 'Gómez',
+          tipoDocumento: 'PASAPORTE',
+          documento: 'AB123456',
+        },
+      ]);
+    });
+
+    it('R5.6: VENCIDA (por estado o por fecha) y CANCELADA se ven sin acciones', async () => {
+      const guardada = await reservar(EstadoReserva.VENCIDA);
+      const perezosa = await reservar(EstadoReserva.RESERVADA, {
+        vencimiento: enHoras(-1),
+      });
+      const cancelada = await reservar(EstadoReserva.CANCELADA);
+      const de = async (id: string) =>
+        (await get(`/api/reservas/${id}`)).body as Detalle;
+      expect(await de(guardada.id)).toMatchObject({
+        etiqueta: 'VENCIDA',
+        puedeCancelar: false,
+      });
+      expect(await de(perezosa.id)).toMatchObject({
+        etiqueta: 'VENCIDA',
+        puedeCancelar: false,
+      });
+      const c = await de(cancelada.id);
+      expect(c).toMatchObject({ etiqueta: 'CANCELADA', puedeCancelar: false });
+      expect(c.fechaCancelacion).not.toBeNull();
+    });
+
+    it('R5.6, R5.7: PAGADA, EN_CARRITO, ajena e inexistente responden 404 NO_ENCONTRADO', async () => {
+      const otro = await crearCuenta(ds);
+      const pagada = await reservar(EstadoReserva.PAGADA);
+      const carrito = await reservar(EstadoReserva.EN_CARRITO);
+      const ajena = await reservar(EstadoReserva.RESERVADA, {
+        cliente: otro.id,
+      });
+      for (const id of [
+        pagada.id,
+        carrito.id,
+        ajena.id,
+        '00000000-0000-4000-8000-000000000000',
+        'no-es-un-uuid',
+      ]) {
+        const r = await get(`/api/reservas/${id}`);
+        expect(r.status).toBe(404);
+        const e = r.body as CuerpoError;
+        expect(e.codigo).toBe('NO_ENCONTRADO');
+        expect(e.mensaje).toBe('No encontramos esa reserva.');
+      }
+    });
+  });
+
+  describe('acceso (K7)', () => {
+    it('401 sin sesión y 403 PROHIBIDO para administrador y root', async () => {
+      const { id } = await reservar(EstadoReserva.RESERVADA);
+      expect((await get('/api/reservas', null)).status).toBe(401);
+      expect((await get(`/api/reservas/${id}`, null)).status).toBe(401);
+      for (const tipo of [TipoUsuario.ADMINISTRADOR, TipoUsuario.ROOT]) {
+        const cuenta = await crearCuenta(ds, {
+          tipo,
+          datosPersonales: true,
+          usuario: tipo === TipoUsuario.ROOT ? 'root' : undefined,
+        });
+        const tk = firmarToken(cuenta.id);
+        for (const ruta of ['/api/reservas', `/api/reservas/${id}`]) {
+          const r = await get(ruta, tk);
+          expect(r.status).toBe(403);
+          expect((r.body as CuerpoError).codigo).toBe('PROHIBIDO');
+        }
+      }
+    });
+  });
+});

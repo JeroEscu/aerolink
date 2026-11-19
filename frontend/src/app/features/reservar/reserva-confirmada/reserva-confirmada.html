@@ -1,0 +1,92 @@
+<section class="contenedor">
+  <h1 class="titulo-pagina confirmada__titulo" tabindex="-1" #encabezado>
+    {{ noEncontrada() ? 'Reserva no encontrada' : 'Reserva confirmada' }}
+  </h1>
+
+  <div class="progreso">
+    @if (cargando()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Cargando tu reserva" />
+    }
+  </div>
+
+  @if (error(); as texto) {
+    <div class="carga-error">
+      <app-aviso tipo="error">{{ texto }}</app-aviso>
+      <button mat-flat-button type="button" (click)="cargar()">Reintentar</button>
+    </div>
+  }
+
+  @if (noEncontrada()) {
+    <div class="vacio" role="status">
+      <div class="vacio__icono" aria-hidden="true">
+        <mat-icon fontSet="material-symbols-outlined">search_off</mat-icon>
+      </div>
+      <h2 class="vacio__titulo">No encontramos esa reserva.</h2>
+      <p class="vacio__texto">Puede que el enlace esté incompleto o que no sea de tu cuenta.</p>
+      <div class="vacio__acciones">
+        <a mat-flat-button [routerLink]="rutaMisViajes">Ver mis viajes</a>
+        <a mat-stroked-button [routerLink]="rutaBuscar">Buscar vuelos</a>
+      </div>
+    </div>
+  }
+
+  @if (reservas().length > 0) {
+    <app-aviso tipo="exito" class="confirmada__exito">
+      <strong class="confirmada__aviso-titulo">
+        {{ reservas().length === 1 ? 'Tu reserva quedó lista.' : 'Tus reservas quedaron listas.' }}
+      </strong>
+      Retuvimos los cupos y congelamos el precio hasta el plazo de pago.
+    </app-aviso>
+
+    <ul class="reservas">
+      @for (r of reservas(); track r.id) {
+        <li>
+          <article class="reserva" [attr.aria-label]="'Reserva ' + r.codigo">
+            <header class="reserva__cabecera">
+              <app-insignia-reserva [etiqueta]="r.etiqueta" />
+              <span class="reserva__vuelo"
+                >Vuelo <strong>{{ r.vuelo.codigo }}</strong></span
+              >
+            </header>
+            <p class="reserva__etiqueta">Código de reserva</p>
+            <p class="codigo-reserva codigo-reserva--grande reserva__codigo">{{ r.codigo }}</p>
+            <h2 class="reserva__ruta">{{ r.vuelo.origen }} → {{ r.vuelo.destino }}</h2>
+            <p class="reserva__datos">
+              {{ r.vuelo.salida.fecha }} · {{ r.vuelo.salida.hora }} {{ r.vuelo.salida.ciudad }},
+              {{ r.vuelo.salida.zona }} · {{ clase(r) }} ·
+              {{ pasajeros(r) }}
+            </p>
+            <app-aviso tipo="aviso" class="reserva__plazo">
+              <strong>Paga antes del {{ plazo(r) }}</strong>
+            </app-aviso>
+            <div class="reserva__total">
+              <span>Total de la reserva</span>
+              <strong class="reserva__total-valor">{{ pesos(r.total) }}</strong>
+            </div>
+          </article>
+        </li>
+      }
+    </ul>
+
+    <app-aviso tipo="informacion" class="confirmada__correo">
+      @if (correo(); as direccion) {
+        Enviamos {{ reservas().length === 1 ? 'el código' : 'los códigos' }} de reserva a
+        <strong class="confirmada__direccion">{{ direccion }}</strong
+        >.
+      } @else {
+        Enviamos {{ reservas().length === 1 ? 'el código' : 'los códigos' }} de reserva a tu correo.
+      }
+    </app-aviso>
+
+    <app-aviso tipo="aviso" class="confirmada__vencimiento">
+      Si no pagas antes del plazo, la reserva vence y se liberan los cupos.
+    </app-aviso>
+
+    <div class="confirmada__acciones">
+      <a mat-flat-button [routerLink]="rutaMisViajes">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">luggage</mat-icon>
+        Ver mis viajes
+      </a>
+    </div>
+  }
+</section>

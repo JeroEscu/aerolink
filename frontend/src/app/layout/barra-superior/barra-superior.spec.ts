@@ -56,6 +56,20 @@ describe('BarraSuperior', () => {
     expect(enlaces.map((a) => a.getAttribute('href'))).toEqual(['/iniciar-sesion', '/registro']);
   });
 
+  it('el recorrido de reserva mantiene resaltada «Buscar vuelos» (DESIGN.md §7.3)', async () => {
+    vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue('/reservar/viajeros?ida=1001');
+    await pintar(cliente);
+    const afines = Array.from(el().querySelectorAll('nav a.barra__enlace--afin')).map((a) =>
+      a.textContent?.trim(),
+    );
+    expect(afines).toEqual(['Buscar vuelos']);
+  });
+
+  it('fuera del recorrido de reserva ninguna opción lleva la marca de afín', async () => {
+    await pintar(cliente);
+    expect(el().querySelector('nav a.barra__enlace--afin')).toBeNull();
+  });
+
   it('con sesión no muestra los botones de visitante', async () => {
     await pintar(cliente);
     expect(el().querySelector('a.barra__accion')).toBeNull();
@@ -115,6 +129,7 @@ describe('BarraSuperior', () => {
       [
         ['Buscar vuelos', '/vuelos'],
         ['Noticias', '/noticias'],
+        ['Mis viajes', '/mis-viajes'],
         ['Billetera', '/billetera'],
       ],
     ],

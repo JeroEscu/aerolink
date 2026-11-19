@@ -150,12 +150,8 @@ export class FichaVuelo {
           resto: ' no quedan cupos en ninguna clase.',
         };
       }
-      return {
-        tipo: 'informacion',
-        resaltado: '',
-        resto:
-          'Reservar y comprar llegan en la siguiente iteración. Por ahora puedes consultar vuelos, precios y cupos.',
-      };
+      // Un vuelo a la venta no lleva aviso (J1: se retira el de U5).
+      return null;
     },
   );
 

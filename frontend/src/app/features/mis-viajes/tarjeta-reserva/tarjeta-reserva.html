@@ -1,0 +1,42 @@
+<article class="tarjeta">
+  <div class="tarjeta__datos">
+    <p class="tarjeta__cabecera">
+      <span class="codigo-reserva tarjeta__codigo">{{ reserva().codigo }}</span>
+      @if (reserva().venceHoy) {
+        <span class="tarjeta__hoy">
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">schedule</mat-icon>
+          Vence hoy
+        </span>
+      }
+    </p>
+    <h2 class="tarjeta__vuelo">
+      Vuelo {{ reserva().vuelo.codigo }} · {{ reserva().vuelo.origen }} →
+      {{ reserva().vuelo.destino }}
+    </h2>
+    <p class="tarjeta__detalle">
+      {{ reserva().vuelo.salida.fecha }} · {{ reserva().vuelo.salida.hora }}
+      {{ reserva().vuelo.salida.zona }} · {{ clase() }} · {{ pasajeros() }}
+    </p>
+    <p class="tarjeta__plazo">
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">schedule</mat-icon>
+      {{ plazo() }}
+    </p>
+  </div>
+
+  <div class="tarjeta__lateral">
+    <p class="tarjeta__total">
+      <span class="tarjeta__total-etiqueta">Total de la reserva</span>
+      <strong class="tarjeta__total-valor">{{ total() }}</strong>
+    </p>
+    <div class="tarjeta__acciones">
+      <ng-content select="[acciones]" />
+    </div>
+    <a
+      class="tarjeta__enlace"
+      [routerLink]="detalle()"
+      [attr.aria-label]="'Ver detalle de la reserva ' + reserva().codigo"
+    >
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_right</mat-icon>
+    </a>
+  </div>
+</article>

@@ -26,7 +26,6 @@ import { MatProgressBar } from '@angular/material/progress-bar';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AbrirCalendario } from '../../compartido/abrir-calendario/abrir-calendario';
 import { Aviso } from '../../compartido/aviso/aviso';
-import { AvisoProximaIteracion } from '../../compartido/aviso-proxima-iteracion/aviso-proxima-iteracion';
 import { SelectorRuta } from '../../compartido/selector-ruta/selector-ruta';
 import { erroresDeCampo, mensajeDeError } from '../../core/errores/error-api';
 import { AdaptadorFecha, FORMATOS_FECHA } from '../../core/formularios/adaptador-fecha';
@@ -103,7 +102,6 @@ function mensajeDeBusqueda(err: unknown): string {
     MatSuffix,
     Aviso,
     AbrirCalendario,
-    AvisoProximaIteracion,
     FiltrosBusqueda,
     SelectorRuta,
     ModoViaje,

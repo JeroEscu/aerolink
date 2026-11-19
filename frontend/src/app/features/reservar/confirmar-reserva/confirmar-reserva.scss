@@ -1,0 +1,297 @@
+:host {
+  display: block;
+}
+
+.confirmar__titulo {
+  margin-bottom: 8px;
+}
+
+.confirmar__ayuda {
+  margin-bottom: 24px;
+}
+
+.confirmar__aviso {
+  margin-bottom: 24px;
+}
+
+.confirmar__aviso-titulo {
+  display: block;
+}
+
+.cambios {
+  margin: 8px 0;
+  padding-left: 20px;
+}
+
+.cambios__total {
+  display: block;
+}
+
+// Dos columnas (DESIGN.md §7.3): el contenido a la izquierda y la opción a la derecha; en móvil, debajo.
+.confirmar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+
+.confirmar__contenido {
+  display: grid;
+  gap: 24px;
+}
+
+.vuelo {
+  box-sizing: border-box;
+  padding: 24px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+  background-color: var(--mat-sys-surface);
+}
+
+.vuelo__identificacion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0;
+}
+
+.vuelo__etiqueta,
+.vuelo__clase {
+  padding: 4px 16px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-full);
+  background-color: var(--mat-sys-surface-container);
+  font: var(--mat-sys-label-large);
+  font-weight: 700;
+}
+
+// La clase va en insignia de Información (Cian suave y Marino).
+.vuelo__clase {
+  border-color: transparent;
+  background-color: var(--mat-sys-primary-container);
+}
+
+.vuelo__codigo {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.vuelo__codigo strong {
+  color: var(--mat-sys-on-surface);
+}
+
+.vuelo__ruta {
+  margin: 16px 0;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.vuelo__horas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 12px 24px;
+}
+
+.vuelo__horas p {
+  margin: 0;
+}
+
+.vuelo__dato-etiqueta {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+  line-height: 1.43;
+}
+
+.vuelo__dato {
+  font-weight: 700;
+}
+
+.vuelo__duracion {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--mat-sys-on-surface-variant);
+  font-weight: 700;
+}
+
+.vuelo__plazo {
+  margin-top: 16px;
+}
+
+.vuelo__precio {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+.vuelo__precio p {
+  margin: 0;
+}
+
+.vuelo__precio-titulo {
+  font-weight: 700;
+}
+
+.vuelo__precio-valor {
+  flex: none;
+  white-space: nowrap;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.viajeros {
+  margin: 0 0 16px;
+  padding: 0;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+  list-style: none;
+}
+
+.viajero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+.viajero:first-child {
+  border-top: 0;
+}
+
+.viajero__numero {
+  display: flex;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background-color: var(--mat-sys-primary-container);
+  font-weight: 700;
+}
+
+.viajero__datos {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.viajero__documento {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.viajero__nombre,
+.viajero__documento {
+  overflow-wrap: anywhere;
+}
+
+.total {
+  padding: 24px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+}
+
+.total__fila {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.total__etiqueta {
+  font-weight: 700;
+}
+
+.total__valor {
+  white-space: nowrap;
+  font-size: 37px;
+  line-height: 1.1;
+}
+
+.total__ayuda {
+  margin: 16px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+// Tarjeta de la opción: icono, título y explicación, con la acción a todo el ancho.
+.opcion {
+  box-sizing: border-box;
+  padding: 24px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+  background-color: var(--mat-sys-surface);
+}
+
+.opcion__titulo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 12px;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.opcion__titulo mat-icon {
+  flex: none;
+}
+
+.opcion__texto {
+  margin: 0 0 16px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.opcion__accion {
+  display: flex;
+  width: 100%;
+}
+
+mat-spinner {
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
+@media (min-width: 600px) {
+  .vuelo__horas {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .confirmar {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+
+  .opcion {
+    position: sticky;
+    top: 16px;
+  }
+}
+
+@media (max-width: 599px) {
+  .vuelo,
+  .total,
+  .opcion {
+    padding: 16px;
+  }
+
+  .vuelo__ruta,
+  .vuelo__precio-valor,
+  .total__valor {
+    font-size: 23px;
+  }
+
+  .viajero {
+    padding: 12px 16px;
+  }
+}
