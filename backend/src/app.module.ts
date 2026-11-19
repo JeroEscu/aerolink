@@ -16,6 +16,7 @@ import { UsuariosModule } from './usuarios/usuarios.module';
 import { UbicacionesModule } from './ubicaciones/ubicaciones.module';
 import { NoticiasModule } from './noticias/noticias.module';
 import { VuelosModule } from './vuelos/vuelos.module';
+import { FinanzasModule } from './finanzas/finanzas.module';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { VuelosModule } from './vuelos/vuelos.module';
     UsuariosModule,
     UbicacionesModule,
     VuelosModule,
+    FinanzasModule,
     NoticiasModule,
     AuthModule,
     AdministradoresModule,

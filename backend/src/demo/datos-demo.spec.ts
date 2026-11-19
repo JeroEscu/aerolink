@@ -128,7 +128,7 @@ describe('datos de seed:demo', () => {
     expect(
       new Set(CLIENTES_DEMO.flatMap((c) => c.tarjetas.map((t) => t.numero)))
         .size,
-    ).toBe(5);
+    ).toBe(4);
   });
 
   describe('reservasDemo (011)', () => {
@@ -436,15 +436,11 @@ describe('datos de seed:demo', () => {
         );
       });
 
-      it('Mateo: cumple 15 años hoy en Colombia, con tarjeta de identidad de 10 dígitos y una tarjeta con RECARGA', () => {
+      it('Mateo: cumple 15 años hoy en Colombia, con tarjeta de identidad de 10 dígitos y sin tarjetas', () => {
         const mateo = CLIENTES_DEMO.find((c) => c.usuario === 'mateo.demo')!;
         expect(mateo.tipoDocumento).toBe('TARJETA_IDENTIDAD');
         expect(mateo.dni).toMatch(/^[0-9]{10}$/);
-        expect(mateo.tarjetas).toHaveLength(1);
-        expect(mateo.tarjetas[0]).toMatchObject({
-          vencimiento: 'VIGENTE',
-          recarga: true,
-        });
+        expect(mateo.tarjetas).toEqual([]);
         expect(fechaNacimientoDemo(mateo, ahora)).toBe('2011-11-16');
         // 02:00 UTC del 17 todavía es 16 de noviembre en Colombia.
         expect(

@@ -8,9 +8,10 @@ describe('opcionesDeMenu', () => {
     expect(etiquetas(null)).toEqual(['Buscar vuelos', 'Noticias']);
   });
 
-  it('cliente: Buscar vuelos, Noticias y Perfil (solo en móvil)', () => {
+  it('cliente: Buscar vuelos, Noticias, Billetera y Perfil (solo en móvil); sin Carrito ni Mis viajes', () => {
     const o = opcionesDeMenu('CLIENTE', false);
-    expect(o.map((x) => x.etiqueta)).toEqual(['Buscar vuelos', 'Noticias', 'Perfil']);
+    expect(o.map((x) => x.etiqueta)).toEqual(['Buscar vuelos', 'Noticias', 'Billetera', 'Perfil']);
+    expect(o.find((x) => x.etiqueta === 'Billetera')?.ruta).toBe('/billetera');
     expect(o.filter((x) => x.soloMovil).map((x) => x.ruta)).toEqual(['/perfil']);
   });
 

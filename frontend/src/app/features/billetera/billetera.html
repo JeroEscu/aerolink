@@ -1,0 +1,82 @@
+<section class="contenedor">
+  <header class="cabecera">
+    <div class="cabecera__titulos">
+      <h1 class="titulo-pagina" tabindex="-1" #titulo>Billetera</h1>
+      @if (datos() !== null && !menor()) {
+        <p class="subtitulo-pagina">Aquí ves el saldo de cada tarjeta y sus movimientos.</p>
+      }
+    </div>
+    @if (tarjetas().length > 0 && !menor()) {
+      <a mat-flat-button class="cabecera__accion" [routerLink]="rutaRegistrar">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">add_card</mat-icon>
+        Registrar tarjeta
+      </a>
+    }
+  </header>
+
+  <div class="progreso">
+    @if (cargando()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Cargando la billetera" />
+    }
+  </div>
+
+  @if (error(); as texto) {
+    <div class="carga-error">
+      <app-aviso tipo="error">{{ texto }}</app-aviso>
+      <button mat-flat-button type="button" (click)="cargar()">Reintentar</button>
+    </div>
+  }
+
+  @if (datos() !== null) {
+    @if (menor()) {
+      <app-aviso-menor />
+    } @else {
+      @if (aviso(); as exito) {
+        <app-aviso class="exito" tipo="exito">
+          <strong class="exito__titulo">{{ exito.titulo }}</strong>
+          {{ exito.texto }}
+        </app-aviso>
+      }
+
+      @if (tarjetas().length === 0) {
+        <div class="vacio" role="status">
+          <div class="vacio__icono" aria-hidden="true">
+            <mat-icon fontSet="material-symbols-outlined">credit_card</mat-icon>
+          </div>
+          <h2 class="vacio__titulo">Aún no tienes tarjetas</h2>
+          <p class="vacio__texto">Registra una tarjeta para recargar saldo y pagar tus viajes.</p>
+          <a mat-flat-button [routerLink]="rutaRegistrar">
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">add_card</mat-icon>
+            Registrar tarjeta
+          </a>
+        </div>
+      } @else {
+        <div class="cuerpo">
+          <section class="tarjetas" aria-labelledby="titulo-tarjetas">
+            <h2 class="titulo-seccion" id="titulo-tarjetas">Mis tarjetas</h2>
+            <ul class="tarjetas__lista">
+              @for (t of tarjetas(); track t.id) {
+                <li>
+                  <app-tarjeta-billetera
+                    [tarjeta]="t"
+                    [elegida]="t.id === elegida()?.id"
+                    (elegir)="elegir($event)"
+                  />
+                </li>
+              }
+            </ul>
+          </section>
+          @if (elegida(); as actual) {
+            <app-movimientos-tarjeta
+              [tarjeta]="actual"
+              [tipo]="tipo()"
+              [pagina]="paginaMovimientos()"
+              (cambioTipo)="cambiarTipo($event)"
+              (cambioPagina)="cambiarPagina($event)"
+            />
+          }
+        </div>
+      }
+    }
+  }
+</section>

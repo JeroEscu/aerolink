@@ -1,0 +1,199 @@
+<section class="contenedor">
+  <div class="registrar">
+    <a class="miga" [routerLink]="rutaBilletera">
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_left</mat-icon>
+      Billetera
+    </a>
+    <h1 class="titulo-pagina">Registrar tarjeta</h1>
+
+    @if (!menor()) {
+      <p class="subtitulo-pagina">
+        Guarda una tarjeta de crédito o débito para recargar saldo y pagar tus viajes.
+      </p>
+    }
+
+    <div class="progreso">
+      @if (cargando()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Cargando" />
+      }
+    </div>
+
+    @if (errorCarga(); as texto) {
+      <div class="carga-error">
+        <app-aviso tipo="error">{{ texto }}</app-aviso>
+        <button mat-flat-button type="button" (click)="cargar()">Reintentar</button>
+      </div>
+    } @else if (!cargando()) {
+      @if (menor()) {
+        <app-aviso-menor />
+      } @else {
+        @if (errorGeneral(); as texto) {
+          <app-aviso class="banda" tipo="error">{{ texto }}</app-aviso>
+        } @else {
+          <app-aviso class="banda" tipo="informacion">
+            Puedes tener hasta {{ maximoTarjetas }} tarjetas vigentes. Las tarjetas vencidas no
+            cuentan.
+          </app-aviso>
+        }
+
+        <form [formGroup]="formulario" (ngSubmit)="registrar()" novalidate>
+          <div class="campo">
+            <span class="campo__etiqueta" id="tipo-etiqueta">Tipo de tarjeta</span>
+            <mat-button-toggle-group
+              class="selector-pildora"
+              formControlName="tipo"
+              aria-labelledby="tipo-etiqueta"
+              [attr.aria-describedby]="tipoConError() ? 'tipo-error' : null"
+              hideSingleSelectionIndicator
+            >
+              <mat-button-toggle value="CREDITO">Crédito</mat-button-toggle>
+              <mat-button-toggle value="DEBITO">Débito</mat-button-toggle>
+            </mat-button-toggle-group>
+            <div id="tipo-error" aria-live="polite">
+              @if (tipoConError()) {
+                <p class="campo__error">
+                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+                  <span>{{ mensaje('tipo') }}</span>
+                </p>
+              }
+            </div>
+          </div>
+
+          <div class="campo">
+            <label class="campo__etiqueta" for="numero">Número de tarjeta</label>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <input
+                matInput
+                id="numero"
+                formControlName="numero"
+                inputmode="numeric"
+                autocomplete="off"
+                placeholder="0000 0000 0000 0000"
+                aria-describedby="numero-ayuda"
+                (input)="formatearNumero($event)"
+              />
+              <mat-error>
+                <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+                <span>{{ mensaje('numero') }}</span>
+              </mat-error>
+            </mat-form-field>
+            @if (!mensaje('numero') || !formulario.controls.numero.touched) {
+              <p class="campo__ayuda" id="numero-ayuda">16 dígitos.</p>
+            }
+          </div>
+
+          <div class="campo">
+            <div class="par">
+              <div>
+                <span class="campo__etiqueta" id="mes-etiqueta">Mes de vencimiento</span>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-select
+                    id="mes"
+                    formControlName="mes"
+                    aria-labelledby="mes-etiqueta"
+                    placeholder="MM"
+                    [attr.aria-describedby]="mensajeVencimiento() ? 'vencimiento-error' : null"
+                  >
+                    @for (m of meses; track m) {
+                      <mat-option [value]="m">{{ dosDigitos(m) }}</mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+              </div>
+              <div>
+                <span class="campo__etiqueta" id="anio-etiqueta">Año de vencimiento</span>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-select
+                    id="anio"
+                    formControlName="anio"
+                    aria-labelledby="anio-etiqueta"
+                    placeholder="AAAA"
+                    [attr.aria-describedby]="mensajeVencimiento() ? 'vencimiento-error' : null"
+                  >
+                    @for (a of anios; track a) {
+                      <mat-option [value]="a">{{ a }}</mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+              </div>
+            </div>
+            <div id="vencimiento-error" aria-live="polite">
+              @if (mensajeVencimiento(); as texto) {
+                <p class="campo__error">
+                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+                  <span>{{ texto }}</span>
+                </p>
+              }
+            </div>
+          </div>
+
+          <div class="campo">
+            <label class="campo__etiqueta" for="titular">Nombre del titular</label>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <input
+                matInput
+                id="titular"
+                formControlName="titular"
+                autocomplete="off"
+                placeholder="Como aparece en la tarjeta"
+                aria-describedby="titular-ayuda"
+              />
+              <mat-error>
+                <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+                <span>{{ mensaje('titular') }}</span>
+              </mat-error>
+            </mat-form-field>
+            @if (!mensaje('titular') || !formulario.controls.titular.touched) {
+              <p class="campo__ayuda" id="titular-ayuda">
+                De 2 a 60 letras. Puedes usar tildes, espacios, apóstrofo y guion.
+              </p>
+            }
+          </div>
+
+          <div class="campo">
+            <label class="campo__etiqueta" for="saldo">Saldo inicial (opcional)</label>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <span matTextPrefix class="prefijo">$&nbsp;</span>
+              <input
+                matInput
+                id="saldo"
+                formControlName="saldo"
+                inputmode="numeric"
+                autocomplete="off"
+                placeholder="0"
+                aria-describedby="saldo-ayuda"
+                (input)="formatearSaldo($event)"
+              />
+              <mat-error>
+                <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+                <span>{{ mensaje('saldo') }}</span>
+              </mat-error>
+            </mat-form-field>
+            @if (!mensaje('saldo') || !formulario.controls.saldo.touched) {
+              <p class="campo__ayuda" id="saldo-ayuda">
+                Si lo escribes, entre $ 10.000 y $ 50.000.000. Si lo dejas vacío, empieza en $ 0.
+              </p>
+            }
+          </div>
+
+          <div class="acciones">
+            <button
+              mat-flat-button
+              type="submit"
+              [disabled]="enviando()"
+              [attr.aria-busy]="enviando()"
+            >
+              @if (enviando()) {
+                <mat-spinner diameter="20" aria-hidden="true" />
+              } @else {
+                <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">add_card</mat-icon>
+              }
+              {{ enviando() ? 'Registrando…' : 'Registrar tarjeta' }}
+            </button>
+            <a mat-stroked-button [routerLink]="rutaBilletera">Cancelar</a>
+          </div>
+        </form>
+      }
+    }
+  </div>
+</section>

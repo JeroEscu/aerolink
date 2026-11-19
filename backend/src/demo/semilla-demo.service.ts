@@ -114,10 +114,10 @@ interface Preparado {
   ahora: Date;
 }
 
-/** Cliente sembrado: su id y el de la tarjeta con la que paga (la primera con RECARGA). */
+/** Cliente sembrado: su id y el de la tarjeta con la que paga (la primera con RECARGA); `null` si no tiene tarjetas (mateo.demo, 016). */
 interface ClienteSembrado {
   id: string;
-  idTarjeta: string;
+  idTarjeta: string | null;
 }
 
 /**
@@ -419,12 +419,14 @@ export class SemillaDemoService {
     return new Map(
       clientes.map((c, i) => {
         // Paga con la primera tarjeta con RECARGA (la vencida no se usa).
-        const pagadora = c.tarjetas.find((t) => t.recarga)!;
+        const pagadora = c.tarjetas.find((t) => t.recarga);
         return [
           c.usuario,
           {
             id: ids[i],
-            idTarjeta: idTarjeta.get(`${ids[i]}|${pagadora.numero}`)!,
+            idTarjeta: pagadora
+              ? idTarjeta.get(`${ids[i]}|${pagadora.numero}`)!
+              : null,
           },
         ];
       }),
@@ -803,7 +805,12 @@ export class SemillaDemoService {
     );
     const porTarjeta = new Map<string, typeof pagadas>();
     for (const p of pagadas) {
-      const id = tarjetaDe.get(p.id_cliente)!;
+      const id = tarjetaDe.get(p.id_cliente);
+      if (!id) {
+        throw new Error(
+          'Una reserva PAGADA de la semilla no tiene tarjeta pagadora.',
+        );
+      }
       porTarjeta.set(id, [...(porTarjeta.get(id) ?? []), p]);
     }
     const filas: {

@@ -1,0 +1,139 @@
+<section class="contenedor">
+  <a class="miga" [routerLink]="rutaBilletera">
+    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_left</mat-icon>
+    Billetera
+  </a>
+  <h1 class="titulo-pagina">Recargar tarjeta</h1>
+
+  <div class="progreso">
+    @if (vista() === 'cargando') {
+      <mat-progress-bar mode="indeterminate" aria-label="Cargando la tarjeta" />
+    }
+  </div>
+
+  @switch (vista()) {
+    @case ('error') {
+      <div class="carga-error">
+        <app-aviso tipo="error">{{ errorCarga() }}</app-aviso>
+        <button mat-flat-button type="button" (click)="cargar()">Reintentar</button>
+      </div>
+    }
+    @case ('menor') {
+      <app-aviso-menor />
+    }
+    @case ('inexistente') {
+      <app-aviso class="bloque" tipo="error">No encontramos esa tarjeta.</app-aviso>
+      <a mat-stroked-button [routerLink]="rutaBilletera">Volver a la billetera</a>
+    }
+    @case ('vencida') {
+      <app-aviso class="bloque" tipo="aviso">
+        <strong class="titulo-aviso">No se puede recargar una tarjeta vencida.</strong>
+        {{ datoTarjeta() }} venció. Sigue visible en tu billetera y puede recibir reintegros.
+      </app-aviso>
+      <a mat-stroked-button [routerLink]="rutaBilletera">Volver a la billetera</a>
+    }
+    @case ('formulario') {
+      <p class="subtitulo-pagina">Elige cuánto quieres sumar al saldo.</p>
+
+      @if (errorGeneral(); as texto) {
+        <app-aviso class="bloque" tipo="error">{{ texto }}</app-aviso>
+      }
+      @if (superaTope()) {
+        <app-aviso class="bloque" tipo="error">
+          <strong class="titulo-aviso">La recarga supera el saldo máximo.</strong>
+          Una tarjeta no puede tener más de {{ saldoMaximo }}. A esta tarjeta puedes sumarle hasta
+          {{ textoDisponible() }}.
+        </app-aviso>
+      }
+
+      <div class="recarga">
+        <form
+          class="recarga__formulario"
+          [formGroup]="formulario"
+          (ngSubmit)="recargar()"
+          novalidate
+        >
+          <div class="tarjeta">
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">credit_card</mat-icon>
+            <div class="tarjeta__datos">
+              <p class="tarjeta__dato">{{ datoTarjeta() }}</p>
+              <p class="tarjeta__detalle">{{ detalleTarjeta() }}</p>
+            </div>
+            <div class="tarjeta__saldo">
+              <p class="tarjeta__detalle">Saldo actual</p>
+              <p class="tarjeta__monto">{{ saldoActual() }}</p>
+            </div>
+          </div>
+
+          <div class="campo">
+            <label class="campo__etiqueta" for="monto">Monto a recargar</label>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <span matTextPrefix class="prefijo">$&nbsp;</span>
+              <input
+                matInput
+                id="monto"
+                formControlName="monto"
+                inputmode="numeric"
+                autocomplete="off"
+                placeholder="0"
+                aria-describedby="monto-ayuda"
+                (input)="formatearMonto($event)"
+              />
+              <mat-error>
+                <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+                <span>{{ mensajeMonto() }}</span>
+              </mat-error>
+            </mat-form-field>
+            @if (!mensajeMonto() || !formulario.controls.monto.touched) {
+              <p class="campo__ayuda" id="monto-ayuda">{{ ayudaRango }}</p>
+            }
+          </div>
+
+          <div class="acciones">
+            <button
+              mat-flat-button
+              type="submit"
+              [disabled]="enviando() || (escrito() && (formulario.invalid || superaTope()))"
+              [attr.aria-busy]="enviando()"
+            >
+              @if (enviando()) {
+                <mat-spinner diameter="20" aria-hidden="true" />
+              } @else {
+                <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">add</mat-icon>
+              }
+              {{ enviando() ? 'Recargando…' : 'Recargar' }}
+            </button>
+            <a
+              mat-stroked-button
+              [routerLink]="rutaBilletera"
+              [queryParams]="{ tarjeta: tarjeta()?.id }"
+              >Cancelar</a
+            >
+          </div>
+        </form>
+
+        <aside class="resumen" aria-labelledby="resumen-titulo">
+          <h2 class="resumen__titulo" id="resumen-titulo">Resumen</h2>
+          <dl class="filas" aria-live="polite">
+            <div class="fila">
+              <dt>Tarjeta</dt>
+              <dd>{{ datoTarjeta() }}</dd>
+            </div>
+            <div class="fila">
+              <dt>Saldo actual</dt>
+              <dd>{{ saldoActual() }}</dd>
+            </div>
+            <div class="fila">
+              <dt>Recarga</dt>
+              <dd>{{ resumen().recarga }}</dd>
+            </div>
+            <div class="fila fila--total">
+              <dt>Saldo que quedará</dt>
+              <dd>{{ resumen().saldoNuevo }}</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+    }
+  }
+</section>

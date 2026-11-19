@@ -22,6 +22,8 @@ export interface OpcionesCuenta {
   datosPersonales?: boolean;
   /** Valor de `cliente.suscrito_noticias` (solo clientes); por defecto `false`. */
   suscrito?: boolean;
+  /** Fecha de nacimiento AAAA-MM-DD (con datos personales); por defecto 1990-05-20. */
+  fechaNacimiento?: string;
 }
 
 export interface CuentaCreada {
@@ -91,7 +93,7 @@ export async function crearCuenta(
         : null,
       personales ? 'Ana' : null,
       personales ? 'Pérez' : null,
-      personales ? '1990-05-20' : null,
+      personales ? (opciones.fechaNacimiento ?? '1990-05-20') : null,
       personales ? 'CO' : null,
       personales ? '66' : null,
       personales ? '66682' : null,

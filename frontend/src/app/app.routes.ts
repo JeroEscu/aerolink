@@ -126,5 +126,29 @@ export const routes: Routes = [
     title: 'Noticias · Aerolink',
     loadComponent: () => import('./features/noticias/noticias').then((m) => m.Noticias),
   },
+  {
+    path: 'billetera',
+    title: 'Billetera · Aerolink',
+    canActivate: [rolGuard('CLIENTE')],
+    loadComponent: () => import('./features/billetera/billetera').then((m) => m.PaginaBilletera),
+  },
+  {
+    path: 'billetera/registrar-tarjeta',
+    title: 'Registrar tarjeta · Aerolink',
+    canActivate: [rolGuard('CLIENTE')],
+    loadComponent: () =>
+      import('./features/billetera/registrar-tarjeta/registrar-tarjeta').then(
+        (m) => m.RegistrarTarjeta,
+      ),
+  },
+  {
+    path: 'billetera/tarjetas/:id/recargar',
+    title: 'Recargar tarjeta · Aerolink',
+    canActivate: [rolGuard('CLIENTE')],
+    loadComponent: () =>
+      import('./features/billetera/recargar-tarjeta/recargar-tarjeta').then(
+        (m) => m.RecargarTarjeta,
+      ),
+  },
   { path: '**', redirectTo: '' },
 ];
