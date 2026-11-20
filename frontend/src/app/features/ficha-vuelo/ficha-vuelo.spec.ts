@@ -88,7 +88,7 @@ describe('FichaVuelo', () => {
     expect(texto()).toContain('140 cupos');
     expect(texto()).toContain('$ 1.290.000');
     expect(texto()).toContain('$ 3.100.000');
-    expect(texto()).toContain('Reservar y comprar llegan en la siguiente iteración');
+    expect(texto()).not.toContain('Reservar y comprar llegan');
     expect(el().querySelector('a.ficha__regreso')).toBeNull();
     expect(texto()).not.toContain('Buscar regreso');
     expect(el().querySelector('button[type="submit"]')).toBeNull();

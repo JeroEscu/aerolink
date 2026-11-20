@@ -11,6 +11,13 @@ export const RUTA_REGISTRAR_TARJETA = '/billetera/registrar-tarjeta';
 /** Recarga de una tarjeta (HU-21). */
 export const rutaRecargar = (idTarjeta: string): string =>
   `/billetera/tarjetas/${idTarjeta}/recargar`;
+/** Mis viajes (pestaña Reservas) y el detalle de una reserva (HU-15). */
+export const RUTA_MIS_VIAJES = '/mis-viajes';
+export const rutaDetalleReserva = (id: string): string => `/mis-viajes/${id}`;
+/** Recorrido de reserva: viajeros, paso final y reserva confirmada (HU-15). */
+export const RUTA_RESERVAR_VIAJEROS = '/reservar/viajeros';
+export const RUTA_RESERVAR_CONFIRMAR = '/reservar/confirmar';
+export const RUTA_RESERVA_CONFIRMADA = '/reservar/confirmada';
 // Las crea la feature 004; mientras no existan, el comodín lleva a RUTA_INICIO.
 export const RUTA_ADMINISTRADORES = '/administradores';
 export const RUTA_COMPLETAR_REGISTRO = '/completar-registro';

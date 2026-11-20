@@ -1,0 +1,174 @@
+<section class="viajero" [attr.aria-labelledby]="id() + '-titulo'" [formGroup]="grupo()">
+  <header class="viajero__cabecera">
+    <h2 class="viajero__titulo" [id]="id() + '-titulo'">Viajero {{ numero() }}</h2>
+    @if (conUsarMisDatos()) {
+      <button
+        mat-stroked-button
+        type="button"
+        class="viajero__usar"
+        [disabled]="cargandoPerfil()"
+        (click)="usarMisDatos.emit()"
+      >
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">person</mat-icon>
+        Usar mis datos
+      </button>
+    }
+  </header>
+
+  <div class="viajero__fila">
+    <div class="campo">
+      <span class="campo__etiqueta" [id]="id() + '-tipo-etiqueta'">Tipo de documento</span>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-select
+          formControlName="tipoDocumento"
+          placeholder="Selecciona"
+          [id]="id() + '-tipo'"
+          [attr.aria-labelledby]="id() + '-tipo-etiqueta'"
+          (selectionChange)="cambioTipo()"
+        >
+          @for (tipo of tipos; track tipo.valor) {
+            <mat-option [value]="tipo.valor">{{ tipo.nombre }}</mat-option>
+          }
+        </mat-select>
+        <mat-error>
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+          <span>{{ mensaje('tipoDocumento') }}</span>
+        </mat-error>
+      </mat-form-field>
+    </div>
+    <app-campo-texto
+      [control]="grupo().controls.documento"
+      [idCampo]="id() + '-documento'"
+      etiqueta="Número de documento"
+      placeholder="Ej. 1088254763"
+      [maxlength]="30"
+    />
+  </div>
+
+  <div class="viajero__fila">
+    <app-campo-texto
+      [control]="grupo().controls.nombres"
+      [idCampo]="id() + '-nombres'"
+      etiqueta="Nombres"
+      placeholder="Como aparece en el documento"
+      autocompletado="off"
+      [maxlength]="80"
+    />
+    <app-campo-texto
+      [control]="grupo().controls.apellidos"
+      [idCampo]="id() + '-apellidos'"
+      etiqueta="Apellidos"
+      placeholder="Como aparece en el documento"
+      autocompletado="off"
+      [maxlength]="80"
+    />
+  </div>
+
+  <div class="viajero__fila">
+    <div class="campo">
+      <label class="campo__etiqueta" [for]="id() + '-fecha'">Fecha de nacimiento</label>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <input
+          matInput
+          formControlName="fechaNacimiento"
+          autocomplete="off"
+          placeholder="dd/mm/aaaa"
+          [id]="id() + '-fecha'"
+          [matDatepicker]="selector"
+          [min]="fechaMinima"
+          [max]="hoy"
+        />
+        <mat-datepicker-toggle
+          matIconSuffix
+          [for]="selector"
+          [attr.aria-label]="
+            'Abrir el calendario de la fecha de nacimiento del viajero ' + numero()
+          "
+        />
+        <mat-datepicker #selector startView="multi-year" [startAt]="hoy" />
+        <mat-error>
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+          <span>{{ mensaje('fechaNacimiento') }}</span>
+        </mat-error>
+      </mat-form-field>
+    </div>
+    <div class="campo">
+      <span class="campo__etiqueta" [id]="id() + '-genero-etiqueta'">Género</span>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-select
+          formControlName="genero"
+          placeholder="Selecciona"
+          [id]="id() + '-genero'"
+          [attr.aria-labelledby]="id() + '-genero-etiqueta'"
+          (selectionChange)="cambioGenero()"
+        >
+          @for (genero of generos; track genero.valor) {
+            <mat-option [value]="genero.valor">{{ genero.nombre }}</mat-option>
+          }
+        </mat-select>
+        <mat-error>
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+          <span>{{ mensaje('genero') }}</span>
+        </mat-error>
+      </mat-form-field>
+    </div>
+  </div>
+
+  @if (esOtro()) {
+    <div class="viajero__fila viajero__fila--una">
+      <app-campo-texto
+        [control]="grupo().controls.generoOtro"
+        [idCampo]="id() + '-genero-otro'"
+        etiqueta="¿Cuál?"
+        placeholder="Escribe cómo se identifica"
+        autocompletado="off"
+        [maxlength]="40"
+      />
+    </div>
+  }
+
+  <div class="viajero__fila">
+    <app-campo-texto
+      [control]="grupo().controls.telefono"
+      [idCampo]="id() + '-telefono'"
+      etiqueta="Teléfono"
+      placeholder="Ej. 3001234567"
+      ayuda="De 7 a 15 dígitos."
+      inputmode="tel"
+      autocompletado="off"
+      [maxlength]="16"
+    />
+    <app-campo-texto
+      [control]="grupo().controls.correo"
+      [idCampo]="id() + '-correo'"
+      etiqueta="Correo electrónico"
+      tipo="email"
+      placeholder="nombre@correo.com"
+      autocompletado="off"
+      sinCorreccion
+      [maxlength]="254"
+    />
+  </div>
+
+  <h3 class="viajero__subtitulo">Contacto en caso de emergencia</h3>
+  <div class="viajero__fila">
+    <app-campo-texto
+      [control]="grupo().controls.nombreContacto"
+      [idCampo]="id() + '-nombre-contacto'"
+      etiqueta="Nombre del contacto"
+      placeholder="Nombre y apellido"
+      autocompletado="off"
+      [maxlength]="120"
+    />
+    <app-campo-texto
+      [control]="grupo().controls.telefonoContacto"
+      [idCampo]="id() + '-telefono-contacto'"
+      etiqueta="Teléfono del contacto"
+      placeholder="Ej. 3109876543"
+      ayuda="De 7 a 15 dígitos."
+      inputmode="tel"
+      autocompletado="off"
+      [maxlength]="16"
+    />
+  </div>
+</section>

@@ -1,0 +1,62 @@
+:host {
+  display: block;
+}
+
+.mis-viajes__titulo {
+  margin-bottom: 8px;
+}
+
+.mis-viajes__ayuda {
+  margin-bottom: 24px;
+}
+
+// Pestañas en píldora: más anchas que el selector de dos opciones.
+.pestanas {
+  width: auto;
+  max-width: 100%;
+}
+
+.pestanas ::ng-deep .mat-button-toggle-label-content {
+  padding: 0 20px;
+}
+
+// Una pestaña deshabilitada sigue legible: Texto secundario (el aviso explica por qué).
+.pestanas ::ng-deep .mat-button-toggle-disabled {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.mis-viajes__proximamente {
+  display: block;
+  margin-top: 16px;
+}
+
+.exito {
+  display: flex;
+  margin-bottom: 24px;
+}
+
+.progreso {
+  margin-top: 16px;
+}
+
+.reservas {
+  display: grid;
+  gap: 16px;
+  margin: 24px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reservas--cargando {
+  opacity: 0.6;
+}
+
+@media (max-width: 599px) {
+  .pestanas {
+    width: 100%;
+  }
+
+  .pestanas ::ng-deep .mat-button-toggle-label-content {
+    padding: 0 8px;
+  }
+}

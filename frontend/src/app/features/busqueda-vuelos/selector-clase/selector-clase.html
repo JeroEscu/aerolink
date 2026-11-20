@@ -1,0 +1,39 @@
+<div class="clases" role="radiogroup" [attr.aria-label]="'Clase del vuelo ' + vuelo().codigo">
+  @for (o of opciones(); track o.clase) {
+    <label
+      class="opcion"
+      [class.opcion--elegida]="o.alcanza && o.clase === clase()"
+      [class.opcion--sin-cupos]="!o.alcanza"
+    >
+      <input
+        class="opcion__radio"
+        type="radio"
+        [name]="nombre()"
+        [value]="o.clase"
+        [checked]="o.alcanza && o.clase === clase()"
+        [disabled]="!o.alcanza"
+        [attr.aria-describedby]="nombre() + '-' + o.clase"
+        (change)="elegir(o)"
+      />
+      <span class="opcion__marca" aria-hidden="true"></span>
+      <span class="opcion__cuerpo">
+        <span class="opcion__nombre">{{ o.nombre }}</span>
+        <span class="opcion__precio">
+          <app-precio-promocion
+            [costo]="o.costo"
+            [precio]="o.precio"
+            [porcentaje]="vuelo().promocion"
+          />
+        </span>
+        <span class="opcion__detalle" [id]="nombre() + '-' + o.clase">
+          @if (o.alcanza) {
+            por tiquete · {{ o.textoCupos }}
+          } @else {
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">block</mat-icon>
+            <span>{{ textoSinCupos() }} ({{ o.cupos === 1 ? '1 cupo' : o.cupos + ' cupos' }})</span>
+          }
+        </span>
+      </span>
+    </label>
+  }
+</div>

@@ -32,10 +32,9 @@ interface Destacado {
   origen: string;
   destino: string;
   salida: Hora;
-  costoEconomica: number;
+  costoDesde: number;
   promocion: number | null;
-  precioEconomica: number;
-  agotado: boolean;
+  precioDesde: number;
   imagenUrl: string;
 }
 
@@ -144,18 +143,80 @@ describe('Vuelos públicos: inicio y ficha (e2e, RF-38)', () => {
       ]);
     });
 
-    it('B5.3: con las dos clases en 0 aparece «agotado»; con una sola en 0, no', async () => {
-      const completo = await crearVuelo(ds, { salida: dentroDe(2 * DIA) });
-      const soloPrimera = await crearVuelo(ds, { salida: dentroDe(3 * DIA) });
-      await vender(completo.codigo, Clase.PRIMERA, 25);
-      await vender(completo.codigo, Clase.ECONOMICA, 125);
-      await vender(soloPrimera.codigo, Clase.PRIMERA, 25);
+    it('R7.1: el vuelo de mayor código agotado en las dos clases no sale y los 6 siguientes con cupo llenan la lista sin huecos', async () => {
+      const creados: number[] = [];
+      for (let i = 0; i < 8; i++) {
+        creados.push(
+          (await crearVuelo(ds, { salida: dentroDe((i + 2) * DIA) })).codigo,
+        );
+      }
+      const agotado = creados[7];
+      await vender(agotado, Clase.PRIMERA, 25);
+      await vender(agotado, Clase.ECONOMICA, 125);
       const r = await destacados().expect(200);
-      const porCodigo = new Map(
-        (r.body as Destacado[]).map((v) => [v.codigo, v]),
+      expect(codigos(r)).toEqual([6, 5, 4, 3, 2, 1].map((i) => creados[i]));
+      expect(codigos(r)).not.toContain(agotado);
+    }, 60_000);
+
+    it('R7.2: con una sola clase en 0 sí aparece; «desde» es de primera si la económica está en 0 y, si no, de económica', async () => {
+      const sinPrimera = await crearVuelo(ds, {
+        salida: dentroDe(2 * DIA),
+        costoEconomica: 200000,
+        costoPrimera: 500000,
+      });
+      const sinEconomica = await crearVuelo(ds, {
+        salida: dentroDe(3 * DIA),
+        costoEconomica: 200000,
+        costoPrimera: 500000,
+      });
+      await vender(sinPrimera.codigo, Clase.PRIMERA, 25);
+      await vender(sinEconomica.codigo, Clase.ECONOMICA, 125);
+      await crearPromocion(ds, sinEconomica.codigo, 20);
+      const r = await destacados().expect(200);
+      const por = new Map((r.body as Destacado[]).map((v) => [v.codigo, v]));
+      expect(por.get(sinPrimera.codigo)).toMatchObject({
+        costoDesde: 200000,
+        precioDesde: 200000,
+        promocion: null,
+      });
+      expect(por.get(sinEconomica.codigo)).toMatchObject({
+        costoDesde: 500000,
+        precioDesde: 400000,
+        promocion: 20,
+      });
+    }, 60_000);
+
+    it('R7.3: con solo 3 vuelos con cupo entre varios agotados vuelven esos 3', async () => {
+      const con: number[] = [];
+      for (let i = 0; i < 5; i++) {
+        const v = await crearVuelo(ds, { salida: dentroDe((i + 2) * DIA) });
+        if (i % 2 === 0) {
+          con.push(v.codigo);
+        } else {
+          await vender(v.codigo, Clase.PRIMERA, 25);
+          await vender(v.codigo, Clase.ECONOMICA, 125);
+        }
+      }
+      expect(codigos(await destacados().expect(200))).toEqual(
+        [...con].reverse(),
       );
-      expect(porCodigo.get(completo.codigo)?.agotado).toBe(true);
-      expect(porCodigo.get(soloPrimera.codigo)?.agotado).toBe(false);
+    }, 90_000);
+
+    it('R7.3: si todos los vuelos visibles están agotados devuelve una lista vacía', async () => {
+      const v = await crearVuelo(ds, { salida: dentroDe(2 * DIA) });
+      await vender(v.codigo, Clase.PRIMERA, 25);
+      await vender(v.codigo, Clase.ECONOMICA, 125);
+      expect((await destacados().expect(200)).body).toEqual([]);
+    }, 60_000);
+
+    it('R7.6: la ficha de un agotado sigue igual (la búsqueda la cubre busqueda-vuelos.e2e-spec)', async () => {
+      const v = await crearVuelo(ds, { salida: dentroDe(2 * DIA) });
+      await vender(v.codigo, Clase.PRIMERA, 25);
+      await vender(v.codigo, Clase.ECONOMICA, 125);
+      const f = (await http().get(`/api/vuelos/${v.codigo}`).expect(200))
+        .body as Ficha;
+      expect(f.agotado).toBe(true);
+      expect(f.clases?.ECONOMICA.cupos).toBe(0);
     }, 60_000);
 
     it('B5.4: sin imagen usa la ilustración por defecto; con imagen, la URL desde la clave', async () => {
@@ -216,22 +277,20 @@ describe('Vuelos públicos: inicio y ficha (e2e, RF-38)', () => {
         tipo: 'INTERNACIONAL',
         origen: 'Medellín',
         destino: 'Londres',
-        costoEconomica: 3350000,
+        costoDesde: 3350000,
         promocion: null,
-        precioEconomica: 3350000,
-        agotado: false,
+        precioDesde: 3350000,
       });
       expect(t.salida).toMatchObject({ ciudad: 'Medellín', zona: 'UTC-5' });
       expect(t.salida.instante).toBe(v.salida.toISOString());
       expect(Object.keys(t).sort()).toEqual(
         [
-          'agotado',
           'codigo',
-          'costoEconomica',
+          'costoDesde',
           'destino',
           'imagenUrl',
           'origen',
-          'precioEconomica',
+          'precioDesde',
           'promocion',
           'salida',
           'tipo',
@@ -250,9 +309,9 @@ describe('Vuelos públicos: inicio y ficha (e2e, RF-38)', () => {
       await crearPromocion(ds, v.codigo, 60, false);
       const [t] = (await destacados().expect(200)).body as Destacado[];
       expect(t).toMatchObject({
-        costoEconomica: 210000,
+        costoDesde: 210000,
         promocion: 25,
-        precioEconomica: 157500,
+        precioDesde: 157500,
       });
     });
 
@@ -272,11 +331,11 @@ describe('Vuelos públicos: inicio y ficha (e2e, RF-38)', () => {
       const por = new Map(r.map((t) => [t.codigo, t]));
       expect(por.get(sin.codigo)).toMatchObject({
         promocion: null,
-        precioEconomica: 210000,
+        precioDesde: 210000,
       });
       expect(por.get(redondeo.codigo)).toMatchObject({
         promocion: 15,
-        precioEconomica: 850009,
+        precioDesde: 850009,
       });
     });
 

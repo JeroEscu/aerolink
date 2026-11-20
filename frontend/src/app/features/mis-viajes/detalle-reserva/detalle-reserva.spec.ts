@@ -1,0 +1,258 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { of } from 'rxjs';
+import { vi } from 'vitest';
+import { ReservasApiService } from '../../../core/reservas/reservas-api.service';
+import { reserva } from '../../../core/reservas/reservas-prueba';
+import { Reserva } from '../../../core/modelos/reserva';
+import { DetalleReserva } from './detalle-reserva';
+
+const ID = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b';
+
+describe('DetalleReserva (HU19-V6, HU16)', () => {
+  const detalle = vi.fn();
+  const cancelar = vi.fn();
+  let harness: RouterTestingHarness;
+
+  const el = () => harness.fixture.nativeElement as HTMLElement;
+  const texto = (e: Element = el()) => (e.textContent ?? '').replace(/\s+/g, ' ');
+
+  async function asentar(): Promise<void> {
+    for (let i = 0; i < 6; i++) {
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+    }
+  }
+
+  async function abrir(respuesta: Reserva | Error): Promise<void> {
+    detalle.mockReset();
+    if (respuesta instanceof HttpErrorResponse) {
+      detalle.mockRejectedValue(respuesta);
+    } else {
+      detalle.mockResolvedValue(respuesta);
+    }
+    harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(`/mis-viajes/${ID}`, DetalleReserva);
+    await asentar();
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: 'mis-viajes/:id', component: DetalleReserva },
+          { path: 'mis-viajes', component: DetalleReserva },
+        ]),
+        { provide: ReservasApiService, useValue: { detalle, cancelar } },
+      ],
+    });
+  });
+
+  it('R5.6: una reserva vigente muestra código, etiqueta, vuelo, viajeros, precio congelado, total y plazo', async () => {
+    await abrir(reserva());
+    expect(detalle).toHaveBeenCalledWith(ID);
+    const titulo = el().querySelector('h1')!;
+    expect(texto(titulo)).toContain('Reserva R000123');
+    expect(texto(titulo)).toContain('Reservada');
+    const vuelo = texto(el().querySelector('.vuelo')!);
+    expect(vuelo).toContain('Vuelo 1055');
+    expect(vuelo).toContain('Económica');
+    expect(vuelo).toContain('Medellín → Bogotá');
+    expect(vuelo).toContain('Salida · 26/11/2026');
+    expect(vuelo).toContain('06:40 · Medellín, UTC-5');
+    expect(vuelo).toContain('Llegada · 26/11/2026');
+    expect(vuelo).toContain('07:45 · Bogotá, UTC-5');
+    expect(vuelo).toContain('1 h 05 min');
+    const viajeros = Array.from(el().querySelectorAll('.viajero')).map((v) => texto(v));
+    expect(viajeros[0]).toContain('Camila Restrepo Gil');
+    expect(viajeros[0]).toContain('Cédula de ciudadanía · 1088254763');
+    expect(viajeros[1]).toContain('Julián David Restrepo Gil');
+    expect(viajeros[1]).toContain('Pasaporte · PE084512');
+    const panel = texto(el().querySelector('.panel')!);
+    expect(panel).toContain('Código de reserva');
+    expect(panel).toContain('Precio por tiquete');
+    expect(panel).toContain('$ 153.000');
+    const filas = Array.from(el().querySelectorAll('.panel__fila')).map((f) => [
+      texto(f.querySelector('dt')!),
+      texto(f.querySelector('dd')!).trim(),
+    ]);
+    expect(filas[1]).toEqual(['Pasajeros', '2']);
+    expect(panel).toContain('Total de la reserva');
+    expect(panel).toContain('$ 306.000');
+    expect(panel).toContain('Paga antes del 17/11/2026 a las 09:41');
+    expect(panel).toContain('El precio quedó congelado cuando reservaste.');
+  });
+
+  it('sin «Pagar»; «Cancelar reserva» solo si puedeCancelar', async () => {
+    await abrir(reserva());
+    expect(texto()).not.toContain('Pagar');
+    const botones = Array.from(el().querySelectorAll('.panel button')).map((b) => texto(b).trim());
+    expect(botones).toEqual(['close Cancelar reserva']);
+  });
+
+  describe('cancelar (R6.1, R6.3, R6.4)', () => {
+    const enDialogo = () => document.querySelector('.cdk-overlay-container')!;
+    const botonDialogo = (t: string) =>
+      Array.from(
+        document.querySelectorAll<HTMLButtonElement>(
+          '.cdk-overlay-container mat-dialog-actions button',
+        ),
+      ).find((b) => b.textContent?.includes(t))!;
+    const esperar = () => new Promise((r) => setTimeout(r, 40));
+    /** Espera a que se cumpla algo (los diálogos cierran tras su animación de salida). */
+    const hasta = async (condicion: () => boolean) => {
+      for (let i = 0; i < 100 && !condicion(); i++) {
+        await new Promise((r) => setTimeout(r, 20));
+        harness.detectChanges();
+      }
+    };
+    const textoDialogos = () => document.querySelector('.cdk-overlay-container')?.textContent ?? '';
+    const abrirDialogo = async () => {
+      Array.from(el().querySelectorAll<HTMLButtonElement>('.panel button'))
+        .find((b) => b.textContent?.includes('Cancelar reserva'))!
+        .click();
+      await esperar();
+      await asentar();
+    };
+
+    beforeEach(() => cancelar.mockReset());
+    afterEach(() => TestBed.inject(MatDialog).closeAll());
+
+    it('el diálogo muestra la reserva y «Volver» no llama a la API', async () => {
+      await abrir(reserva());
+      await abrirDialogo();
+      await hasta(() => enDialogo().contains(document.activeElement));
+      expect(texto(enDialogo())).toContain('¿Cancelar esta reserva?');
+      expect(texto(enDialogo())).toContain('R000123');
+      expect(enDialogo().contains(document.activeElement)).toBe(true);
+      botonDialogo('Volver').click();
+      await esperar();
+      expect(cancelar).not.toHaveBeenCalled();
+      expect(TestBed.inject(Router).url).toBe(`/mis-viajes/${ID}`);
+    });
+
+    it('al confirmar vuelve a Mis viajes con el aviso en el estado', async () => {
+      await abrir(reserva());
+      cancelar.mockResolvedValue(reserva({ etiqueta: 'CANCELADA', puedeCancelar: false }));
+      const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+      await abrirDialogo();
+      botonDialogo('Cancelar reserva').click();
+      await hasta(() => navegar.mock.calls.length > 0);
+      expect(cancelar).toHaveBeenCalledWith(ID);
+      expect(navegar).toHaveBeenCalledWith('/mis-viajes', {
+        state: {
+          aviso: {
+            titulo: 'Reserva R000123 cancelada.',
+            texto: 'Liberamos los cupos.',
+          },
+        },
+      });
+    });
+
+    it('RESERVA_VENCIDA abre «La reserva ya venció» (solo «Entendido») y recarga el detalle', async () => {
+      await abrir(reserva());
+      const mensaje =
+        'La reserva R000123 ya venció. Superó su plazo de pago (17/11/2026 a las 09:41). Ya no se puede cancelar.';
+      const abrirDialogoReal = TestBed.inject(MatDialog).open.bind(TestBed.inject(MatDialog));
+      let llamadasADialogo = 0;
+      // El diálogo de confirmación se simula (su error de la API se prueba en su propio spec y en
+      // mis-viajes); el de «ya venció» se abre de verdad.
+      const abrirSimulado = vi.spyOn(TestBed.inject(MatDialog), 'open').mockImplementation(((
+        componente: never,
+        config: never,
+      ) => {
+        llamadasADialogo++;
+        return llamadasADialogo === 1
+          ? { afterClosed: () => of({ tipo: 'vencida', mensaje }) }
+          : abrirDialogoReal(componente, config);
+      }) as never);
+      Array.from(el().querySelectorAll<HTMLButtonElement>('.panel button'))
+        .find((b) => b.textContent?.includes('Cancelar reserva'))!
+        .click();
+      await hasta(() => textoDialogos().includes('La reserva ya venció'));
+      expect(abrirSimulado).toHaveBeenCalledTimes(2);
+      expect(texto(enDialogo())).toContain(mensaje);
+      expect(texto(enDialogo())).not.toContain('historial');
+      const botones = Array.from(
+        document.querySelectorAll<HTMLButtonElement>(
+          '.cdk-overlay-container mat-dialog-actions button',
+        ),
+      );
+      expect(botones.map((b) => texto(b).trim())).toEqual(['Entendido']);
+      const llamadas = detalle.mock.calls.length;
+      detalle.mockResolvedValue(reserva({ etiqueta: 'VENCIDA', puedeCancelar: false }));
+      botones[0].click();
+      await hasta(() => detalle.mock.calls.length === llamadas + 1);
+      await asentar();
+      expect(detalle.mock.calls.length).toBe(llamadas + 1);
+      expect(texto(el().querySelector('h1')!)).toContain('Vencida');
+    });
+  });
+
+  it('lleva la miga «Mis viajes» al listado', async () => {
+    await abrir(reserva());
+    const volver = el().querySelector<HTMLAnchorElement>('a.detalle__volver')!;
+    expect(texto(volver)).toContain('Mis viajes');
+    expect(volver.getAttribute('href')).toBe('/mis-viajes');
+  });
+
+  it('VENCIDA: etiqueta «Vencida» y sin acciones', async () => {
+    await abrir(reserva({ etiqueta: 'VENCIDA', puedeCancelar: false }));
+    expect(texto(el().querySelector('h1')!)).toContain('Vencida');
+    expect(texto(el().querySelector('.panel__estado')!)).toContain(
+      'La reserva venció el 17/11/2026 a las 09:41. Ya no se puede pagar ni cancelar.',
+    );
+    expect(el().querySelectorAll('.panel button').length).toBe(0);
+    expect(texto()).not.toContain('El precio quedó congelado');
+  });
+
+  it('CANCELADA: etiqueta «Cancelada» con su fecha y sin acciones', async () => {
+    await abrir(
+      reserva({
+        etiqueta: 'CANCELADA',
+        puedeCancelar: false,
+        fechaCancelacion: '2026-11-16T20:00:00.000Z',
+      }),
+    );
+    expect(texto(el().querySelector('h1')!)).toContain('Cancelada');
+    expect(texto(el().querySelector('.panel__estado')!)).toContain(
+      'Reserva cancelada el 16/11/2026 a las 15:00.',
+    );
+    expect(el().querySelectorAll('.panel button').length).toBe(0);
+  });
+
+  it('un precio sin descuento no muestra el porcentaje', async () => {
+    await abrir(reserva({ porcentajeDescuento: 0 }));
+    expect(texto(el().querySelector('.panel')!)).not.toContain('%');
+  });
+
+  it('R5.7: un 404 dice «No encontramos esa reserva.» con el enlace de volver', async () => {
+    await abrir(
+      new HttpErrorResponse({
+        status: 404,
+        error: { codigo: 'NO_ENCONTRADO', mensaje: 'No encontramos esa reserva.' },
+      }),
+    );
+    expect(texto(el().querySelector('h1')!)).toBe('Reserva no encontrada');
+    expect(texto()).toContain('No encontramos esa reserva.');
+    const enlace = Array.from(el().querySelectorAll<HTMLAnchorElement>('a')).find((a) =>
+      a.textContent?.includes('Volver a Mis viajes'),
+    );
+    expect(enlace?.getAttribute('href')).toBe('/mis-viajes');
+    expect(el().querySelector('.panel')).toBeNull();
+  });
+
+  it('un error de red muestra el mensaje y permite reintentar', async () => {
+    await abrir(new HttpErrorResponse({ status: 0 }));
+    expect(texto()).toContain('No hay conexión con el servidor.');
+    detalle.mockResolvedValue(reserva());
+    Array.from(el().querySelectorAll<HTMLButtonElement>('button'))
+      .find((b) => b.textContent?.includes('Reintentar'))!
+      .click();
+    await asentar();
+    expect(texto(el().querySelector('h1')!)).toContain('Reserva R000123');
+  });
+});

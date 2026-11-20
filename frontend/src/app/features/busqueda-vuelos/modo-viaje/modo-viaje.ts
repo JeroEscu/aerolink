@@ -16,7 +16,6 @@ import { MatIcon } from '@angular/material/icon';
 import { MatProgressBar } from '@angular/material/progress-bar';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Aviso } from '../../../compartido/aviso/aviso';
-import { AvisoProximaIteracion } from '../../../compartido/aviso-proxima-iteracion/aviso-proxima-iteracion';
 import { erroresDeCampo, mensajeDeError } from '../../../core/errores/error-api';
 import {
   CRITERIOS_VACIOS,
@@ -29,7 +28,7 @@ import {
   PasoModoViaje,
   ResultadoBusqueda,
 } from '../../../core/modelos/busqueda';
-import { Ciudad } from '../../../core/modelos/vuelo';
+import { ClaseVuelo, Ciudad } from '../../../core/modelos/vuelo';
 import { RUTA_BUSCAR_VUELOS, RUTA_INICIO } from '../../../core/rutas';
 import { SesionService } from '../../../core/sesion/sesion.service';
 import { BusquedaApiService } from '../../../core/vuelos/busqueda-api.service';
@@ -49,7 +48,9 @@ import {
 import { VuelosApiService } from '../../../core/vuelos/vuelos-api.service';
 import { FiltrosBusqueda } from '../filtros-busqueda/filtros-busqueda';
 import { ListaResultados } from '../lista-resultados/lista-resultados';
-import { ResumenViaje } from '../resumen-viaje/resumen-viaje';
+import { clasesDeUrl, parametrosDeClases } from '../../../core/vuelos/clases-url';
+import { IniciarReserva } from '../iniciar-reserva';
+import { ClasesElegidas, ResumenViaje, Tramo } from '../resumen-viaje/resumen-viaje';
 import { AccionTarjeta, TarjetaResultado } from '../tarjeta-resultado/tarjeta-resultado';
 
 const CAMPOS_CON_MENSAJE = ['fechaDesde', 'fechaHasta', 'fechaRegreso', 'regresoDe'];
@@ -85,7 +86,6 @@ function textoDeFecha(iso: string): string {
     MatIcon,
     MatProgressBar,
     Aviso,
-    AvisoProximaIteracion,
     FiltrosBusqueda,
     ListaResultados,
     ResumenViaje,
@@ -93,6 +93,7 @@ function textoDeFecha(iso: string): string {
   ],
   templateUrl: './modo-viaje.html',
   styleUrl: './modo-viaje.scss',
+  providers: [IniciarReserva],
 })
 export class ModoViaje {
   private readonly ruta = inject(ActivatedRoute);
@@ -101,6 +102,7 @@ export class ModoViaje {
   private readonly vuelosApi = inject(VuelosApiService);
   private readonly sesion = inject(SesionService);
   private readonly injector = inject(Injector);
+  protected readonly reserva = inject(IniciarReserva);
 
   protected readonly rol = this.sesion.rol;
   /** Administrador y root solo consultan (U5): sin «Elegir…», siempre la lista. */
@@ -109,7 +111,11 @@ export class ModoViaje {
   );
 
   private readonly parametros = toSignal(this.ruta.queryParamMap, { requireSync: true });
-  protected readonly estado = computed<EstadoModoViaje>(() => estadoModoViaje(this.parametros()));
+  // Cambiar solo la clase no cambia el estado: igualdad por valor para no recargar el resumen.
+  protected readonly estado = computed<EstadoModoViaje>(() => estadoModoViaje(this.parametros()), {
+    equal: (a, b) => JSON.stringify(a) === JSON.stringify(b),
+  });
+  protected readonly clasesUrl = computed(() => clasesDeUrl(this.parametros()));
   protected readonly soloIda = computed(() => this.estado().tipoViaje === 'SOLO_IDA');
   protected readonly completa = computed(() => busquedaCompleta(this.estado()));
   protected readonly paso = computed<PasoModoViaje>(() =>
@@ -119,7 +125,10 @@ export class ModoViaje {
   protected readonly urlActual = computed(() =>
     this.router.serializeUrl(
       this.router.createUrlTree([RUTA_BUSCAR_VUELOS], {
-        queryParams: parametrosModoViaje(this.estado()),
+        queryParams: {
+          ...parametrosModoViaje(this.estado()),
+          ...parametrosDeClases(this.clasesUrl()),
+        },
       }),
     ),
   );
@@ -227,8 +236,22 @@ export class ModoViaje {
       this.enfocarAlTerminar = true;
     }
     return this.router.navigate([RUTA_BUSCAR_VUELOS], {
-      queryParams: parametrosModoViaje(estado),
+      queryParams: { ...parametrosModoViaje(estado), ...this.clasesConservadas(estado) },
       replaceUrl: opciones.reemplazar === true,
+    });
+  }
+
+  /** Las clases elegidas siguen en la URL mientras el vuelo de su tramo no cambie. */
+  private clasesConservadas(destino: {
+    ida: number | null;
+    vuelta: number | null;
+  }): Record<string, string> {
+    const actual = this.estado();
+    const c = this.clasesUrl();
+    return parametrosDeClases({
+      claseIda: destino.ida !== null && destino.ida === actual.ida ? c.claseIda : null,
+      claseVuelta:
+        destino.vuelta !== null && destino.vuelta === actual.vuelta ? c.claseVuelta : null,
     });
   }
 
@@ -277,6 +300,36 @@ export class ModoViaje {
 
   protected cambiarRegreso(): void {
     void this.navegar({ ...this.estado(), vuelta: null }, { enfocar: true });
+  }
+
+  /** Cambia la clase de un vuelo del resumen: queda en la URL, sin añadir una entrada al historial. */
+  protected cambiarClase(cambio: { tramo: Tramo; clase: ClaseVuelo }): void {
+    this.reserva.limpiarError();
+    void this.router.navigate([], {
+      relativeTo: this.ruta,
+      queryParams:
+        cambio.tramo === 'ida' ? { claseIda: cambio.clase } : { claseVuelta: cambio.clase },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  /** «Reservar»: el visitante pide sesión; el cliente cotiza y abre el formulario de viajeros. */
+  protected reservar(clases: ClasesElegidas): void {
+    const ida = this.vueloIda();
+    if (ida === null) {
+      return;
+    }
+    const vuelta = this.vueloVuelta();
+    const vuelos = [{ codigo: ida.codigo, clase: clases.ida }];
+    if (vuelta !== null) {
+      vuelos.push({ codigo: vuelta.codigo, clase: clases.vuelta ?? 'ECONOMICA' });
+    }
+    void this.reserva.reservar({
+      pasajeros: this.estado().criterios.pasajeros,
+      vuelos,
+      volver: this.urlActual(),
+    });
   }
 
   protected modificarBusqueda(): void {

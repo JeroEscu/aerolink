@@ -209,14 +209,12 @@ export interface VueloDestacado {
   origen: string;
   destino: string;
   salida: HoraVuelo;
-  /** Costo base de la clase económica */
-  costoEconomica: number;
+  /** Costo base de la clase «desde»: económica, o primera si la económica no tiene cupos */
+  costoDesde: number;
   /** Porcentaje de la mayor promoción vigente, o null */
   promocion: number | null;
-  /** Precio final de económica con la promoción (igual al costo si no hay) */
-  precioEconomica: number;
-  /** Las dos clases están en 0 cupos */
-  agotado: boolean;
+  /** Precio final de esa clase con la promoción (igual al costo si no hay) */
+  precioDesde: number;
   imagenUrl: string;
 }
 

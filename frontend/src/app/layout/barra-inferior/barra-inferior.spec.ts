@@ -38,9 +38,16 @@ describe('BarraInferior', () => {
     expect(o.map((x) => x.href)).toEqual(['/vuelos', '/noticias']);
   });
 
-  it('cliente: Buscar, Noticias, Billetera y Perfil', async () => {
+  it('cliente: Buscar, Noticias, Viajes, Billetera y Perfil', async () => {
     const o = await pintar(base);
-    expect(o.map((x) => x.href)).toEqual(['/vuelos', '/noticias', '/billetera', '/perfil']);
+    expect(o.map((x) => x.href)).toEqual([
+      '/vuelos',
+      '/noticias',
+      '/mis-viajes',
+      '/billetera',
+      '/perfil',
+    ]);
+    expect(o[2].texto).toBe('luggageViajes');
   });
 
   it('administrador: Vuelos, Noticias y Perfil', async () => {

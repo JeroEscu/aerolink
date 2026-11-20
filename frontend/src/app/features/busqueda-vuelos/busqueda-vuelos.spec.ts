@@ -5,6 +5,8 @@ import { By } from '@angular/platform-browser';
 import { provideRouter, Router, RouterLink } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
+import { BilleteraApiService } from '../../core/billetera/billetera-api.service';
+import { ReservasApiService } from '../../core/reservas/reservas-api.service';
 import { CRITERIOS_VACIOS, PaginaBusqueda, ResultadoBusqueda } from '../../core/modelos/busqueda';
 import { Ciudad, FichaVuelo } from '../../core/modelos/vuelo';
 import { TipoUsuario } from '../../core/modelos/usuario';
@@ -163,6 +165,11 @@ describe('BusquedaVuelos', () => {
           useValue: { ciudades: () => Promise.resolve(CIUDADES), ficha: fichaApi },
         },
         { provide: SesionService, useValue: { rol } },
+        {
+          provide: BilleteraApiService,
+          useValue: { consultar: () => Promise.resolve({ menorDeEdad: false, tarjetas: [] }) },
+        },
+        { provide: ReservasApiService, useValue: { cotizar: vi.fn() } },
       ],
     });
   });
@@ -172,10 +179,10 @@ describe('BusquedaVuelos', () => {
   });
 
   describe('sin criterios (B2.1)', () => {
-    it('B4.1: muestra el aviso de compra, «Un vuelo espera por ti», «Salen desde/hasta», la nota, 1 pasajero y los próximos vuelos por salida', async () => {
+    it('B4.1: sin aviso de compra (J1), «Un vuelo espera por ti», «Salen desde/hasta», la nota, 1 pasajero y los próximos vuelos por salida', async () => {
       await abrir('/vuelos');
       expect(buscar).toHaveBeenCalledWith(CRITERIOS_VACIOS, 'SALIDA', 1);
-      expect(texto()).toContain('Reservar y comprar llegan en la siguiente iteración.');
+      expect(texto()).not.toContain('Reservar y comprar llegan');
       expect(el().querySelectorAll('h1').length).toBe(1);
       expect(texto(el().querySelector('h1')!).trim()).toBe('flight Un vuelo espera por ti');
       expect(texto(el().querySelector('label[for="busqueda-fecha-desde"]')!)).toBe('Salen desde');
@@ -584,17 +591,17 @@ describe('BusquedaVuelos', () => {
   });
 
   describe('avisos por rol (B4.5)', () => {
-    it('visitante: aviso de compra y sin nota de búsquedas guardadas', async () => {
+    it('visitante: sin aviso de compra (J1) ni nota de búsquedas guardadas', async () => {
       await abrir('/vuelos');
-      expect(texto()).toContain('Reservar y comprar llegan');
+      expect(texto()).not.toContain('Reservar y comprar llegan');
       expect(texto()).not.toContain('tus búsquedas se guardan');
       expect(texto()).not.toContain('Estás consultando como');
     });
 
-    it('cliente: aviso de compra y nota de búsquedas guardadas', async () => {
+    it('cliente: sin aviso de compra (J1) y con la nota de búsquedas guardadas', async () => {
       rol.set('CLIENTE');
       await abrir('/vuelos');
-      expect(texto()).toContain('Reservar y comprar llegan');
+      expect(texto()).not.toContain('Reservar y comprar llegan');
       expect(texto()).toContain('Como cliente con sesión, tus búsquedas se guardan.');
     });
 

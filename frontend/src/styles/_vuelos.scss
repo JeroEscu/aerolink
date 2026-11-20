@@ -122,3 +122,15 @@
   min-height: 64px;
   padding-block: 8px;
 }
+
+// Código de reserva (DESIGN.md §5): en 700 con el espaciado entre letras ampliado; en el detalle y
+// en las confirmaciones, con tamaño de título.
+.codigo-reserva {
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.codigo-reserva--grande {
+  font-size: 30px;
+  line-height: 1.15;
+}

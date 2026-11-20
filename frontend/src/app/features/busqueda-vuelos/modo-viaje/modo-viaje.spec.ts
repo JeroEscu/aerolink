@@ -1,9 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
+import { BilleteraApiService } from '../../../core/billetera/billetera-api.service';
+import { ReservasApiService } from '../../../core/reservas/reservas-api.service';
 import { PaginaBusqueda, ResultadoBusqueda } from '../../../core/modelos/busqueda';
 import { TipoUsuario } from '../../../core/modelos/usuario';
 import { Ciudad } from '../../../core/modelos/vuelo';
@@ -95,6 +98,8 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
   const datos = { idas: [101, 102], regresos: [201, 202], promocion: null as number | null };
   const consultar = vi.fn();
   const buscar = vi.fn();
+  const cotizar = vi.fn();
+  const consultarBilletera = vi.fn();
   const rol = signal<TipoUsuario | null>(null);
   let harness: RouterTestingHarness;
 
@@ -106,6 +111,8 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
   const ultima = () => llamadas()[llamadas().length - 1];
   const boton = (nombre: string) =>
     el().querySelector<HTMLButtonElement>(`button[aria-label="${nombre}"]`);
+  const botonQueDice = (t: string) =>
+    Array.from(el().querySelectorAll('button')).find((b) => b.textContent?.includes(t));
   const botonConTexto = (t: string) =>
     Array.from(el().querySelectorAll('button')).find((b) => b.textContent?.trim() === t);
 
@@ -154,11 +161,16 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       return Promise.resolve(pagina(elegidos, elegidos.length, datos.promocion));
     });
     rol.set(null);
+    cotizar.mockReset();
+    consultarBilletera.mockReset();
+    consultarBilletera.mockResolvedValue({ menorDeEdad: false, tarjetas: [] });
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
           { path: 'vuelos', component: BusquedaVuelos },
           { path: '', component: InicioFalso },
+          { path: 'reservar/viajeros', component: InicioFalso },
+          { path: 'iniciar-sesion', component: InicioFalso },
         ]),
         { provide: BusquedaApiService, useValue: { consultar, buscar } },
         {
@@ -166,11 +178,19 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
           useValue: { ciudades: () => Promise.resolve(CIUDADES), ficha: vi.fn() },
         },
         { provide: SesionService, useValue: { rol } },
+        {
+          provide: BilleteraApiService,
+          useValue: { consultar: consultarBilletera },
+        },
+        { provide: ReservasApiService, useValue: { cotizar } },
       ],
     });
   });
 
-  afterEach(() => harness?.fixture.destroy());
+  afterEach(() => {
+    TestBed.inject(MatDialog).closeAll();
+    harness?.fixture.destroy();
+  });
 
   describe('ida y vuelta: paso 1 (B3.6)', () => {
     it('B3.1: título, resumen con «Modificar búsqueda» y tarjetas con «Elegir ida» sin «Buscar regreso»', async () => {
@@ -579,30 +599,158 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
   describe('resumen (B5)', () => {
     const URL_RESUMEN = `/vuelos?${BASE}&ida=101&vuelta=202`;
 
-    it('B5.1: muestra las dos tarjetas, los pasajeros y el aviso, sin totales ni compra', async () => {
+    it('B5.1: muestra las dos tarjetas con su clase, el panel con el total y «Reservar», sin aviso de U5 ni carrito', async () => {
       await abrir(URL_RESUMEN);
       expect(texto(el().querySelector('h1')!)).toContain('Resumen de tu viaje');
-      expect(el().querySelectorAll('app-tarjeta-resultado').length).toBe(2);
+      expect(el().querySelectorAll('app-resumen-viaje .vuelo').length).toBe(2);
       expect(texto()).toContain('Vuelo 101');
       expect(texto()).toContain('Vuelo 202');
-      expect(texto()).toContain('Económica · 20 cupos');
+      expect(texto()).toContain('por tiquete · 20 cupos disponibles');
       expect(boton('Cambiar ida: vuelo 101')).not.toBeNull();
       expect(boton('Cambiar regreso: vuelo 202')).not.toBeNull();
-      expect(el().querySelectorAll('a.tarjeta__detalle').length).toBe(2);
-      expect(texto(el().querySelector('.resumen-viaje__pasajeros')!).trim()).toBe('Pasajeros: 2');
-      expect(texto()).toContain('Reservar y comprar llegan en la siguiente iteración.');
-      expect(texto().toLowerCase()).not.toContain('total');
-      expect(botonConTexto('Reservar')).toBeUndefined();
+      expect(el().querySelectorAll('a.vuelo__detalle').length).toBe(2);
+      expect(texto(el().querySelector('app-panel-tu-viaje')!)).toContain('Total$ 800.000');
+      expect(texto()).not.toContain('Reservar y comprar llegan');
+      expect(texto()).not.toContain('carrito');
+      expect(botonQueDice('Reservar')).toBeDefined();
       expect(botonConTexto('Comprar')).toBeUndefined();
       // En el resumen no hay filtros ni lista.
       expect(el().querySelector('app-filtros-busqueda')).toBeNull();
       expect(el().querySelector('app-lista-resultados')).toBeNull();
     });
 
+    describe('clase y «Reservar» (HU-15, R1)', () => {
+      const radios = (tramo: string) =>
+        Array.from(el().querySelectorAll<HTMLInputElement>(`input[name="clase-${tramo}"]`));
+      const reservar = () => botonQueDice('Reservar')!;
+
+      it('R1.3: cambiar la clase de un vuelo la deja en la URL, sin recargar el resumen, y actualiza el total', async () => {
+        await abrir(URL_RESUMEN);
+        const antes = consultar.mock.calls.length;
+        radios('vuelta')[1].click();
+        await asentar();
+        expect(consulta()['claseVuelta']).toBe('PRIMERA');
+        expect(consulta()['claseIda']).toBeUndefined();
+        expect(consultar.mock.calls.length).toBe(antes);
+        expect(texto(el().querySelector('app-panel-tu-viaje')!)).toContain('Total$ 1.200.000');
+        expect(radios('vuelta')[1].checked).toBe(true);
+      });
+
+      it('la clase de la URL (recargar, volver atrás) se conserva', async () => {
+        await abrir(`${URL_RESUMEN}&claseIda=PRIMERA&claseVuelta=PRIMERA`);
+        expect(radios('ida')[1].checked).toBe(true);
+        expect(radios('vuelta')[1].checked).toBe(true);
+        expect(texto(el().querySelector('app-panel-tu-viaje')!)).toContain('Total$ 1.600.000');
+      });
+
+      it('con el filtro de clase de la búsqueda, el resumen abre con esa clase (X5)', async () => {
+        await abrir(`${URL_RESUMEN}&clase=PRIMERA`);
+        expect(radios('ida')[1].checked).toBe(true);
+      });
+
+      it('«Cambiar regreso» conserva la clase de la ida y descarta la del regreso', async () => {
+        await abrir(`${URL_RESUMEN}&claseIda=PRIMERA&claseVuelta=PRIMERA`);
+        boton('Cambiar regreso: vuelo 202')!.click();
+        await asentar();
+        expect(consulta()['claseIda']).toBe('PRIMERA');
+        expect(consulta()['claseVuelta']).toBeUndefined();
+      });
+
+      it('R1.4: el visitante que pulsa «Reservar» ve el diálogo para iniciar sesión o crear cuenta', async () => {
+        await abrir(URL_RESUMEN);
+        reservar().click();
+        await asentar();
+        await vi.waitFor(() =>
+          expect(document.querySelector('.cdk-overlay-container')?.textContent).toContain(
+            'Inicia sesión para continuar',
+          ),
+        );
+        const botones = Array.from(
+          document.querySelectorAll('.cdk-overlay-container mat-dialog-actions button'),
+        ).map((b) => b.textContent?.trim());
+        expect(botones).toEqual(['Cancelar', 'Crear cuenta', 'Iniciar sesión']);
+        expect(cotizar).not.toHaveBeenCalled();
+      });
+
+      it('R1.6: el cliente adulto cotiza con las clases y pasa a viajeros con el resumen como «volver»', async () => {
+        rol.set('CLIENTE');
+        cotizar.mockResolvedValue({ vuelos: [], total: '800000' });
+        await abrir(`${URL_RESUMEN}&claseVuelta=PRIMERA`);
+        reservar().click();
+        await asentar();
+        expect(cotizar).toHaveBeenCalledWith({
+          pasajeros: 2,
+          vuelos: [
+            { codigo: 101, clase: 'ECONOMICA' },
+            { codigo: 202, clase: 'PRIMERA' },
+          ],
+        });
+        const url = new URL(router().url, 'http://x');
+        expect(url.pathname).toBe('/reservar/viajeros');
+        expect(url.searchParams.get('ida')).toBe('101');
+        expect(url.searchParams.get('claseIda')).toBe('ECONOMICA');
+        expect(url.searchParams.get('vuelta')).toBe('202');
+        expect(url.searchParams.get('claseVuelta')).toBe('PRIMERA');
+        expect(url.searchParams.get('pasajeros')).toBe('2');
+        const volver = new URL(url.searchParams.get('volver')!, 'http://x');
+        expect(volver.pathname).toBe('/vuelos');
+        expect(volver.searchParams.get('claseVuelta')).toBe('PRIMERA');
+        expect(volver.searchParams.get('vuelta')).toBe('202');
+      });
+
+      it('R1.6: si la comprobación falla, el error sale sobre el panel y no se abre el formulario', async () => {
+        rol.set('CLIENTE');
+        cotizar.mockRejectedValue(
+          new HttpErrorResponse({
+            status: 409,
+            error: {
+              codigo: 'LIMITE_TIQUETES',
+              mensaje:
+                'Superas el límite de 5 tiquetes. Ya tienes 3 tiquetes reservados en el vuelo 101. Solo puedes reservar 2 más.',
+            },
+          }),
+        );
+        await abrir(URL_RESUMEN);
+        reservar().click();
+        await asentar();
+        expect(texto(el().querySelector('.resumen-viaje__error')!)).toContain(
+          'Solo puedes reservar 2 más.',
+        );
+        expect(router().url.startsWith('/vuelos')).toBe(true);
+      });
+
+      it('cambiar la clase quita el error anterior', async () => {
+        rol.set('CLIENTE');
+        cotizar.mockRejectedValue(
+          new HttpErrorResponse({
+            status: 409,
+            error: { codigo: 'CUPO_INSUFICIENTE', mensaje: 'Sin cupos.' },
+          }),
+        );
+        await abrir(URL_RESUMEN);
+        reservar().click();
+        await asentar();
+        expect(el().querySelector('.resumen-viaje__error')).not.toBeNull();
+        radios('ida')[1].click();
+        await asentar();
+        expect(el().querySelector('.resumen-viaje__error')).toBeNull();
+      });
+
+      it('R1.5: el cliente menor de edad no ve «Reservar» y ve el aviso', async () => {
+        rol.set('CLIENTE');
+        consultarBilletera.mockResolvedValue({ menorDeEdad: true, tarjetas: [] });
+        await abrir(URL_RESUMEN);
+        expect(botonQueDice('Reservar')).toBeUndefined();
+        expect(texto()).toContain(
+          'No puedes reservar con esta cuenta. Para reservar debes ser mayor de edad.',
+        );
+      });
+    });
+
     it('B5.2: con promoción muestra el costo tachado, el porcentaje y el precio final de cada clase', async () => {
       datos.promocion = 20;
       await abrir(URL_RESUMEN);
-      for (const tarjeta of Array.from(el().querySelectorAll('app-tarjeta-resultado'))) {
+      for (const tarjeta of Array.from(el().querySelectorAll('app-resumen-viaje .vuelo'))) {
         expect(tarjeta.querySelectorAll('s').length).toBe(2);
         expect(texto(tarjeta.querySelector('.promo')!)).toContain('-20 %');
         expect(texto(tarjeta)).toContain('$ 160.000');
@@ -674,17 +822,17 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
   });
 
   describe('avisos por rol (B6.2)', () => {
-    it('visitante: aviso de compra y sin nota de búsquedas guardadas', async () => {
+    it('visitante: sin aviso de compra (J1) ni nota de búsquedas guardadas', async () => {
       await abrir(`/vuelos?${BASE}`);
-      expect(texto()).toContain('Reservar y comprar llegan');
+      expect(texto()).not.toContain('Reservar y comprar llegan');
       expect(texto()).not.toContain('tus búsquedas se guardan');
       expect(texto()).not.toContain('Estás consultando como');
     });
 
-    it('cliente: aviso de compra y nota de búsquedas guardadas', async () => {
+    it('cliente: sin aviso de compra (J1) y con la nota de búsquedas guardadas', async () => {
       rol.set('CLIENTE');
       await abrir(`/vuelos?${BASE}`);
-      expect(texto()).toContain('Reservar y comprar llegan');
+      expect(texto()).not.toContain('Reservar y comprar llegan');
       expect(texto()).toContain('Como cliente con sesión, tus búsquedas se guardan.');
     });
 
@@ -792,15 +940,14 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(consulta()['clase']).toBe('PRIMERA');
       expect(consulta()['pagina']).toBe('2');
       expect(texto(el().querySelector('h1')!)).toContain('Resumen de tu viaje');
-      expect(el().querySelectorAll('app-tarjeta-resultado').length).toBe(1);
+      expect(el().querySelectorAll('app-resumen-viaje .vuelo').length).toBe(1);
       expect(texto()).toContain('Vuelo 101');
       expect(boton('Cambiar vuelo: vuelo 101')).not.toBeNull();
       expect(boton('Cambiar ida: vuelo 101')).toBeNull();
       expect(texto()).not.toContain('Agregar regreso');
-      expect(el().querySelectorAll('a.tarjeta__detalle').length).toBe(1);
-      expect(texto(el().querySelector('.resumen-viaje__pasajeros')!).trim()).toBe('Pasajeros: 2');
-      expect(texto()).toContain('Reservar y comprar llegan en la siguiente iteración.');
-      expect(texto().toLowerCase()).not.toContain('total');
+      expect(el().querySelectorAll('a.vuelo__detalle').length).toBe(1);
+      expect(texto(el().querySelector('app-panel-tu-viaje')!)).toMatch(/2 pasajeros × \$ [\d.]+/);
+      expect(texto()).not.toContain('Reservar y comprar llegan');
       expect(el().querySelector('app-filtros-busqueda')).toBeNull();
       expect(el().querySelector('app-lista-resultados')).toBeNull();
     });
@@ -852,7 +999,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
     it('con promoción el resumen muestra el costo tachado, el porcentaje y el precio final', async () => {
       datos.promocion = 20;
       await abrir(`/vuelos?${SOLO}&ida=101`);
-      const tarjeta = el().querySelector('app-tarjeta-resultado')!;
+      const tarjeta = el().querySelector('app-resumen-viaje .vuelo')!;
       expect(tarjeta.querySelectorAll('s').length).toBe(2);
       expect(texto(tarjeta.querySelector('.promo')!)).toContain('-20 %');
       expect(texto(tarjeta)).toContain('$ 160.000');
@@ -914,9 +1061,9 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
 
     it('con la ida elegida, «ida» pasa a la ficha en el estado de la URL del resumen (U14)', async () => {
       await abrir(`/vuelos?${SOLO}&ida=101`);
-      expect(
-        el().querySelector<HTMLAnchorElement>('a.tarjeta__detalle')!.getAttribute('href'),
-      ).toBe('/vuelos/101');
+      expect(el().querySelector<HTMLAnchorElement>('a.vuelo__detalle')!.getAttribute('href')).toBe(
+        '/vuelos/101',
+      );
     });
 
     it.each([

@@ -140,6 +140,56 @@ describe('SesionService', () => {
     }
   });
 
+  describe('rutaTrasEntrar (HU-15, plan §9.2)', () => {
+    const resumen =
+      '/vuelos?viaje=SOLO_IDA&origen=a&destino=b&fechaIda=2026-12-01&ida=1001&claseIda=PRIMERA';
+
+    function conUsuario(parcial: Partial<UsuarioActual>) {
+      const sesion = crear();
+      sesion.usuario.set({ ...cliente, ...parcial });
+      return sesion;
+    }
+
+    it('un cliente vuelve al resumen guardado y el valor se limpia', () => {
+      const sesion = conUsuario({ tipo: 'CLIENTE' });
+      sesion.volverTrasEntrar.set(resumen);
+      expect(sesion.rutaTrasEntrar()).toBe(resumen);
+      expect(sesion.volverTrasEntrar()).toBeNull();
+      expect(sesion.rutaTrasEntrar()).toBe('/');
+    });
+
+    it('un administrador va a su inicio, y el valor también se limpia', () => {
+      const sesion = conUsuario({ tipo: 'ADMINISTRADOR' });
+      sesion.volverTrasEntrar.set(resumen);
+      expect(sesion.rutaTrasEntrar()).toBe('/admin/vuelos');
+      expect(sesion.volverTrasEntrar()).toBeNull();
+    });
+
+    it('sin valor, va a rutaDeInicio()', () => {
+      const sesion = conUsuario({ tipo: 'CLIENTE' });
+      expect(sesion.rutaTrasEntrar()).toBe('/');
+      sesion.usuario.set({ ...cliente, tipo: 'ROOT' });
+      expect(sesion.rutaTrasEntrar()).toBe('/administradores');
+    });
+
+    it.each(['/perfil', '/vuelosx', 'https://malo.example/vuelos', '//malo.example', ''])(
+      'con una ruta que no empieza por /vuelos (%s) va al inicio',
+      (ruta) => {
+        const sesion = conUsuario({ tipo: 'CLIENTE' });
+        sesion.volverTrasEntrar.set(ruta);
+        expect(sesion.rutaTrasEntrar()).toBe('/');
+      },
+    );
+
+    it('acepta /vuelos sola y la ficha /vuelos/1001', () => {
+      const sesion = conUsuario({ tipo: 'CLIENTE' });
+      sesion.volverTrasEntrar.set('/vuelos/1001');
+      expect(sesion.rutaTrasEntrar()).toBe('/vuelos/1001');
+      sesion.volverTrasEntrar.set('/vuelos');
+      expect(sesion.rutaTrasEntrar()).toBe('/vuelos');
+    });
+  });
+
   describe('completar registro (HU-7)', () => {
     const URL_COMPLETAR = environment.apiUrl + '/auth/completar-registro';
     const pendiente: UsuarioActual = {

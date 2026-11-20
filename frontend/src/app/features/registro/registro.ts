@@ -61,7 +61,7 @@ export class Registro {
       // Un token de CAPTCHA sirve una sola vez, sea cual sea la respuesta.
       this.confirmar()?.reiniciarCaptcha();
     }
-    await this.router.navigateByUrl(this.sesion.rutaDeInicio());
+    await this.router.navigateByUrl(this.sesion.rutaTrasEntrar());
   }
 
   /** Reparte el error del servidor: por campo (y se va a su paso), o un aviso general. */

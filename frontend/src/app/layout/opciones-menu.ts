@@ -4,6 +4,7 @@ import {
   RUTA_BILLETERA,
   RUTA_BUSCAR_VUELOS,
   RUTA_CUENTA,
+  RUTA_MIS_VIAJES,
   RUTA_NOTICIAS,
   RUTA_PERFIL,
   RUTA_VUELOS_ADMIN,
@@ -19,6 +20,17 @@ export interface OpcionMenu {
   icono: string;
   /** El perfil de escritorio es el chip de la derecha: solo va en la barra inferior */
   soloMovil?: boolean;
+  /**
+   * Rutas que mantienen resaltada esta opción aunque no sean la suya: el recorrido de reserva
+   * (viajeros, paso final y confirmación) mantiene activa «Buscar vuelos» (DESIGN.md §7.3).
+   */
+  rutasAfines?: string[];
+}
+
+/** ¿La URL está dentro de alguna de las rutas afines de la opción? */
+export function esRutaAfin(opcion: OpcionMenu, url: string): boolean {
+  const ruta = url.split(/[?#]/)[0];
+  return (opcion.rutasAfines ?? []).some((r) => ruta === r || ruta.startsWith(r + '/'));
 }
 
 const BUSCAR: OpcionMenu = {
@@ -26,12 +38,19 @@ const BUSCAR: OpcionMenu = {
   etiquetaMovil: 'Buscar',
   ruta: RUTA_BUSCAR_VUELOS,
   icono: 'search',
+  rutasAfines: ['/reservar'],
 };
 const NOTICIAS: OpcionMenu = {
   etiqueta: 'Noticias',
   etiquetaMovil: 'Noticias',
   ruta: RUTA_NOTICIAS,
   icono: 'notifications',
+};
+const MIS_VIAJES: OpcionMenu = {
+  etiqueta: 'Mis viajes',
+  etiquetaMovil: 'Viajes',
+  ruta: RUTA_MIS_VIAJES,
+  icono: 'luggage',
 };
 const BILLETERA: OpcionMenu = {
   etiqueta: 'Billetera',
@@ -57,7 +76,7 @@ export function opcionesDeMenu(rol: TipoUsuario | null, pendiente: boolean): Opc
   }
   switch (rol) {
     case 'CLIENTE':
-      return [BUSCAR, NOTICIAS, BILLETERA, PERFIL];
+      return [BUSCAR, NOTICIAS, MIS_VIAJES, BILLETERA, PERFIL];
     case 'ADMINISTRADOR':
       return [
         { etiqueta: 'Vuelos', etiquetaMovil: 'Vuelos', ruta: RUTA_VUELOS_ADMIN, icono: 'flight' },

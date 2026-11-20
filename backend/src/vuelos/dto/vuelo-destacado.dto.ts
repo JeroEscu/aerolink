@@ -7,14 +7,12 @@ export class VueloDestacadoDto {
   origen: string;
   destino: string;
   salida: HoraVueloDto;
-  /** Costo base de económica. */
-  costoEconomica: number;
+  /** Costo base «desde»: el de económica si tiene cupo y, si no, el de primera. */
+  costoDesde: number;
   /** Porcentaje de la mayor promoción vigente (P1, P2); `null` si no hay. */
   promocion: number | null;
-  /** Precio final de económica con la promoción (igual al costo si no hay). */
-  precioEconomica: number;
-  /** Las dos clases sin cupos (U2). */
-  agotado: boolean;
+  /** Precio final «desde» con la promoción (igual al costo si no hay), de la misma clase que `costoDesde`. */
+  precioDesde: number;
   /** URL de la imagen o de la ilustración por defecto. */
   imagenUrl: string;
 }

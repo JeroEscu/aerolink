@@ -112,6 +112,13 @@ export class SesionService {
   /** Aviso de éxito para la pantalla de inicio de sesión (p. ej. tras restablecer la contraseña). */
   readonly avisoExito = signal<string | null>(null);
 
+  /**
+   * Resumen del viaje al que se vuelve tras iniciar sesión o registrarse (HU-15, plan §9.2): lo guarda
+   * el diálogo «Iniciar sesión / Crear cuenta» del visitante. Vive en memoria, igual que `avisoExito`:
+   * si se recarga la página de acceso se pierde y se cae al inicio normal.
+   */
+  readonly volverTrasEntrar = signal<string | null>(null);
+
   /** `ultima_actividad` que la otra pestaña borró al cerrar sesión (para deducir el motivo). */
   private actividadPrevia: number | null = null;
 
@@ -258,6 +265,19 @@ export class SesionService {
       case 'ROOT':
         return RUTA_ADMINISTRADORES;
     }
+  }
+
+  /**
+   * A dónde ir tras entrar: el resumen guardado en `volverTrasEntrar` si la sesión es de un cliente y
+   * la ruta empieza por `/vuelos`; si no, la página de inicio. Siempre limpia el valor guardado.
+   */
+  rutaTrasEntrar(): string {
+    const destino = this.volverTrasEntrar();
+    this.volverTrasEntrar.set(null);
+    const esVuelos = destino !== null && /^\/vuelos(?:[/?#]|$)/.test(destino);
+    return esVuelos && this.usuario()?.tipo === 'CLIENTE' && !this.pendiente()
+      ? destino
+      : this.rutaDeInicio();
   }
 
   private limpiar(): void {

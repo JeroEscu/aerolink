@@ -150,5 +150,45 @@ export const routes: Routes = [
         (m) => m.RecargarTarjeta,
       ),
   },
+  {
+    path: 'reservar/viajeros',
+    title: 'Viajeros · Aerolink',
+    canActivate: [rolGuard('CLIENTE')],
+    loadComponent: () =>
+      import('./features/reservar/viajeros-reserva/viajeros-reserva').then(
+        (m) => m.ViajerosReserva,
+      ),
+  },
+  {
+    path: 'reservar/confirmar',
+    title: 'Confirma tu viaje · Aerolink',
+    canActivate: [rolGuard('CLIENTE')],
+    loadComponent: () =>
+      import('./features/reservar/confirmar-reserva/confirmar-reserva').then(
+        (m) => m.ConfirmarReserva,
+      ),
+  },
+  {
+    path: 'reservar/confirmada',
+    title: 'Reserva confirmada · Aerolink',
+    canActivate: [rolGuard('CLIENTE')],
+    loadComponent: () =>
+      import('./features/reservar/reserva-confirmada/reserva-confirmada').then(
+        (m) => m.ReservaConfirmada,
+      ),
+  },
+  {
+    path: 'mis-viajes',
+    title: 'Mis viajes · Aerolink',
+    canActivate: [rolGuard('CLIENTE')],
+    loadComponent: () => import('./features/mis-viajes/mis-viajes').then((m) => m.MisViajes),
+  },
+  {
+    path: 'mis-viajes/:id',
+    title: 'Detalle de la reserva · Aerolink',
+    canActivate: [rolGuard('CLIENTE')],
+    loadComponent: () =>
+      import('./features/mis-viajes/detalle-reserva/detalle-reserva').then((m) => m.DetalleReserva),
+  },
   { path: '**', redirectTo: '' },
 ];

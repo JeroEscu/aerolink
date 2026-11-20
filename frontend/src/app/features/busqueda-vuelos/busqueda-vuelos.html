@@ -14,11 +14,6 @@
         vuelos, precios y cupos que un cliente, pero sin acciones de compra ni guardado de
         búsquedas.
       </app-aviso>
-    } @else {
-      <app-aviso-proxima-iteracion
-        class="busqueda__aviso"
-        texto="Reservar y comprar llegan en la siguiente iteración. Por ahora puedes consultar vuelos, precios y cupos."
-      />
     }
 
     @if (noDisponible(); as texto) {

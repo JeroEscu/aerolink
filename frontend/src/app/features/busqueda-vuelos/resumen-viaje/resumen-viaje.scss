@@ -2,12 +2,203 @@
   display: block;
 }
 
-.resumen-viaje__etiqueta {
-  margin: 24px 0 8px;
+// Dos columnas (DESIGN.md §7.3): los vuelos a la izquierda y «Tu viaje» a la derecha; en móvil, debajo.
+.resumen-viaje {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+  margin-top: 24px;
+}
+
+.resumen-viaje__vuelos {
+  display: grid;
+  gap: 24px;
+}
+
+.resumen-viaje__lateral {
+  display: grid;
+  gap: 16px;
+}
+
+.vuelo {
+  box-sizing: border-box;
+  padding: 24px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+  background-color: var(--mat-sys-surface);
+}
+
+.vuelo__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+
+.vuelo__identificacion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0;
+}
+
+// Insignia neutra «Vuelo de ida» / «Vuelo de regreso».
+.vuelo__etiqueta {
+  padding: 4px 16px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-full);
+  background-color: var(--mat-sys-surface-container);
+  font: var(--mat-sys-label-large);
+  font-weight: 700;
+}
+
+.vuelo__codigo {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.vuelo__codigo strong {
+  color: var(--mat-sys-on-surface);
+}
+
+.vuelo__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.vuelo__ruta {
+  margin: 16px 0;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.vuelo__horas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 12px 24px;
+}
+
+.vuelo__horas p {
+  margin: 0;
+}
+
+.vuelo__dato-etiqueta {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+  line-height: 1.43;
+}
+
+.vuelo__dato {
+  font-weight: 700;
+}
+
+.vuelo__duracion {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   color: var(--mat-sys-on-surface-variant);
   font-weight: 700;
 }
 
-.resumen-viaje__pasajeros {
-  margin: 24px 0 0;
+.vuelo__duracion mat-icon {
+  flex: none;
+}
+
+.vuelo__clase-etiqueta {
+  margin: 24px 0 8px;
+  font: var(--mat-sys-label-large);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.vuelo__subtotal {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+.vuelo__subtotal p {
+  margin: 0;
+}
+
+.vuelo__subtotal-titulo {
+  font-weight: 700;
+}
+
+.vuelo__subtotal-valor {
+  flex: none;
+  white-space: nowrap;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.reservar {
+  display: flex;
+  width: 100%;
+}
+
+mat-spinner {
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
+// Línea de ayuda bajo la acción: dice qué hace (DESIGN.md §7.3).
+.ayuda {
+  margin: 8px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+  line-height: 1.43;
+}
+
+button.reservar {
+  margin-top: 8px;
+}
+
+@media (min-width: 600px) {
+  .vuelo__horas {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .resumen-viaje {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+
+  .resumen-viaje__lateral {
+    position: sticky;
+    top: 16px;
+  }
+}
+
+@media (max-width: 599px) {
+  .vuelo {
+    padding: 16px;
+  }
+
+  .vuelo__ruta,
+  .vuelo__subtotal-valor {
+    font-size: 23px;
+  }
+
+  .vuelo__acciones {
+    width: 100%;
+  }
+
+  .vuelo__cambiar {
+    flex: 1 1 auto;
+  }
 }

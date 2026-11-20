@@ -42,7 +42,8 @@
   text-decoration: underline;
 }
 
-.barra__enlace--activo {
+.barra__enlace--activo,
+.barra__enlace--afin {
   background-color: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);
 }
@@ -80,8 +81,9 @@
   white-space: nowrap;
 }
 
-// Hasta 699 px (incluye 1280 px al 200 % de zoom) la barra se compacta para no desbordar.
-@media (max-width: 699px) {
+// Hasta 899 px (incluye 1280 px al 200 % de zoom) la barra se compacta para no desbordar: con las cinco
+// opciones del cliente (desde «Mis viajes», 017) ya no cabe a 768 px.
+@media (max-width: 899px) {
   .barra {
     gap: 8px;
     padding: 0 12px;
@@ -96,8 +98,8 @@
   }
 }
 
-@media (min-width: 600px) and (max-width: 699px) {
-  // Entre 600 y 699 px el perfil y «Cerrar sesión» quedan solo con su icono; el nombre
+@media (min-width: 600px) and (max-width: 1023px) {
+  // Entre 600 y 1023 px (tableta) el perfil y «Cerrar sesión» quedan solo con su icono; el nombre
   // accesible lo dan el aria-label del perfil y el texto, oculto solo a la vista.
   .barra__nombre,
   .barra__texto {

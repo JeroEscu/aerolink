@@ -1,0 +1,80 @@
+<section class="contenedor">
+  <h1 class="titulo-pagina viajeros__titulo" tabindex="-1" #encabezado>{{ titulo() }}</h1>
+  <p class="subtitulo-pagina viajeros__ayuda">
+    Todos los campos son obligatorios. Los datos deben coincidir con el documento de cada viajero.
+  </p>
+
+  <div class="progreso">
+    @if (cargando()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Preparando tu reserva" />
+    }
+  </div>
+
+  @if (errorCotizacion(); as texto) {
+    <div class="carga-error">
+      <app-aviso tipo="error">{{ texto }}</app-aviso>
+      <button mat-flat-button type="button" (click)="volverAlResumen()">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">arrow_back</mat-icon>
+        Volver al resumen
+      </button>
+    </div>
+  }
+
+  @if (cotizacion(); as c) {
+    @if (viajeros(); as lista) {
+      <div class="reservar">
+        <form class="reservar__formulario" novalidate (submit)="alEnviar($event)">
+          @for (grupo of lista.controls; track $index) {
+            <app-bloque-viajero
+              [grupo]="grupo"
+              [indice]="$index"
+              [conUsarMisDatos]="$index === 0"
+              [cargandoPerfil]="cargandoPerfil()"
+              (usarMisDatos)="usarMisDatos()"
+            />
+          }
+
+          @if (errorPerfil(); as texto) {
+            <app-aviso tipo="error">{{ texto }}</app-aviso>
+          }
+
+          <app-aviso tipo="informacion">
+            Al continuar, declaras que estás autorizado para registrar los datos de los demás
+            viajeros.
+          </app-aviso>
+
+          @if (avisoReglas(); as texto) {
+            <app-aviso tipo="error" class="reservar__reglas">{{ texto }}</app-aviso>
+          }
+
+          <div class="reservar__acciones">
+            <button mat-stroked-button type="button" (click)="volverAlResumen()">
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">arrow_back</mat-icon>
+              Volver al resumen
+            </button>
+            <button
+              mat-flat-button
+              type="submit"
+              [disabled]="enviando()"
+              [attr.aria-busy]="enviando()"
+            >
+              @if (enviando()) {
+                <mat-spinner diameter="20" aria-hidden="true" />
+              }
+              {{ enviando() ? 'Comprobando…' : 'Continuar' }}
+              @if (!enviando()) {
+                <mat-icon fontSet="material-symbols-outlined" iconPositionEnd aria-hidden="true"
+                  >arrow_forward</mat-icon
+                >
+              }
+            </button>
+          </div>
+        </form>
+
+        <aside class="reservar__lateral" aria-label="Tu viaje">
+          <app-panel-tu-viaje [lineas]="lineas()" [total]="c.total" />
+        </aside>
+      </div>
+    }
+  }
+</section>

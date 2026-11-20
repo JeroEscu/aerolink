@@ -26,10 +26,9 @@ function vuelo(parcial: Partial<VueloDestacado> & Pick<VueloDestacado, 'codigo'>
     origen: 'Medellín',
     destino: 'Bogotá',
     salida: salida('21/11/2026', '13:00'),
-    costoEconomica: 205000,
+    costoDesde: 205000,
     promocion: null,
-    precioEconomica: 205000,
-    agotado: false,
+    precioDesde: 205000,
     imagenUrl: 'http://localhost:3000/recursos/vuelo-por-defecto.svg',
     ...parcial,
   };
@@ -102,8 +101,8 @@ describe('Inicio', () => {
         tipo: 'INTERNACIONAL',
         origen: 'Cartagena',
         destino: 'Miami',
-        costoEconomica: 1150000,
-        precioEconomica: 1150000,
+        costoDesde: 1150000,
+        precioDesde: 1150000,
         salida: salida('24/11/2026', '08:05'),
       }),
     ]);
@@ -131,7 +130,7 @@ describe('Inicio', () => {
 
   it('con promoción muestra el costo base tachado, el porcentaje y el precio final (C2)', async () => {
     await crear([
-      vuelo({ codigo: 1011, costoEconomica: 210000, promocion: 25, precioEconomica: 157500 }),
+      vuelo({ codigo: 1011, costoDesde: 210000, promocion: 25, precioDesde: 157500 }),
       vuelo({ codigo: 1012 }),
     ]);
     const tarjetas = Array.from(el().querySelectorAll('li.tarjeta'));
@@ -145,12 +144,16 @@ describe('Inicio', () => {
     expect(tarjetas[1].querySelector('.promo')).toBeNull();
   });
 
-  it('un vuelo agotado muestra «Agotado» con icono y no el precio', async () => {
-    await crear([vuelo({ codigo: 1023, agotado: true })]);
-    const tarjeta = el().querySelector('li.tarjeta')!;
-    expect(tarjeta.querySelector('.agotado')?.textContent).toContain('Agotado');
-    expect(tarjeta.querySelector('.agotado mat-icon')).not.toBeNull();
-    expect(tarjeta.textContent).not.toContain('$');
+  it('R7.5: ninguna tarjeta dice «Agotado» y cada una muestra su precio «desde»', async () => {
+    await crear([
+      vuelo({ codigo: 1023 }),
+      vuelo({ codigo: 1022, costoDesde: 900000, precioDesde: 900000 }),
+    ]);
+    expect(el().querySelector('.agotado')).toBeNull();
+    expect(texto()).not.toContain('Agotado');
+    const tarjetas = Array.from(el().querySelectorAll('li.tarjeta'));
+    expect(tarjetas.length).toBe(2);
+    expect(tarjetas[1].textContent).toContain('$ 900.000');
   });
 
   it('usa la URL de imagen de la API, que puede ser la ilustración por defecto', async () => {
@@ -160,10 +163,14 @@ describe('Inicio', () => {
     );
   });
 
-  it('sin vuelos muestra un estado vacío', async () => {
+  it('R7.4: sin vuelos con cupo muestra el vacío con el enlace «Ver todos los vuelos»', async () => {
     await crear([]);
-    expect(el().querySelector('.vacio')?.textContent).toContain('Aún no hay vuelos programados');
+    const vacio = el().querySelector('.vacio')!;
+    expect(vacio.textContent).toContain('No hay vuelos con cupos por ahora');
     expect(el().querySelector('li.tarjeta')).toBeNull();
+    const enlace = vacio.querySelector('a')!;
+    expect(enlace.textContent).toContain('Ver todos los vuelos');
+    expect(enlace.getAttribute('href')).toBe('/vuelos');
   });
 
   it('si falla la carga, muestra el error y permite reintentar', async () => {
