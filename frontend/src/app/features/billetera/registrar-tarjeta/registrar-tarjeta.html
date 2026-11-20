@@ -1,8 +1,8 @@
 <section class="contenedor">
   <div class="registrar">
-    <a class="miga" [routerLink]="rutaBilletera">
+    <a class="miga" [routerLink]="destinoCancelar">
       <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_left</mat-icon>
-      Billetera
+      {{ textoMiga }}
     </a>
     <h1 class="titulo-pagina">Registrar tarjeta</h1>
 
@@ -190,7 +190,7 @@
               }
               {{ enviando() ? 'Registrando…' : 'Registrar tarjeta' }}
             </button>
-            <a mat-stroked-button [routerLink]="rutaBilletera">Cancelar</a>
+            <a mat-stroked-button [routerLink]="destinoCancelar">Cancelar</a>
           </div>
         </form>
       }

@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { vi } from 'vitest';
 import { BilleteraApiService } from '../../../core/billetera/billetera-api.service';
 import {
@@ -37,7 +37,7 @@ const pago: Movimiento = {
   // 15:18 en Colombia; en UTC ya es el día siguiente a las 20:18 solo si pasara de medianoche
   fecha: '2026-11-10T20:18:00.000Z',
   saldoPosterior: '1185000',
-  reserva: { codigo: 'R000127', origen: 'Medellín', destino: 'Bogotá' },
+  reserva: { id: 'res-127', codigo: 'R000127', origen: 'Medellín', destino: 'Bogotá' },
 };
 const reintegro: Movimiento = {
   id: 'm3',
@@ -46,7 +46,7 @@ const reintegro: Movimiento = {
   // 22:30 en Colombia el 14/10, que en UTC es el 15/10
   fecha: '2026-10-15T03:30:00.000Z',
   saldoPosterior: '1380000',
-  reserva: { codigo: 'R000112', origen: 'Bogotá', destino: 'Cali' },
+  reserva: { id: 'res-112', codigo: 'R000112', origen: 'Bogotá', destino: 'Cali' },
 };
 
 const pagina = (
@@ -138,19 +138,36 @@ describe('MovimientosTarjeta', () => {
     expect(f3[3]).toBe('+ $ 1.100.000');
   });
 
-  it('A22.4: PAGO y REINTEGRO muestran código y ruta como texto, sin enlace; RECARGA, «Recarga de saldo»', async () => {
+  it('C8.1 a C8.3: PAGO y REINTEGRO llevan «Ver detalle del viaje» a su reserva; la RECARGA, no', async () => {
     await abrir(pagina([recarga, pago, reintegro]));
     const detalles = filas().map((f) =>
       f.querySelector('.detalle')?.textContent?.replace(/\s+/g, ' ').trim(),
     );
     expect(detalles).toEqual([
       'Recarga de saldo',
-      'R000127 · Medellín → Bogotá',
-      'R000112 · Bogotá → Cali',
+      'R000127 · Medellín → BogotáVer detalle del viaje',
+      'R000112 · Bogotá → CaliVer detalle del viaje',
     ]);
-    expect(el().querySelector('a[href*="viaje"]')).toBeNull();
-    expect(texto()).not.toContain('Ver detalle del viaje');
-    expect(el().querySelector('tbody a')).toBeNull();
+    const enlaces = Array.from(el().querySelectorAll<HTMLAnchorElement>('tbody a'));
+    expect(enlaces.map((a) => a.getAttribute('href'))).toEqual([
+      '/mis-viajes/res-127',
+      '/mis-viajes/res-112',
+    ]);
+    expect(enlaces.map((a) => a.getAttribute('aria-label'))).toEqual([
+      'Ver detalle del viaje R000127',
+      'Ver detalle del viaje R000112',
+    ]);
+    // La fila de la recarga no tiene enlace.
+    expect(filas()[0].querySelector('a')).toBeNull();
+  });
+
+  it('C8.3: el enlace deja en el estado de la navegación que el detalle vuelve a la billetera', async () => {
+    await abrir(pagina([pago]));
+    const enlace = el().querySelector<HTMLAnchorElement>('tbody a')!;
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    enlace.click();
+    const [, extras] = navegar.mock.calls[0];
+    expect(extras?.state).toEqual({ volverA: '/billetera' });
   });
 
   it('en móvil la lista repite cada movimiento con su saldo después', async () => {

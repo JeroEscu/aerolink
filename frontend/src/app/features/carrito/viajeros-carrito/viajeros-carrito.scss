@@ -1,0 +1,109 @@
+:host {
+  display: block;
+}
+
+// «Vuelo 1 de 2» con barra de segmentos: hechos en Cian, pendientes en Línea (DESIGN.md §5).
+.avance {
+  margin-bottom: 16px;
+}
+
+.avance__texto {
+  margin: 0 0 8px;
+  font-weight: 700;
+}
+
+.avance__barra {
+  display: flex;
+  gap: 8px;
+}
+
+.avance__segmento {
+  flex: 1 1 0;
+  height: 8px;
+  border-radius: var(--mat-sys-corner-full);
+  background-color: var(--mat-sys-outline-variant);
+}
+
+.avance__segmento--hecho {
+  background-color: var(--aero-cian);
+}
+
+.viajeros__titulo {
+  margin-bottom: 8px;
+}
+
+.viajeros__ayuda {
+  margin-bottom: 24px;
+}
+
+// Dos columnas (DESIGN.md §7.3): los viajeros a la izquierda y «Tu selección» a la derecha; en móvil, debajo.
+.reservar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+
+.reservar__formulario {
+  display: grid;
+  gap: 24px;
+}
+
+.mismos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.mismos__insignia {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px 4px 8px;
+  border-radius: var(--mat-sys-corner-full);
+  background-color: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+  font: var(--mat-sys-label-large);
+  font-weight: 700;
+}
+
+.mismos__insignia mat-icon {
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+}
+
+.reservar__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+}
+
+mat-spinner {
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
+@media (min-width: 1024px) {
+  .reservar {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+
+  .reservar__lateral {
+    position: sticky;
+    top: 16px;
+  }
+}
+
+@media (max-width: 599px) {
+  .reservar__acciones {
+    flex-direction: column-reverse;
+  }
+
+  .reservar__acciones button,
+  .mismos__boton {
+    width: 100%;
+  }
+}

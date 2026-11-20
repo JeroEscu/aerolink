@@ -250,7 +250,13 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
-.opcion__accion {
+.opciones {
+  display: grid;
+  gap: 16px;
+}
+
+.opcion__accion,
+.pago__accion {
   display: flex;
   width: 100%;
 }
@@ -272,7 +278,7 @@ mat-spinner {
     grid-template-columns: minmax(0, 1fr) 360px;
   }
 
-  .opcion {
+  .opciones {
     position: sticky;
     top: 16px;
   }

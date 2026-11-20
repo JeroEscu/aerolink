@@ -100,6 +100,13 @@
                     @if (m.reserva; as r) {
                       <strong>{{ r.codigo }}</strong> ·
                       <span class="ruta">{{ r.origen }} → {{ r.destino }}</span>
+                      <a
+                        class="detalle__enlace"
+                        [routerLink]="rutaDetalle(r.id)"
+                        [state]="estadoVolver"
+                        [attr.aria-label]="'Ver detalle del viaje ' + r.codigo"
+                        >Ver detalle del viaje</a
+                      >
                     } @else if (m.tipo === 'RECARGA') {
                       <span class="detalle--recarga">Recarga de saldo</span>
                     } @else {
@@ -135,6 +142,13 @@
                 @if (m.reserva; as r) {
                   <strong>{{ r.codigo }}</strong> ·
                   <span class="ruta">{{ r.origen }} → {{ r.destino }}</span>
+                  <a
+                    class="detalle__enlace"
+                    [routerLink]="rutaDetalle(r.id)"
+                    [state]="estadoVolver"
+                    [attr.aria-label]="'Ver detalle del viaje ' + r.codigo"
+                    >Ver detalle del viaje</a
+                  >
                 } @else if (m.tipo === 'RECARGA') {
                   <span class="detalle--recarga">Recarga de saldo</span>
                 } @else {

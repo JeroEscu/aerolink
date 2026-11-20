@@ -9,8 +9,9 @@ import { ResultadoBusqueda } from '../../../core/modelos/busqueda';
 import { pesosDeCadena } from '../../../core/modelos/billetera';
 import { TEXTO_CLASE } from '../../../core/modelos/reserva';
 import { ClaseVuelo, formatoDuracion } from '../../../core/modelos/vuelo';
-import { RUTA_BUSCAR_VUELOS, rutaFichaVuelo } from '../../../core/rutas';
+import { RUTA_BUSCAR_VUELOS, RUTA_CARRITO, rutaFichaVuelo } from '../../../core/rutas';
 import { claseInicial } from '../../../core/vuelos/clase-inicial';
+import { ErrorCarrito } from '../iniciar-reserva';
 import { SelectorClase } from '../selector-clase/selector-clase';
 
 /**
@@ -72,7 +73,7 @@ export function claseDelResumen(
  * (`selector-clase`) y su subtotal, y a la derecha «Tu viaje» con el total y «Reservar» (debajo en
  * móvil). Lo comparten el flujo 1 y el flujo 2: el padre es dueño de la URL (también de las clases) y
  * esta pieza solo avisa qué acción se pulsó. Al cliente menor de edad no se le ofrece «Reservar»
- * (J5, O4). Sin carrito ni pago (Q4).
+ * (J5, O4), pero sí «Agregar al carrito», que va bajo «Reservar» con su aviso de éxito o de error.
  */
 @Component({
   selector: 'app-resumen-viaje',
@@ -111,6 +112,12 @@ export class ResumenViaje {
   readonly error = input<string | null>(null);
   /** «Reservar» está comprobando */
   readonly procesando = input(false);
+  /** «Agregar al carrito» está enviando */
+  readonly agregando = input(false);
+  /** Vuelos que se agregaron al carrito en el último intento (aviso de éxito), o `null` */
+  readonly agregados = input<number | null>(null);
+  /** Error de «Agregar al carrito» (`HU15-V6`) */
+  readonly errorCarrito = input<ErrorCarrito | null>(null);
 
   /** «Cambiar vuelo» (solo ida del flujo 1). */
   readonly cambiarVuelo = output<void>();
@@ -122,6 +129,9 @@ export class ResumenViaje {
   readonly cambiarClase = output<{ tramo: Tramo; clase: ClaseVuelo }>();
   /** «Reservar», con las clases elegidas de cada vuelo. */
   readonly reservar = output<ClasesElegidas>();
+  /** «Agregar al carrito», con las clases elegidas de cada vuelo. */
+  readonly agregarAlCarrito = output<ClasesElegidas>();
+  protected readonly rutaCarrito = RUTA_CARRITO;
 
   protected readonly clases = computed<ClasesElegidas>(() => ({
     ida: claseDelResumen(this.ida(), this.claseIda(), this.filtroClaseIda(), this.pasajeros()),
@@ -221,5 +231,9 @@ export class ResumenViaje {
 
   protected alReservar(): void {
     this.reservar.emit(this.clases());
+  }
+
+  protected alAgregarAlCarrito(): void {
+    this.agregarAlCarrito.emit(this.clases());
   }
 }

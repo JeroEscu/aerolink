@@ -20,7 +20,12 @@ interface Mov {
   monto: string;
   fecha: string;
   saldoPosterior: string;
-  reserva: { codigo: string; origen: string; destino: string } | null;
+  reserva: {
+    id: string;
+    codigo: string;
+    origen: string;
+    destino: string;
+  } | null;
 }
 interface Pagina {
   elementos: Mov[];
@@ -39,6 +44,7 @@ describe('Billetera: movimientos (e2e, HU-22)', () => {
   let token: string;
   let tarjeta: string;
   let codigoReserva: string;
+  let idReserva: string;
 
   const pedir = (id: string, consulta = '', t = token) =>
     request(app.getHttpServer())
@@ -86,6 +92,7 @@ describe('Billetera: movimientos (e2e, HU-22)', () => {
       ],
     });
     codigoReserva = reserva.codigo;
+    idReserva = reserva.id;
     saldo -= 300000;
     // La tarjeta vence y después llega un reintegro (W4).
     await ds.query(
@@ -161,6 +168,7 @@ describe('Billetera: movimientos (e2e, HU-22)', () => {
   it('A22.4: PAGO y REINTEGRO traen código y ruta; la RECARGA, null', async () => {
     const r = cuerpo(await pedir(tarjeta));
     const reserva = {
+      id: idReserva,
       codigo: codigoReserva,
       origen: 'Bogotá',
       destino: 'Medellín',

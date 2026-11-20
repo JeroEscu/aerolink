@@ -1,8 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { vi } from 'vitest';
+import { environment } from '../../../environments/environment';
+import { ContadorCarritoService } from '../../core/carrito/contador-carrito.service';
 import { UsuarioActual } from '../../core/modelos/usuario';
 import { CLAVE_TOKEN, SesionService } from '../../core/sesion/sesion.service';
 import { BarraSuperior } from './barra-superior';
@@ -22,6 +24,7 @@ describe('BarraSuperior', () => {
   let sesion: SesionService;
   let fixture: ComponentFixture<BarraSuperior>;
   let navegar: ReturnType<typeof vi.spyOn>;
+  let http: HttpTestingController;
 
   const el = () => fixture.nativeElement as HTMLElement;
   const botonCerrar = () =>
@@ -41,6 +44,7 @@ describe('BarraSuperior', () => {
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     });
     sesion = TestBed.inject(SesionService);
+    http = TestBed.inject(HttpTestingController);
     navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
   });
 
@@ -131,6 +135,7 @@ describe('BarraSuperior', () => {
         ['Noticias', '/noticias'],
         ['Mis viajes', '/mis-viajes'],
         ['Billetera', '/billetera'],
+        ['Carrito', '/carrito'],
       ],
     ],
     [
@@ -153,6 +158,54 @@ describe('BarraSuperior', () => {
   ] as const)('menú de escritorio (AP-V4): %s', async (_nombre, parcial, esperado) => {
     await pintar(parcial === null ? null : ({ ...cliente, ...parcial } as UsuarioActual));
     expect(enlacesDeMenu()).toEqual(esperado);
+  });
+
+  describe('contador del carrito (C10)', () => {
+    const urlCantidad = `${environment.apiUrl}/carrito/cantidad`;
+    const enlaceCarrito = () => el().querySelector<HTMLAnchorElement>('nav a[href="/carrito"]')!;
+    const enlaceMovil = () => el().querySelector<HTMLAnchorElement>('a.barra__carrito');
+
+    async function conCantidad(n: number): Promise<void> {
+      await pintar(cliente);
+      http.expectOne(urlCantidad).flush({ cantidad: n });
+      await new Promise((r) => setTimeout(r));
+      await fixture.whenStable();
+    }
+
+    it('con 2 vuelos muestra «2» y su nombre accesible es «Carrito, 2 vuelos»', async () => {
+      await conCantidad(2);
+      expect(enlaceCarrito().querySelector('.barra__contador')?.textContent?.trim()).toBe('2');
+      expect(enlaceCarrito().getAttribute('aria-label')).toBe('Carrito, 2 vuelos');
+      expect(enlaceMovil()?.getAttribute('aria-label')).toBe('Carrito, 2 vuelos');
+    });
+
+    it('con 10 vuelos muestra «10»; con 1, «Carrito, 1 vuelo»', async () => {
+      await conCantidad(10);
+      expect(enlaceCarrito().querySelector('.barra__contador')?.textContent?.trim()).toBe('10');
+      TestBed.inject(ContadorCarritoService).fijar(1);
+      await fixture.whenStable();
+      expect(enlaceCarrito().getAttribute('aria-label')).toBe('Carrito, 1 vuelo');
+    });
+
+    it('vacío no muestra contador y el nombre es «Carrito»', async () => {
+      await conCantidad(0);
+      expect(el().querySelector('.barra__contador')).toBeNull();
+      expect(enlaceCarrito().getAttribute('aria-label')).toBe('Carrito');
+    });
+
+    it('el visitante, el administrador y root no ven el carrito ni lo consultan', async () => {
+      for (const parcial of [null, { tipo: 'ADMINISTRADOR' }, { tipo: 'ROOT' }] as const) {
+        await pintar(parcial === null ? null : ({ ...cliente, ...parcial } as UsuarioActual));
+        expect(el().querySelector('a[href="/carrito"]')).toBeNull();
+        expect(enlaceMovil()).toBeNull();
+      }
+      http.expectNone(urlCantidad);
+    });
+
+    it('el menor ve el mismo menú (J5)', async () => {
+      await conCantidad(1);
+      expect(enlaceCarrito()).toBeTruthy();
+    });
   });
 
   it('el administrador pendiente no ve opciones de menú, solo «Cerrar sesión»', async () => {

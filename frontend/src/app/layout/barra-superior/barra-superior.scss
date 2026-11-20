@@ -48,6 +48,51 @@
   color: var(--mat-sys-on-primary-container);
 }
 
+// Contador del carrito: círculo Marino con el número en 700; con dos cifras se ensancha a píldora.
+.barra__contador {
+  display: inline-flex;
+  min-width: 24px;
+  height: 24px;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  margin-left: 8px;
+  padding: 0 8px;
+  border-radius: var(--mat-sys-corner-full);
+  background-color: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+// El icono del carrito de móvil: solo se ve bajo 600 px.
+.barra__carrito {
+  position: relative;
+  display: none;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--mat-sys-corner-full);
+  color: var(--mat-sys-primary);
+}
+
+.barra__carrito--activo {
+  background-color: var(--mat-sys-primary-container);
+}
+
+.barra__contador--icono {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  margin-left: 0;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  font-size: 12px;
+}
+
 .barra__espacio {
   flex: 1 1 auto;
 }
@@ -131,6 +176,12 @@
   .barra__accion {
     --mat-button-filled-horizontal-padding: 16px;
     --mat-button-outlined-horizontal-padding: 16px;
+  }
+}
+
+@media (max-width: 599px) {
+  .barra__carrito {
+    display: inline-flex;
   }
 }
 

@@ -1,0 +1,86 @@
+:host {
+  display: block;
+}
+
+.tarjetas {
+  display: grid;
+  gap: 12px;
+}
+
+// Tarjeta seleccionable (DESIGN.md §5): borde Línea y radio 12 px; la elegida, Cian suave con borde
+// Marino de 2 px; la que no se puede elegir, sobre Fondo y con su razón visible.
+.opcion {
+  display: block;
+  box-sizing: border-box;
+  padding: 8px 16px 8px 8px;
+  border: 1px solid var(--mat-sys-outline);
+  border-radius: var(--mat-sys-corner-medium);
+  background-color: var(--mat-sys-surface);
+}
+
+.opcion--elegida {
+  padding: 7px 15px 7px 7px;
+  border: 2px solid var(--mat-sys-primary);
+  background-color: var(--mat-sys-primary-container);
+}
+
+.opcion--vencida {
+  border-color: var(--mat-sys-outline-variant);
+  background-color: var(--mat-sys-surface-container);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.opcion__cuerpo {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.opcion__cuerpo mat-icon {
+  flex: none;
+  margin-top: 2px;
+}
+
+.opcion__texto {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.opcion__dato {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.opcion__detalle {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.opcion:not(.opcion--vencida) .opcion__texto {
+  color: var(--mat-sys-on-surface);
+}
+
+// Insignia «Vencida»: estilo Aviso, con icono y texto.
+.insignia-vencida {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 4px 12px 4px 8px;
+  border-radius: var(--mat-sys-corner-full);
+  background-color: var(--aero-aviso-suave);
+  color: var(--aero-aviso);
+  font: var(--mat-sys-label-large);
+  font-weight: 700;
+  white-space: nowrap;
+
+  mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+}

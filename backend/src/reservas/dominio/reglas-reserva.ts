@@ -112,3 +112,31 @@ export function venceHoy(fechaVencimiento: Date, ahora: Date): boolean {
 export function subtotal(precioTiquete: string, cantidad: number): string {
   return (BigInt(precioTiquete) * BigInt(cantidad)).toString();
 }
+
+/** Tiquetes que el cliente aún puede comprar en un vuelo (J3, N8): 5 menos los ya pagados; nunca negativo. */
+export function tiquetesDisponiblesParaComprar(yaPagados: number): number {
+  return Math.max(0, MAX_TIQUETES_POR_CLIENTE_Y_VUELO - yaPagados);
+}
+
+export type MotivoRetiro = 'CANCELADO' | 'REALIZADO' | 'VENTA_CERRADA';
+
+/**
+ * Por qué un vuelo ya no se puede tener en el carrito (V11, J7), o `null` si
+ * sigue a la venta: cancelado, realizado (o con la salida ya pasada) o con la
+ * venta cerrada (menos de 1 h nacional o 3 h internacional para salir).
+ */
+export function motivoRetiro(
+  vuelo: { estado: EstadoVuelo; tipo: TipoVuelo; salida: Date },
+  ahora: Date,
+): MotivoRetiro | null {
+  if (vuelo.estado === EstadoVuelo.CANCELADO) {
+    return 'CANCELADO';
+  }
+  if (
+    vuelo.estado === EstadoVuelo.REALIZADO ||
+    vuelo.salida.getTime() <= ahora.getTime()
+  ) {
+    return 'REALIZADO';
+  }
+  return abiertoAVenta(vuelo, ahora) ? null : 'VENTA_CERRADA';
+}

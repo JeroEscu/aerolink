@@ -1,7 +1,7 @@
 <section class="contenedor">
-  <a class="enlace-flecha detalle__volver" [routerLink]="rutaMisViajes">
+  <a class="enlace-flecha detalle__volver" [routerLink]="destinoVolver()">
     <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_left</mat-icon>
-    Mis viajes
+    {{ textoVolver() }}
   </a>
 
   <div class="progreso">
@@ -19,21 +19,32 @@
   }
 
   @if (noEncontrada()) {
-    <h1 class="titulo-pagina" tabindex="-1" #encabezado>Reserva no encontrada</h1>
+    <h1 class="titulo-pagina" tabindex="-1" #encabezado>
+      {{ esNoDisponible() ? 'Detalle no disponible' : 'Reserva no encontrada' }}
+    </h1>
     <div class="vacio" role="status">
       <div class="vacio__icono" aria-hidden="true">
         <mat-icon fontSet="material-symbols-outlined">search_off</mat-icon>
       </div>
-      <h2 class="vacio__titulo">{{ mensajeNoEncontrada }}</h2>
-      <p class="vacio__texto">Puede que el enlace esté incompleto o que no sea de tu cuenta.</p>
-      <a mat-flat-button [routerLink]="rutaMisViajes">Volver a Mis viajes</a>
+      @if (esNoDisponible()) {
+        <h2 class="vacio__titulo">Este detalle todavía no está disponible.</h2>
+        <p class="vacio__texto">{{ mensajeNoEncontrada() }}</p>
+      } @else {
+        <h2 class="vacio__titulo">{{ mensajeNoEncontrada() }}</h2>
+        <p class="vacio__texto">Puede que el enlace esté incompleto o que no sea de tu cuenta.</p>
+      }
+      <a mat-flat-button [routerLink]="destinoVolver()">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_left</mat-icon>
+        Volver
+      </a>
     </div>
   }
 
   @if (reserva(); as r) {
     <h1 class="titulo-pagina detalle__titulo" tabindex="-1" #encabezado>
       <span
-        >Reserva <span class="codigo-reserva">{{ r.codigo }}</span></span
+        >{{ r.etiqueta === 'PAGADA' ? 'Compra' : 'Reserva' }}
+        <span class="codigo-reserva">{{ r.codigo }}</span></span
       >
       <app-insignia-reserva [etiqueta]="r.etiqueta" />
     </h1>
@@ -90,6 +101,11 @@
           <div class="panel__fila">
             <dt>Precio por tiquete</dt>
             <dd>
+              @if (r.etiqueta === 'PAGADA' && r.porcentajeDescuento > 0) {
+                <s class="panel__original"
+                  ><span class="solo-lectores">Precio original </span>{{ pesos(r.costoTiquete) }}</s
+                >
+              }
               {{ pesos(r.precioTiquete) }}
               @if (r.porcentajeDescuento > 0) {
                 <span class="panel__descuento">(−{{ r.porcentajeDescuento }} %)</span>
@@ -101,7 +117,7 @@
             <dd>{{ r.pasajeros }}</dd>
           </div>
           <div class="panel__fila panel__fila--total">
-            <dt>Total de la reserva</dt>
+            <dt>{{ r.etiqueta === 'PAGADA' ? 'Total pagado' : 'Total de la reserva' }}</dt>
             <dd>{{ pesos(r.total) }}</dd>
           </div>
         </dl>
@@ -112,6 +128,17 @@
               <strong>{{ plazo() }}</strong>
             </app-aviso>
             <p class="panel__nota">El precio quedó congelado cuando reservaste.</p>
+            @if (r.puedePagar) {
+              <a
+                mat-flat-button
+                class="panel__pagar"
+                [routerLink]="rutaPago"
+                [queryParams]="{ reservas: r.id }"
+              >
+                <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">payments</mat-icon>
+                Pagar
+              </a>
+            }
             @if (r.puedeCancelar) {
               <button
                 mat-stroked-button
@@ -123,6 +150,27 @@
                 Cancelar reserva
               </button>
             }
+          }
+          @case ('PAGADA') {
+            <section class="movimientos" aria-labelledby="titulo-movimientos">
+              <h2 class="titulo-seccion" id="titulo-movimientos">Movimientos de la tarjeta</h2>
+              <ul class="movimientos__lista">
+                @for (m of r.movimientos; track $index) {
+                  <li class="movimiento">
+                    <div class="movimiento__fila">
+                      <span class="movimiento__insignia">
+                        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">{{
+                          m.tipo === 'PAGO' ? 'north_east' : 'undo'
+                        }}</mat-icon>
+                        {{ etiquetaMovimiento(m) }}
+                      </span>
+                      <strong class="movimiento__monto">{{ montoMovimiento(m) }}</strong>
+                    </div>
+                    <p class="movimiento__detalle">{{ tarjetaMovimiento(m) }}</p>
+                  </li>
+                }
+              </ul>
+            </section>
           }
           @case ('VENCIDA') {
             <app-aviso tipo="aviso" class="panel__estado">

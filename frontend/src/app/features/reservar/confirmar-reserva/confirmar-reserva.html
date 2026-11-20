@@ -16,7 +16,7 @@
     @if (cambios(); as cambio) {
       <app-aviso tipo="aviso" class="confirmar__aviso">
         <strong class="confirmar__aviso-titulo">El precio cambió.</strong>
-        Revisa el total nuevo antes de confirmar. No se creó ninguna reserva ni se retuvo ningún
+        Revisa el total nuevo antes de confirmar. No se creó ninguna reserva ni se guardó ningún
         cupo.
         <ul class="cambios">
           @for (v of cambio.vuelos; track v.codigo) {
@@ -36,7 +36,7 @@
     @if (errorServidor(); as texto) {
       <app-aviso tipo="error" class="confirmar__aviso">
         <strong class="confirmar__aviso-titulo">No se pudo confirmar la reserva.</strong>
-        {{ texto }} No se creó ninguna reserva ni se retuvo ningún cupo.
+        {{ texto }} No se creó ninguna reserva ni se guardó ningún cupo.
       </app-aviso>
     }
 
@@ -119,31 +119,53 @@
         </section>
       </div>
 
-      <aside class="opcion" aria-labelledby="titulo-opcion">
-        <h2 class="opcion__titulo" id="titulo-opcion">
-          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">schedule</mat-icon>
-          Reservar ahora, pagar después
-        </h2>
-        <p class="opcion__texto">
-          Guardamos los cupos y congelamos el precio por 24 horas o hasta el cierre de ventas del
-          vuelo, lo que ocurra primero. Si no pagas antes del plazo, la reserva vence y se liberan
-          los cupos.
-        </p>
-        <button
-          mat-flat-button
-          type="button"
-          class="opcion__accion"
-          [disabled]="confirmando()"
-          [attr.aria-busy]="confirmando()"
-          (click)="confirmar()"
-        >
-          @if (confirmando()) {
-            <mat-spinner diameter="20" aria-hidden="true" />
-          } @else {
+      <aside class="opciones" aria-label="Cómo continuar">
+        <section class="opcion" aria-labelledby="titulo-opcion">
+          <h2 class="opcion__titulo" id="titulo-opcion">
             <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">schedule</mat-icon>
-          }
-          {{ confirmando() ? 'Confirmando…' : textoBoton() }}
-        </button>
+            Reservar ahora, pagar después
+          </h2>
+          <p class="opcion__texto">
+            Guardamos los cupos y congelamos el precio por 24 horas o hasta el cierre de ventas del
+            vuelo, lo que ocurra primero. Si no pagas antes del plazo, la reserva vence y se liberan
+            los cupos.
+          </p>
+          <button
+            mat-stroked-button
+            type="button"
+            class="opcion__accion"
+            [disabled]="confirmando()"
+            [attr.aria-busy]="confirmando()"
+            (click)="confirmar()"
+          >
+            @if (confirmando()) {
+              <mat-spinner diameter="20" aria-hidden="true" />
+            } @else {
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">schedule</mat-icon>
+            }
+            {{ confirmando() ? 'Confirmando…' : textoBoton() }}
+          </button>
+        </section>
+
+        <section class="opcion" aria-labelledby="titulo-pagar">
+          <h2 class="opcion__titulo" id="titulo-pagar">
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">payments</mat-icon>
+            Pagar ahora
+          </h2>
+          <p class="opcion__texto">
+            Pagas con el saldo de una de tus tarjetas y tus tiquetes quedan emitidos de inmediato.
+          </p>
+          <button
+            mat-flat-button
+            type="button"
+            class="pago__accion"
+            [disabled]="confirmando()"
+            (click)="completarPago()"
+          >
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">payments</mat-icon>
+            Completar el pago
+          </button>
+        </section>
       </aside>
     </div>
   }

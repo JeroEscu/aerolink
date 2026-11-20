@@ -15,23 +15,31 @@
     aria-label="Secciones de Mis viajes"
     hideSingleSelectionIndicator
     disabledInteractive
-    value="RESERVAS"
+    [value]="pestana()"
+    (change)="cambiarPestana($event.value)"
   >
     <mat-button-toggle value="RESERVAS">
-      Reservas{{ datos() !== null ? ' (' + datos()!.total + ')' : '' }}
+      Reservas{{ reservas() !== null ? ' (' + reservas()!.total + ')' : '' }}
     </mat-button-toggle>
-    <mat-button-toggle value="COMPRAS" disabled>Compras</mat-button-toggle>
+    <mat-button-toggle value="COMPRAS">
+      Compras{{ compras() !== null ? ' (' + compras()!.total + ')' : '' }}
+    </mat-button-toggle>
     <mat-button-toggle value="HISTORIAL" disabled>Historial</mat-button-toggle>
   </mat-button-toggle-group>
   <app-aviso-proxima-iteracion
     class="mis-viajes__proximamente"
     [id]="idAviso"
-    texto="Compras e Historial llegan pronto. Por ahora puedes ver y cancelar tus reservas."
+    texto="El historial llega pronto."
   />
 
   <div class="progreso">
     @if (cargando()) {
-      <mat-progress-bar mode="indeterminate" aria-label="Cargando tus reservas" />
+      <mat-progress-bar
+        mode="indeterminate"
+        [attr.aria-label]="
+          pestana() === 'COMPRAS' ? 'Cargando tus compras' : 'Cargando tus reservas'
+        "
+      />
     }
   </div>
 
@@ -42,48 +50,96 @@
     </div>
   }
 
-  @if (datos(); as d) {
-    @if (d.total === 0) {
-      <div class="vacio" role="status">
-        <div class="vacio__icono" aria-hidden="true">
-          <mat-icon fontSet="material-symbols-outlined">calendar_today</mat-icon>
+  @if (pestana() === 'RESERVAS') {
+    @if (reservas(); as d) {
+      @if (d.total === 0) {
+        <div class="vacio" role="status">
+          <div class="vacio__icono" aria-hidden="true">
+            <mat-icon fontSet="material-symbols-outlined">calendar_today</mat-icon>
+          </div>
+          <h2 class="vacio__titulo">No tienes reservas vigentes</h2>
+          <p class="vacio__texto">Reserva un vuelo para guardar tus cupos por 24 horas.</p>
+          <a mat-flat-button [routerLink]="rutaBuscar">
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">search</mat-icon>
+            Buscar vuelos
+          </a>
         </div>
-        <h2 class="vacio__titulo">No tienes reservas vigentes</h2>
-        <p class="vacio__texto">Reserva un vuelo para retener tus cupos por 24 horas.</p>
-        <a mat-flat-button [routerLink]="rutaBuscar">
-          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">search</mat-icon>
-          Buscar vuelos
-        </a>
-      </div>
-    } @else {
-      <p class="solo-lectores" role="status">
-        Mostrando {{ d.elementos.length }} de {{ d.total }} reservas vigentes
-      </p>
-      <ul class="reservas" [class.reservas--cargando]="cargando()" aria-label="Reservas vigentes">
-        @for (r of d.elementos; track r.id) {
-          <li>
-            <app-tarjeta-reserva [reserva]="r">
-              <button
-                acciones
-                mat-stroked-button
-                type="button"
-                [attr.aria-label]="'Cancelar la reserva ' + r.codigo"
-                (click)="cancelar(r)"
-              >
-                <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
-                Cancelar
-              </button>
-            </app-tarjeta-reserva>
-          </li>
-        }
-      </ul>
-      <app-paginador-numerado
-        [pagina]="d.pagina"
-        [total]="d.total"
-        [tamano]="d.tamano"
-        etiqueta="Páginas de reservas"
-        (cambio)="alCambiarPagina($event)"
-      />
+      } @else {
+        <p class="solo-lectores" role="status">
+          Mostrando {{ d.elementos.length }} de {{ d.total }} reservas vigentes
+        </p>
+        <ul class="reservas" [class.reservas--cargando]="cargando()" aria-label="Reservas vigentes">
+          @for (r of d.elementos; track r.id) {
+            <li>
+              <app-tarjeta-reserva [reserva]="r">
+                <a
+                  acciones
+                  mat-stroked-button
+                  [routerLink]="rutaPago"
+                  [queryParams]="{ reservas: r.id }"
+                  [attr.aria-label]="'Pagar la reserva ' + r.codigo"
+                >
+                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                    >payments</mat-icon
+                  >
+                  Pagar
+                </a>
+                <button
+                  acciones
+                  mat-stroked-button
+                  type="button"
+                  [attr.aria-label]="'Cancelar la reserva ' + r.codigo"
+                  (click)="cancelar(r)"
+                >
+                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+                  Cancelar
+                </button>
+              </app-tarjeta-reserva>
+            </li>
+          }
+        </ul>
+        <app-paginador-numerado
+          [pagina]="d.pagina"
+          [total]="d.total"
+          [tamano]="d.tamano"
+          etiqueta="Páginas de reservas"
+          (cambio)="alCambiarPagina($event)"
+        />
+      }
+    }
+  } @else {
+    @if (compras(); as d) {
+      @if (d.total === 0) {
+        <div class="vacio" role="status">
+          <div class="vacio__icono" aria-hidden="true">
+            <mat-icon fontSet="material-symbols-outlined">confirmation_number</mat-icon>
+          </div>
+          <h2 class="vacio__titulo">Aún no tienes compras</h2>
+          <p class="vacio__texto">
+            Cuando pagues un vuelo, aparecerá aquí con su código de reserva.
+          </p>
+          <a mat-flat-button [routerLink]="rutaBuscar">
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">search</mat-icon>
+            Buscar vuelos
+          </a>
+        </div>
+      } @else {
+        <p class="solo-lectores" role="status">
+          Mostrando {{ d.elementos.length }} de {{ d.total }} compras
+        </p>
+        <ul class="reservas" [class.reservas--cargando]="cargando()" aria-label="Compras">
+          @for (c of d.elementos; track c.id) {
+            <li><app-tarjeta-compra [compra]="c" /></li>
+          }
+        </ul>
+        <app-paginador-numerado
+          [pagina]="d.pagina"
+          [total]="d.total"
+          [tamano]="d.tamano"
+          etiqueta="Páginas de compras"
+          (cambio)="alCambiarPagina($event)"
+        />
+      }
     }
   }
 </section>

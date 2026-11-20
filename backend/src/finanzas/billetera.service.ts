@@ -275,13 +275,14 @@ export class BilleteraService {
       monto: string;
       fecha: Date;
       saldo_posterior: string;
+      id_reserva: string | null;
       codigo_reserva: string | null;
       origen: string | null;
       destino: string | null;
     }[] = await this.dataSource.query(
       `SELECT m.id_movimiento, m.tipo, trunc(m.monto)::text AS monto, m.fecha,
               trunc(m.saldo_posterior)::text AS saldo_posterior,
-              r.codigo_reserva, o.nombre AS origen, d.nombre AS destino
+              r.id_reserva, r.codigo_reserva, o.nombre AS origen, d.nombre AS destino
        FROM movimiento_financiero m
        LEFT JOIN reserva r ON r.id_reserva = m.id_reserva
        LEFT JOIN vuelo v ON v.codigo_vuelo = r.codigo_vuelo
@@ -303,6 +304,7 @@ export class BilleteraService {
           f.codigo_reserva === null
             ? null
             : {
+                id: f.id_reserva as string,
                 codigo: f.codigo_reserva,
                 origen: f.origen ?? '',
                 destino: f.destino ?? '',

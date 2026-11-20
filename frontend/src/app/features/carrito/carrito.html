@@ -1,0 +1,121 @@
+<section class="contenedor">
+  <h1 class="titulo-pagina carrito__titulo" tabindex="-1" #encabezado>Carrito</h1>
+
+  <div class="progreso">
+    @if (cargando()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Revisando tu carrito" />
+    }
+  </div>
+
+  @if (errorCarga(); as texto) {
+    <div class="carga-error">
+      <app-aviso tipo="error">{{ texto }}</app-aviso>
+      <button mat-flat-button type="button" (click)="cargar(false)">Reintentar</button>
+    </div>
+  } @else {
+    @if (retirados().length > 0) {
+      <app-aviso tipo="aviso" class="carrito__aviso">
+        <strong class="carrito__aviso-titulo">{{ tituloRetirados() }}</strong>
+        @for (r of retirados(); track r.codigoVuelo) {
+          <span class="carrito__linea">{{ r.mensaje }}</span>
+        }
+      </app-aviso>
+    }
+
+    @if (errorAccion(); as texto) {
+      <app-aviso tipo="error" class="carrito__aviso">{{ texto }}</app-aviso>
+    }
+
+    @if (items().length > 0) {
+      <app-aviso tipo="informacion" class="carrito__aviso">
+        Los vuelos del carrito no guardan cupos ni congelan el precio. Al continuar revisamos de
+        nuevo la disponibilidad y los precios.
+      </app-aviso>
+
+      <div class="carrito">
+        <div class="carrito__contenido">
+          <div class="carrito__cabecera">
+            <h2 class="titulo-seccion carrito__subtitulo">Tus vuelos ({{ items().length }})</h2>
+            <button mat-button type="button" class="carrito__vaciar" (click)="vaciar()">
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">delete</mat-icon>
+              Vaciar carrito
+            </button>
+          </div>
+
+          <ul class="items">
+            @for (item of items(); track item.id) {
+              <li>
+                <app-item-carrito
+                  [item]="item"
+                  [seleccionado]="seleccion().has(item.id)"
+                  [guardando]="guardando().has(item.id)"
+                  (seleccionar)="alSeleccionar(item.id, $event)"
+                  (cambiar)="alCambiar(item.id, $event)"
+                  (quitar)="quitar(item)"
+                />
+              </li>
+            }
+          </ul>
+        </div>
+
+        <aside class="carrito__lateral" aria-label="Tu selección">
+          @if (errorContinuar(); as texto) {
+            <app-aviso tipo="error" class="carrito__error">
+              <strong class="carrito__aviso-titulo">No se pudo continuar.</strong>
+              {{ texto }}
+            </app-aviso>
+          }
+          <app-panel-tu-viaje
+            titulo="Tu selección"
+            [subtitulo]="resumenSeleccion()"
+            [lineas]="lineas()"
+            [total]="total()"
+          >
+            @if (menorDeEdad()) {
+              <app-aviso tipo="informacion" class="carrito__menor">
+                No puedes continuar con esta cuenta. Para reservar o comprar debes ser mayor de
+                edad. Puedes guardar vuelos en tu carrito.
+              </app-aviso>
+            }
+            <button
+              mat-flat-button
+              type="button"
+              class="carrito__continuar"
+              [disabled]="!puedeContinuar()"
+              disabledInteractive
+              [attr.aria-busy]="continuando()"
+              (click)="continuar()"
+            >
+              @if (continuando()) {
+                <mat-spinner diameter="20" aria-hidden="true" />
+              }
+              {{ continuando() ? 'Comprobando…' : 'Continuar' }}
+              @if (!continuando()) {
+                <mat-icon fontSet="material-symbols-outlined" iconPositionEnd aria-hidden="true"
+                  >arrow_forward</mat-icon
+                >
+              }
+            </button>
+            <p class="ayuda">Elige los vuelos que quieres comprar o reservar ahora.</p>
+          </app-panel-tu-viaje>
+        </aside>
+      </div>
+    } @else if (!cargando()) {
+      <div class="vacio" role="status">
+        <div class="vacio__icono" aria-hidden="true">
+          <mat-icon fontSet="material-symbols-outlined">shopping_cart</mat-icon>
+        </div>
+        <h2 class="vacio__titulo">Tu carrito está vacío</h2>
+        <p class="vacio__texto">
+          Agrega vuelos desde el resumen del viaje para comprarlos o reservarlos más tarde.
+        </p>
+        <div class="vacio__acciones">
+          <a mat-flat-button [routerLink]="rutaBuscar">
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">search</mat-icon>
+            Buscar vuelos
+          </a>
+        </div>
+      </div>
+    }
+  }
+</section>

@@ -1,7 +1,7 @@
 <section class="contenedor">
-  <a class="miga" [routerLink]="rutaBilletera">
+  <a class="miga" [routerLink]="destinoCancelar">
     <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_left</mat-icon>
-    Billetera
+    {{ textoMiga }}
   </a>
   <h1 class="titulo-pagina">Recargar tarjeta</h1>
 
@@ -23,14 +23,18 @@
     }
     @case ('inexistente') {
       <app-aviso class="bloque" tipo="error">No encontramos esa tarjeta.</app-aviso>
-      <a mat-stroked-button [routerLink]="rutaBilletera">Volver a la billetera</a>
+      <a mat-stroked-button [routerLink]="destinoCancelar">{{
+        volver === null ? 'Volver a la billetera' : 'Volver al pago'
+      }}</a>
     }
     @case ('vencida') {
       <app-aviso class="bloque" tipo="aviso">
         <strong class="titulo-aviso">No se puede recargar una tarjeta vencida.</strong>
         {{ datoTarjeta() }} venció. Sigue visible en tu billetera y puede recibir reintegros.
       </app-aviso>
-      <a mat-stroked-button [routerLink]="rutaBilletera">Volver a la billetera</a>
+      <a mat-stroked-button [routerLink]="destinoCancelar">{{
+        volver === null ? 'Volver a la billetera' : 'Volver al pago'
+      }}</a>
     }
     @case ('formulario') {
       <p class="subtitulo-pagina">Elige cuánto quieres sumar al saldo.</p>
@@ -105,8 +109,8 @@
             </button>
             <a
               mat-stroked-button
-              [routerLink]="rutaBilletera"
-              [queryParams]="{ tarjeta: tarjeta()?.id }"
+              [routerLink]="destinoCancelar"
+              [queryParams]="volver === null ? { tarjeta: tarjeta()?.id } : null"
               >Cancelar</a
             >
           </div>

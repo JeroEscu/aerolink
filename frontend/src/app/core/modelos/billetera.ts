@@ -24,7 +24,7 @@ export interface Movimiento {
   fecha: string;
   saldoPosterior: string;
   /** null en una RECARGA */
-  reserva: { codigo: string; origen: string; destino: string } | null;
+  reserva: { id: string; codigo: string; origen: string; destino: string } | null;
 }
 
 /** `GET /api/billetera`: un menor recibe la lista igual; la pantalla decide con `menorDeEdad`. */

@@ -4,27 +4,36 @@ import { DataSource, EntityManager } from 'typeorm';
 import { Clase } from '../common/enums/clase.enum';
 import { CODIGOS_ERROR } from '../common/errores/codigos-error';
 import { ErrorApi } from '../common/errores/error-api';
+import { efectivamenteProgramado } from '../vuelos/dominio/estado-efectivo';
+import { ultimos4 } from '../finanzas/dominio/reglas-billetera';
 import { horaVuelo } from '../vuelos/dominio/hora-vuelo';
 import { sumarDigitos } from '../vuelos/dominio/lote-fuerza-mayor';
 import { TAMANO_PAGINA_RESERVAS } from './constantes-reservas';
 import { venceHoy } from './dominio/reglas-reserva';
 import {
   EtiquetaReserva,
+  MovimientoReservaDto,
   PaginaReservasDto,
   ReservaDto,
 } from './dto/reserva.dto';
+import { precioDe } from './operaciones-reserva';
 import { aVueloReservaDto, consultarVuelosReserva } from './vuelo-reserva';
 
 export const MENSAJE_RESERVA_NO_ENCONTRADA = 'No encontramos esa reserva.';
+export const MENSAJE_DETALLE_NO_DISPONIBLE =
+  'El detalle de este viaje todavía no está disponible porque el vuelo ya se realizó o fue cancelado. Pronto podrás verlo en el historial de Mis viajes.';
 
 interface FilaReserva {
   id_reserva: string;
   codigo_reserva: string;
-  estado: 'RESERVADA' | 'VENCIDA' | 'CANCELADA';
+  estado: 'RESERVADA' | 'VENCIDA' | 'CANCELADA' | 'PAGADA';
   codigo_vuelo: number;
   fecha_creacion: Date;
-  fecha_vencimiento: Date;
+  fecha_vencimiento: Date | null;
   fecha_cancelacion: Date | null;
+  fecha_pago: Date | null;
+  /** El vuelo sigue efectivamente PROGRAMADO (V4). */
+  por_salir: boolean;
   /** RESERVADA con el vencimiento ya pasado, según la hora de la base (V5). */
   vencida: boolean;
 }
@@ -128,11 +137,13 @@ export class MisViajesService {
   ): Promise<ReservaDto> {
     const filas: FilaReserva[] = await manager.query(
       `SELECT r.id_reserva, r.codigo_reserva, r.estado, r.codigo_vuelo, r.fecha_creacion,
-              r.fecha_vencimiento, r.fecha_cancelacion,
-              (r.fecha_vencimiento <= now()) AS vencida
+              r.fecha_vencimiento, r.fecha_cancelacion, r.fecha_pago,
+              (r.fecha_vencimiento <= now()) AS vencida,
+              EXISTS (SELECT 1 FROM vuelo v WHERE v.codigo_vuelo = r.codigo_vuelo
+                      AND ${efectivamenteProgramado('v')}) AS por_salir
        FROM reserva r
        WHERE r.id_reserva = $1 AND r.id_cliente = $2
-         AND r.estado IN ('RESERVADA', 'VENCIDA', 'CANCELADA')`,
+         AND r.estado IN ('RESERVADA', 'VENCIDA', 'CANCELADA', 'PAGADA')`,
       [idReserva, idCliente],
     );
     if (filas.length === 0) {
@@ -143,6 +154,14 @@ export class MisViajesService {
       );
     }
     const reserva = filas[0];
+    // Hasta la 019 (historial), una compra solo se ve mientras su vuelo está por salir.
+    if (reserva.estado === 'PAGADA' && !reserva.por_salir) {
+      throw new ErrorApi(
+        404,
+        CODIGOS_ERROR.NO_ENCONTRADO,
+        MENSAJE_DETALLE_NO_DISPONIBLE,
+      );
+    }
     const tiquetes: FilaTiquete[] = await manager.query(
       `SELECT t.clase, trunc(t.precio_pagado)::text AS precio, t.porcentaje_descuento,
               vj.nombres, vj.apellidos, vj.tipo_documento, vj.documento
@@ -162,12 +181,17 @@ export class MisViajesService {
       );
     }
     const etiqueta = etiquetaDe(reserva);
+    const clase = tiquetes[0].clase;
+    const movimientos =
+      etiqueta === 'PAGADA'
+        ? await this.movimientos(manager, reserva.id_reserva)
+        : [];
     return {
       id: reserva.id_reserva,
       codigo: reserva.codigo_reserva,
       etiqueta,
       vuelo: aVueloReservaDto(vuelo),
-      clase: tiquetes[0].clase,
+      clase,
       viajeros: tiquetes.map((t) => ({
         nombres: t.nombres,
         apellidos: t.apellidos,
@@ -179,11 +203,57 @@ export class MisViajesService {
       pasajeros: tiquetes.length,
       total: sumarDigitos(tiquetes.map((t) => t.precio)),
       fechaCreacion: new Date(reserva.fecha_creacion).toISOString(),
-      fechaVencimiento: new Date(reserva.fecha_vencimiento).toISOString(),
+      fechaVencimiento: reserva.fecha_vencimiento
+        ? new Date(reserva.fecha_vencimiento).toISOString()
+        : null,
       fechaCancelacion: reserva.fecha_cancelacion
         ? new Date(reserva.fecha_cancelacion).toISOString()
         : null,
+      fechaPago: reserva.fecha_pago
+        ? new Date(reserva.fecha_pago).toISOString()
+        : null,
+      costoTiquete:
+        clase === Clase.ECONOMICA ? vuelo.costo_economica : vuelo.costo_primera,
+      precioActualTiquete:
+        etiqueta === 'RESERVADA' ? precioDe(vuelo, clase) : null,
       puedeCancelar: etiqueta === 'RESERVADA',
+      puedePagar: etiqueta === 'RESERVADA',
+      movimientos,
     };
+  }
+
+  /** PAGO y REINTEGRO de la compra y de sus antecesoras por `id_reserva_origen` (una compra reprogramada muestra el PAGO original, V10), por fecha ascendente. */
+  private async movimientos(
+    manager: EntityManager,
+    idReserva: string,
+  ): Promise<MovimientoReservaDto[]> {
+    const filas: {
+      tipo: 'PAGO' | 'REINTEGRO';
+      monto: string;
+      fecha: Date;
+      tarjeta_tipo: 'CREDITO' | 'DEBITO';
+      numero: string;
+    }[] = await manager.query(
+      `WITH RECURSIVE cadena AS (
+         SELECT id_reserva, id_reserva_origen FROM reserva WHERE id_reserva = $1
+         UNION
+         SELECT r.id_reserva, r.id_reserva_origen
+         FROM reserva r JOIN cadena c ON r.id_reserva = c.id_reserva_origen
+       )
+       SELECT m.tipo, trunc(m.monto)::text AS monto, m.fecha,
+              t.tipo AS tarjeta_tipo, t.numero
+       FROM movimiento_financiero m
+       JOIN cadena c ON c.id_reserva = m.id_reserva
+       JOIN tarjeta_simulada t ON t.id_tarjeta = m.id_tarjeta
+       WHERE m.tipo IN ('PAGO', 'REINTEGRO')
+       ORDER BY m.fecha, m.numero`,
+      [idReserva],
+    );
+    return filas.map((f) => ({
+      tipo: f.tipo,
+      monto: f.monto,
+      fecha: new Date(f.fecha).toISOString(),
+      tarjeta: { tipo: f.tarjeta_tipo, ultimos4: ultimos4(f.numero) },
+    }));
   }
 }

@@ -127,3 +127,120 @@ describe('MisViajesService.detalle', () => {
     });
   });
 });
+
+describe('MisViajesService.detalle de una compra (018)', () => {
+  const vuelo = {
+    codigo_vuelo: 1001,
+    tipo: 'NACIONAL',
+    estado: 'PROGRAMADO',
+    salida: new Date('2026-12-01T15:00:00.000Z'),
+    llegada: new Date('2026-12-01T16:00:00.000Z'),
+    duracion_minutos: 60,
+    origen: 'Pereira',
+    zona_origen: 'America/Bogota',
+    destino: 'Bogotá',
+    zona_destino: 'America/Bogota',
+    promocion: 10,
+    costo_economica: '210000',
+    costo_primera: '400000',
+    precio_economica: '189000',
+    precio_primera: '360000',
+  };
+  const reservaPagada = (porSalir: boolean) => ({
+    id_reserva: 'r1',
+    codigo_reserva: 'R000001',
+    estado: 'PAGADA',
+    codigo_vuelo: 1001,
+    fecha_creacion: new Date('2026-11-19T10:00:00.000Z'),
+    fecha_vencimiento: null,
+    fecha_cancelacion: null,
+    fecha_pago: new Date('2026-11-19T10:00:00.000Z'),
+    vencida: null,
+    por_salir: porSalir,
+  });
+  const tiquete = {
+    clase: 'ECONOMICA',
+    precio: '189000',
+    porcentaje_descuento: 10,
+    nombres: 'Ana',
+    apellidos: 'Pérez',
+    tipo_documento: 'CEDULA_CIUDADANIA',
+    documento: '123456',
+  };
+
+  it('una PAGADA de un vuelo que ya no está por salir responde 404 con el mensaje de «no disponible»', async () => {
+    const { servicio } = crear({ 'FROM reserva r': [reservaPagada(false)] });
+    const error = (await servicio
+      .detalle('c1', 'r1')
+      .catch((e: unknown) => e)) as ErrorApi;
+    expect(error.estadoHttp).toBe(404);
+    expect(error.message).toBe(
+      'El detalle de este viaje todavía no está disponible porque el vuelo ya se realizó o fue cancelado. Pronto podrás verlo en el historial de Mis viajes.',
+    );
+  });
+
+  it('una PAGADA por salir trae costo, fecha de pago, movimientos y no se puede cancelar ni pagar', async () => {
+    const { servicio } = crear({
+      'WITH RECURSIVE': [
+        {
+          tipo: 'PAGO',
+          monto: '189000',
+          fecha: new Date('2026-11-19T10:00:00.000Z'),
+          tarjeta_tipo: 'DEBITO',
+          numero: '4000000000004417',
+        },
+      ],
+      'FROM reserva r': [reservaPagada(true)],
+      'FROM tiquete t': [tiquete],
+      'FROM vuelo v': [vuelo],
+    });
+    const d = await servicio.detalle('c1', 'r1');
+    expect(d).toMatchObject({
+      etiqueta: 'PAGADA',
+      fechaVencimiento: null,
+      fechaPago: '2026-11-19T10:00:00.000Z',
+      costoTiquete: '210000',
+      precioActualTiquete: null,
+      puedePagar: false,
+      puedeCancelar: false,
+      movimientos: [
+        {
+          tipo: 'PAGO',
+          monto: '189000',
+          tarjeta: { tipo: 'DEBITO', ultimos4: '4417' },
+        },
+      ],
+    });
+  });
+
+  it('una RESERVADA vigente se puede pagar y trae el precio de hoy', async () => {
+    const { servicio, query } = crear({
+      'FROM reserva r': [
+        {
+          ...reservaPagada(true),
+          estado: 'RESERVADA',
+          fecha_vencimiento: new Date('2026-11-21T10:00:00.000Z'),
+          fecha_pago: null,
+          vencida: false,
+        },
+      ],
+      'FROM tiquete t': [
+        { ...tiquete, precio: '210000', porcentaje_descuento: 0 },
+      ],
+      'FROM vuelo v': [vuelo],
+    });
+    const d = await servicio.detalle('c1', 'r1');
+    expect(d).toMatchObject({
+      etiqueta: 'RESERVADA',
+      puedePagar: true,
+      puedeCancelar: true,
+      precioActualTiquete: '189000',
+      precioTiquete: '210000',
+      movimientos: [],
+    });
+    // Sin movimientos para una reserva: no consulta la cadena.
+    expect(
+      query.mock.calls.some(([sql]) => String(sql).includes('WITH RECURSIVE')),
+    ).toBe(false);
+  });
+});

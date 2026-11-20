@@ -1,0 +1,35 @@
+import { Clase } from '../../common/enums/clase.enum';
+import { VueloListaReservaDto } from './reserva.dto';
+import { ReservaDto } from './reserva.dto';
+
+export class TarjetaCompraDto {
+  tipo: 'CREDITO' | 'DEBITO';
+  ultimos4: string;
+}
+
+/** Respuesta de POST /api/pagos/*: una compra PAGADA por vuelo, en orden ascendente de código de vuelo. */
+export class CompraConfirmadaDto {
+  compras: ReservaDto[];
+  /** Dígitos enteros (DAT-3). */
+  total: string;
+  tarjeta: TarjetaCompraDto;
+}
+
+/** Una compra en la pestaña Compras de «Mis viajes». */
+export class CompraListaDto {
+  id: string;
+  codigo: string;
+  vuelo: VueloListaReservaDto;
+  clase: Clase;
+  pasajeros: number;
+  /** Dígitos enteros (DAT-3). */
+  total: string;
+}
+
+/** Respuesta de GET /api/compras. */
+export class PaginaComprasDto {
+  elementos: CompraListaDto[];
+  total: number;
+  pagina: number;
+  tamano: number;
+}

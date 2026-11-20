@@ -1,4 +1,28 @@
 <div class="resumen-viaje">
+  @if (agregados() !== null || errorCarrito() !== null) {
+    <div class="resumen-viaje__avisos">
+      @if (agregados(); as n) {
+        <app-aviso tipo="exito" class="resumen-viaje__carrito">
+          <strong class="aviso-titulo">{{
+            n === 1 ? 'Agregamos 1 vuelo a tu carrito.' : 'Agregamos ' + n + ' vuelos a tu carrito.'
+          }}</strong>
+          Los vuelos del carrito no guardan cupos ni congelan el precio.
+          <a mat-flat-button class="resumen-viaje__ir" [routerLink]="rutaCarrito">
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+              >shopping_cart</mat-icon
+            >
+            Ir al carrito
+          </a>
+        </app-aviso>
+      }
+      @if (errorCarrito(); as e) {
+        <app-aviso tipo="error" class="resumen-viaje__carrito">
+          <strong class="aviso-titulo">{{ e.titulo }}</strong>
+          {{ e.mensaje }}
+        </app-aviso>
+      }
+    </div>
+  }
   <div class="resumen-viaje__vuelos">
     @for (t of tarjetas(); track t.tramo) {
       <article class="vuelo" [attr.aria-label]="t.etiqueta + ' ' + t.vuelo.codigo">
@@ -115,6 +139,22 @@
           {{ procesando() ? 'Comprobando…' : 'Reservar' }}
         </button>
       }
+      <button
+        mat-stroked-button
+        type="button"
+        class="agregar-carrito"
+        [disabled]="agregando()"
+        [attr.aria-busy]="agregando()"
+        (click)="alAgregarAlCarrito()"
+      >
+        @if (agregando()) {
+          <mat-spinner diameter="20" aria-hidden="true" />
+        } @else {
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">shopping_cart</mat-icon>
+        }
+        {{ agregando() ? 'Agregando…' : 'Agregar al carrito' }}
+      </button>
+      <p class="ayuda">Guarda este viaje en tu carrito. No guarda cupos ni congela el precio.</p>
     </app-panel-tu-viaje>
   </aside>
 </div>

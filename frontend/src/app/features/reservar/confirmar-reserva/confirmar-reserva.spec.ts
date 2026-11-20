@@ -6,6 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
 import { Cotizacion, ViajeroEntrada, VueloCotizado } from '../../../core/modelos/reserva';
 import { ReservasApiService } from '../../../core/reservas/reservas-api.service';
+import { PagoEnCursoService } from '../../pago/pago-en-curso.service';
 import { RecorridoReservaService } from '../recorrido-reserva.service';
 import { ConfirmarReserva } from './confirmar-reserva';
 
@@ -101,6 +102,7 @@ describe('ConfirmarReserva (HU-15, R3)', () => {
   const el = () => harness.fixture.nativeElement as HTMLElement;
   const texto = (e: Element = el()) => (e.textContent ?? '').replace(/\s+/g, ' ').trim();
   const botonConfirmar = () => el().querySelector<HTMLButtonElement>('.opcion__accion');
+  const botonPagar = () => el().querySelector<HTMLButtonElement>('.pago__accion');
 
   async function asentar(): Promise<void> {
     for (let i = 0; i < 6; i++) {
@@ -172,13 +174,39 @@ describe('ConfirmarReserva (HU-15, R3)', () => {
     expect(texto(el().querySelector('.confirmar__contenido')!)).toContain('Editar viajeros');
   });
 
-  it('R3.1: solo la opción «Confirmar la reserva», sin «Completar el pago» ni «Pagar»', async () => {
+  it('C1.5: las dos opciones, «Confirmar la reserva» y «Completar el pago» (HU15-V11)', async () => {
     await abrir(URL_SOLO);
     expect(texto(botonConfirmar()!)).toContain('Confirmar la reserva');
-    expect(el().querySelectorAll('.opcion button').length).toBe(1);
-    expect(texto()).not.toContain('Completar el pago');
-    expect(texto()).not.toContain('Pagar ahora');
-    expect(texto(el().querySelector('.opcion')!)).toContain('Reservar ahora, pagar después');
+    expect(el().querySelectorAll('.opcion button').length).toBe(2);
+    const opciones = Array.from(el().querySelectorAll('.opcion'));
+    expect(texto(opciones[0])).toContain('Reservar ahora, pagar después');
+    expect(texto(opciones[1])).toContain('Pagar ahora');
+    expect(texto(botonPagar()!)).toContain('Completar el pago');
+    expect(botonPagar()!.classList).toContain('mat-mdc-unelevated-button');
+    expect(botonConfirmar()!.classList).toContain('mat-mdc-outlined-button');
+  });
+
+  it('C1.5: «Completar el pago» guarda el pago directo y navega a /pago sin crear nada', async () => {
+    await abrir(URL_IDA_VUELTA, COT_IDA_VUELTA);
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    botonPagar()!.click();
+    const datos = TestBed.inject(PagoEnCursoService).datos();
+    expect(datos?.origen).toBe('DIRECTO');
+    expect(datos?.origen === 'DIRECTO' && datos.viajeros).toEqual(viajeros);
+    expect(datos?.origen === 'DIRECTO' && datos.cotizacion).toEqual(COT_IDA_VUELTA);
+    const [ruta, extras] = navegar.mock.calls[0] as [
+      string[],
+      { queryParams: Record<string, string> },
+    ];
+    expect(ruta).toEqual(['/pago']);
+    expect(extras.queryParams).toMatchObject({
+      ida: '1056',
+      claseIda: 'ECONOMICA',
+      vuelta: '1055',
+      claseVuelta: 'PRIMERA',
+      pasajeros: '2',
+    });
+    expect(confirmar).not.toHaveBeenCalled();
   });
 
   it('con ida y vuelta muestra los dos vuelos, cada uno con su plazo, y el total general', async () => {
@@ -314,7 +342,7 @@ describe('ConfirmarReserva (HU-15, R3)', () => {
       expect(aviso).toContain('El precio cambió.');
       expect(aviso).toContain('Vuelo 1001: antes $ 210.000, ahora $ 189.000 por tiquete.');
       expect(aviso).toContain('Total anterior $ 420.000 · Total nuevo $ 378.000');
-      expect(aviso).toContain('No se creó ninguna reserva ni se retuvo ningún cupo.');
+      expect(aviso).toContain('No se creó ninguna reserva ni se guardó ningún cupo.');
       expect(texto(el().querySelector('.total')!)).toContain('$ 378.000');
     });
 
@@ -340,7 +368,7 @@ describe('ConfirmarReserva (HU-15, R3)', () => {
       botonConfirmar()!.click();
       await asentar();
       expect(texto()).toContain('El vuelo 1001 ya no tiene 2 cupos en clase Económica.');
-      expect(texto()).toContain('No se creó ninguna reserva ni se retuvo ningún cupo.');
+      expect(texto()).toContain('No se creó ninguna reserva ni se guardó ningún cupo.');
     });
   });
 
@@ -363,7 +391,7 @@ describe('ConfirmarReserva (HU-15, R3)', () => {
       const aviso = el().querySelector('.confirmar__aviso')!;
       expect(aviso.getAttribute('role')).toBe('alert');
       expect(texto(aviso)).toContain(mensaje);
-      expect(texto(aviso)).toContain('No se creó ninguna reserva ni se retuvo ningún cupo.');
+      expect(texto(aviso)).toContain('No se creó ninguna reserva ni se guardó ningún cupo.');
       expect(TestBed.inject(Router).url.startsWith('/reservar/confirmar')).toBe(true);
       expect(botonConfirmar()!.disabled).toBe(false);
       expect(TestBed.inject(RecorridoReservaService).viajeros()).toEqual(viajeros);

@@ -599,7 +599,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
   describe('resumen (B5)', () => {
     const URL_RESUMEN = `/vuelos?${BASE}&ida=101&vuelta=202`;
 
-    it('B5.1: muestra las dos tarjetas con su clase, el panel con el total y «Reservar», sin aviso de U5 ni carrito', async () => {
+    it('B5.1: muestra las dos tarjetas con su clase, el panel con el total y «Reservar» y «Agregar al carrito», sin aviso de U5', async () => {
       await abrir(URL_RESUMEN);
       expect(texto(el().querySelector('h1')!)).toContain('Resumen de tu viaje');
       expect(el().querySelectorAll('app-resumen-viaje .vuelo').length).toBe(2);
@@ -611,7 +611,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(el().querySelectorAll('a.vuelo__detalle').length).toBe(2);
       expect(texto(el().querySelector('app-panel-tu-viaje')!)).toContain('Total$ 800.000');
       expect(texto()).not.toContain('Reservar y comprar llegan');
-      expect(texto()).not.toContain('carrito');
+      expect(botonQueDice('Agregar al carrito')).toBeDefined();
       expect(botonQueDice('Reservar')).toBeDefined();
       expect(botonConTexto('Comprar')).toBeUndefined();
       // En el resumen no hay filtros ni lista.

@@ -220,6 +220,20 @@ export class ViajeAbierto {
     void this.reserva.reservar({ pasajeros: this.pasajeros(), vuelos, volver: this.urlActual() });
   }
 
+  /** «Agregar al carrito»: el visitante pide sesión; el cliente (también el menor) agrega los vuelos. */
+  protected agregarAlCarrito(clases: ClasesElegidas): void {
+    const ida = this.vueloIda();
+    if (ida === null) {
+      return;
+    }
+    const vuelta = this.vueloVuelta();
+    const vuelos = [{ codigo: ida.codigo, clase: clases.ida }];
+    if (vuelta !== null) {
+      vuelos.push({ codigo: vuelta.codigo, clase: clases.vuelta ?? 'ECONOMICA' });
+    }
+    void this.reserva.agregarAlCarrito({ pasajeros: this.pasajeros(), vuelos });
+  }
+
   /** «Elegir regreso». */
   protected elegirRegreso(codigo: number): void {
     void this.navegar({ ...this.estado(), vuelta: codigo, soloIda: false }, { enfocar: true });

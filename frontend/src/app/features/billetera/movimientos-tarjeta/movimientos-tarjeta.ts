@@ -28,7 +28,7 @@ import {
   Tarjeta,
   TipoMovimiento,
 } from '../../../core/modelos/billetera';
-import { rutaRecargar } from '../../../core/rutas';
+import { RUTA_BILLETERA, rutaDetalleReserva, rutaRecargar } from '../../../core/rutas';
 
 export const TIPOS_MOVIMIENTO: TipoMovimiento[] = ['RECARGA', 'PAGO', 'REINTEGRO'];
 
@@ -96,6 +96,9 @@ export class MovimientosTarjeta {
   private readonly idTarjeta = computed(() => this.tarjeta().id);
   protected readonly dato = computed(() => datoTarjeta(this.tarjeta()));
   protected readonly rutaRecarga = computed(() => rutaRecargar(this.idTarjeta()));
+  /** El detalle vuelve a la billetera (`history.state.volverA`). */
+  protected readonly estadoVolver = { volverA: RUTA_BILLETERA };
+  protected readonly rutaDetalle = rutaDetalleReserva;
   protected readonly filtroActual = computed(() => this.tipo() ?? 'TODOS');
 
   /** «Mostrando 1–10 de 23 movimientos» (o «recargas», «pagos», «reintegros» según el filtro). */

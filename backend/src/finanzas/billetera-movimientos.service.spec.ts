@@ -19,6 +19,7 @@ function montar(propia = true) {
         monto: '300000',
         fecha: new Date(0),
         saldo_posterior: '700000',
+        id_reserva: 'res-1',
         codigo_reserva: 'R000123',
         origen: 'Pereira',
         destino: 'Bogotá',
@@ -29,6 +30,7 @@ function montar(propia = true) {
         monto: '1000000',
         fecha: new Date(0),
         saldo_posterior: '1000000',
+        id_reserva: null,
         codigo_reserva: null,
         origen: null,
         destino: null,
@@ -67,6 +69,7 @@ describe('BilleteraService.movimientos', () => {
     const { servicio } = montar();
     const r = await servicio.movimientos('c1', 't1', {});
     expect(r.elementos[0].reserva).toEqual({
+      id: 'res-1',
       codigo: 'R000123',
       origen: 'Pereira',
       destino: 'Bogotá',

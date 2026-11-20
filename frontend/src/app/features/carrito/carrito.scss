@@ -1,0 +1,88 @@
+:host {
+  display: block;
+}
+
+.carrito__titulo {
+  margin-bottom: 16px;
+}
+
+.carrito__aviso {
+  margin-bottom: 16px;
+}
+
+.carrito__aviso-titulo,
+.carrito__linea {
+  display: block;
+}
+
+// Dos columnas (DESIGN.md §7.3): los ítems a la izquierda y «Tu selección» a la derecha; en móvil, debajo.
+.carrito {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+  margin-top: 24px;
+}
+
+.carrito__cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.carrito__subtitulo {
+  margin: 0;
+}
+
+.carrito__vaciar {
+  flex: none;
+  white-space: nowrap;
+}
+
+.items {
+  display: grid;
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.carrito__lateral {
+  display: grid;
+  gap: 16px;
+}
+
+.carrito__menor {
+  margin-bottom: 16px;
+}
+
+.carrito__continuar {
+  display: flex;
+  width: 100%;
+}
+
+.ayuda {
+  margin: 8px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+  line-height: 1.43;
+}
+
+mat-spinner {
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
+@media (min-width: 1024px) {
+  .carrito {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+
+  .carrito__lateral {
+    position: sticky;
+    top: 16px;
+  }
+}

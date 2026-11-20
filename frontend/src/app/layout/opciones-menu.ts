@@ -3,6 +3,7 @@ import {
   RUTA_ADMINISTRADORES,
   RUTA_BILLETERA,
   RUTA_BUSCAR_VUELOS,
+  RUTA_CARRITO,
   RUTA_CUENTA,
   RUTA_MIS_VIAJES,
   RUTA_NOTICIAS,
@@ -25,12 +26,26 @@ export interface OpcionMenu {
    * (viajeros, paso final y confirmación) mantiene activa «Buscar vuelos» (DESIGN.md §7.3).
    */
   rutasAfines?: string[];
+  /** Solo va en la barra superior (en móvil, el carrito sale de la barra inferior: `AP3-V1`) */
+  soloBarraSuperior?: boolean;
+  /** Lleva el contador de vuelos del carrito */
+  conContador?: boolean;
 }
 
-/** ¿La URL está dentro de alguna de las rutas afines de la opción? */
+/**
+ * ¿La URL está dentro de alguna de las rutas afines de la opción? Una ruta afín puede traer un
+ * parámetro (`/pago?origen=carrito`): entonces la URL debe llevarlo.
+ */
 export function esRutaAfin(opcion: OpcionMenu, url: string): boolean {
-  const ruta = url.split(/[?#]/)[0];
-  return (opcion.rutasAfines ?? []).some((r) => ruta === r || ruta.startsWith(r + '/'));
+  const [ruta, consulta = ''] = url.split('#')[0].split('?');
+  return (opcion.rutasAfines ?? []).some((afin) => {
+    const [rutaAfin, parametro] = afin.split('?');
+    const coincideRuta = ruta === rutaAfin || ruta.startsWith(rutaAfin + '/');
+    if (!coincideRuta) {
+      return false;
+    }
+    return parametro === undefined || consulta.split('&').some((q) => q.startsWith(parametro));
+  });
 }
 
 const BUSCAR: OpcionMenu = {
@@ -38,7 +53,8 @@ const BUSCAR: OpcionMenu = {
   etiquetaMovil: 'Buscar',
   ruta: RUTA_BUSCAR_VUELOS,
   icono: 'search',
-  rutasAfines: ['/reservar'],
+  // El recorrido de reserva y el pago directo (desde el resumen) mantienen «Buscar vuelos».
+  rutasAfines: ['/reservar', '/pago?ida='],
 };
 const NOTICIAS: OpcionMenu = {
   etiqueta: 'Noticias',
@@ -51,12 +67,25 @@ const MIS_VIAJES: OpcionMenu = {
   etiquetaMovil: 'Viajes',
   ruta: RUTA_MIS_VIAJES,
   icono: 'luggage',
+  // El pago de una reserva (desde «Mis viajes» o «Pagar ahora») mantiene activa «Mis viajes».
+  rutasAfines: ['/pago?reservas='],
 };
 const BILLETERA: OpcionMenu = {
   etiqueta: 'Billetera',
   etiquetaMovil: 'Billetera',
   ruta: RUTA_BILLETERA,
   icono: 'account_balance_wallet',
+};
+/** Va de último en escritorio, a la derecha de «Billetera» (P1, decisión de la 018). */
+const CARRITO: OpcionMenu = {
+  etiqueta: 'Carrito',
+  etiquetaMovil: 'Carrito',
+  ruta: RUTA_CARRITO,
+  icono: 'shopping_cart',
+  // El recorrido del carrito y el pago desde el carrito mantienen activa «Carrito».
+  rutasAfines: ['/pago?origen=carrito'],
+  soloBarraSuperior: true,
+  conContador: true,
 };
 const PERFIL: OpcionMenu = {
   etiqueta: 'Perfil',
@@ -76,7 +105,7 @@ export function opcionesDeMenu(rol: TipoUsuario | null, pendiente: boolean): Opc
   }
   switch (rol) {
     case 'CLIENTE':
-      return [BUSCAR, NOTICIAS, MIS_VIAJES, BILLETERA, PERFIL];
+      return [BUSCAR, NOTICIAS, MIS_VIAJES, BILLETERA, CARRITO, PERFIL];
     case 'ADMINISTRADOR':
       return [
         { etiqueta: 'Vuelos', etiquetaMovil: 'Vuelos', ruta: RUTA_VUELOS_ADMIN, icono: 'flight' },

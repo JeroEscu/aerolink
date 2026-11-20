@@ -1,0 +1,105 @@
+<section class="contenedor">
+  @if (compras().length > 0) {
+    <div class="exito__icono" aria-hidden="true">
+      <mat-icon fontSet="material-symbols-outlined">check_circle</mat-icon>
+    </div>
+  }
+  <h1 class="titulo-pagina confirmada__titulo" tabindex="-1" #encabezado>
+    {{ noEncontrada() ? 'Compra no encontrada' : 'Compra confirmada' }}
+  </h1>
+
+  <div class="progreso">
+    @if (cargando()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Cargando tu compra" />
+    }
+  </div>
+
+  @if (error(); as texto) {
+    <div class="carga-error">
+      <app-aviso tipo="error">{{ texto }}</app-aviso>
+      <button mat-flat-button type="button" (click)="cargar()">Reintentar</button>
+    </div>
+  }
+
+  @if (noEncontrada()) {
+    <div class="vacio" role="status">
+      <div class="vacio__icono" aria-hidden="true">
+        <mat-icon fontSet="material-symbols-outlined">search_off</mat-icon>
+      </div>
+      <h2 class="vacio__titulo">No encontramos esa compra.</h2>
+      <p class="vacio__texto">Puede que el enlace esté incompleto o que no sea de tu cuenta.</p>
+      <div class="vacio__acciones">
+        <a mat-flat-button [routerLink]="rutaMisViajes" [queryParams]="paramsCompras"
+          >Ver mis viajes</a
+        >
+        <a mat-stroked-button [routerLink]="rutaBuscar">Buscar vuelos</a>
+      </div>
+    </div>
+  }
+
+  @if (compras().length > 0) {
+    <p class="subtitulo-pagina confirmada__subtitulo">
+      Tus tiquetes quedaron emitidos. Cada vuelo tiene su código de reserva.
+    </p>
+
+    <ul class="reservas">
+      @for (c of compras(); track c.id) {
+        <li>
+          <article class="reserva" [attr.aria-label]="'Compra ' + c.codigo">
+            <header class="reserva__cabecera">
+              <span class="reserva__pagado">
+                <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                  >check_circle</mat-icon
+                >
+                Pagado
+              </span>
+              <span class="reserva__vuelo"
+                >Vuelo <strong>{{ c.vuelo.codigo }}</strong></span
+              >
+            </header>
+            <h2 class="reserva__ruta">{{ c.vuelo.origen }} → {{ c.vuelo.destino }}</h2>
+            <p class="reserva__datos">
+              {{ c.vuelo.salida.fecha }} · {{ c.vuelo.salida.hora }} · {{ clase(c) }} ·
+              {{ pasajeros(c) }}
+            </p>
+            <div class="reserva__caja">
+              <p class="reserva__etiqueta">Código de reserva</p>
+              <p class="codigo-reserva codigo-reserva--grande reserva__codigo">{{ c.codigo }}</p>
+            </div>
+            <div class="reserva__total">
+              <span>Pagado por este vuelo</span>
+              <strong class="reserva__total-valor">{{ pesos(c.total) }}</strong>
+            </div>
+          </article>
+        </li>
+      }
+    </ul>
+
+    <dl class="resumen">
+      <div class="resumen__fila">
+        <dt>Total pagado</dt>
+        <dd>{{ pesos(total()) }}</dd>
+      </div>
+      @if (tarjeta(); as dato) {
+        <div class="resumen__fila">
+          <dt>Tarjeta usada</dt>
+          <dd>{{ dato }}</dd>
+        </div>
+      }
+    </dl>
+
+    <app-aviso tipo="informacion" class="confirmada__correo">
+      Enviamos los códigos de reserva a tu correo y al de cada viajero.
+    </app-aviso>
+    <app-aviso tipo="informacion" class="confirmada__correo">
+      El asiento lo eliges en el check-in.
+    </app-aviso>
+
+    <div class="confirmada__acciones">
+      <a mat-flat-button [routerLink]="rutaMisViajes" [queryParams]="paramsCompras">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">luggage</mat-icon>
+        Ver mis viajes
+      </a>
+    </div>
+  }
+</section>

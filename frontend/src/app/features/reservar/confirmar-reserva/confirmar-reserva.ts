@@ -28,8 +28,10 @@ import {
 } from '../../../core/modelos/reserva';
 import { formatoDuracion } from '../../../core/modelos/vuelo';
 import { ReservasApiService } from '../../../core/reservas/reservas-api.service';
+import { PagoEnCursoService } from '../../pago/pago-en-curso.service';
 import {
   RUTA_BUSCAR_VUELOS,
+  RUTA_PAGO,
   RUTA_RESERVA_CONFIRMADA,
   RUTA_RESERVAR_VIAJEROS,
 } from '../../../core/rutas';
@@ -55,10 +57,10 @@ interface TarjetaVuelo {
 const NOMBRE_DOCUMENTO = new Map(TIPOS_DOCUMENTO.map((t) => [t.valor, t.nombre]));
 
 /**
- * Paso final (HU-15, R3): «Revisa y confirma tu viaje». Muestra la cotización, los viajeros y una
- * sola opción, «Confirmar la reserva» (sin pago, Q4). Si el precio cambió, se detiene y pide
- * confirmar con el total nuevo; cualquier otro error del servidor dice que no se creó nada ni se
- * retuvo ningún cupo. Sin viajeros en memoria (recarga) vuelve al formulario con los mismos
+ * Paso final (HU-15, R3): «Revisa y confirma tu viaje». Muestra la cotización, los viajeros y
+ * dos opciones: «Confirmar la reserva» y «Completar el pago» (pago directo, N3). Si el precio cambió,
+ * se detiene y pide confirmar con el total nuevo; cualquier otro error del servidor dice que no se creó nada ni se
+ * guardó ningún cupo. Sin viajeros en memoria (recarga) vuelve al formulario con los mismos
  * parámetros.
  */
 @Component({
@@ -72,6 +74,7 @@ export class ConfirmarReserva {
   private readonly router = inject(Router);
   private readonly api = inject(ReservasApiService);
   private readonly recorrido = inject(RecorridoReservaService);
+  private readonly pagoEnCurso = inject(PagoEnCursoService);
   private readonly injector = inject(Injector);
   private readonly encabezado = viewChild<ElementRef<HTMLElement>>('encabezado');
 
@@ -170,6 +173,17 @@ export class ConfirmarReserva {
         queryParams: parametrosRecorrido(pedido),
       });
     }
+  }
+
+  /** «Completar el pago»: lleva al pago con estos vuelos y viajeros; todavía no se crea nada (N3). */
+  protected completarPago(): void {
+    const pedido = this.pedido();
+    const cotizacion = this.cotizacion();
+    if (pedido === null || cotizacion === null) {
+      return;
+    }
+    this.pagoEnCurso.iniciarDirecto(pedido, cotizacion, this.viajeros());
+    void this.router.navigate([RUTA_PAGO], { queryParams: parametrosRecorrido(pedido) });
   }
 
   protected async confirmar(): Promise<void> {

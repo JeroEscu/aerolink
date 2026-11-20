@@ -1,0 +1,100 @@
+<section class="contenedor">
+  @if (vuelo(); as v) {
+    <div class="avance">
+      <p class="avance__texto">Vuelo {{ paso() }} de {{ total() }}</p>
+      <div class="avance__barra" aria-hidden="true">
+        @for (hecho of segmentos(); track $index) {
+          <span class="avance__segmento" [class.avance__segmento--hecho]="hecho"></span>
+        }
+      </div>
+    </div>
+
+    <h1 class="titulo-pagina viajeros__titulo" tabindex="-1" #encabezado>{{ titulo() }}</h1>
+    <p class="subtitulo-pagina viajeros__ayuda">{{ ayuda() }}</p>
+
+    @if (viajeros(); as lista) {
+      <div class="reservar">
+        <form class="reservar__formulario" novalidate (submit)="alEnviar($event)">
+          @if (reutilizables().length > 0) {
+            <div class="mismos">
+              @for (origen of reutilizables(); track origen.idItem) {
+                <button
+                  mat-stroked-button
+                  type="button"
+                  class="mismos__boton"
+                  (click)="usarLosMismos(origen)"
+                >
+                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">sync</mat-icon>
+                  Usar los mismos viajeros del vuelo {{ origen.codigo }}
+                </button>
+              }
+              @if (copiadosDe(); as codigo) {
+                <span class="mismos__insignia" role="status">
+                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                    >check_circle</mat-icon
+                  >
+                  Datos copiados del vuelo {{ codigo }}
+                </span>
+              }
+            </div>
+          }
+
+          @for (grupo of lista.controls; track $index) {
+            <app-bloque-viajero
+              [grupo]="grupo"
+              [indice]="$index"
+              [conUsarMisDatos]="$index === 0"
+              [cargandoPerfil]="cargandoPerfil()"
+              (usarMisDatos)="usarMisDatos()"
+            />
+          }
+
+          @if (errorPerfil(); as texto) {
+            <app-aviso tipo="error">{{ texto }}</app-aviso>
+          }
+
+          <app-aviso tipo="informacion">
+            Al continuar, declaras que estás autorizado para registrar los datos de los demás
+            viajeros.
+          </app-aviso>
+
+          @if (avisoReglas(); as texto) {
+            <app-aviso tipo="error" class="reservar__reglas">{{ texto }}</app-aviso>
+          }
+
+          <div class="reservar__acciones">
+            <button mat-stroked-button type="button" (click)="volver()">
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">arrow_back</mat-icon>
+              {{ textoVolver() }}
+            </button>
+            <button
+              mat-flat-button
+              type="submit"
+              [disabled]="enviando()"
+              [attr.aria-busy]="enviando()"
+            >
+              @if (enviando()) {
+                <mat-spinner diameter="20" aria-hidden="true" />
+              }
+              {{ enviando() ? 'Comprobando…' : 'Continuar' }}
+              @if (!enviando()) {
+                <mat-icon fontSet="material-symbols-outlined" iconPositionEnd aria-hidden="true"
+                  >arrow_forward</mat-icon
+                >
+              }
+            </button>
+          </div>
+        </form>
+
+        <aside class="reservar__lateral" aria-label="Tu selección">
+          <app-panel-tu-viaje
+            titulo="Tu selección"
+            [subtitulo]="resumen()"
+            [lineas]="lineas()"
+            [total]="cotizacion()!.total"
+          />
+        </aside>
+      </div>
+    }
+  }
+</section>

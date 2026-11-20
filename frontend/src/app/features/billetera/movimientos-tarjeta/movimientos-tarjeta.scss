@@ -189,3 +189,15 @@ td:last-child {
 .ruta {
   white-space: nowrap;
 }
+
+// «Ver detalle del viaje»: enlace de acción en Cian de acción, en su propia línea (HU22-V1).
+.detalle__enlace {
+  display: block;
+  margin-top: 4px;
+  color: var(--mat-sys-tertiary);
+  font-weight: 700;
+}
+
+.detalle__enlace:hover {
+  text-decoration: underline;
+}

@@ -10,7 +10,7 @@ import { MatInput } from '@angular/material/input';
 import { MatProgressBar } from '@angular/material/progress-bar';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatOption, MatSelect } from '@angular/material/select';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 import { Aviso } from '../../../compartido/aviso/aviso';
 import { BilleteraApiService } from '../../../core/billetera/billetera-api.service';
 import {
@@ -28,6 +28,7 @@ import {
   Tarjeta,
   TipoTarjeta,
 } from '../../../core/modelos/billetera';
+import { destinoVueltaPago } from '../../../core/billetera/volver-pago';
 import { RUTA_BILLETERA } from '../../../core/rutas';
 import { conMiles } from '../../vuelos-admin/programar-vuelo/validadores-vuelo';
 import { AvisoMenor } from '../aviso-menor/aviso-menor';
@@ -87,10 +88,17 @@ const CAMPO_DEL_SERVIDOR: Record<string, Campo | 'vencimiento'> = {
 export class RegistrarTarjeta {
   private readonly api = inject(BilleteraApiService);
   private readonly router = inject(Router);
+  private readonly ruta = inject(ActivatedRoute);
   private readonly injector = inject(Injector);
   private readonly anfitrion = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly rutaBilletera = RUTA_BILLETERA;
+  /** Ruta de pago a la que se vuelve (`?volver=`), o `null` si se llegó desde la billetera (C5) */
+  private readonly volver = destinoVueltaPago(this.ruta.snapshot.queryParamMap.get('volver'));
+  /** A dónde llevan la miga y «Cancelar»: el pago o la billetera */
+  protected readonly destinoCancelar: string | UrlTree =
+    this.volver === null ? RUTA_BILLETERA : this.router.parseUrl(this.volver);
+  protected readonly textoMiga = this.volver === null ? 'Billetera' : 'Pago';
   protected readonly maximoTarjetas = MAX_TARJETAS_VIGENTES;
 
   /** Fecha de hoy en Colombia (`AAAA-MM-DD`): de ahí salen los años elegibles. */
@@ -234,6 +242,11 @@ export class RegistrarTarjeta {
   }
 
   private async irALaBilletera(tarjeta: Tarjeta): Promise<void> {
+    if (this.volver !== null) {
+      // Desde el pago: vuelve al mismo pago con la tarjeta nueva elegida.
+      await this.router.navigateByUrl(this.volver, { state: { tarjeta: tarjeta.id } });
+      return;
+    }
     const aviso: AvisoBilletera = {
       titulo: 'Tarjeta registrada.',
       texto: `${datoTarjeta(tarjeta)} ya está en tu billetera con un saldo de ${pesosDeCadena(tarjeta.saldo)}.`,

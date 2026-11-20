@@ -6,6 +6,7 @@ const DATOS: Record<EtiquetaReserva, { texto: string; icono: string }> = {
   RESERVADA: { texto: 'Reservada', icono: 'schedule' },
   VENCIDA: { texto: 'Vencida', icono: 'event_busy' },
   CANCELADA: { texto: 'Cancelada', icono: 'block' },
+  PAGADA: { texto: 'Pagada', icono: 'check_circle' },
 };
 
 /**

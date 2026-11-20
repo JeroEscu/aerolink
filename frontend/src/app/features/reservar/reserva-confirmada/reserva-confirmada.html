@@ -35,7 +35,7 @@
       <strong class="confirmada__aviso-titulo">
         {{ reservas().length === 1 ? 'Tu reserva quedó lista.' : 'Tus reservas quedaron listas.' }}
       </strong>
-      Retuvimos los cupos y congelamos el precio hasta el plazo de pago.
+      Guardamos los cupos y congelamos el precio hasta el plazo de pago.
     </app-aviso>
 
     <ul class="reservas">
@@ -79,7 +79,11 @@
     </app-aviso>
 
     <div class="confirmada__acciones">
-      <a mat-flat-button [routerLink]="rutaMisViajes">
+      <a mat-flat-button [routerLink]="rutaPago" [queryParams]="paramsPago()">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">payments</mat-icon>
+        Pagar ahora
+      </a>
+      <a mat-stroked-button [routerLink]="rutaMisViajes">
         <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">luggage</mat-icon>
         Ver mis viajes
       </a>

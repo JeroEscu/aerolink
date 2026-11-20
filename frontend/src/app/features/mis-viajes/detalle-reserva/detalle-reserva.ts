@@ -15,17 +15,19 @@ import { MatAnchor, MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { MatProgressBar } from '@angular/material/progress-bar';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 import { Aviso } from '../../../compartido/aviso/aviso';
 import { InsigniaReserva } from '../../../compartido/insignia-reserva/insignia-reserva';
 import { mensajeDeError } from '../../../core/errores/error-api';
 import { TIPOS_DOCUMENTO } from '../../../core/formularios/validadores';
-import { pesosDeCadena } from '../../../core/modelos/billetera';
+import { datoTarjeta, pesosDeCadena } from '../../../core/modelos/billetera';
 import {
   AvisoMisViajes,
+  MovimientoReserva,
   Reserva,
   TEXTO_CLASE,
   textoFechaHora,
+  textoFechaHoraCorta,
   textoPagaAntes,
   ViajeroReserva,
 } from '../../../core/modelos/reserva';
@@ -36,9 +38,18 @@ import {
   ResultadoCancelacion,
 } from '../dialogo-cancelar-reserva/dialogo-cancelar-reserva';
 import { DialogoReservaVencida } from '../dialogo-reserva-vencida/dialogo-reserva-vencida';
-import { RUTA_BUSCAR_VUELOS, RUTA_MIS_VIAJES } from '../../../core/rutas';
+import { RUTA_BUSCAR_VUELOS, RUTA_MIS_VIAJES, RUTA_PAGO } from '../../../core/rutas';
 
 export const MENSAJE_RESERVA_NO_ENCONTRADA = 'No encontramos esa reserva.';
+
+/** Páginas a las que puede volver el detalle: la billetera o «Mis viajes» (lista blanca). */
+export function origenValido(valor: unknown): string | null {
+  return typeof valor === 'string' &&
+    (valor === '/billetera' || /^\/mis-viajes(?:[?#]|$)/.test(valor)) &&
+    !/\/\/|\\|\.\./.test(valor)
+    ? valor
+    : null;
+}
 
 const NOMBRE_DOCUMENTO = new Map<string, string>(TIPOS_DOCUMENTO.map((t) => [t.valor, t.nombre]));
 
@@ -66,7 +77,22 @@ export class DetalleReserva {
 
   protected readonly rutaMisViajes = RUTA_MIS_VIAJES;
   protected readonly rutaBuscar = RUTA_BUSCAR_VUELOS;
-  protected readonly mensajeNoEncontrada = MENSAJE_RESERVA_NO_ENCONTRADA;
+  protected readonly rutaPago = RUTA_PAGO;
+  /** Mensaje del servidor del 404: «No encontramos esa reserva.» o el de «detalle no disponible». */
+  protected readonly mensajeNoEncontrada = signal(MENSAJE_RESERVA_NO_ENCONTRADA);
+  protected readonly esNoDisponible = computed(
+    () => this.mensajeNoEncontrada() !== MENSAJE_RESERVA_NO_ENCONTRADA,
+  );
+  /** De dónde vino (`history.state.volverA`): la billetera o «Mis viajes» */
+  private readonly origen = origenValido((history.state as { volverA?: unknown } | null)?.volverA);
+  protected readonly destinoVolver = computed<UrlTree>(() => {
+    const porDefecto =
+      this.reserva()?.etiqueta === 'PAGADA' ? '/mis-viajes?pestana=compras' : RUTA_MIS_VIAJES;
+    return this.router.parseUrl(this.origen ?? porDefecto);
+  });
+  protected readonly textoVolver = computed(() =>
+    this.origen === '/billetera' ? 'Billetera' : 'Mis viajes',
+  );
 
   protected readonly reserva = signal<Reserva | null>(null);
   protected readonly cargando = signal(true);
@@ -83,11 +109,11 @@ export class DetalleReserva {
   });
   protected readonly plazo = computed(() => {
     const r = this.reserva();
-    return r === null ? '' : textoPagaAntes(r.fechaVencimiento);
+    return r === null || r.fechaVencimiento === null ? '' : textoPagaAntes(r.fechaVencimiento);
   });
   protected readonly fechaVencida = computed(() => {
     const r = this.reserva();
-    return r === null ? '' : textoFechaHora(r.fechaVencimiento);
+    return r === null || r.fechaVencimiento === null ? '' : textoFechaHora(r.fechaVencimiento);
   });
   protected readonly fechaCancelada = computed(() => {
     const f = this.reserva()?.fechaCancelacion;
@@ -118,6 +144,7 @@ export class DetalleReserva {
     } catch (err) {
       if (mia === this.solicitud) {
         if (err instanceof HttpErrorResponse && err.status === 404) {
+          this.mensajeNoEncontrada.set(mensajeDeError(err));
           this.noEncontrada.set(true);
         } else {
           this.error.set(mensajeDeError(err));
@@ -157,6 +184,19 @@ export class DetalleReserva {
       );
       await this.cargar();
     }
+  }
+
+  protected etiquetaMovimiento(m: MovimientoReserva): string {
+    return m.tipo === 'PAGO' ? 'Pago' : 'Reintegro';
+  }
+
+  /** El signo, no el color, distingue entradas de salidas: el pago resta y el reintegro suma. */
+  protected montoMovimiento(m: MovimientoReserva): string {
+    return `${m.tipo === 'PAGO' ? '−' : '+'} ${pesosDeCadena(m.monto)}`;
+  }
+
+  protected tarjetaMovimiento(m: MovimientoReserva): string {
+    return `${datoTarjeta(m.tarjeta)} · ${textoFechaHoraCorta(m.fecha)}`;
   }
 
   protected pesos(valor: string): string {

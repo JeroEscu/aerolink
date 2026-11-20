@@ -3,13 +3,22 @@ import { HoraVueloDto } from '../../vuelos/dto/hora-vuelo.dto';
 import { VueloReservaDto } from './cotizacion.dto';
 
 /** Etiqueta de una reserva: una RESERVADA con vencimiento pasado es VENCIDA (V5). */
-export type EtiquetaReserva = 'RESERVADA' | 'VENCIDA' | 'CANCELADA';
+export type EtiquetaReserva = 'RESERVADA' | 'VENCIDA' | 'CANCELADA' | 'PAGADA';
 
 export class ViajeroReservaDto {
   nombres: string;
   apellidos: string;
   tipoDocumento: string;
   documento: string;
+}
+
+export class MovimientoReservaDto {
+  tipo: 'PAGO' | 'REINTEGRO';
+  /** Dígitos enteros (DAT-3). */
+  monto: string;
+  /** ISO 8601. */
+  fecha: string;
+  tarjeta: { tipo: 'CREDITO' | 'DEBITO'; ultimos4: string };
 }
 
 /** Detalle de una reserva (GET /api/reservas/:id y respuestas de confirmar y cancelar). */
@@ -28,10 +37,21 @@ export class ReservaDto {
   total: string;
   /** ISO 8601. */
   fechaCreacion: string;
-  fechaVencimiento: string;
+  /** Nulo en una compra directa (nunca fue reserva). */
+  fechaVencimiento: string | null;
   fechaCancelacion: string | null;
+  /** ISO 8601; solo PAGADA. */
+  fechaPago: string | null;
+  /** Costo de la clase sin promoción, dígitos enteros (DAT-3). */
+  costoTiquete: string;
+  /** Solo RESERVADA vigente: precio de hoy por tiquete (aviso del precio congelado); nulo en las demás. */
+  precioActualTiquete: string | null;
   /** Verdadero con la etiqueta RESERVADA. */
   puedeCancelar: boolean;
+  /** Verdadero con una RESERVADA vigente. */
+  puedePagar: boolean;
+  /** PAGO y REINTEGRO de la compra (y de sus antecesoras); vacío salvo PAGADA. */
+  movimientos: MovimientoReservaDto[];
 }
 
 /** Respuesta de POST /api/reservas: una reserva por vuelo, en el orden de la petición. */

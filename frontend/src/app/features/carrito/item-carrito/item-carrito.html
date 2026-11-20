@@ -1,0 +1,99 @@
+<article
+  class="item"
+  [class.item--marcado]="item().marca !== null"
+  [attr.aria-label]="'Vuelo ' + item().vuelo.codigo"
+  [attr.aria-busy]="guardando()"
+>
+  <mat-checkbox
+    class="item__casilla"
+    [checked]="seleccionado()"
+    [disabled]="item().marca !== null"
+    [aria-label]="'Seleccionar vuelo ' + item().vuelo.codigo"
+    (change)="seleccionar.emit($event.checked)"
+  />
+
+  <div class="item__cuerpo">
+    <header class="item__cabecera">
+      <span class="item__codigo">Vuelo {{ item().vuelo.codigo }}</span>
+      <button
+        mat-button
+        type="button"
+        class="item__quitar"
+        [attr.aria-label]="'Quitar el vuelo ' + item().vuelo.codigo + ' del carrito'"
+        (click)="quitar.emit()"
+      >
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">delete</mat-icon>
+        Quitar
+      </button>
+    </header>
+
+    <h2 class="item__ruta">{{ item().vuelo.origen }} → {{ item().vuelo.destino }}</h2>
+    <p class="item__detalle">
+      {{ item().vuelo.salida.fecha }} · {{ item().vuelo.salida.hora }} →
+      {{ item().vuelo.llegada.hora }} · {{ duracion() }}
+    </p>
+
+    <div class="item__controles">
+      <div class="control">
+        <span class="control__etiqueta" [id]="'clase-' + item().id">Clase</span>
+        <mat-button-toggle-group
+          class="selector-pildora"
+          [attr.aria-labelledby]="'clase-' + item().id"
+          hideSingleSelectionIndicator
+          [value]="item().clase"
+          (change)="alCambiarClase($event.value)"
+        >
+          <mat-button-toggle value="ECONOMICA">Económica</mat-button-toggle>
+          <mat-button-toggle value="PRIMERA">Primera clase</mat-button-toggle>
+        </mat-button-toggle-group>
+      </div>
+
+      <div class="control">
+        <span class="control__etiqueta" [id]="'pasajeros-' + item().id">Pasajeros</span>
+        <div class="pasajeros" role="group" [attr.aria-labelledby]="'pasajeros-' + item().id">
+          <button
+            mat-icon-button
+            type="button"
+            class="pasajeros__boton"
+            aria-label="Quitar un pasajero"
+            [disabled]="item().pasajeros <= 1"
+            (click)="alCambiarPasajeros(-1)"
+          >
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">remove</mat-icon>
+          </button>
+          <output class="pasajeros__valor" aria-live="polite">{{ item().pasajeros }}</output>
+          <button
+            mat-icon-button
+            type="button"
+            class="pasajeros__boton"
+            aria-label="Agregar un pasajero"
+            [disabled]="item().pasajeros >= maxPasajeros"
+            (click)="alCambiarPasajeros(1)"
+          >
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">add</mat-icon>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="item__precio">
+      <div>
+        <p class="item__precio-etiqueta">Precio por tiquete</p>
+        <p class="item__precio-valor">
+          <app-precio-promocion [costo]="costo()" [precio]="precio()" [porcentaje]="porcentaje()" />
+        </p>
+      </div>
+      <div class="item__subtotal">
+        <p class="item__precio-etiqueta">Subtotal · {{ pasajerosTexto() }}</p>
+        <p class="item__subtotal-valor">{{ subtotal() }}</p>
+      </div>
+    </div>
+
+    @if (marca(); as m) {
+      <app-aviso tipo="error" class="item__marca">
+        <strong class="item__marca-titulo">{{ m.titulo }}</strong>
+        {{ m.detalle }}
+      </app-aviso>
+    }
+  </div>
+</article>
