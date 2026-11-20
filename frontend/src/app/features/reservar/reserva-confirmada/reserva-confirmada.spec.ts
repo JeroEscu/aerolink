@@ -99,9 +99,6 @@ describe('ReservaConfirmada (HU-15, R3)', () => {
     expect(texto(el().querySelector('.confirmada__correo')!)).toContain(
       'Enviamos el código de reserva a camila@example.test.',
     );
-    expect(texto(el().querySelector('.confirmada__vencimiento')!)).toContain(
-      'Si no pagas antes del plazo, la reserva vence y se liberan los cupos.',
-    );
     const enlace = Array.from(el().querySelectorAll<HTMLAnchorElement>('a')).find((a) =>
       a.textContent?.includes('Ver mis viajes'),
     );

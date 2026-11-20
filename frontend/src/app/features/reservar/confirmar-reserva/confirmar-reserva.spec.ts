@@ -318,9 +318,9 @@ describe('ConfirmarReserva (HU-15, R3)', () => {
       expect(texto(el().querySelector('.total')!)).toContain('$ 378.000');
     });
 
-    it('el botón pasa a «Confirmar la reserva por $ nuevo» y envía los precios nuevos', async () => {
+    it('el botón pasa a «Confirmar por $ nuevo» y envía los precios nuevos', async () => {
       await precioCambiado();
-      expect(texto(botonConfirmar()!)).toContain('Confirmar la reserva por $ 378.000');
+      expect(texto(botonConfirmar()!)).toContain('Confirmar por $ 378.000');
       confirmar.mockResolvedValue({ reservas: [{ id: 'id-a' }] });
       botonConfirmar()!.click();
       await asentar();

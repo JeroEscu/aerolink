@@ -99,7 +99,7 @@ export class ConfirmarReserva {
   protected readonly textoBoton = computed(() => {
     const c = this.cotizacion();
     return this.cambios() !== null && c !== null
-      ? `Confirmar la reserva por ${pesosDeCadena(c.total)}`
+      ? `Confirmar por ${pesosDeCadena(c.total)}`
       : 'Confirmar la reserva';
   });
 

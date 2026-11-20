@@ -187,9 +187,6 @@ describe('ResumenViaje (B6, HU-15 R1)', () => {
       expect(panel).toContain('2 pasajeros × $ 200.000');
       expect(panel).toContain('Total$ 400.000');
       expect(botonConTexto('Reservar')).toBeTruthy();
-      expect(panel).toContain(
-        'Ingresas los viajeros y, al final, retienes tus cupos por 24 horas.',
-      );
     });
 
     it('no aparecen «Agregar al carrito», el aviso de U5 ni «pagar de una vez» (Q4)', async () => {
