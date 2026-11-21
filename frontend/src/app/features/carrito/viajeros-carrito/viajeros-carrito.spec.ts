@@ -160,7 +160,7 @@ describe('ViajerosCarrito (HU-17, C3)', () => {
     expect(texto(filas[0])).not.toContain('Ahora');
     expect(texto(filas[1])).toContain('Vuelo 1055');
     expect(texto(filas[1])).toContain('Ahora');
-    expect(texto(panel)).toContain('Total$ 825.000');
+    expect(texto(panel)).toContain('Total$825.000');
   });
 
   it('el botón de volver dice «Volver al carrito» en el paso 1 y «Volver al vuelo NNNN» después', async () => {

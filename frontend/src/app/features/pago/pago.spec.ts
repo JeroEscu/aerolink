@@ -207,17 +207,17 @@ describe('Pago (HU-17, C4)', () => {
       const lineas = Array.from(el().querySelectorAll('.linea')).map((l) => texto(l));
       expect(lineas[0]).toContain('Vuelo 1056 · Bogotá → Medellín');
       expect(lineas[0]).toContain('23/11/2026 · 07:30 · Económica');
-      expect(lineas[0]).toContain('2 pasajeros × $ 165.000');
-      expect(lineas[0]).toContain('$ 330.000');
-      expect(lineas[1]).toContain('2 pasajeros × $ 153.000');
-      expect(lineas[1]).toContain('$ 306.000');
+      expect(lineas[0]).toContain('2 pasajeros × $165.000');
+      expect(lineas[0]).toContain('$330.000');
+      expect(lineas[1]).toContain('2 pasajeros × $153.000');
+      expect(lineas[1]).toContain('$306.000');
     });
 
     it('«Pagar con» muestra las tarjetas con tipo, últimos 4, vencimiento y saldo; la vencida, deshabilitada', () => {
       const opciones = Array.from(el().querySelectorAll('.opcion')).map((o) => texto(o));
       expect(opciones[0]).toContain('Débito •••• 4417');
       expect(opciones[0]).toContain('Vence 08/2028');
-      expect(opciones[0]).toContain('Saldo $ 1.485.000');
+      expect(opciones[0]).toContain('Saldo $1.485.000');
       expect(opciones[1]).toContain('Crédito •••• 9032');
       expect(opciones[2]).toContain('Venció 05/2026');
       expect(opciones[2]).toContain('Vencida');
@@ -225,10 +225,10 @@ describe('Pago (HU-17, C4)', () => {
       expect(texto()).not.toMatch(/\d{16}/);
     });
 
-    it('viene elegida la primera vigente, con el total, «Pagar $ total» y la línea de ayuda', () => {
+    it('viene elegida la primera vigente, con el total, «Pagar $total» y la línea de ayuda', () => {
       expect(radios().map((r) => r.checked)).toEqual([true, false, false]);
-      expect(texto(el().querySelector('.total')!)).toContain('Total a pagar$ 636.000');
-      expect(texto(botonPagar())).toContain('Pagar $ 636.000');
+      expect(texto(el().querySelector('.total')!)).toContain('Total a pagar$636.000');
+      expect(texto(botonPagar())).toContain('Pagar $636.000');
       expect(botonPagar().disabled).toBe(false);
       expect(texto()).toContain(
         'Pagas todo con una sola tarjeta. Si algo falla, no se cobra nada.',
@@ -414,9 +414,9 @@ describe('Pago (HU-17, C4)', () => {
       expect(reservaAviso).toContain('Reserva R000123');
       expect(reservaAviso).toContain('Pagas antes del 17/11/2026 a las 09:41.');
       expect(texto()).not.toContain('Si no pagas a tiempo');
-      expect(texto(el().querySelector('.linea')!)).toContain('2 pasajeros × $ 153.000');
+      expect(texto(el().querySelector('.linea')!)).toContain('2 pasajeros × $153.000');
       expect(botonVolver().textContent).toContain('Volver a Mis viajes');
-      expect(texto(botonPagar())).toContain('Pagar $ 306.000');
+      expect(texto(botonPagar())).toContain('Pagar $306.000');
       botonPagar().click();
       await asentar();
       expect(pagarReservas).toHaveBeenCalledWith({ idTarjeta: 't-debito', reservas: [ID_A] });
@@ -429,14 +429,14 @@ describe('Pago (HU-17, C4)', () => {
       await abrir(`/pago?reservas=${ID_A},${ID_B}`);
       expect(texto(el().querySelector('h1')!)).toBe('Pagar reservas');
       expect(el().querySelectorAll('.compra__reserva').length).toBe(2);
-      expect(texto(el().querySelector('.total')!)).toContain('$ 636.000');
+      expect(texto(el().querySelector('.total')!)).toContain('$636.000');
     });
 
     it('avisa del precio congelado si el precio actual del vuelo es otro', async () => {
       detalle.mockResolvedValue(vigente(ID_A, 'R000123', { precioActualTiquete: '170000' }));
       await abrir(`/pago?reservas=${ID_A}`);
       expect(texto()).toContain(
-        'Pagas el precio que congelaste al reservar: $ 153.000 por tiquete. El precio actual del vuelo es $ 170.000.',
+        'Pagas el precio que congelaste al reservar: $153.000 por tiquete. El precio actual del vuelo es $170.000.',
       );
     });
 
@@ -481,7 +481,7 @@ describe('Pago (HU-17, C4)', () => {
         error(
           409,
           'SALDO_INSUFICIENTE',
-          'Tu saldo no alcanza. Con Crédito •••• 9032 te faltan $ 316.000 para pagar.',
+          'Tu saldo no alcanza. Con Crédito •••• 9032 te faltan $316.000 para pagar.',
         ),
       );
       await abrir('/pago?origen=carrito', prepararCarrito);
@@ -491,7 +491,7 @@ describe('Pago (HU-17, C4)', () => {
       await asentar();
       const e = texto(el().querySelector('.pago__error')!);
       expect(e).toContain(
-        'Tu saldo no alcanza. Con Crédito •••• 9032 te faltan $ 316.000 para pagar.',
+        'Tu saldo no alcanza. Con Crédito •••• 9032 te faltan $316.000 para pagar.',
       );
       expect(e).toContain('No se cobró nada.');
       expect(el().querySelector('.pago__error')!.getAttribute('role')).toBe('alert');
@@ -537,19 +537,19 @@ describe('Pago (HU-17, C4)', () => {
       expect(continuar).toHaveBeenCalledWith(['item-1056', 'item-1055']);
       const c = texto(el().querySelector('.pago__cambio')!);
       expect(c).toContain('El precio cambió.');
-      expect(c).toContain('El precio por tiquete del vuelo 1055 pasó de $ 153.000 a $ 170.000.');
+      expect(c).toContain('El precio por tiquete del vuelo 1055 pasó de $153.000 a $170.000.');
       expect(c).toContain('No se cobró nada.');
-      expect(c).toContain('Total anterior$ 636.000');
-      expect(c).toContain('Nuevo total$ 670.000');
-      expect(c).toContain('Diferencia+ $ 34.000');
+      expect(c).toContain('Total anterior$636.000');
+      expect(c).toContain('Nuevo total$670.000');
+      expect(c).toContain('Diferencia+ $34.000');
       expect(el().querySelector('.cambio__tachado')).not.toBeNull();
       const linea = el().querySelectorAll('.linea')[1];
-      expect(texto(linea)).toContain('$ 153.000 $ 170.000');
+      expect(texto(linea)).toContain('$153.000 $170.000');
       expect(linea.querySelector('s')).not.toBeNull();
     });
 
-    it('el botón pasa a «Pagar $ nuevo total» y envía los precios nuevos', async () => {
-      expect(texto(botonPagar())).toContain('Pagar $ 670.000');
+    it('el botón pasa a «Pagar $nuevo total» y envía los precios nuevos', async () => {
+      expect(texto(botonPagar())).toContain('Pagar $670.000');
       pagarCarrito.mockResolvedValue({
         compras: [{ id: 'r1' }],
         total: '670000',
@@ -589,9 +589,9 @@ describe('Pago (HU-17, C4)', () => {
       vuelos: [{ codigo: 1001, clase: 'ECONOMICA' }],
     });
     const c = texto(el().querySelector('.pago__cambio')!);
-    expect(c).toContain('pasó de $ 210.000 a $ 200.000');
-    expect(c).toContain('Diferencia− $ 20.000');
-    expect(texto(botonPagar())).toContain('Pagar $ 400.000');
+    expect(c).toContain('pasó de $210.000 a $200.000');
+    expect(c).toContain('Diferencia− $20.000');
+    expect(texto(botonPagar())).toContain('Pagar $400.000');
   });
 
   describe('C4.6: otros errores dicen «No se cobró nada.» (HU17-V13)', () => {

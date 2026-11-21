@@ -162,15 +162,15 @@ describe('ConfirmarReserva (HU-15, R3)', () => {
     expect(vuelo).toContain('Pereira → Bogotá');
     expect(vuelo).toContain('08:10 · Pereira, UTC-5');
     expect(vuelo).toContain('55 min');
-    expect(vuelo).toContain('2 pasajeros × $ 210.000');
-    expect(vuelo).toContain('$ 420.000');
+    expect(vuelo).toContain('2 pasajeros × $210.000');
+    expect(vuelo).toContain('$420.000');
     expect(vuelo).toContain('Si reservas, pagas antes del 20/11/2026 a las 09:41');
     const filas = Array.from(el().querySelectorAll('.viajero'));
     expect(filas.length).toBe(2);
     expect(texto(filas[0])).toContain('Camila Restrepo Gil');
     expect(texto(filas[0])).toContain('Cédula de ciudadanía · 1088254763');
     expect(texto(filas[1])).toContain('Pasaporte · PE084512');
-    expect(texto(el().querySelector('.total')!)).toContain('Total de la reserva$ 420.000');
+    expect(texto(el().querySelector('.total')!)).toContain('Total de la reserva$420.000');
     expect(texto(el().querySelector('.confirmar__contenido')!)).toContain('Editar viajeros');
   });
 
@@ -217,7 +217,7 @@ describe('ConfirmarReserva (HU-15, R3)', () => {
     expect(texto(vuelos[1])).toContain('Vuelo de regreso');
     expect(texto(vuelos[1])).toContain('Primera clase');
     expect(texto(vuelos[1])).toContain('Si reservas, pagas antes del 20/11/2026 a las 20:00');
-    expect(texto(el().querySelector('.total')!)).toContain('$ 1.120.000');
+    expect(texto(el().querySelector('.total')!)).toContain('$1.120.000');
     expect(el().querySelectorAll('.viajero').length).toBe(2);
   });
 
@@ -340,15 +340,15 @@ describe('ConfirmarReserva (HU-15, R3)', () => {
       });
       const aviso = texto(el().querySelector('.confirmar__aviso')!);
       expect(aviso).toContain('El precio cambió.');
-      expect(aviso).toContain('Vuelo 1001: antes $ 210.000, ahora $ 189.000 por tiquete.');
-      expect(aviso).toContain('Total anterior $ 420.000 · Total nuevo $ 378.000');
+      expect(aviso).toContain('Vuelo 1001: antes $210.000, ahora $189.000 por tiquete.');
+      expect(aviso).toContain('Total anterior $420.000 · Total nuevo $378.000');
       expect(aviso).toContain('No se creó ninguna reserva ni se guardó ningún cupo.');
-      expect(texto(el().querySelector('.total')!)).toContain('$ 378.000');
+      expect(texto(el().querySelector('.total')!)).toContain('$378.000');
     });
 
-    it('el botón pasa a «Confirmar por $ nuevo» y envía los precios nuevos', async () => {
+    it('el botón pasa a «Confirmar por $nuevo» y envía los precios nuevos', async () => {
       await precioCambiado();
-      expect(texto(botonConfirmar()!)).toContain('Confirmar por $ 378.000');
+      expect(texto(botonConfirmar()!)).toContain('Confirmar por $378.000');
       confirmar.mockResolvedValue({ reservas: [{ id: 'id-a' }] });
       botonConfirmar()!.click();
       await asentar();

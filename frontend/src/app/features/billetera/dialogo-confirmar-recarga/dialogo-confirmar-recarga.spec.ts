@@ -39,9 +39,9 @@ describe('DialogoConfirmarRecarga', () => {
         ?.textContent?.trim();
     expect(el.querySelector('h2')?.textContent).toContain('Confirmar recarga');
     expect(fila('Tarjeta')).toBe('Débito •••• 4417');
-    expect(fila('Monto a recargar')).toBe('+ $ 200.000');
-    expect(fila('Saldo actual')).toBe('$ 1.485.000');
-    expect(fila('Saldo resultante')).toBe('$ 1.685.000');
+    expect(fila('Monto a recargar')).toBe('+ $200.000');
+    expect(fila('Saldo actual')).toBe('$1.485.000');
+    expect(fila('Saldo resultante')).toBe('$1.685.000');
   });
 
   it('«Cancelar» cierra con false y «Confirmar recarga» con true; el foco inicial es «Cancelar»', async () => {

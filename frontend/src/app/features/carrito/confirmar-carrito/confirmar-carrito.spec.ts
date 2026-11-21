@@ -134,11 +134,11 @@ describe('ConfirmarCarrito (HU-17, C3)', () => {
     expect(texto(tarjetas[0])).toContain('Económica');
     expect(texto(tarjetas[0])).toContain('Bogotá → Medellín');
     expect(texto(tarjetas[0])).toContain('Si reservas, pagas antes del 24/11/2026 a las 09:41');
-    expect(texto(tarjetas[0])).toContain('2 pasajeros × $ 165.000');
-    expect(texto(tarjetas[0])).toContain('$ 330.000');
+    expect(texto(tarjetas[0])).toContain('2 pasajeros × $165.000');
+    expect(texto(tarjetas[0])).toContain('$330.000');
     expect(texto(tarjetas[1])).toContain('Vuelo 2 de 2');
     expect(texto(tarjetas[1])).toContain('con 10 % de descuento');
-    expect(texto(tarjetas[1])).toContain('$ 306.000');
+    expect(texto(tarjetas[1])).toContain('$306.000');
   });
 
   it('C3.4: lista los viajeros de cada vuelo, «Editar viajeros» y el total', async () => {
@@ -151,7 +151,7 @@ describe('ConfirmarCarrito (HU-17, C3)', () => {
     expect(t).toContain('Pasaporte · PE084512');
     expect(el().querySelectorAll('.viajero').length).toBe(4);
     expect(t).toContain('Editar viajeros');
-    expect(texto(el().querySelector('.total')!)).toContain('Total a pagar$ 636.000');
+    expect(texto(el().querySelector('.total')!)).toContain('Total a pagar$636.000');
   });
 
   it('muestra las dos opciones, «Confirmar la reserva» (secundario) y «Completar el pago» (relleno)', async () => {
@@ -253,15 +253,15 @@ describe('ConfirmarCarrito (HU-17, C3)', () => {
         const aviso = texto(el().querySelector('app-aviso.confirmar__aviso')!);
         expect(aviso).toContain('El precio cambió.');
         expect(aviso).toContain('No se creó ninguna reserva ni se guardó ningún cupo.');
-        expect(aviso).toContain('Vuelo 1055: antes $ 153.000, ahora $ 170.000 por tiquete.');
-        expect(aviso).toContain('Total anterior $ 636.000 · Total nuevo $ 670.000');
+        expect(aviso).toContain('Vuelo 1055: antes $153.000, ahora $170.000 por tiquete.');
+        expect(aviso).toContain('Total anterior $636.000 · Total nuevo $670.000');
         expect(recorrido().cotizacion()).toEqual(nueva);
         // Los viajeros se conservan.
         expect(recorrido().viajerosDe('i1')).toHaveLength(2);
       });
 
-      it('el botón pasa a «Confirmar por $ nuevo» y envía los precios nuevos', async () => {
-        expect(texto(botonReservar()!)).toContain('Confirmar por $ 670.000');
+      it('el botón pasa a «Confirmar por $nuevo» y envía los precios nuevos', async () => {
+        expect(texto(botonReservar()!)).toContain('Confirmar por $670.000');
         reservar.mockResolvedValue({ reservas: [{ id: 'r1' }, { id: 'r2' }] });
         botonReservar()!.click();
         await asentar();

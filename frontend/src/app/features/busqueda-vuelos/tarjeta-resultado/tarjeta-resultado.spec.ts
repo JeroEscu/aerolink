@@ -60,9 +60,9 @@ describe('TarjetaResultado', () => {
       'Llega31/10/2026 · 15:10Medellín, UTC-5',
     );
     expect(t).toContain('Económica · 61 cupos');
-    expect(t).toContain('$ 185.000');
+    expect(t).toContain('$185.000');
     expect(t).toContain('Primera clase · 14 cupos');
-    expect(t).toContain('$ 410.000');
+    expect(t).toContain('$410.000');
     expect(el().querySelector('img')?.getAttribute('src')).toContain('vuelo-por-defecto.svg');
   });
 
@@ -77,11 +77,11 @@ describe('TarjetaResultado', () => {
       }),
     );
     expect(el().querySelectorAll('s').length).toBe(2);
-    expect(texto(el().querySelector('s')!)).toContain('$ 185.000');
+    expect(texto(el().querySelector('s')!)).toContain('$185.000');
     expect(el().querySelectorAll('.promo').length).toBe(2);
     expect(texto(el().querySelector('.promo')!)).toContain('-15 %');
     const finales = Array.from(el().querySelectorAll('.clase__precio strong')).map((e) => texto(e));
-    expect(finales).toEqual(['$ 157.250', '$ 348.500']);
+    expect(finales).toEqual(['$157.250', '$348.500']);
   });
 
   it('B2.3: una clase en 0 dice «0 cupos» en Error con icono, conserva su precio y no hay «Agotado»', async () => {
@@ -97,7 +97,7 @@ describe('TarjetaResultado', () => {
     const cupos = primera.querySelector('.clase__cupos--agotado')!;
     expect(texto(cupos)).toContain('0 cupos');
     expect(cupos.querySelector('mat-icon')).not.toBeNull();
-    expect(texto(primera)).toContain('$ 590.000');
+    expect(texto(primera)).toContain('$590.000');
     expect(el().querySelector('[data-clase="ECONOMICA"] .clase__cupos--agotado')).toBeNull();
     expect(texto()).not.toContain('Agotado');
   });

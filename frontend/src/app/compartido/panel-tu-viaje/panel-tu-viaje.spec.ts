@@ -39,11 +39,11 @@ describe('PanelTuViaje', () => {
     expect(filas.length).toBe(2);
     expect(texto(filas[0])).toContain('Vuelo de ida · 1056');
     expect(texto(filas[0])).toContain('Bogotá → Medellín · Económica');
-    expect(texto(filas[0])).toContain('3 pasajeros × $ 165.000');
-    expect(texto(filas[0])).toContain('$ 495.000');
-    expect(texto(filas[1])).toContain('3 pasajeros × $ 319.500');
-    expect(texto(filas[1])).toContain('$ 958.500');
-    expect(texto(el.querySelector('.panel__total')!)).toContain('Total$ 1.453.500');
+    expect(texto(filas[0])).toContain('3 pasajeros × $165.000');
+    expect(texto(filas[0])).toContain('$495.000');
+    expect(texto(filas[1])).toContain('3 pasajeros × $319.500');
+    expect(texto(filas[1])).toContain('$958.500');
+    expect(texto(el.querySelector('.panel__total')!)).toContain('Total$1.453.500');
     expect(el.querySelector('h2')?.textContent).toBe('Tu viaje');
   });
 
@@ -53,7 +53,7 @@ describe('PanelTuViaje', () => {
     fixture.componentInstance.total = '165000';
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    expect(texto(el.querySelector('li')!)).toContain('1 pasajero × $ 165.000');
+    expect(texto(el.querySelector('li')!)).toContain('1 pasajero × $165.000');
     const total = el.querySelector('.panel__total')!;
     expect(total.nextElementSibling?.className).toBe('panel__acciones');
     expect(total.nextElementSibling?.querySelector('.accion')).not.toBeNull();

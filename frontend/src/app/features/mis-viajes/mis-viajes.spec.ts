@@ -165,7 +165,7 @@ describe('MisViajes (HU-15, R5; HU-16, R6)', () => {
       expect(texto(filas[0])).toContain('26/11/2026 · 06:40');
       expect(texto(filas[0])).toContain('Económica · 2 pasajeros');
       expect(texto(filas[0])).toContain('Total pagado');
-      expect(texto(filas[0])).toContain('$ 306.000');
+      expect(texto(filas[0])).toContain('$306.000');
       expect(texto()).not.toContain('Cancelar compra');
       expect(el().querySelector('app-tarjeta-reserva')).toBeNull();
       const detalle = filas[0].querySelector('a[aria-label]')!;
@@ -377,7 +377,7 @@ describe('MisViajes (HU-15, R5; HU-16, R6)', () => {
       expect(d).toContain('1055 · Medellín → Bogotá');
       expect(d).toContain('26/11/2026 · 06:40');
       expect(d).toContain('Económica');
-      expect(d).toContain('$ 306.000');
+      expect(d).toContain('$306.000');
       expect(d).toContain(
         'Se liberan los cupos y no se puede deshacer. Como no has pagado, no hay cobro ni reintegro.',
       );

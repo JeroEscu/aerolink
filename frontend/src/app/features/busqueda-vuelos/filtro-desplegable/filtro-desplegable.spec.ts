@@ -124,9 +124,9 @@ describe('FiltroDesplegable', () => {
   });
 
   it('con valor aplicado muestra el valor y el «×» que lo quita', async () => {
-    fixture.componentInstance.valor.set('Precio: hasta $ 500.000');
+    fixture.componentInstance.valor.set('Precio: hasta $500.000');
     await estabilizar();
-    expect(boton().textContent).toContain('Precio: hasta $ 500.000');
+    expect(boton().textContent).toContain('Precio: hasta $500.000');
     const quitar = raiz().querySelector<HTMLButtonElement>('.filtro__quitar')!;
     expect(quitar.getAttribute('aria-label')).toBe('Quitar el filtro de Precio');
     quitar.click();

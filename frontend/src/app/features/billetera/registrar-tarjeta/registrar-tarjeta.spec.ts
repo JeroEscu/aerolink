@@ -158,7 +158,7 @@ describe('RegistrarTarjeta', () => {
     expect(texto()).toContain(
       'Escribe de 2 a 60 letras. Solo se admiten tildes, espacios, apóstrofo y guion.',
     );
-    expect(texto()).toContain('El saldo inicial debe estar entre $ 10.000 y $ 50.000.000.');
+    expect(texto()).toContain('El saldo inicial debe estar entre $10.000 y $50.000.000.');
   });
 
   it('el error de vencimiento se dice una sola vez, bajo los dos selects', async () => {
@@ -198,7 +198,7 @@ describe('RegistrarTarjeta', () => {
       state: {
         aviso: {
           titulo: 'Tarjeta registrada.',
-          texto: 'Crédito •••• 9032 ya está en tu billetera con un saldo de $ 320.000.',
+          texto: 'Crédito •••• 9032 ya está en tu billetera con un saldo de $320.000.',
         },
       },
     });

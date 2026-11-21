@@ -10,7 +10,7 @@ function noticia(parcial: Partial<Noticia> & Pick<Noticia, 'id'>): Noticia {
   return {
     tipo: 'VUELO',
     titulo: 'Medellín → Bogotá',
-    contenido: 'Sale el 18/11/2026 a las 06:40 · Medellín, UTC-5\nDesde $ 205.000',
+    contenido: 'Sale el 18/11/2026 a las 06:40 · Medellín, UTC-5\nDesde $205.000',
     fechaPublicacion: '28/10/2026 09:40',
     codigoVuelo: 1028,
     imagenUrl: 'http://localhost:3000/recursos/vuelo-por-defecto.svg',
@@ -77,7 +77,7 @@ describe('Noticias', () => {
     expect(t(0)).toContain('Nuevo vuelo');
     expect(t(0)).toContain('Publicada el 28/10/2026 · 09:40');
     expect(t(0)).toContain('Sale el 18/11/2026 a las 06:40 · Medellín, UTC-5');
-    expect(t(0)).toContain('Desde $ 205.000');
+    expect(t(0)).toContain('Desde $205.000');
     expect(t(1)).toContain('Promoción');
     expect(t(2)).toContain('Vuelo cancelado');
     expect(items[0].querySelector('.tipo mat-icon')).not.toBeNull();

@@ -73,7 +73,7 @@ describe('CompraConfirmada (HU17-V14, C6)', () => {
     expect(t).toContain('Medellín → Bogotá');
     expect(t).toContain('26/11/2026 · 06:40 · Económica · 2 pasajeros');
     expect(t).toContain('Pagado por este vuelo');
-    expect(t).toContain('$ 306.000');
+    expect(t).toContain('$306.000');
     expect(texto(tarjetas[0].querySelector('.codigo-reserva')!)).toBe('R000123');
     expect(texto(tarjetas[1].querySelector('.codigo-reserva')!)).toBe('R000124');
   });
@@ -81,7 +81,7 @@ describe('CompraConfirmada (HU17-V14, C6)', () => {
   it('C6.1: total pagado y tarjeta usada (del primer PAGO al recargar)', async () => {
     await abrir(`/pago/confirmada?ids=${ID_A},${ID_B}`);
     const resumen = texto(el().querySelector('.resumen')!);
-    expect(resumen).toContain('Total pagado$ 636.000');
+    expect(resumen).toContain('Total pagado$636.000');
     expect(resumen).toContain('Tarjeta usadaDébito •••• 4417');
   });
 

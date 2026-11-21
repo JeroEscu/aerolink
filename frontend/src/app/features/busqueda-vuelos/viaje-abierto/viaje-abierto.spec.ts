@@ -265,7 +265,7 @@ describe('ViajeAbierto (flujo 2, dentro de /vuelos)', { timeout: 20_000 }, () =>
       expect(caja('Tipo')).toBeUndefined();
       expect(caja('Código')).toBeUndefined();
       expect(texto(caja('Clase')!)).toContain('Clase: Primera');
-      expect(texto(caja('Precio')!)).toContain('Precio: hasta $ 500.000');
+      expect(texto(caja('Precio')!)).toContain('Precio: hasta $500.000');
     });
 
     it('«Cualquier origen»: el regreso sale del vuelo elegido, no de los criterios (B5.4)', async () => {
@@ -294,7 +294,7 @@ describe('ViajeAbierto (flujo 2, dentro de /vuelos)', { timeout: 20_000 }, () =>
         pasajeros: '2',
         pagina: '2',
       });
-      expect(texto(caja('Precio')!)).toContain('Precio: hasta $ 500.000');
+      expect(texto(caja('Precio')!)).toContain('Precio: hasta $500.000');
       expect(buscar).toHaveBeenLastCalledWith(
         expect.objectContaining({ precioMaximo: 500000, clase: 'PRIMERA', pasajeros: 2 }),
         'SALIDA',
@@ -457,7 +457,7 @@ describe('ViajeAbierto (flujo 2, dentro de /vuelos)', { timeout: 20_000 }, () =>
       expect(boton('Cambiar ida: vuelo 101')).not.toBeNull();
       expect(boton('Agregar regreso: vuelo 101')).not.toBeNull();
       expect(el().querySelector('a.vuelo__detalle')).not.toBeNull();
-      expect(texto(el().querySelector('app-panel-tu-viaje')!)).toMatch(/2 pasajeros × \$ [\d.]+/);
+      expect(texto(el().querySelector('app-panel-tu-viaje')!)).toMatch(/2 pasajeros × \$[\d.]+/);
       expect(el().querySelectorAll('app-aviso-proxima-iteracion').length).toBe(0);
       // El resumen solo comprueba la ida.
       expect(llamadas().at(-1)).toEqual({ elegido: '101', pasajeros: '2' });

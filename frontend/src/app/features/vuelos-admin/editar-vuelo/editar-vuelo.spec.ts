@@ -414,7 +414,7 @@ describe('EditarVuelo', () => {
     });
     expect(q('h1')?.textContent).toContain('Cambios guardados');
     expect(texto()).toContain('Vuelo 1011 · Pereira → Bogotá');
-    expect(texto()).toContain('Económica$ 210.000$ 220.000');
+    expect(texto()).toContain('Económica$210.000$220.000');
     expect(texto()).toContain('PuertaPor asignarA3');
     // La salida, la llegada y la primera clase no cambiaron: no aparecen.
     expect(texto()).not.toContain('Llegada');

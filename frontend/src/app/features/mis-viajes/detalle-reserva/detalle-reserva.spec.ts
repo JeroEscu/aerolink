@@ -74,14 +74,14 @@ describe('DetalleReserva (HU19-V6, HU16)', () => {
     const panel = texto(el().querySelector('.panel')!);
     expect(panel).toContain('Código de reserva');
     expect(panel).toContain('Precio por tiquete');
-    expect(panel).toContain('$ 153.000');
+    expect(panel).toContain('$153.000');
     const filas = Array.from(el().querySelectorAll('.panel__fila')).map((f) => [
       texto(f.querySelector('dt')!),
       texto(f.querySelector('dd')!).trim(),
     ]);
     expect(filas[1]).toEqual(['Pasajeros', '2']);
     expect(panel).toContain('Total de la reserva');
-    expect(panel).toContain('$ 306.000');
+    expect(panel).toContain('$306.000');
     expect(panel).toContain('Paga antes del 17/11/2026 a las 09:41');
     expect(panel).toContain('El precio quedó congelado cuando reservaste.');
   });
@@ -130,16 +130,16 @@ describe('DetalleReserva (HU19-V6, HU16)', () => {
       expect(texto(titulo)).toContain('Pagada');
       const panel = texto(el().querySelector('.panel')!);
       expect(panel).toContain('Código de reserva');
-      expect(texto(el().querySelector('.panel__original')!)).toContain('$ 170.000');
+      expect(texto(el().querySelector('.panel__original')!)).toContain('$170.000');
       expect(el().querySelector('.panel__original')!.tagName).toBe('S');
-      expect(panel).toContain('$ 153.000');
+      expect(panel).toContain('$153.000');
       expect(panel).toContain('(−10 %)');
       expect(panel).toContain('Total pagado');
-      expect(panel).toContain('$ 306.000');
+      expect(panel).toContain('$306.000');
       expect(panel).toContain('Movimientos de la tarjeta');
       const mov = texto(el().querySelector('.movimiento')!);
       expect(mov).toContain('Pago');
-      expect(mov).toContain('− $ 306.000');
+      expect(mov).toContain('− $306.000');
       expect(mov).toContain('Débito •••• 4417 · 14/11/2026 · 18:20');
     });
 
@@ -161,7 +161,7 @@ describe('DetalleReserva (HU19-V6, HU16)', () => {
       await abrir(c);
       const filas = Array.from(el().querySelectorAll('.movimiento')).map((m) => texto(m));
       expect(filas[1]).toContain('Reintegro');
-      expect(filas[1]).toContain('+ $ 306.000');
+      expect(filas[1]).toContain('+ $306.000');
     });
 
     it('sin descuento no hay precio tachado', async () => {

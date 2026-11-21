@@ -187,14 +187,14 @@ describe('ResumenViaje (B6, HU-15 R1)', () => {
       expect(texto()).toContain('por tiquete · 20 cupos disponibles');
       expect(texto()).toContain('por tiquete · 5 cupos disponibles');
       expect(texto(el().querySelector('.vuelo__subtotal')!)).toContain('Subtotal del vuelo');
-      expect(texto(el().querySelector('.vuelo__subtotal')!)).toContain('2 pasajeros × $ 200.000');
-      expect(texto(el().querySelector('.vuelo__subtotal')!)).toContain('$ 400.000');
+      expect(texto(el().querySelector('.vuelo__subtotal')!)).toContain('2 pasajeros × $200.000');
+      expect(texto(el().querySelector('.vuelo__subtotal')!)).toContain('$400.000');
       const panel = texto(el().querySelector('app-panel-tu-viaje')!);
       expect(panel).toContain('Tu viaje');
       expect(panel).toContain('Vuelo de ida · 101');
       expect(panel).toContain('Bogotá → Medellín · Económica');
-      expect(panel).toContain('2 pasajeros × $ 200.000');
-      expect(panel).toContain('Total$ 400.000');
+      expect(panel).toContain('2 pasajeros × $200.000');
+      expect(panel).toContain('Total$400.000');
       expect(botonConTexto('Reservar')).toBeTruthy();
     });
 
@@ -217,9 +217,9 @@ describe('ResumenViaje (B6, HU-15 R1)', () => {
       await crear({ ida: vuelo(101, true, 20) });
       expect(el().querySelectorAll('.vuelo s').length).toBe(2);
       expect(texto(el().querySelector('.promo')!)).toContain('-20 %');
-      expect(texto()).toContain('$ 160.000');
-      expect(texto()).toContain('$ 320.000');
-      expect(texto(el().querySelector('app-panel-tu-viaje')!)).toContain('Total$ 320.000');
+      expect(texto()).toContain('$160.000');
+      expect(texto()).toContain('$320.000');
+      expect(texto(el().querySelector('app-panel-tu-viaje')!)).toContain('Total$320.000');
     });
 
     it('la duración y las horas con su zona se muestran', async () => {
@@ -234,7 +234,7 @@ describe('ResumenViaje (B6, HU-15 R1)', () => {
 
     it('un pasajero lo dice en singular', async () => {
       await crear({ pasajeros: 1 });
-      expect(texto(el().querySelector('app-panel-tu-viaje')!)).toContain('1 pasajero × $ 200.000');
+      expect(texto(el().querySelector('app-panel-tu-viaje')!)).toContain('1 pasajero × $200.000');
     });
   });
 
@@ -243,7 +243,7 @@ describe('ResumenViaje (B6, HU-15 R1)', () => {
       await crear({ filtroClaseIda: 'PRIMERA' });
       expect(radioElegido('ida')).toBe(1);
       expect(texto(el().querySelector('app-panel-tu-viaje')!)).toContain('Primera clase');
-      expect(texto(el().querySelector('app-panel-tu-viaje')!)).toContain('Total$ 800.000');
+      expect(texto(el().querySelector('app-panel-tu-viaje')!)).toContain('Total$800.000');
     });
 
     it('con 1 cupo en económica y 3 pasajeros viene elegida Primera y Económica queda deshabilitada', async () => {
@@ -295,12 +295,12 @@ describe('ResumenViaje (B6, HU-15 R1)', () => {
       const subtotales = Array.from(el().querySelectorAll('.vuelo__subtotal-valor')).map((s) =>
         texto(s).trim(),
       );
-      expect(subtotales).toEqual(['$ 600.000', '$ 1.200.000']);
+      expect(subtotales).toEqual(['$600.000', '$1.200.000']);
       const panel = texto(el().querySelector('app-panel-tu-viaje')!);
       expect(panel).toContain('Vuelo de ida · 1056');
       expect(panel).toContain('Vuelo de regreso · 1055');
       expect(panel).toContain('Medellín → Bogotá · Primera clase');
-      expect(panel).toContain('Total$ 1.800.000');
+      expect(panel).toContain('Total$1.800.000');
       expect(panel).toContain('Aplica a los dos vuelos del resumen.');
     });
 
@@ -411,7 +411,7 @@ describe('ResumenViaje (B6, HU-15 R1)', () => {
         'No puedes reservar con esta cuenta. Para reservar debes ser mayor de edad. Puedes seguir consultando vuelos.',
       );
       expect(botonConTexto('Agregar al carrito')).toBeTruthy();
-      expect(panel).toContain('Total$ 400.000');
+      expect(panel).toContain('Total$400.000');
     });
   });
 });

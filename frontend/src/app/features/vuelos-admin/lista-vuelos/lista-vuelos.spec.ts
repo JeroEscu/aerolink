@@ -400,7 +400,7 @@ describe('ListaVuelos', () => {
     expect(tarjetas.length).toBe(4);
     expect(tarjetas[0].textContent).toContain('1003');
     expect(tarjetas[0].textContent).toContain('05/11/2026 · 06:50 UTC-5');
-    expect(tarjetas[0].textContent).toContain('$ 1.290.000');
+    expect(tarjetas[0].textContent).toContain('$1.290.000');
     expect(tarjetas[2].textContent).toContain('-15 %');
     expect(tarjetas[1].textContent).toContain('Por asignar');
   });

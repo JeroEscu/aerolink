@@ -205,7 +205,7 @@ describe('PaginaBilletera', () => {
   });
 
   it('con aviso de éxito el foco va al título, para que la página quede arriba', async () => {
-    history.replaceState({ aviso: { titulo: 'Recarga hecha.', texto: 'Sumaste $ 1.' } }, '');
+    history.replaceState({ aviso: { titulo: 'Recarga hecha.', texto: 'Sumaste $1.' } }, '');
     await abrir(adulto(tres));
     expect(document.activeElement).toBe(el().querySelector('h1'));
   });

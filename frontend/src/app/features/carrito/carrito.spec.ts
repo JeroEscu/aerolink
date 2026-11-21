@@ -112,7 +112,7 @@ describe('Carrito (HU-17, C2)', () => {
       expect(panel()).toContain('Tu selección');
       expect(panel()).toContain('3 vuelos · 5 tiquetes');
       expect(panel()).toContain('Vuelo 1056');
-      expect(panel()).toContain('Total$ 846.000');
+      expect(panel()).toContain('Total$846.000');
       expect(inactivo(continuarBtn())).toBe(false);
       expect(texto(continuarBtn())).toContain('Continuar');
       expect(panel()).toContain('Elige los vuelos que quieres comprar o reservar ahora.');
@@ -130,13 +130,13 @@ describe('Carrito (HU-17, C2)', () => {
       casillas()[0].click();
       await asentar();
       expect(panel()).toContain('2 vuelos · 3 tiquetes');
-      expect(panel()).toContain('Total$ 516.000');
+      expect(panel()).toContain('Total$516.000');
       expect(panel()).not.toContain('Vuelo 1056');
       casillas()[1].click();
       casillas()[2].click();
       await asentar();
       expect(panel()).toContain('0 vuelos · 0 tiquetes');
-      expect(panel()).toContain('Total$ 0');
+      expect(panel()).toContain('Total$0');
       expect(inactivo(continuarBtn())).toBe(true);
     });
 
@@ -217,7 +217,7 @@ describe('Carrito (HU-17, C2)', () => {
       expect(avisos[0]).toContain('No hay cupos suficientes.');
       expect(avisos[1]).toContain('Superas el límite de 5 tiquetes.');
       expect(panel()).toContain('1 vuelo · 1 tiquete');
-      expect(panel()).toContain('Total$ 210.000');
+      expect(panel()).toContain('Total$210.000');
       expect(inactivo(continuarBtn())).toBe(false);
     });
   });
@@ -231,10 +231,10 @@ describe('Carrito (HU-17, C2)', () => {
       await asentar();
       expect(cambiar).toHaveBeenCalledWith(itemConPromocion().id, { pasajeros: 3 });
       // Antes de la respuesta ya se ve el subtotal nuevo y el total de «Tu selección».
-      expect(panel()).toContain('Total$ 669.000');
+      expect(panel()).toContain('Total$669.000');
       resolver(itemConPromocion({ pasajeros: 3, subtotal: '459000' }));
       await asentar();
-      expect(panel()).toContain('Total$ 669.000');
+      expect(panel()).toContain('Total$669.000');
     });
 
     it('al pasar a Primera usa el precio de esa clase', async () => {
@@ -243,7 +243,7 @@ describe('Carrito (HU-17, C2)', () => {
       el().querySelectorAll<HTMLButtonElement>('mat-button-toggle button')[1].click();
       await asentar();
       expect(cambiar).toHaveBeenCalledWith(itemConPromocion().id, { clase: 'PRIMERA' });
-      expect(panel()).toContain('Total$ 639.000');
+      expect(panel()).toContain('Total$639.000');
     });
 
     it('un ítem marcado que pasa a alcanzar vuelve a ser seleccionable', async () => {
@@ -254,7 +254,7 @@ describe('Carrito (HU-17, C2)', () => {
       await asentar();
       expect(casillas()[0].disabled).toBe(false);
       expect(casillas()[0].checked).toBe(true);
-      expect(panel()).toContain('Total$ 330.000');
+      expect(panel()).toContain('Total$330.000');
     });
 
     it('un ítem que pasa a marcado sale de la selección', async () => {

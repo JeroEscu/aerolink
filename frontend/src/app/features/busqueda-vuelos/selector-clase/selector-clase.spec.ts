@@ -62,7 +62,7 @@ describe('SelectorClase (J1, X5, clarificación 6)', () => {
     expect(grupo.getAttribute('aria-label')).toBe('Clase del vuelo 1056');
     expect(radios().length).toBe(2);
     expect(texto()).toContain('Económica');
-    expect(texto()).toContain('$ 170.000');
+    expect(texto()).toContain('$170.000');
     expect(texto()).toContain('por tiquete · 85 cupos disponibles');
     expect(texto()).toContain('Primera clase');
     expect(texto()).toContain('por tiquete · 6 cupos disponibles');
@@ -74,8 +74,8 @@ describe('SelectorClase (J1, X5, clarificación 6)', () => {
     await crear(vuelo(85, 6, 10), 'PRIMERA');
     expect(el().querySelectorAll('s').length).toBe(2);
     expect(texto(el().querySelector('.promo')!)).toContain('-10 %');
-    expect(texto()).toContain('$ 153.000');
-    expect(texto()).toContain('$ 319.500');
+    expect(texto()).toContain('$153.000');
+    expect(texto()).toContain('$319.500');
     expect(radios().map((r) => r.checked)).toEqual([false, true]);
   });
 

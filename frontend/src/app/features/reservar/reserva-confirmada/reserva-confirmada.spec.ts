@@ -79,7 +79,7 @@ describe('ReservaConfirmada (HU-15, R3)', () => {
     expect(t).toContain('Económica');
     expect(t).toContain('2 pasajeros');
     expect(t).toContain('Paga antes del 17/11/2026 a las 09:41');
-    expect(t).toContain('$ 306.000');
+    expect(t).toContain('$306.000');
     expect(texto(tarjetas[0].querySelector('.codigo-reserva')!)).toBe('R000123');
   });
 

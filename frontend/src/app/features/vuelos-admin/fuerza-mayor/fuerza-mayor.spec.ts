@@ -379,7 +379,7 @@ describe('FuerzaMayor (HU12)', () => {
     expect(texto()).toContain('Resueltos 8 de 10');
     expect(fila('Reprogramados')).toBe('8');
     expect(fila('Reintegrados')).toBe('0');
-    expect(fila('Total a reintegrar')).toBe('$ 0');
+    expect(fila('Total a reintegrar')).toBe('$0');
     // A5.3: «Sin resolver» = total − resueltos (incluye los 2 de la reserva en conflicto).
     expect(fila('Sin resolver')).toBe('2');
     expect(['Reprogramados', 'Reubicados', 'Reintegrados', 'Sin resolver'].reduce((n, f) => n + Number(fila(f)), 0)).toBe(10);
@@ -583,7 +583,7 @@ describe('FuerzaMayor (HU12)', () => {
       expect(texto()).toContain('CANCELADO');
       expect(texto()).toContain('Cierre del aeropuerto por clima adverso');
       expect(texto()).toContain('10 resueltos: 9 reprogramados, 0 reubicados, 1 reintegrados');
-      expect(texto()).toContain('$ 410.000 a la tarjeta con que se pagó');
+      expect(texto()).toContain('$410.000 a la tarjeta con que se pagó');
       expect(texto()).toContain('Vuelo 1020: 9 económica');
       expect(texto()).toContain('6 canceladas, con aviso a quien las hizo');
       expect(texto()).toContain('Los correos se están enviando');

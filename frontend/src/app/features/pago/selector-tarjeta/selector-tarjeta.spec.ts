@@ -44,7 +44,7 @@ describe('SelectorTarjeta (HU17-V9)', () => {
     const opciones = Array.from(el().querySelectorAll('.opcion')).map(texto);
     expect(opciones[0]).toContain('Débito •••• 4417');
     expect(opciones[0]).toContain('Vence 08/2028');
-    expect(opciones[0]).toContain('Saldo $ 1.485.000');
+    expect(opciones[0]).toContain('Saldo $1.485.000');
     expect(opciones[1]).toContain('Crédito •••• 9032');
   });
 

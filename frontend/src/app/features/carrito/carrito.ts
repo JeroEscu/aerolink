@@ -285,7 +285,7 @@ export class Carrito {
     const n = this.items().length;
     const confirmado = await this.confirmar({
       titulo: '¿Vaciar el carrito?',
-      mensaje: `Se quitarán ${n === 1 ? 'el vuelo' : `los ${n} vuelos`} del carrito. No se cobra nada: ningún vuelo del carrito tiene cupos guardados.`,
+      mensaje: `Se ${n === 1 ? 'quitará el vuelo' : `quitarán los ${n} vuelos`} del carrito. No se cobra nada: ningún vuelo del carrito tiene cupos guardados.`,
       accion: 'Vaciar carrito',
       destructiva: true,
     });

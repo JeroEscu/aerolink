@@ -125,17 +125,17 @@ describe('MovimientosTarjeta', () => {
       '14/11/2026 11:45',
       'add Recarga',
       'Recarga de saldo',
-      '+ $ 300.000',
-      '$ 1.485.000',
+      '+ $300.000',
+      '$1.485.000',
     ]);
     expect(f2[0]).toBe('10/11/2026 15:18');
     expect(f2[1]).toBe('north_east Pago');
-    expect(f2[3]).toBe('− $ 215.000');
-    expect(f2[4]).toBe('$ 1.185.000');
+    expect(f2[3]).toBe('− $215.000');
+    expect(f2[4]).toBe('$1.185.000');
     // La fecha en UTC es el 15/10 pero en Colombia sigue siendo el 14/10 a las 22:30.
     expect(f3[0]).toBe('14/10/2026 22:30');
     expect(f3[1]).toBe('undo Reintegro');
-    expect(f3[3]).toBe('+ $ 1.100.000');
+    expect(f3[3]).toBe('+ $1.100.000');
   });
 
   it('C8.1 a C8.3: PAGO y REINTEGRO llevan «Ver detalle del viaje» a su reserva; la RECARGA, no', async () => {
@@ -177,9 +177,9 @@ describe('MovimientosTarjeta', () => {
     const t = (i: number) => items[i].textContent?.replace(/\s+/g, ' ') ?? '';
     expect(t(0)).toContain('Recarga');
     expect(t(0)).toContain('14/11/2026 · 11:45');
-    expect(t(0)).toContain('+ $ 300.000');
-    expect(t(0)).toContain('Saldo después: $ 1.485.000');
-    expect(t(1)).toContain('− $ 215.000');
+    expect(t(0)).toContain('+ $300.000');
+    expect(t(0)).toContain('Saldo después: $1.485.000');
+    expect(t(1)).toContain('− $215.000');
     expect(t(1)).toContain('R000127 · Medellín → Bogotá');
   });
 
@@ -285,7 +285,7 @@ describe('MovimientosTarjeta', () => {
     await abrir(pagina([reintegro, pago], 2), { tarjeta: tarjeta({ vencida: true }) });
     expect(filas().length).toBe(2);
     expect(celdas(filas()[0])[1]).toBe('undo Reintegro');
-    expect(celdas(filas()[0])[3]).toBe('+ $ 1.100.000');
+    expect(celdas(filas()[0])[3]).toBe('+ $1.100.000');
   });
 
   it('cambiar de tarjeta, de filtro o de página vuelve a pedir los movimientos', async () => {

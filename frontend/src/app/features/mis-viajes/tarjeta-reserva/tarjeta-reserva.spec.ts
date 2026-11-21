@@ -26,7 +26,7 @@ describe('TarjetaReserva (HU19-V1)', () => {
     expect(texto(el.querySelector('.tarjeta__plazo')!)).toContain(
       'Paga antes del 17/11/2026 a las 09:41',
     );
-    expect(texto(el.querySelector('.tarjeta__total')!)).toContain('Total de la reserva$ 306.000');
+    expect(texto(el.querySelector('.tarjeta__total')!)).toContain('Total de la reserva$306.000');
   });
 
   it('con un pasajero y primera clase lo dice en singular', () => {

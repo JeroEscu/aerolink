@@ -33,7 +33,7 @@ describe('TarjetaBilletera', () => {
     expect(texto()).toContain('Débito •••• 4417');
     expect(texto()).toContain('Camila Restrepo · Vence 08/2028');
     expect(texto()).toContain('Saldo');
-    expect(texto()).toContain('$ 1.485.000');
+    expect(texto()).toContain('$1.485.000');
     expect(texto()).not.toContain('Vencida');
     expect(texto()).not.toContain('No se puede recargar');
   });

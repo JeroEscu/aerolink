@@ -165,8 +165,8 @@ describe('VuelosApiService', () => {
 
 describe('formatos de vuelo', () => {
   it('formatoPesos usa punto de miles', () => {
-    expect(formatoPesos(3350000)).toBe('$ 3.350.000');
-    expect(formatoPesos(190000)).toBe('$ 190.000');
+    expect(formatoPesos(3350000)).toBe('$3.350.000');
+    expect(formatoPesos(190000)).toBe('$190.000');
   });
 
   it('formatoDuracion', () => {

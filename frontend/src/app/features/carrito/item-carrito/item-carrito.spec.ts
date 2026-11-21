@@ -38,17 +38,17 @@ describe('ItemDelCarrito (HU17-V1)', () => {
     expect(t).toContain('Bogotá → Medellín');
     expect(t).toContain('23/11/2026 · 07:30 → 08:35 · 1 h 05 min');
     expect(t).toContain('Precio por tiquete');
-    expect(t).toContain('$ 165.000');
+    expect(t).toContain('$165.000');
     expect(t).toContain('Subtotal · 2 pasajeros');
-    expect(t).toContain('$ 330.000');
+    expect(t).toContain('$330.000');
   });
 
   it('con promoción: original tachado, porcentaje y precio final', async () => {
     await crear(itemConPromocion());
     const precio = texto(el().querySelector('.item__precio-valor')!);
-    expect(precio).toContain('$ 170.000');
+    expect(precio).toContain('$170.000');
     expect(precio).toContain('-10 %');
-    expect(precio).toContain('$ 153.000');
+    expect(precio).toContain('$153.000');
     expect(el().querySelector('s')).not.toBeNull();
   });
 

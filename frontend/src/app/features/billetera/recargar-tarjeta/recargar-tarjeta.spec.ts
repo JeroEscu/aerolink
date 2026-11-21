@@ -103,9 +103,9 @@ describe('RecargarTarjeta', () => {
     expect(q('a.miga')?.getAttribute('href')).toBe('/billetera');
     expect(texto()).toContain('Débito •••• 4417');
     expect(texto()).toContain('Camila Restrepo · Vence 08/2028');
-    expect(q('.tarjeta__saldo')?.textContent).toContain('$ 1.485.000');
+    expect(q('.tarjeta__saldo')?.textContent).toContain('$1.485.000');
     expect(texto()).toContain('Monto a recargar');
-    expect(texto()).toContain('Entre $ 10.000 y $ 50.000.000 por recarga.');
+    expect(texto()).toContain('Entre $10.000 y $50.000.000 por recarga.');
     expect(fila('Recarga')).toBe('—');
     expect(fila('Saldo nuevo')).toBe('—');
     expect(boton().textContent).toContain('Recargar');
@@ -116,8 +116,8 @@ describe('RecargarTarjeta', () => {
     await abrir(billetera([tarjeta()]));
     await escribir('200000');
     expect(q<HTMLInputElement>('#monto')!.value).toBe('200.000');
-    expect(fila('Recarga')).toBe('+ $ 200.000');
-    expect(fila('Saldo nuevo')).toBe('$ 1.685.000');
+    expect(fila('Recarga')).toBe('+ $200.000');
+    expect(fila('Saldo nuevo')).toBe('$1.685.000');
     expect(boton().disabled).toBe(false);
   });
 
@@ -128,7 +128,7 @@ describe('RecargarTarjeta', () => {
       await escribir(valor);
       q<HTMLInputElement>('#monto')!.dispatchEvent(new Event('blur'));
       await asentar();
-      expect(texto()).toContain('El monto debe estar entre $ 10.000 y $ 50.000.000.');
+      expect(texto()).toContain('El monto debe estar entre $10.000 y $50.000.000.');
       expect(boton().disabled).toBe(true);
       expect(fila('Saldo nuevo')).toBe('—');
       expect(abrirDialogo).not.toHaveBeenCalled();
@@ -140,8 +140,8 @@ describe('RecargarTarjeta', () => {
     await escribir('100000');
     const aviso = q('app-aviso.aviso--error');
     expect(aviso?.textContent).toContain('La recarga supera el saldo máximo.');
-    expect(aviso?.textContent).toContain('Una tarjeta no puede tener más de $ 999.999.999.');
-    expect(aviso?.textContent).toContain('A esta tarjeta puedes sumarle hasta $ 49.999.');
+    expect(aviso?.textContent).toContain('Una tarjeta no puede tener más de $999.999.999.');
+    expect(aviso?.textContent).toContain('A esta tarjeta puedes sumarle hasta $49.999.');
     expect(boton().disabled).toBe(true);
     expect(fila('Recarga')).toBe('—');
     expect(fila('Saldo nuevo')).toBe('—');
@@ -149,7 +149,7 @@ describe('RecargarTarjeta', () => {
     await escribir('49999');
     expect(q('app-aviso.aviso--error')).toBeNull();
     expect(boton().disabled).toBe(false);
-    expect(fila('Saldo nuevo')).toBe('$ 999.999.999');
+    expect(fila('Saldo nuevo')).toBe('$999.999.999');
   });
 
   it('con el campo vacío, «Recargar» muestra el error de obligatorio y no abre el diálogo', async () => {
@@ -192,7 +192,7 @@ describe('RecargarTarjeta', () => {
       state: {
         aviso: {
           titulo: 'Recarga hecha.',
-          texto: 'Sumaste $ 200.000 a Débito •••• 4417. Saldo nuevo: $ 1.685.000.',
+          texto: 'Sumaste $200.000 a Débito •••• 4417. Saldo nuevo: $1.685.000.',
         },
       },
     });

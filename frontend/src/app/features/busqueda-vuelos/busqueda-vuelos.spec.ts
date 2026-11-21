@@ -246,7 +246,7 @@ describe('BusquedaVuelos', () => {
         'SALIDA',
         1,
       );
-      expect(texto(caja('Precio'))).toContain('Precio: hasta $ 500.000');
+      expect(texto(caja('Precio'))).toContain('Precio: hasta $500.000');
       expect(caja('Precio').querySelector('.filtro__quitar')).not.toBeNull();
     });
 
@@ -344,7 +344,7 @@ describe('BusquedaVuelos', () => {
       expect(el().querySelector<HTMLInputElement>('#busqueda-fecha-hasta')!.value).toBe(F4.dmy);
       expect(el().querySelector('.pasajeros output')?.textContent).toBe('2');
       expect(texto(caja('Hora'))).toContain('Hora: 06:00–12:00');
-      expect(texto(caja('Precio'))).toContain('Precio: hasta $ 500.000');
+      expect(texto(caja('Precio'))).toContain('Precio: hasta $500.000');
       expect(texto(caja('Clase'))).toContain('Clase: Primera');
       expect(texto(caja('Tipo'))).toContain('Tipo: Nacional');
       expect(texto(caja('Duración'))).toContain('Duración: hasta 3 h');
