@@ -5,7 +5,7 @@ export interface DatosCorreoNoticia {
   destino: string;
   /** Texto de la salida con zona, por ejemplo «Sale el 18/11/2026 a las 06:40 · Medellín, UTC-5». */
   salida: string;
-  /** Contenido de «Desde $ X». */
+  /** Contenido de «Desde $X». */
   desde: string;
   urlVuelo: string;
   urlPerfil: string;

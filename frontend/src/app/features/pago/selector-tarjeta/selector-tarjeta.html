@@ -1,0 +1,32 @@
+<mat-radio-group
+  class="tarjetas"
+  [attr.aria-label]="nombre()"
+  [value]="seleccionada()"
+  [disabled]="deshabilitado()"
+  (change)="alCambiar($event)"
+>
+  @for (t of tarjetas(); track t.id) {
+    <mat-radio-button
+      class="opcion"
+      [class.opcion--elegida]="t.id === seleccionada()"
+      [class.opcion--vencida]="t.vencida"
+      [value]="t.id"
+      [disabled]="t.vencida"
+    >
+      <span class="opcion__cuerpo">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">credit_card</mat-icon>
+        <span class="opcion__texto">
+          <span class="opcion__dato">{{ dato(t) }}</span>
+          <span class="opcion__detalle">{{ vence(t) }}</span>
+          <span class="opcion__detalle">Saldo {{ saldo(t) }}</span>
+          @if (t.vencida) {
+            <span class="insignia-vencida">
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">event_busy</mat-icon>
+              Vencida
+            </span>
+          }
+        </span>
+      </span>
+    </mat-radio-button>
+  }
+</mat-radio-group>

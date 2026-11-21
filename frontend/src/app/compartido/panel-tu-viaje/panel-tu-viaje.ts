@@ -11,6 +11,8 @@ export interface LineaPanel {
   /** Precio por tiquete */
   precio: string;
   subtotal: string;
+  /** Insignia junto al título, p. ej. «Ahora» en el vuelo cuyos viajeros se piden (recorrido del carrito) */
+  insignia?: string;
 }
 
 /**
@@ -28,6 +30,8 @@ export class PanelTuViaje {
   /** Total en dígitos enteros */
   readonly total = input.required<string>();
   readonly titulo = input('Tu viaje');
+  /** Línea bajo el título, p. ej. «3 vuelos · 5 tiquetes» en «Tu selección» del carrito */
+  readonly subtitulo = input<string | null>(null);
 
   protected pesos(valor: string): string {
     return pesosDeCadena(valor);

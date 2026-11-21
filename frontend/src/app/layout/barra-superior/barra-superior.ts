@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, effect, inject, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatAnchor, MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -7,12 +7,14 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/ro
 import { filter, map } from 'rxjs';
 import { Avatar } from '../../compartido/avatar/avatar';
 import {
+  RUTA_CARRITO,
   RUTA_CUENTA,
   RUTA_INICIO,
   RUTA_INICIAR_SESION,
   RUTA_PERFIL,
   RUTA_REGISTRO,
 } from '../../core/rutas';
+import { ContadorCarritoService } from '../../core/carrito/contador-carrito.service';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { esRutaAfin, OpcionMenu, opcionesDeMenu } from '../opciones-menu';
 
@@ -29,6 +31,7 @@ import { esRutaAfin, OpcionMenu, opcionesDeMenu } from '../opciones-menu';
 })
 export class BarraSuperior {
   protected readonly sesion = inject(SesionService);
+  protected readonly carrito = inject(ContadorCarritoService);
   private readonly router = inject(Router);
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -39,6 +42,7 @@ export class BarraSuperior {
   );
   protected readonly rutaIniciarSesion = RUTA_INICIAR_SESION;
   protected readonly rutaRegistro = RUTA_REGISTRO;
+  protected readonly rutaCarrito = RUTA_CARRITO;
 
   /** Opciones del rol para escritorio (el perfil es el chip de la derecha). */
   protected readonly opciones = computed(() =>
@@ -49,6 +53,14 @@ export class BarraSuperior {
   protected readonly rutaLogo = computed(() =>
     this.sesion.pendiente() ? this.sesion.rutaDeInicio() : RUTA_INICIO,
   );
+
+  protected readonly esCliente = computed(() => this.sesion.rol() === 'CLIENTE');
+
+  /** Nombre accesible del carrito: «Carrito, 2 vuelos» («1 vuelo»; «Carrito» si está vacío). */
+  protected readonly nombreCarrito = computed(() => {
+    const n = this.carrito.cantidad();
+    return n === 0 ? 'Carrito' : `Carrito, ${n === 1 ? '1 vuelo' : n + ' vuelos'}`;
+  });
 
   protected readonly esRoot = computed(() => this.sesion.rol() === 'ROOT');
   protected readonly rutaPerfil = computed(() => (this.esRoot() ? RUTA_CUENTA : RUTA_PERFIL));
@@ -85,6 +97,14 @@ export class BarraSuperior {
     }
     return (u.usuario ?? '').slice(0, 2).toUpperCase();
   });
+
+  constructor() {
+    // El contador sigue a la sesión: se pide al entrar como cliente y se borra al salir (C10).
+    effect(() => {
+      const cliente = this.esCliente();
+      untracked(() => (cliente ? void this.carrito.refrescar() : this.carrito.reiniciar()));
+    });
+  }
 
   /** Opción resaltada por una ruta afín (el recorrido de reserva mantiene «Buscar vuelos»). */
   protected esAfin(opcion: OpcionMenu): boolean {

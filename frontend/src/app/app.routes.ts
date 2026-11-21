@@ -190,5 +190,44 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/mis-viajes/detalle-reserva/detalle-reserva').then((m) => m.DetalleReserva),
   },
+  {
+    path: 'carrito',
+    title: 'Carrito · Aerolink',
+    canActivate: [rolGuard('CLIENTE')],
+    loadComponent: () => import('./features/carrito/carrito').then((m) => m.Carrito),
+  },
+  {
+    path: 'carrito/viajeros',
+    title: 'Viajeros del carrito · Aerolink',
+    canActivate: [rolGuard('CLIENTE')],
+    loadComponent: () =>
+      import('./features/carrito/viajeros-carrito/viajeros-carrito').then(
+        (m) => m.ViajerosCarrito,
+      ),
+  },
+  {
+    path: 'carrito/confirmar',
+    title: 'Confirma tus vuelos · Aerolink',
+    canActivate: [rolGuard('CLIENTE')],
+    loadComponent: () =>
+      import('./features/carrito/confirmar-carrito/confirmar-carrito').then(
+        (m) => m.ConfirmarCarrito,
+      ),
+  },
+  {
+    path: 'pago',
+    title: 'Pagar · Aerolink',
+    canActivate: [rolGuard('CLIENTE')],
+    loadComponent: () => import('./features/pago/pago').then((m) => m.Pago),
+  },
+  {
+    path: 'pago/confirmada',
+    title: 'Compra confirmada · Aerolink',
+    canActivate: [rolGuard('CLIENTE')],
+    loadComponent: () =>
+      import('./features/pago/compra-confirmada/compra-confirmada').then(
+        (m) => m.CompraConfirmada,
+      ),
+  },
   { path: '**', redirectTo: '' },
 ];

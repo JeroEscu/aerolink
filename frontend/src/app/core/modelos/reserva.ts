@@ -57,13 +57,22 @@ export interface PedidoReserva {
   viajeros: ViajeroEntrada[];
 }
 
-export type EtiquetaReserva = 'RESERVADA' | 'VENCIDA' | 'CANCELADA';
+export type EtiquetaReserva = 'RESERVADA' | 'VENCIDA' | 'CANCELADA' | 'PAGADA';
 
 export interface ViajeroReserva {
   nombres: string;
   apellidos: string;
   tipoDocumento: string;
   documento: string;
+}
+
+/** PAGO o REINTEGRO de una compra, con la tarjeta que se usó (018 §5.10). */
+export interface MovimientoReserva {
+  tipo: 'PAGO' | 'REINTEGRO';
+  monto: string;
+  /** ISO 8601 */
+  fecha: string;
+  tarjeta: { tipo: 'CREDITO' | 'DEBITO'; ultimos4: string };
 }
 
 export interface Reserva {
@@ -87,9 +96,20 @@ export interface Reserva {
   total: string;
   /** ISO 8601 */
   fechaCreacion: string;
-  fechaVencimiento: string;
+  /** Nulo en una compra directa (nunca fue reserva) */
+  fechaVencimiento: string | null;
   fechaCancelacion: string | null;
+  /** ISO 8601; solo PAGADA */
+  fechaPago: string | null;
+  /** Costo de la clase sin promoción (para el tachado) */
+  costoTiquete: string;
+  /** Solo RESERVADA vigente: precio de hoy por tiquete */
+  precioActualTiquete: string | null;
   puedeCancelar: boolean;
+  /** Verdadero con una RESERVADA vigente */
+  puedePagar: boolean;
+  /** PAGO y REINTEGRO de la compra; vacío salvo PAGADA */
+  movimientos: MovimientoReserva[];
 }
 
 export interface RespuestaReservas {
@@ -106,6 +126,23 @@ export interface ReservaLista {
   /** ISO 8601 */
   fechaVencimiento: string;
   venceHoy: boolean;
+}
+
+/** Una compra de la pestaña Compras (`GET /api/compras`, plan 018 §5.9). */
+export interface CompraLista {
+  id: string;
+  codigo: string;
+  vuelo: { codigo: number; origen: string; destino: string; salida: HoraVuelo };
+  clase: ClaseVuelo;
+  pasajeros: number;
+  total: string;
+}
+
+export interface PaginaCompras {
+  elementos: CompraLista[];
+  total: number;
+  pagina: number;
+  tamano: number;
 }
 
 export interface PaginaReservas {
@@ -140,6 +177,11 @@ export function textoFechaHora(iso: string): string {
   const partes = FORMATO_FECHA_HORA.formatToParts(new Date(iso));
   const valor = (tipo: string) => partes.find((p) => p.type === tipo)?.value ?? '';
   return `${valor('day')}/${valor('month')}/${valor('year')} a las ${valor('hour')}:${valor('minute')}`;
+}
+
+/** «14/11/2026 · 18:20», en hora de Colombia, a partir de un ISO 8601 (movimientos de la tarjeta). */
+export function textoFechaHoraCorta(iso: string): string {
+  return textoFechaHora(iso).replace(' a las ', ' · ');
 }
 
 /** «Paga antes del 17/11/2026 a las 09:41», en hora de Colombia. */

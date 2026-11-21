@@ -356,7 +356,7 @@ export function resumirLote(datos: DatosLote, resoluciones: ResolucionLote[]): R
   };
 }
 
-/** `$ 2.337.000` a partir de dígitos enteros. */
+/** `$2.337.000` a partir de dígitos enteros. */
 export function pesosDeDigitos(digitos: string): string {
   return formatoPesos(Number(digitos));
 }

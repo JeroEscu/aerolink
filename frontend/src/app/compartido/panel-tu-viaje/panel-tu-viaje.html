@@ -1,10 +1,18 @@
 <section class="panel" aria-labelledby="panel-titulo">
   <h2 class="panel__titulo" id="panel-titulo">{{ titulo() }}</h2>
+  @if (subtitulo(); as texto) {
+    <p class="panel__subtitulo">{{ texto }}</p>
+  }
   <ul class="panel__lineas">
     @for (l of lineas(); track l.titulo) {
       <li class="linea">
         <div class="linea__texto">
-          <p class="linea__titulo">{{ l.titulo }}</p>
+          <p class="linea__titulo">
+            {{ l.titulo }}
+            @if (l.insignia) {
+              <span class="linea__insignia">{{ l.insignia }}</span>
+            }
+          </p>
           <p class="linea__detalle">{{ l.detalle }}</p>
           <p class="linea__detalle">{{ pasajeros(l.pasajeros) }} × {{ pesos(l.precio) }}</p>
         </div>

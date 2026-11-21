@@ -11,6 +11,22 @@
   margin-top: 24px;
 }
 
+// Éxito o error de «Agregar al carrito»: a todo el ancho, sobre las dos columnas (HU15-V5, V6).
+.resumen-viaje__avisos {
+  display: grid;
+  gap: 16px;
+}
+
+.aviso-titulo {
+  display: block;
+}
+
+.resumen-viaje__ir {
+  display: flex;
+  width: fit-content;
+  margin-top: 12px;
+}
+
 .resumen-viaje__vuelos {
   display: grid;
   gap: 24px;
@@ -167,6 +183,12 @@ button.reservar {
   margin-top: 8px;
 }
 
+.agregar-carrito {
+  display: flex;
+  width: 100%;
+  margin-top: 16px;
+}
+
 @media (min-width: 600px) {
   .vuelo__horas {
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -176,6 +198,10 @@ button.reservar {
 @media (min-width: 1024px) {
   .resumen-viaje {
     grid-template-columns: minmax(0, 1fr) 360px;
+  }
+
+  .resumen-viaje__avisos {
+    grid-column: 1 / -1;
   }
 
   .resumen-viaje__lateral {

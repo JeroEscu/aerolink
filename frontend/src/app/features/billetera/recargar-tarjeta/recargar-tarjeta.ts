@@ -8,7 +8,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
 import { MatProgressBar } from '@angular/material/progress-bar';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 import { Aviso } from '../../../compartido/aviso/aviso';
 import { BilleteraApiService } from '../../../core/billetera/billetera-api.service';
 import {
@@ -30,6 +30,7 @@ import {
   textoVencimiento,
 } from '../../../core/modelos/billetera';
 import { formatoPesos } from '../../../core/modelos/vuelo';
+import { destinoVueltaPago } from '../../../core/billetera/volver-pago';
 import { RUTA_BILLETERA } from '../../../core/rutas';
 import { conMiles } from '../../vuelos-admin/programar-vuelo/validadores-vuelo';
 import { AvisoMenor } from '../aviso-menor/aviso-menor';
@@ -82,7 +83,15 @@ export class RecargarTarjeta {
   private readonly router = inject(Router);
   private readonly dialogo = inject(MatDialog);
   private readonly anfitrion = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly idTarjeta = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
+  private readonly rutaActiva = inject(ActivatedRoute);
+  private readonly idTarjeta = this.rutaActiva.snapshot.paramMap.get('id') ?? '';
+  /** Ruta de pago a la que se vuelve (`?volver=`), o `null` si se llegó desde la billetera (C5) */
+  protected readonly volver = destinoVueltaPago(
+    this.rutaActiva.snapshot.queryParamMap.get('volver'),
+  );
+  protected readonly destinoCancelar: string | UrlTree =
+    this.volver === null ? RUTA_BILLETERA : this.router.parseUrl(this.volver);
+  protected readonly textoMiga = this.volver === null ? 'Billetera' : 'Pago';
 
   protected readonly rutaBilletera = RUTA_BILLETERA;
   protected readonly ayudaRango = `Entre ${formatoPesos(RECARGA_MINIMA)} y ${formatoPesos(RECARGA_MAXIMA)} por recarga.`;
@@ -240,6 +249,11 @@ export class RecargarTarjeta {
         titulo: 'Recarga hecha.',
         texto: `Sumaste ${formatoPesos(monto)} a ${datoTarjeta(actualizada)}. Saldo nuevo: ${pesosDeCadena(actualizada.saldo)}.`,
       };
+      if (this.volver !== null) {
+        // Desde el pago: vuelve al mismo pago con la tarjeta recargada elegida.
+        await this.router.navigateByUrl(this.volver, { state: { tarjeta: tarjeta.id } });
+        return;
+      }
       await this.router.navigate([RUTA_BILLETERA], {
         queryParams: { tarjeta: tarjeta.id },
         state: { aviso },

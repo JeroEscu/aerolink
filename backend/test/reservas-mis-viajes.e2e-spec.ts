@@ -3,12 +3,14 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { Clase } from '../src/common/enums/clase.enum';
 import { EstadoReserva } from '../src/common/enums/estado-reserva.enum';
+import { EstadoVuelo } from '../src/common/enums/estado-vuelo.enum';
 import { TipoUsuario } from '../src/common/enums/tipo-usuario.enum';
 import { CuerpoError } from '../src/common/errores/error-api';
 import { hoyEnColombia } from '../src/common/validaciones/fecha-nacimiento';
 import { crearAppE2e } from './utilidades/crear-app-e2e';
 import { crearCuenta } from './utilidades/fabricas';
 import {
+  crearTarjeta,
   crearPromocion,
   crearReserva,
   crearViajero,
@@ -336,15 +338,13 @@ describe('Reservas: Mis viajes, lista y detalle (e2e, HU-15 R5)', () => {
       expect(c.fechaCancelacion).not.toBeNull();
     });
 
-    it('R5.6, R5.7: PAGADA, EN_CARRITO, ajena e inexistente responden 404 NO_ENCONTRADO', async () => {
+    it('R5.6, R5.7: EN_CARRITO, ajena e inexistente responden 404 NO_ENCONTRADO', async () => {
       const otro = await crearCuenta(ds);
-      const pagada = await reservar(EstadoReserva.PAGADA);
       const carrito = await reservar(EstadoReserva.EN_CARRITO);
       const ajena = await reservar(EstadoReserva.RESERVADA, {
         cliente: otro.id,
       });
       for (const id of [
-        pagada.id,
         carrito.id,
         ajena.id,
         '00000000-0000-4000-8000-000000000000',
@@ -355,6 +355,166 @@ describe('Reservas: Mis viajes, lista y detalle (e2e, HU-15 R5)', () => {
         const e = r.body as CuerpoError;
         expect(e.codigo).toBe('NO_ENCONTRADO');
         expect(e.mensaje).toBe('No encontramos esa reserva.');
+      }
+    });
+  });
+
+  describe('GET /api/reservas/:id: compras y pago (018, C4, C7)', () => {
+    interface DetalleCompra extends Detalle {
+      fechaVencimiento: string | null;
+      fechaPago: string | null;
+      costoTiquete: string;
+      precioActualTiquete: string | null;
+      puedePagar: boolean;
+      movimientos: {
+        tipo: string;
+        monto: string;
+        fecha: string;
+        tarjeta: { tipo: string; ultimos4: string };
+      }[];
+    }
+    const detalleDe = async (id: string, tk: string | null = token) =>
+      get(`/api/reservas/${id}`, tk);
+
+    it('C7.2: una PAGADA por salir trae movimientos, costo, fecha de pago y sin vencimiento', async () => {
+      const tarjeta = await crearTarjeta(ds, idCliente, 500000);
+      const v = await crearVuelo(ds, {
+        costoEconomica: 210000,
+        costoPrimera: 400000,
+      });
+      const compra = await crearReserva(ds, {
+        codigoVuelo: v.codigo,
+        idCliente,
+        estado: EstadoReserva.PAGADA,
+        tiquetes: [
+          {
+            clase: Clase.ECONOMICA,
+            precioPagado: 189000,
+            porcentajeDescuento: 10,
+          },
+          {
+            clase: Clase.ECONOMICA,
+            precioPagado: 189000,
+            porcentajeDescuento: 10,
+          },
+        ],
+        idTarjeta: tarjeta,
+      });
+      const r = await detalleDe(compra.id);
+      expect(r.status).toBe(200);
+      const d = r.body as DetalleCompra;
+      expect(d).toMatchObject({
+        etiqueta: 'PAGADA',
+        codigo: compra.codigo,
+        total: '378000',
+        precioTiquete: '189000',
+        costoTiquete: '210000',
+        porcentajeDescuento: 10,
+        fechaVencimiento: null,
+        puedePagar: false,
+        puedeCancelar: false,
+        precioActualTiquete: null,
+      });
+      expect(d.fechaPago).not.toBeNull();
+      expect(d.movimientos).toHaveLength(1);
+      expect(d.movimientos[0]).toMatchObject({
+        tipo: 'PAGO',
+        monto: '378000',
+        tarjeta: { tipo: 'CREDITO' },
+      });
+      expect(d.movimientos[0].tarjeta.ultimos4).toMatch(/^\d{4}$/);
+    });
+
+    it('C7.5: una compra reprogramada muestra el PAGO original de su antecesora', async () => {
+      const tarjeta = await crearTarjeta(ds, idCliente, 500000);
+      const original = await crearReserva(ds, {
+        codigoVuelo: vueloId,
+        idCliente,
+        estado: EstadoReserva.PAGADA,
+        tiquetes: [{ clase: Clase.ECONOMICA }],
+        idTarjeta: tarjeta,
+      });
+      const nuevoVuelo = (await crearVuelo(ds)).codigo;
+      const derivada = await crearReserva(ds, {
+        codigoVuelo: nuevoVuelo,
+        idCliente,
+        estado: EstadoReserva.PAGADA,
+        tiquetes: [{ clase: Clase.ECONOMICA }],
+        idReservaOrigen: original.id,
+      });
+      const d = (await detalleDe(derivada.id)).body as DetalleCompra;
+      expect(d.movimientos.map((m) => [m.tipo, m.monto])).toEqual([
+        ['PAGO', '100000'],
+      ]);
+    });
+
+    it('C7.3: una PAGADA de un vuelo realizado o cancelado responde 404 con el mensaje de «no disponible»', async () => {
+      const realizado = await crearVuelo(ds, { salida: enHoras(-5) });
+      const cancelado = await crearVuelo(ds, { estado: EstadoVuelo.CANCELADO });
+      for (const codigoVuelo of [realizado.codigo, cancelado.codigo]) {
+        const c = await crearReserva(ds, {
+          codigoVuelo,
+          idCliente,
+          estado: EstadoReserva.PAGADA,
+          tiquetes: [{ clase: Clase.ECONOMICA }],
+        });
+        const r = await detalleDe(c.id);
+        expect(r.status).toBe(404);
+        expect((r.body as CuerpoError).codigo).toBe('NO_ENCONTRADO');
+        expect((r.body as CuerpoError).mensaje).toBe(
+          'El detalle de este viaje todavía no está disponible porque el vuelo ya se realizó o fue cancelado. Pronto podrás verlo en el historial de Mis viajes.',
+        );
+      }
+    });
+
+    it('C7.4: una PAGADA ajena responde 404 «No encontramos esa reserva.»', async () => {
+      const otro = await crearCuenta(ds);
+      const c = await crearReserva(ds, {
+        codigoVuelo: vueloId,
+        idCliente: otro.id,
+        estado: EstadoReserva.PAGADA,
+        tiquetes: [{ clase: Clase.ECONOMICA }],
+      });
+      const r = await detalleDe(c.id);
+      expect(r.status).toBe(404);
+      expect((r.body as CuerpoError).mensaje).toBe(
+        'No encontramos esa reserva.',
+      );
+    });
+
+    it('C7.5: una RESERVADA vigente puede pagarse y trae el precio de hoy aunque el congelado sea otro', async () => {
+      const v = await crearVuelo(ds, {
+        costoEconomica: 200000,
+        costoPrimera: 400000,
+      });
+      await crearPromocion(ds, v.codigo, 25);
+      const res = await crearReserva(ds, {
+        codigoVuelo: v.codigo,
+        idCliente,
+        estado: EstadoReserva.RESERVADA,
+        fechaVencimiento: enHoras(10),
+        tiquetes: [{ clase: Clase.ECONOMICA, precioPagado: 200000 }],
+      });
+      const d = (await detalleDe(res.id)).body as DetalleCompra;
+      expect(d).toMatchObject({
+        etiqueta: 'RESERVADA',
+        puedePagar: true,
+        puedeCancelar: true,
+        precioTiquete: '200000',
+        precioActualTiquete: '150000',
+        costoTiquete: '200000',
+        fechaPago: null,
+        movimientos: [],
+      });
+      expect(d.fechaVencimiento).not.toBeNull();
+    });
+
+    it('una VENCIDA o CANCELADA no se puede pagar', async () => {
+      for (const estado of [EstadoReserva.VENCIDA, EstadoReserva.CANCELADA]) {
+        const res = await reservar(estado);
+        const d = (await detalleDe(res.id)).body as DetalleCompra;
+        expect(d.puedePagar).toBe(false);
+        expect(d.precioActualTiquete).toBeNull();
       }
     });
   });

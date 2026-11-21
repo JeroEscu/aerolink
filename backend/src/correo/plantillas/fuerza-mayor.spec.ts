@@ -67,7 +67,7 @@ describe('correo de fuerza mayor al comprador (V12, Clarificación 5)', () => {
       'Luis Gómez (primera clase): reubicado al vuelo 1031 (Bogotá → Miami)',
     );
     expect(html).toContain('R000232');
-    expect(html).toContain('Marta Ruiz (económica): reintegro de $ 157.250.');
+    expect(html).toContain('Marta Ruiz (económica): reintegro de $157.250.');
     expect(html).toContain('tarjeta •••• 4417');
   });
 
@@ -101,7 +101,7 @@ describe('correo de fuerza mayor al viajero (V12)', () => {
       tiquete: REINTEGRADO,
     });
     expect(html).toContain('Motivo: Cierre del aeropuerto por tormenta');
-    expect(html).toContain('Marta Ruiz (económica): reintegro de $ 157.250.');
+    expect(html).toContain('Marta Ruiz (económica): reintegro de $157.250.');
     expect(html).not.toContain('tarjeta');
     expect(html).not.toContain('••••');
     expect(html).not.toContain('Ana Pérez');

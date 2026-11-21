@@ -75,8 +75,8 @@ describe('DialogoDesactivarPromocion', () => {
     );
     expect(texto()).toContain('no se podrá reactivar');
     expect(texto()).toContain('Quedará activa la promoción del 5 %');
-    expect(texto()).toContain('económica $ 1.225.500');
-    expect(texto()).toContain('primera clase $ 2.945.000');
+    expect(texto()).toContain('económica $1.225.500');
+    expect(texto()).toContain('primera clase $2.945.000');
     expect(texto()).toContain('Las reservas y compras anteriores no cambian.');
   });
 

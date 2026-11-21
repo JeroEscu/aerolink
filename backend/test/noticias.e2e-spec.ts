@@ -188,14 +188,14 @@ describe('Noticias (e2e, CU-28)', () => {
     await crearNoticia(ds, {
       codigoVuelo: v.codigo,
       contenido:
-        'Sale el 18/11/2026 a las 06:40 · Medellín, UTC-5\nDesde $ 205.000',
+        'Sale el 18/11/2026 a las 06:40 · Medellín, UTC-5\nDesde $205.000',
       fecha: new Date('2026-11-21T04:45:00Z'),
     });
     const r = await noticias().expect(200);
     const [n] = (r.body as Pagina).elementos;
     expect(n.fechaPublicacion).toBe('20/11/2026 23:45');
     expect(n.contenido).toBe(
-      'Sale el 18/11/2026 a las 06:40 · Medellín, UTC-5\nDesde $ 205.000',
+      'Sale el 18/11/2026 a las 06:40 · Medellín, UTC-5\nDesde $205.000',
     );
   });
 

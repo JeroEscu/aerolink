@@ -86,8 +86,8 @@ describe('FichaVuelo', () => {
     expect(texto()).toContain('3 h 35 min');
     expect(texto()).toContain('Clases y precios');
     expect(texto()).toContain('140 cupos');
-    expect(texto()).toContain('$ 1.290.000');
-    expect(texto()).toContain('$ 3.100.000');
+    expect(texto()).toContain('$1.290.000');
+    expect(texto()).toContain('$3.100.000');
     expect(texto()).not.toContain('Reservar y comprar llegan');
     expect(el().querySelector('a.ficha__regreso')).toBeNull();
     expect(texto()).not.toContain('Buscar regreso');
@@ -104,10 +104,10 @@ describe('FichaVuelo', () => {
       },
     });
     const filas = Array.from(el().querySelectorAll('tbody tr'));
-    expect(filas[0].querySelector('s')?.textContent).toContain('$ 1.290.000');
-    expect(filas[0].querySelector('strong')?.textContent).toContain('$ 1.161.000');
-    expect(filas[1].querySelector('s')?.textContent).toContain('$ 3.100.000');
-    expect(filas[1].querySelector('strong')?.textContent).toContain('$ 2.790.000');
+    expect(filas[0].querySelector('s')?.textContent).toContain('$1.290.000');
+    expect(filas[0].querySelector('strong')?.textContent).toContain('$1.161.000');
+    expect(filas[1].querySelector('s')?.textContent).toContain('$3.100.000');
+    expect(filas[1].querySelector('strong')?.textContent).toContain('$2.790.000');
     expect(filas[0].querySelector('.promo')?.textContent).toContain('-10 %');
   });
 

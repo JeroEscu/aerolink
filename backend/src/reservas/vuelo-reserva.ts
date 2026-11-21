@@ -18,6 +18,9 @@ export interface FilaVueloReserva {
   destino: string;
   zona_destino: string;
   promocion: number | null;
+  /** Costo de la clase sin promoción, dígitos enteros (DAT-3). */
+  costo_economica: string;
+  costo_primera: string;
   precio_economica: string;
   precio_primera: string;
 }
@@ -34,6 +37,8 @@ export async function consultarVuelosReserva(
     `SELECT v.codigo_vuelo, v.tipo, v.estado, v.salida, v.llegada, v.duracion_minutos,
             o.nombre AS origen, o.zona_horaria AS zona_origen,
             d.nombre AS destino, d.zona_horaria AS zona_destino,
+            trunc(v.costo_economica)::text AS costo_economica,
+            trunc(v.costo_primera)::text AS costo_primera,
             ${precioVueloSql('v')}
      FROM vuelo v
      JOIN ciudad o ON o.id_ciudad = v.id_ciudad_origen

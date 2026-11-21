@@ -1200,7 +1200,7 @@ describe('Cancelación por fuerza mayor: confirmar y correos (e2e, HU-12, T7 y T
       expect(comprador[0].html).toContain('reprogramado');
       expect(comprador[0].html).toContain(`vuelo ${m.n1.codigo}`);
       expect(comprador[0].html).toMatch(/Código de la reserva nueva: R\d{6,}/);
-      expect(comprador[0].html).toContain('reintegro de $ 157.250');
+      expect(comprador[0].html).toContain('reintegro de $157.250');
       expect(comprador[0].html).toContain(`•••• ${m.ultimos4}`);
       expect(comprador[0].html).toContain('Ana Pérez (económica)');
       expect(comprador[0].html).toContain('Beto Pérez (primera clase)');
@@ -1215,7 +1215,7 @@ describe('Cancelación por fuerza mayor: confirmar y correos (e2e, HU-12, T7 y T
       expect(beto.html).not.toContain('••••');
 
       const carla = para('carla@correo.co')[0];
-      expect(carla.html).toContain('reintegro de $ 157.250');
+      expect(carla.html).toContain('reintegro de $157.250');
       expect(carla.html).not.toContain('••••');
       expect(carla.html).not.toContain('tarjeta');
 

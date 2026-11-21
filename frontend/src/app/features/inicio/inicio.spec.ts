@@ -113,9 +113,9 @@ describe('Inicio', () => {
     expect(primera).toContain('Nacional');
     expect(primera).toContain('Medellín → Bogotá');
     expect(primera).toContain('21/11/2026 · 13:00 · UTC-5');
-    expect(primera).toContain('Desde$ 205.000');
+    expect(primera).toContain('Desde$205.000');
     expect(tarjetas[1].textContent).toContain('Internacional');
-    expect(tarjetas[1].textContent).toContain('$ 1.150.000');
+    expect(tarjetas[1].textContent).toContain('$1.150.000');
     expect(tarjetas[0].querySelector('a')?.getAttribute('href')).toBe('/vuelos/1029');
   });
 
@@ -134,10 +134,10 @@ describe('Inicio', () => {
       vuelo({ codigo: 1012 }),
     ]);
     const tarjetas = Array.from(el().querySelectorAll('li.tarjeta'));
-    expect(tarjetas[0].querySelector('s')?.textContent).toContain('$ 210.000');
+    expect(tarjetas[0].querySelector('s')?.textContent).toContain('$210.000');
     expect(tarjetas[0].querySelector('.promo')?.textContent).toContain('-25 %');
     expect(tarjetas[0].querySelector('.tarjeta__precio strong')?.textContent).toContain(
-      '$ 157.500',
+      '$157.500',
     );
     expect(tarjetas[0].querySelector('.solo-lectores + .visual')).not.toBeNull();
     expect(tarjetas[1].querySelector('s')).toBeNull();
@@ -153,7 +153,7 @@ describe('Inicio', () => {
     expect(texto()).not.toContain('Agotado');
     const tarjetas = Array.from(el().querySelectorAll('li.tarjeta'));
     expect(tarjetas.length).toBe(2);
-    expect(tarjetas[1].textContent).toContain('$ 900.000');
+    expect(tarjetas[1].textContent).toContain('$900.000');
   });
 
   it('usa la URL de imagen de la API, que puede ser la ilustración por defecto', async () => {

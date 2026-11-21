@@ -52,11 +52,16 @@ describe('ReservaConfirmada (HU-15, R3)', () => {
     });
   });
 
-  it('idsDeUrl solo toma identificadores con forma de UUID, sin repetir y máximo dos', () => {
+  it('idsDeUrl solo toma identificadores con forma de UUID, sin repetir y máximo diez (las del carrito)', () => {
     expect(idsDeUrl(convertToParamMap({ ids: `${ID_A},${ID_B}` }))).toEqual([ID_A, ID_B]);
     expect(idsDeUrl(convertToParamMap({ ids: `${ID_A},${ID_A}` }))).toEqual([ID_A]);
     expect(idsDeUrl(convertToParamMap({ ids: `malo,${ID_A}` }))).toEqual([ID_A]);
     expect(idsDeUrl(convertToParamMap({}))).toEqual([]);
+    const once = Array.from(
+      { length: 11 },
+      (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+    );
+    expect(idsDeUrl(convertToParamMap({ ids: once.join(',') }))).toEqual(once.slice(0, 10));
   });
 
   it('R3.2: una tarjeta con la etiqueta, el código, el plazo y el total', async () => {
@@ -74,7 +79,7 @@ describe('ReservaConfirmada (HU-15, R3)', () => {
     expect(t).toContain('Económica');
     expect(t).toContain('2 pasajeros');
     expect(t).toContain('Paga antes del 17/11/2026 a las 09:41');
-    expect(t).toContain('$ 306.000');
+    expect(t).toContain('$306.000');
     expect(texto(tarjetas[0].querySelector('.codigo-reserva')!)).toBe('R000123');
   });
 
@@ -93,7 +98,7 @@ describe('ReservaConfirmada (HU-15, R3)', () => {
     expect(texto()).toContain('Enviamos los códigos de reserva a');
   });
 
-  it('avisa que el código llegó al correo de la sesión, con «Ver mis viajes» y la advertencia de vencimiento', async () => {
+  it('avisa que el código llegó al correo de la sesión, con «Ver mis viajes»', async () => {
     detalle.mockResolvedValue(reserva());
     await abrir(`/reservar/confirmada?ids=${ID_A}`);
     expect(texto(el().querySelector('.confirmada__correo')!)).toContain(
@@ -105,12 +110,35 @@ describe('ReservaConfirmada (HU-15, R3)', () => {
     expect(enlace?.getAttribute('href')).toBe('/mis-viajes');
   });
 
-  it('sin «Pagar ahora» ni «Completar el pago» (Q4)', async () => {
+  it('C1.6: «Pagar ahora» lleva al pago de las reservas mostradas (Q3)', async () => {
+    detalle.mockImplementation(async (id: string) =>
+      id === ID_A
+        ? reserva({ id: ID_A, codigo: 'R000123' })
+        : reserva({ id: ID_B, codigo: 'R000124' }),
+    );
+    await abrir(`/reservar/confirmada?ids=${ID_A},${ID_B}`);
+    const enlace = Array.from(el().querySelectorAll<HTMLAnchorElement>('a')).find((a) =>
+      a.textContent?.includes('Pagar ahora'),
+    );
+    expect(enlace?.getAttribute('href')).toBe(`/pago?reservas=${ID_A},${ID_B}`);
+    expect(enlace?.classList).toContain('mat-mdc-unelevated-button');
+    expect(texto()).not.toContain('Completar el pago');
+  });
+
+  it('C1.6: con una reserva, «Pagar ahora» lleva solo esa', async () => {
+    detalle.mockResolvedValue(reserva({ id: ID_A }));
+    await abrir(`/reservar/confirmada?ids=${ID_A}`);
+    const enlace = Array.from(el().querySelectorAll<HTMLAnchorElement>('a')).find((a) =>
+      a.textContent?.includes('Pagar ahora'),
+    );
+    expect(enlace?.getAttribute('href')).toBe(`/pago?reservas=${ID_A}`);
+  });
+
+  it('P2: el aviso dice «Guardamos los cupos», nunca «retener»', async () => {
     detalle.mockResolvedValue(reserva());
     await abrir(`/reservar/confirmada?ids=${ID_A}`);
-    expect(texto()).not.toContain('Pagar ahora');
-    expect(texto()).not.toContain('Completar el pago');
-    expect(texto()).not.toContain('Pagar');
+    expect(texto()).toContain('Guardamos los cupos y congelamos el precio');
+    expect(texto()).not.toMatch(/ret[eu]v/i);
   });
 
   it('un id ajeno (404) muestra el estado «no encontrada»', async () => {

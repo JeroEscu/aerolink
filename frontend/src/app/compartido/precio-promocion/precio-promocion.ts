@@ -4,7 +4,7 @@ import { formatoPesos } from '../../core/modelos/vuelo';
 
 /**
  * Precio de una clase: con promoción, el original tachado, la insignia «-X %» y el final en 700;
- * sin promoción, solo el precio. Los lectores de pantalla oyen «Antes $ X, ahora $ Y, descuento
+ * sin promoción, solo el precio. Los lectores de pantalla oyen «Antes $X, ahora $Y, descuento
  * X %» (DESIGN.md §9) y no la versión visual. El tamaño de letra lo hereda del contenedor.
  */
 @Component({

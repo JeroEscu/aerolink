@@ -25,14 +25,14 @@ describe('plantillas de noticia (B2.1)', () => {
 
   it('el contenido lleva la salida con zona y el costo económico', () => {
     expect(contenidoNoticiaVuelo(SALIDA, '205000.00')).toBe(
-      'Sale el 18/11/2026 a las 06:40 · Medellín, UTC-5\nDesde $ 205.000',
+      'Sale el 18/11/2026 a las 06:40 · Medellín, UTC-5\nDesde $205.000',
     );
   });
 
   it('formatea pesos con separador de miles', () => {
-    expect(formatearPesos(99999999)).toBe('$ 99.999.999');
-    expect(formatearPesos('1000')).toBe('$ 1.000');
-    expect(formatearPesos(5)).toBe('$ 5');
+    expect(formatearPesos(99999999)).toBe('$99.999.999');
+    expect(formatearPesos('1000')).toBe('$1.000');
+    expect(formatearPesos(5)).toBe('$5');
   });
 
   it('textoSalida', () => {

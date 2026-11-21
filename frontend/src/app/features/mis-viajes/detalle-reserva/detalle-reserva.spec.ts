@@ -8,7 +8,7 @@ import { vi } from 'vitest';
 import { ReservasApiService } from '../../../core/reservas/reservas-api.service';
 import { reserva } from '../../../core/reservas/reservas-prueba';
 import { Reserva } from '../../../core/modelos/reserva';
-import { DetalleReserva } from './detalle-reserva';
+import { DetalleReserva, origenValido } from './detalle-reserva';
 
 const ID = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b';
 
@@ -74,23 +74,108 @@ describe('DetalleReserva (HU19-V6, HU16)', () => {
     const panel = texto(el().querySelector('.panel')!);
     expect(panel).toContain('Código de reserva');
     expect(panel).toContain('Precio por tiquete');
-    expect(panel).toContain('$ 153.000');
+    expect(panel).toContain('$153.000');
     const filas = Array.from(el().querySelectorAll('.panel__fila')).map((f) => [
       texto(f.querySelector('dt')!),
       texto(f.querySelector('dd')!).trim(),
     ]);
     expect(filas[1]).toEqual(['Pasajeros', '2']);
     expect(panel).toContain('Total de la reserva');
-    expect(panel).toContain('$ 306.000');
+    expect(panel).toContain('$306.000');
     expect(panel).toContain('Paga antes del 17/11/2026 a las 09:41');
     expect(panel).toContain('El precio quedó congelado cuando reservaste.');
   });
 
-  it('sin «Pagar»; «Cancelar reserva» solo si puedeCancelar', async () => {
+  it('C7.1: una reserva vigente tiene «Pagar» (a /pago?reservas=) y «Cancelar reserva»', async () => {
     await abrir(reserva());
-    expect(texto()).not.toContain('Pagar');
+    const pagar = el().querySelector<HTMLAnchorElement>('.panel a.panel__pagar')!;
+    expect(texto(pagar)).toContain('Pagar');
+    expect(pagar.getAttribute('href')).toBe('/pago?reservas=3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b');
     const botones = Array.from(el().querySelectorAll('.panel button')).map((b) => texto(b).trim());
     expect(botones).toEqual(['close Cancelar reserva']);
+  });
+
+  it('sin puedePagar no hay «Pagar»', async () => {
+    await abrir(reserva({ puedePagar: false, etiqueta: 'VENCIDA', puedeCancelar: false }));
+    expect(el().querySelector('.panel__pagar')).toBeNull();
+  });
+
+  describe('C7.4: detalle de una compra (HU19-V5)', () => {
+    const compra = () =>
+      reserva({
+        etiqueta: 'PAGADA',
+        puedeCancelar: false,
+        puedePagar: false,
+        fechaVencimiento: null,
+        fechaPago: '2026-11-14T23:20:00.000Z',
+        costoTiquete: '170000',
+        precioTiquete: '153000',
+        porcentajeDescuento: 10,
+        total: '306000',
+        movimientos: [
+          {
+            tipo: 'PAGO',
+            monto: '306000',
+            // 18:20 en Colombia
+            fecha: '2026-11-14T23:20:00.000Z',
+            tarjeta: { tipo: 'DEBITO', ultimos4: '4417' },
+          },
+        ],
+      });
+
+    it('título «Compra …» con «Pagada», precio con el original tachado, total pagado y movimientos', async () => {
+      await abrir(compra());
+      const titulo = el().querySelector('h1')!;
+      expect(texto(titulo)).toContain('Compra R000123');
+      expect(texto(titulo)).toContain('Pagada');
+      const panel = texto(el().querySelector('.panel')!);
+      expect(panel).toContain('Código de reserva');
+      expect(texto(el().querySelector('.panel__original')!)).toContain('$170.000');
+      expect(el().querySelector('.panel__original')!.tagName).toBe('S');
+      expect(panel).toContain('$153.000');
+      expect(panel).toContain('(−10 %)');
+      expect(panel).toContain('Total pagado');
+      expect(panel).toContain('$306.000');
+      expect(panel).toContain('Movimientos de la tarjeta');
+      const mov = texto(el().querySelector('.movimiento')!);
+      expect(mov).toContain('Pago');
+      expect(mov).toContain('− $306.000');
+      expect(mov).toContain('Débito •••• 4417 · 14/11/2026 · 18:20');
+    });
+
+    it('sin «Cancelar compra», sin «Pagar» y sin plazo', async () => {
+      await abrir(compra());
+      expect(texto()).not.toContain('Cancelar');
+      expect(el().querySelector('.panel__pagar')).toBeNull();
+      expect(texto()).not.toContain('Paga antes');
+    });
+
+    it('un reintegro suma y lleva su insignia', async () => {
+      const c = compra();
+      c.movimientos.push({
+        tipo: 'REINTEGRO',
+        monto: '306000',
+        fecha: '2026-11-15T15:00:00.000Z',
+        tarjeta: { tipo: 'DEBITO', ultimos4: '4417' },
+      });
+      await abrir(c);
+      const filas = Array.from(el().querySelectorAll('.movimiento')).map((m) => texto(m));
+      expect(filas[1]).toContain('Reintegro');
+      expect(filas[1]).toContain('+ $306.000');
+    });
+
+    it('sin descuento no hay precio tachado', async () => {
+      await abrir({ ...compra(), porcentajeDescuento: 0, precioTiquete: '170000' });
+      expect(el().querySelector('.panel__original')).toBeNull();
+    });
+
+    it('la miga lleva a la pestaña Compras', async () => {
+      await abrir(compra());
+      expect(el().querySelector('a.detalle__volver')?.getAttribute('href')).toBe(
+        '/mis-viajes?pestana=compras',
+      );
+      expect(texto(el().querySelector('a.detalle__volver')!)).toContain('Mis viajes');
+    });
   });
 
   describe('cancelar (R6.1, R6.3, R6.4)', () => {
@@ -229,20 +314,53 @@ describe('DetalleReserva (HU19-V6, HU16)', () => {
     expect(texto(el().querySelector('.panel')!)).not.toContain('%');
   });
 
-  it('R5.7: un 404 dice «No encontramos esa reserva.» con el enlace de volver', async () => {
+  it('R5.7: un 404 dice «No encontramos esa reserva.» con «‹ Volver» a Mis viajes', async () => {
     await abrir(
       new HttpErrorResponse({
         status: 404,
         error: { codigo: 'NO_ENCONTRADO', mensaje: 'No encontramos esa reserva.' },
       }),
     );
-    expect(texto(el().querySelector('h1')!)).toBe('Reserva no encontrada');
+    expect(texto(el().querySelector('h1')!).trim()).toBe('Reserva no encontrada');
     expect(texto()).toContain('No encontramos esa reserva.');
-    const enlace = Array.from(el().querySelectorAll<HTMLAnchorElement>('a')).find((a) =>
-      a.textContent?.includes('Volver a Mis viajes'),
-    );
+    const enlace = Array.from(
+      el().querySelectorAll<HTMLAnchorElement>('a.mat-mdc-unelevated-button'),
+    ).find((a) => a.textContent?.includes('Volver'));
     expect(enlace?.getAttribute('href')).toBe('/mis-viajes');
     expect(el().querySelector('.panel')).toBeNull();
+  });
+
+  it('C7.5: el 404 de «detalle no disponible» muestra el mensaje del servidor y «Volver»', async () => {
+    const mensaje =
+      'El detalle de este viaje todavía no está disponible porque el vuelo ya se realizó o fue cancelado. Pronto podrás verlo en el historial de Mis viajes.';
+    await abrir(
+      new HttpErrorResponse({ status: 404, error: { codigo: 'NO_ENCONTRADO', mensaje } }),
+    );
+    expect(texto(el().querySelector('h1')!).trim()).toBe('Detalle no disponible');
+    expect(texto(el().querySelector('.vacio')!)).toContain(mensaje);
+    expect(texto()).not.toContain('Puede que el enlace esté incompleto');
+    const enlace = Array.from(el().querySelectorAll<HTMLAnchorElement>('a')).find((a) =>
+      a.textContent?.includes('Volver'),
+    );
+    expect(enlace).toBeTruthy();
+  });
+
+  it('origenValido: solo la billetera o «Mis viajes»', () => {
+    expect(origenValido('/billetera')).toBe('/billetera');
+    expect(origenValido('/mis-viajes')).toBe('/mis-viajes');
+    expect(origenValido('/mis-viajes?pestana=compras')).toBe('/mis-viajes?pestana=compras');
+    for (const malo of [
+      null,
+      undefined,
+      42,
+      '/pago',
+      '//evil.com',
+      'https://evil.com',
+      '/mis-viajesx',
+      '/mis-viajes/../x',
+    ]) {
+      expect(origenValido(malo)).toBeNull();
+    }
   });
 
   it('un error de red muestra el mensaje y permite reintentar', async () => {

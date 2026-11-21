@@ -28,7 +28,12 @@ export class MovimientoDto {
   /** ISO 8601. */
   fecha: string;
   saldoPosterior: string;
-  reserva: { codigo: string; origen: string; destino: string } | null;
+  reserva: {
+    id: string;
+    codigo: string;
+    origen: string;
+    destino: string;
+  } | null;
 }
 
 /** Respuesta de POST /api/billetera/tarjetas/:id/recargas. */

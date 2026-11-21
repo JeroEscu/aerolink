@@ -123,7 +123,7 @@ describe('FiltrosBusqueda', () => {
       codigo: 1009,
     });
     expect(texto(caja('Hora'))).toContain('Hora: 06:00–12:00');
-    expect(texto(caja('Precio'))).toContain('Precio: hasta $ 500.000');
+    expect(texto(caja('Precio'))).toContain('Precio: hasta $500.000');
     expect(texto(caja('Clase'))).toContain('Clase: Primera');
     expect(texto(caja('Tipo'))).toContain('Tipo: Nacional');
     expect(texto(caja('Duración'))).toContain('Duración: hasta 3 h');

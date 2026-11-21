@@ -362,7 +362,7 @@ export async function crearNoticia(
     [
       opciones.tipo ?? 'VUELO',
       opciones.titulo ?? 'Pereira → Bogotá',
-      opciones.contenido ?? 'Sale pronto\nDesde $ 100.000',
+      opciones.contenido ?? 'Sale pronto\nDesde $100.000',
       opciones.fecha ?? new Date(),
       opciones.codigoVuelo,
       opciones.idPromocion ?? null,
@@ -384,4 +384,28 @@ export async function crearPromocion(
     [codigoVuelo, porcentaje, activa],
   );
   return filas[0].id_promocion;
+}
+
+/**
+ * Crea un ítem EN_CARRITO de un vuelo en el carrito del cliente (se crea o se
+ * reutiliza), sin tiquetes ni código (N5). Por defecto, económica y 1 pasajero.
+ */
+export async function crearItemCarrito(
+  ds: DataSource,
+  opciones: {
+    codigoVuelo: number;
+    idCliente: string;
+    clase?: Clase;
+    cantidadPasajeros?: number;
+  },
+): Promise<string> {
+  const { id } = await crearReserva(ds, {
+    codigoVuelo: opciones.codigoVuelo,
+    idCliente: opciones.idCliente,
+    estado: EstadoReserva.EN_CARRITO,
+    clase: opciones.clase,
+    cantidadPasajeros: opciones.cantidadPasajeros,
+    tiquetes: [],
+  });
+  return id;
 }

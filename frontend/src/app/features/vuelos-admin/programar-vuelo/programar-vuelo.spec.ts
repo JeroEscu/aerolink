@@ -252,7 +252,7 @@ describe('ProgramarVuelo', () => {
     expect(q('h1')?.textContent).toContain('Vuelo programado');
     expect(texto()).toContain('1018');
     expect(texto()).toContain('Medellín → Londres');
-    expect(texto()).toContain('$ 3.350.000');
+    expect(texto()).toContain('$3.350.000');
     expect(texto()).toContain('20/11/2026 · 23:45 · Medellín, UTC-5');
     expect(texto()).toContain('Ver en la lista');
     expect(texto()).toContain('Programar otro vuelo');

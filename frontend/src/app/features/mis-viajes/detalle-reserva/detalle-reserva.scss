@@ -238,3 +238,70 @@
     padding: 12px 16px;
   }
 }
+
+.panel__original {
+  margin-right: 8px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.panel__pagar {
+  display: flex;
+  width: 100%;
+  margin-top: 16px;
+}
+
+// Movimientos de la tarjeta de una compra (HU19-V5): insignia neutra con icono, monto con signo en 700.
+.movimientos {
+  margin-top: 24px;
+}
+
+.movimientos__lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.movimiento {
+  padding: 12px 0;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+.movimiento:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.movimiento__fila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.movimiento__insignia {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 12px 3px 8px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-full);
+  background-color: var(--mat-sys-surface-container);
+  font: var(--mat-sys-label-large);
+  font-weight: 700;
+}
+
+.movimiento__insignia mat-icon {
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+}
+
+.movimiento__monto {
+  white-space: nowrap;
+}
+
+.movimiento__detalle {
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+  color: var(--mat-sys-on-surface-variant);
+}

@@ -298,7 +298,7 @@ describe('Editar vuelo (e2e, HU-10)', () => {
       expect(noticias).toHaveLength(1);
       expect(noticias[0]).toMatchObject({ id_noticia: idNoticia });
       expect(noticias[0].contenido).toContain('11:30');
-      expect(noticias[0].contenido).toContain('Desde $ 220.000');
+      expect(noticias[0].contenido).toContain('Desde $220.000');
       expect((noticias[0].fecha_publicacion as Date).toISOString()).toBe(
         '2026-01-01T00:00:00.000Z',
       );

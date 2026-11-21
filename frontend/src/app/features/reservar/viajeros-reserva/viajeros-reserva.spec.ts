@@ -180,7 +180,7 @@ describe('ViajerosReserva (HU-15, R2)', () => {
       'Al continuar, declaras que estás autorizado para registrar los datos de los demás viajeros.',
     );
     expect(el().querySelector('input[type="checkbox"]')).toBeNull();
-    expect(texto(el().querySelector('app-panel-tu-viaje')!)).toContain('Total$ 420.000');
+    expect(texto(el().querySelector('app-panel-tu-viaje')!)).toContain('Total$420.000');
     expect(boton('Volver al resumen')).toBeTruthy();
     expect(boton('Continuar')).toBeTruthy();
     expect(cotizar).not.toHaveBeenCalled();

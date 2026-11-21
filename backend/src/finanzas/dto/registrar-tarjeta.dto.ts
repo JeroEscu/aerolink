@@ -15,7 +15,7 @@ export const MENSAJE_MES = 'Elige el mes y el año de vencimiento.';
 export const MENSAJE_ANIO = 'Elige el mes y el año de vencimiento.';
 export const MENSAJE_TITULAR =
   'Escribe de 2 a 60 letras. Solo se admiten tildes, espacios, apóstrofo y guion.';
-export const MENSAJE_SALDO_INICIAL = `El saldo inicial debe estar entre $ ${RECARGA_MINIMA.toLocaleString('es-CO')} y $ ${RECARGA_MAXIMA.toLocaleString('es-CO')}.`;
+export const MENSAJE_SALDO_INICIAL = `El saldo inicial debe estar entre $${RECARGA_MINIMA.toLocaleString('es-CO')} y $${RECARGA_MAXIMA.toLocaleString('es-CO')}.`;
 
 const recortar = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;

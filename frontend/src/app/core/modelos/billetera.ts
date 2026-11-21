@@ -24,7 +24,7 @@ export interface Movimiento {
   fecha: string;
   saldoPosterior: string;
   /** null en una RECARGA */
-  reserva: { codigo: string; origen: string; destino: string } | null;
+  reserva: { id: string; codigo: string; origen: string; destino: string } | null;
 }
 
 /** `GET /api/billetera`: un menor recibe la lista igual; la pantalla decide con `menorDeEdad`. */
@@ -78,7 +78,7 @@ export function textoVencimiento(vencimiento: string): string {
   return `${mes}/${anio}`;
 }
 
-/** Saldo o monto de la API (cadena de dígitos) en pesos: «$ 1.485.000». */
+/** Saldo o monto de la API (cadena de dígitos) en pesos: «$1.485.000». */
 export function pesosDeCadena(valor: string): string {
   return formatoPesos(Number(valor));
 }

@@ -8,15 +8,21 @@ describe('opcionesDeMenu', () => {
     expect(etiquetas(null)).toEqual(['Buscar vuelos', 'Noticias']);
   });
 
-  it('cliente: Buscar vuelos, Noticias, Mis viajes, Billetera y Perfil (solo en móvil); sin Carrito', () => {
+  it('cliente: Buscar vuelos, Noticias, Mis viajes, Billetera, Carrito (de último) y Perfil (solo en móvil) (C10.1, P1)', () => {
     const o = opcionesDeMenu('CLIENTE', false);
     expect(o.map((x) => x.etiqueta)).toEqual([
       'Buscar vuelos',
       'Noticias',
       'Mis viajes',
       'Billetera',
+      'Carrito',
       'Perfil',
     ]);
+    const carrito = o.find((x) => x.etiqueta === 'Carrito');
+    expect(carrito?.ruta).toBe('/carrito');
+    expect(carrito?.icono).toBe('shopping_cart');
+    expect(carrito?.conContador).toBe(true);
+    expect(carrito?.soloBarraSuperior).toBe(true);
     const viajes = o.find((x) => x.etiqueta === 'Mis viajes');
     expect(viajes?.ruta).toBe('/mis-viajes');
     expect(viajes?.etiquetaMovil).toBe('Viajes');
@@ -50,6 +56,22 @@ describe('opcionesDeMenu', () => {
     for (const rol of [null, 'CLIENTE', 'ADMINISTRADOR', 'ROOT'] as const) {
       expect(opcionesDeMenu(rol, false).every((o) => o.icono !== '')).toBe(true);
     }
+  });
+});
+
+describe('esRutaAfin del carrito y del pago (DESIGN.md §7.3)', () => {
+  const opciones = opcionesDeMenu('CLIENTE', false);
+  const carrito = opciones.find((o) => o.etiqueta === 'Carrito')!;
+  const buscar = opciones[0];
+
+  it.each([
+    ['/pago?origen=carrito', true, false],
+    ['/pago?ida=1056&claseIda=ECONOMICA&pasajeros=2', false, true],
+    ['/pago?reservas=a,b', false, false],
+    ['/pago', false, false],
+  ])('%s: Carrito=%s, Buscar vuelos=%s', (url, esCarrito, esBuscar) => {
+    expect(esRutaAfin(carrito, url)).toBe(esCarrito);
+    expect(esRutaAfin(buscar, url)).toBe(esBuscar);
   });
 });
 

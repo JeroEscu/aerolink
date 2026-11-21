@@ -19,22 +19,35 @@ import { Aviso } from '../../compartido/aviso/aviso';
 import { AvisoProximaIteracion } from '../../compartido/aviso-proxima-iteracion/aviso-proxima-iteracion';
 import { PaginadorNumerado } from '../../compartido/paginador-numerado/paginador-numerado';
 import { mensajeDeError } from '../../core/errores/error-api';
-import { AvisoMisViajes, PaginaReservas, ReservaLista } from '../../core/modelos/reserva';
+import {
+  AvisoMisViajes,
+  PaginaCompras,
+  PaginaReservas,
+  ReservaLista,
+} from '../../core/modelos/reserva';
 import { ReservasApiService } from '../../core/reservas/reservas-api.service';
-import { RUTA_BUSCAR_VUELOS } from '../../core/rutas';
+import { RUTA_BUSCAR_VUELOS, RUTA_PAGO } from '../../core/rutas';
 import {
   DialogoCancelarReserva,
   ResultadoCancelacion,
 } from './dialogo-cancelar-reserva/dialogo-cancelar-reserva';
 import { DialogoReservaVencida } from './dialogo-reserva-vencida/dialogo-reserva-vencida';
+import { TarjetaCompra } from './tarjeta-compra/tarjeta-compra';
 import { TarjetaReserva } from './tarjeta-reserva/tarjeta-reserva';
 
-/** Id del aviso que explica por qué Compras e Historial están deshabilitadas. */
+/** Id del aviso que explica por qué Historial está deshabilitada. */
 export const ID_AVISO_PESTANAS = 'aviso-pestanas';
 
 /** `?pagina=` de la URL: un entero de 1 en adelante; cualquier otro valor es la página 1. */
 export function paginaDeUrl(valor: string | null): number {
   return valor !== null && /^\d{1,7}$/.test(valor) && Number(valor) >= 1 ? Number(valor) : 1;
+}
+
+export type Pestana = 'RESERVAS' | 'COMPRAS';
+
+/** `?pestana=` de la URL: `compras` abre Compras; cualquier otro valor, Reservas. */
+export function pestanaDeUrl(valor: string | null): Pestana {
+  return valor === 'compras' ? 'COMPRAS' : 'RESERVAS';
 }
 
 /** Lee el aviso de éxito que dejó el detalle al volver a la lista (`history.state`). */
@@ -66,6 +79,7 @@ function avisoDelEstado(estado: unknown): AvisoMisViajes | null {
     Aviso,
     AvisoProximaIteracion,
     PaginadorNumerado,
+    TarjetaCompra,
     TarjetaReserva,
   ],
   templateUrl: './mis-viajes.html',
@@ -82,9 +96,12 @@ export class MisViajes {
 
   protected readonly idAviso = ID_AVISO_PESTANAS;
   protected readonly rutaBuscar = RUTA_BUSCAR_VUELOS;
+  protected readonly rutaPago = RUTA_PAGO;
 
   protected readonly pagina = signal(1);
-  protected readonly datos = signal<PaginaReservas | null>(null);
+  protected readonly pestana = signal<Pestana>('RESERVAS');
+  protected readonly reservas = signal<PaginaReservas | null>(null);
+  protected readonly compras = signal<PaginaCompras | null>(null);
   protected readonly cargando = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly aviso = signal<AvisoMisViajes | null>(null);
@@ -94,6 +111,7 @@ export class MisViajes {
   constructor() {
     this.aviso.set(this.tomarAviso());
     this.ruta.queryParamMap.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe((params) => {
+      this.pestana.set(pestanaDeUrl(params.get('pestana')));
       this.pagina.set(paginaDeUrl(params.get('pagina')));
       void this.cargar();
     });
@@ -104,21 +122,35 @@ export class MisViajes {
     const mia = ++this.solicitud;
     this.cargando.set(true);
     this.error.set(null);
+    const enCompras = this.pestana() === 'COMPRAS';
+    const pagina = this.pagina();
     try {
-      const datos = await this.api.listar(this.pagina());
+      // Se piden las dos listas para tener los dos contadores; la activa, en su página.
+      const [r, c] = await Promise.allSettled([
+        this.api.listar(enCompras ? 1 : pagina),
+        this.api.listarCompras(enCompras ? pagina : 1),
+      ]);
       if (mia !== this.solicitud) {
         return;
       }
-      const ultima = Math.max(1, Math.ceil(datos.total / datos.tamano));
-      if (datos.elementos.length === 0 && datos.total > 0 && this.pagina() > ultima) {
-        // Una página que ya no existe (se canceló o venció la última): se pasa a la última.
-        await this.irAPagina(ultima, true);
-        return;
+      const activa = enCompras ? c : r;
+      if (activa.status === 'rejected') {
+        this.error.set(mensajeDeError(activa.reason));
       }
-      this.datos.set(datos);
-    } catch (err) {
-      if (mia === this.solicitud) {
-        this.error.set(mensajeDeError(err));
+      if (r.status === 'fulfilled') {
+        this.reservas.set(r.value);
+      }
+      if (c.status === 'fulfilled') {
+        this.compras.set(c.value);
+      }
+      const datos = activa.status === 'fulfilled' ? activa.value : null;
+      if (datos !== null) {
+        const ultima = Math.max(1, Math.ceil(datos.total / datos.tamano));
+        if (datos.elementos.length === 0 && datos.total > 0 && pagina > ultima) {
+          // Una página que ya no existe (se canceló, venció o se pagó la última): se pasa a la última.
+          await this.irAPagina(ultima, true);
+          return;
+        }
       }
     } finally {
       if (mia === this.solicitud) {
@@ -176,6 +208,15 @@ export class MisViajes {
       queryParams: { pagina: pagina > 1 ? pagina : null },
       queryParamsHandling: 'merge',
       replaceUrl: reemplazar,
+    });
+  }
+
+  /** Cambia de pestaña: queda en la URL (`?pestana=compras`) y vuelve a la página 1. */
+  protected cambiarPestana(pestana: Pestana): void {
+    void this.router.navigate([], {
+      relativeTo: this.ruta,
+      queryParams: { pestana: pestana === 'COMPRAS' ? 'compras' : null, pagina: null },
+      queryParamsHandling: 'merge',
     });
   }
 

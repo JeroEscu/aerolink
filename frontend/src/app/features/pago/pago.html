@@ -1,0 +1,172 @@
+<section class="contenedor">
+  <h1 class="titulo-pagina pago__titulo" tabindex="-1" #encabezado>{{ titulo() }}</h1>
+  <p class="subtitulo-pagina pago__ayuda">{{ ayuda() }}</p>
+
+  <div class="progreso">
+    @if (cargando()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Preparando el pago" />
+    }
+  </div>
+
+  @if (errorCarga(); as texto) {
+    <div class="carga-error">
+      <app-aviso tipo="error">{{ texto }}</app-aviso>
+      <button mat-stroked-button type="button" (click)="volver()">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">arrow_back</mat-icon>
+        {{ textoVolver() }}
+      </button>
+    </div>
+  } @else if (!cargando() || lineas().length > 0) {
+    @for (texto of avisosPrecioCongelado(); track texto) {
+      <app-aviso tipo="informacion" class="pago__aviso">{{ texto }}</app-aviso>
+    }
+
+    @if (cambio(); as c) {
+      <app-aviso tipo="aviso" class="pago__aviso pago__cambio">
+        <strong class="pago__aviso-titulo">El precio cambió.</strong>
+        @for (v of c.vuelos; track v.codigo) {
+          <span class="pago__linea">
+            El precio por tiquete del vuelo {{ v.codigo }} pasó de {{ pesos(v.antes) }} a
+            {{ pesos(v.ahora) }}.
+          </span>
+        }
+        <span class="pago__linea">Revisa el nuevo total antes de pagar. No se cobró nada.</span>
+        <dl class="cambio__tabla">
+          <div class="cambio__fila">
+            <dt>Total anterior</dt>
+            <dd class="cambio__tachado">{{ pesos(c.totalAntes) }}</dd>
+          </div>
+          <div class="cambio__fila">
+            <dt>Nuevo total</dt>
+            <dd class="cambio__nuevo">{{ pesos(c.totalAhora) }}</dd>
+          </div>
+          <div class="cambio__fila">
+            <dt>Diferencia</dt>
+            <dd>{{ diferencia(c.diferencia) }}</dd>
+          </div>
+        </dl>
+      </app-aviso>
+    }
+
+    @if (error(); as e) {
+      <app-aviso tipo="error" class="pago__aviso pago__error">
+        <strong class="pago__aviso-titulo">{{ e.titulo }}</strong>
+        {{ e.mensaje }}
+        @if (saldoInsuficiente()) {
+          <button
+            mat-stroked-button
+            type="button"
+            class="pago__accion-aviso"
+            (click)="recargarTarjeta()"
+          >
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">add_card</mat-icon>
+            Recargar esta tarjeta
+          </button>
+        }
+      </app-aviso>
+    }
+
+    @if (menorDeEdad()) {
+      <app-aviso tipo="informacion" class="pago__aviso">
+        No puedes pagar con esta cuenta. Para pagar debes ser mayor de edad.
+      </app-aviso>
+    }
+
+    <div class="pago">
+      <section class="compra" aria-labelledby="titulo-compra">
+        @for (p of plazos(); track p.codigo) {
+          @if (p.texto !== '') {
+            <app-aviso tipo="informacion" class="compra__reserva">
+              <strong class="pago__aviso-titulo">Reserva {{ p.codigo }}</strong>
+              {{ p.texto }}
+            </app-aviso>
+          }
+        }
+        <h2 class="titulo-seccion" id="titulo-compra">Tu compra</h2>
+        <ul class="lineas">
+          @for (l of lineas(); track l.codigo) {
+            <li class="linea">
+              <div class="linea__texto">
+                <p class="linea__titulo">Vuelo {{ l.codigo }} · {{ l.origen }} → {{ l.destino }}</p>
+                <p class="linea__detalle">{{ l.fechaHora }} · {{ clase(l) }}</p>
+                <p class="linea__detalle">
+                  {{ pasajeros(l.pasajeros) }} ×
+                  @if (precioAnterior().get(l.codigo); as antes) {
+                    <s>{{ pesos(antes) }}</s>
+                  }
+                  {{ pesos(l.precio) }}
+                </p>
+              </div>
+              <p class="linea__subtotal">{{ pesos(l.subtotal) }}</p>
+            </li>
+          }
+        </ul>
+      </section>
+
+      <aside class="pagar" aria-labelledby="titulo-pagar">
+        <h2 class="titulo-seccion" id="titulo-pagar">Pagar con</h2>
+
+        @if (!cargando() && vigentes().length === 0) {
+          <div class="sin-tarjetas" role="status">
+            <div class="sin-tarjetas__icono" aria-hidden="true">
+              <mat-icon fontSet="material-symbols-outlined">credit_card_off</mat-icon>
+            </div>
+            <h3 class="sin-tarjetas__titulo">
+              {{
+                tarjetas().length === 0
+                  ? 'No tienes tarjetas registradas'
+                  : 'No tienes tarjetas vigentes'
+              }}
+            </h3>
+            <p class="sin-tarjetas__texto">Registra una tarjeta para pagar tu compra.</p>
+            <button mat-flat-button type="button" (click)="registrarTarjeta()">
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">add_card</mat-icon>
+              Registrar una tarjeta
+            </button>
+          </div>
+        }
+
+        @if (tarjetas().length > 0) {
+          <app-selector-tarjeta
+            [tarjetas]="tarjetas()"
+            [seleccionada]="seleccionada()"
+            [deshabilitado]="pagando()"
+            (seleccion)="elegir($event)"
+          />
+        }
+
+        <div class="total">
+          <span class="total__etiqueta">Total a pagar</span>
+          <strong class="total__valor">{{ pesos(total()) }}</strong>
+        </div>
+
+        <button
+          mat-flat-button
+          type="button"
+          class="pagar__boton"
+          [disabled]="!puedePagar()"
+          [attr.aria-busy]="pagando()"
+          (click)="pagar()"
+        >
+          @if (pagando()) {
+            <mat-spinner diameter="20" aria-hidden="true" />
+          } @else {
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">lock</mat-icon>
+          }
+          {{ textoBoton() }}
+        </button>
+        <button
+          mat-stroked-button
+          type="button"
+          class="pagar__boton pagar__volver"
+          [disabled]="pagando()"
+          (click)="volver()"
+        >
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">arrow_back</mat-icon>
+          {{ textoVolver() }}
+        </button>
+        <p class="ayuda">Pagas todo con una sola tarjeta. Si algo falla, no se cobra nada.</p>
+      </aside>
+    </div>
+  }
+</section>

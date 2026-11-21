@@ -23,8 +23,9 @@ export class BarraInferior {
     ),
     { initialValue: this.router.url },
   );
+  /** En móvil el carrito va en la barra superior, no en esta. */
   protected readonly opciones = computed(() =>
-    opcionesDeMenu(this.sesion.rol(), this.sesion.pendiente()),
+    opcionesDeMenu(this.sesion.rol(), this.sesion.pendiente()).filter((o) => !o.soloBarraSuperior),
   );
 
   /** Opción resaltada por una ruta afín (el recorrido de reserva mantiene «Buscar»). */

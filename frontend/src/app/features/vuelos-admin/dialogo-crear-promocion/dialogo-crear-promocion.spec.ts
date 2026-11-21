@@ -95,10 +95,10 @@ describe('DialogoCrearPromocion', () => {
     await escribir('25');
     expect(texto()).toContain('Así lo verán los clientes');
     const filas = Array.from(el.querySelectorAll('.vista__clase'));
-    expect(filas[0].querySelector('s')?.textContent).toContain('$ 210.000');
-    expect(filas[0].querySelector('strong')?.textContent).toContain('$ 157.500');
-    expect(filas[1].querySelector('s')?.textContent).toContain('$ 480.000');
-    expect(filas[1].querySelector('strong')?.textContent).toContain('$ 360.000');
+    expect(filas[0].querySelector('s')?.textContent).toContain('$210.000');
+    expect(filas[0].querySelector('strong')?.textContent).toContain('$157.500');
+    expect(filas[1].querySelector('s')?.textContent).toContain('$480.000');
+    expect(filas[1].querySelector('strong')?.textContent).toContain('$360.000');
     expect(filas[0].textContent).toContain('-25 %');
   });
 
@@ -140,7 +140,7 @@ describe('DialogoCrearPromocion', () => {
     await escribir('10');
     expect(texto()).toContain('Ya hay una promoción activa del 30 %');
     expect(texto()).toContain('esta no tendrá efecto mientras siga activa');
-    expect(el.querySelector('.vista__clase strong')?.textContent).toContain('$ 147.000');
+    expect(el.querySelector('.vista__clase strong')?.textContent).toContain('$147.000');
     expect(el.querySelector('.vista__clase .promo')?.textContent).toContain('-30 %');
   });
 
@@ -151,7 +151,7 @@ describe('DialogoCrearPromocion', () => {
     });
     await escribir('25');
     expect(texto()).not.toContain('Ya hay una promoción activa');
-    expect(el.querySelector('.vista__clase strong')?.textContent).toContain('$ 157.500');
+    expect(el.querySelector('.vista__clase strong')?.textContent).toContain('$157.500');
   });
 
   it('criterio 4 (HU13-V2): vuelo agotado muestra el aviso y se puede crear', async () => {

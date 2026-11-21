@@ -6,7 +6,9 @@ import {
   claseInicial,
   documentosRepetidos,
   hayAdulto,
+  motivoRetiro,
   subtotal,
+  tiquetesDisponiblesParaComprar,
   tiquetesDisponiblesParaReservar,
   vencimientoReserva,
   venceHoy,
@@ -240,5 +242,88 @@ describe('subtotal (DAT-3)', () => {
   it('multiplica con enteros exactos', () => {
     expect(subtotal('189000', 2)).toBe('378000');
     expect(subtotal('9007199254740993', 3)).toBe('27021597764222979');
+  });
+});
+
+describe('tiquetesDisponiblesParaComprar (J3, N8)', () => {
+  it.each([
+    [0, 5],
+    [4, 1],
+    [5, 0],
+    [7, 0],
+  ])('con %i pagados quedan %i', (pagados, quedan) => {
+    expect(tiquetesDisponiblesParaComprar(pagados)).toBe(quedan);
+  });
+});
+
+describe('motivoRetiro (V11, J7)', () => {
+  const vuelo = (
+    estado: EstadoVuelo,
+    tipo: TipoVuelo,
+    horasHastaSalida: number,
+  ) => ({ estado, tipo, salida: desde(horasHastaSalida) });
+
+  it.each([
+    ['cancelado', EstadoVuelo.CANCELADO, TipoVuelo.NACIONAL, 48, 'CANCELADO'],
+    [
+      'cancelado con salida pasada',
+      EstadoVuelo.CANCELADO,
+      TipoVuelo.NACIONAL,
+      -2,
+      'CANCELADO',
+    ],
+    ['realizado', EstadoVuelo.REALIZADO, TipoVuelo.NACIONAL, -5, 'REALIZADO'],
+    [
+      'PROGRAMADO con la salida ya pasada',
+      EstadoVuelo.PROGRAMADO,
+      TipoVuelo.NACIONAL,
+      -1,
+      'REALIZADO',
+    ],
+    [
+      'PROGRAMADO que sale justo ahora',
+      EstadoVuelo.PROGRAMADO,
+      TipoVuelo.NACIONAL,
+      0,
+      'REALIZADO',
+    ],
+    [
+      'nacional a 59 min',
+      EstadoVuelo.PROGRAMADO,
+      TipoVuelo.NACIONAL,
+      59 / 60,
+      'VENTA_CERRADA',
+    ],
+    [
+      'nacional a exactamente 1 h',
+      EstadoVuelo.PROGRAMADO,
+      TipoVuelo.NACIONAL,
+      1,
+      'VENTA_CERRADA',
+    ],
+    [
+      'internacional a 2 h 59 min',
+      EstadoVuelo.PROGRAMADO,
+      TipoVuelo.INTERNACIONAL,
+      2 + 59 / 60,
+      'VENTA_CERRADA',
+    ],
+    [
+      'nacional a 1 h 1 min',
+      EstadoVuelo.PROGRAMADO,
+      TipoVuelo.NACIONAL,
+      1 + 1 / 60,
+      null,
+    ],
+    [
+      'internacional a 3 h 1 min',
+      EstadoVuelo.PROGRAMADO,
+      TipoVuelo.INTERNACIONAL,
+      3 + 1 / 60,
+      null,
+    ],
+    ['abierto a 48 h', EstadoVuelo.PROGRAMADO, TipoVuelo.NACIONAL, 48, null],
+  ])('%s', (_d, estado, tipo, horas, esperado) => {
+    expect(motivoRetiro(vuelo(estado, tipo, horas), AHORA)).toBe(esperado);
   });
 });

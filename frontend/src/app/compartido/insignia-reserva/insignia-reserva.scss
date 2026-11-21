@@ -20,6 +20,11 @@ mat-icon {
   color: var(--mat-sys-on-primary-container);
 }
 
+:host(.insignia--pagada) {
+  background-color: var(--aero-exito-suave);
+  color: var(--aero-exito);
+}
+
 :host(.insignia--vencida) {
   background-color: var(--aero-aviso-suave);
   color: var(--aero-aviso);

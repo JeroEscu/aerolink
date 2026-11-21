@@ -18,6 +18,13 @@ export const rutaDetalleReserva = (id: string): string => `/mis-viajes/${id}`;
 export const RUTA_RESERVAR_VIAJEROS = '/reservar/viajeros';
 export const RUTA_RESERVAR_CONFIRMAR = '/reservar/confirmar';
 export const RUTA_RESERVA_CONFIRMADA = '/reservar/confirmada';
+/** Carrito (HU-17): lista, viajeros por vuelo y paso final. */
+export const RUTA_CARRITO = '/carrito';
+export const RUTA_CARRITO_VIAJEROS = '/carrito/viajeros';
+export const RUTA_CARRITO_CONFIRMAR = '/carrito/confirmar';
+/** Pago (HU-17) y compra confirmada. */
+export const RUTA_PAGO = '/pago';
+export const RUTA_COMPRA_CONFIRMADA = '/pago/confirmada';
 // Las crea la feature 004; mientras no existan, el comodín lleva a RUTA_INICIO.
 export const RUTA_ADMINISTRADORES = '/administradores';
 export const RUTA_COMPLETAR_REGISTRO = '/completar-registro';

@@ -14,7 +14,7 @@ export const MENSAJE_TIPO = 'Elige si es crédito o débito.';
 export const MENSAJE_NUMERO = 'El número debe tener 16 dígitos.';
 export const MENSAJE_TITULAR =
   'Escribe de 2 a 60 letras. Solo se admiten tildes, espacios, apóstrofo y guion.';
-export const MENSAJE_SALDO_INICIAL = 'El saldo inicial debe estar entre $ 10.000 y $ 50.000.000.';
+export const MENSAJE_SALDO_INICIAL = 'El saldo inicial debe estar entre $10.000 y $50.000.000.';
 
 const textoDe = (valor: unknown): string => (typeof valor === 'string' ? valor : '');
 

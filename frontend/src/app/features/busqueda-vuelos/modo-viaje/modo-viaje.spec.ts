@@ -241,7 +241,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(consulta()['pagina']).toBeUndefined();
       expect(ultima()['precioMaximo']).toBe('500000');
       expect(ultima()['pagina']).toBeUndefined();
-      expect(texto(caja('Precio')!)).toContain('Precio: hasta $ 500.000');
+      expect(texto(caja('Precio')!)).toContain('Precio: hasta $500.000');
     });
 
     it('B3.3: sin vuelos muestra el estado vacío con «Limpiar filtros» y «Modificar búsqueda»', async () => {
@@ -425,7 +425,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(
         filtros.compareDocumentPosition(lista) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
-      expect(texto(caja('Precio')!)).toContain('Precio: hasta $ 500.000');
+      expect(texto(caja('Precio')!)).toContain('Precio: hasta $500.000');
       expect(caja('Hora')).toBeDefined();
       expect(caja('Clase')).toBeDefined();
       expect(caja('Duración')).toBeDefined();
@@ -599,7 +599,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
   describe('resumen (B5)', () => {
     const URL_RESUMEN = `/vuelos?${BASE}&ida=101&vuelta=202`;
 
-    it('B5.1: muestra las dos tarjetas con su clase, el panel con el total y «Reservar», sin aviso de U5 ni carrito', async () => {
+    it('B5.1: muestra las dos tarjetas con su clase, el panel con el total y «Reservar» y «Agregar al carrito», sin aviso de U5', async () => {
       await abrir(URL_RESUMEN);
       expect(texto(el().querySelector('h1')!)).toContain('Resumen de tu viaje');
       expect(el().querySelectorAll('app-resumen-viaje .vuelo').length).toBe(2);
@@ -609,9 +609,9 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(boton('Cambiar ida: vuelo 101')).not.toBeNull();
       expect(boton('Cambiar regreso: vuelo 202')).not.toBeNull();
       expect(el().querySelectorAll('a.vuelo__detalle').length).toBe(2);
-      expect(texto(el().querySelector('app-panel-tu-viaje')!)).toContain('Total$ 800.000');
+      expect(texto(el().querySelector('app-panel-tu-viaje')!)).toContain('Total$800.000');
       expect(texto()).not.toContain('Reservar y comprar llegan');
-      expect(texto()).not.toContain('carrito');
+      expect(botonQueDice('Agregar al carrito')).toBeDefined();
       expect(botonQueDice('Reservar')).toBeDefined();
       expect(botonConTexto('Comprar')).toBeUndefined();
       // En el resumen no hay filtros ni lista.
@@ -632,7 +632,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
         expect(consulta()['claseVuelta']).toBe('PRIMERA');
         expect(consulta()['claseIda']).toBeUndefined();
         expect(consultar.mock.calls.length).toBe(antes);
-        expect(texto(el().querySelector('app-panel-tu-viaje')!)).toContain('Total$ 1.200.000');
+        expect(texto(el().querySelector('app-panel-tu-viaje')!)).toContain('Total$1.200.000');
         expect(radios('vuelta')[1].checked).toBe(true);
       });
 
@@ -640,7 +640,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
         await abrir(`${URL_RESUMEN}&claseIda=PRIMERA&claseVuelta=PRIMERA`);
         expect(radios('ida')[1].checked).toBe(true);
         expect(radios('vuelta')[1].checked).toBe(true);
-        expect(texto(el().querySelector('app-panel-tu-viaje')!)).toContain('Total$ 1.600.000');
+        expect(texto(el().querySelector('app-panel-tu-viaje')!)).toContain('Total$1.600.000');
       });
 
       it('con el filtro de clase de la búsqueda, el resumen abre con esa clase (X5)', async () => {
@@ -753,8 +753,8 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       for (const tarjeta of Array.from(el().querySelectorAll('app-resumen-viaje .vuelo'))) {
         expect(tarjeta.querySelectorAll('s').length).toBe(2);
         expect(texto(tarjeta.querySelector('.promo')!)).toContain('-20 %');
-        expect(texto(tarjeta)).toContain('$ 160.000');
-        expect(texto(tarjeta)).toContain('$ 320.000');
+        expect(texto(tarjeta)).toContain('$160.000');
+        expect(texto(tarjeta)).toContain('$320.000');
       }
     });
 
@@ -946,7 +946,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(boton('Cambiar ida: vuelo 101')).toBeNull();
       expect(texto()).not.toContain('Agregar regreso');
       expect(el().querySelectorAll('a.vuelo__detalle').length).toBe(1);
-      expect(texto(el().querySelector('app-panel-tu-viaje')!)).toMatch(/2 pasajeros × \$ [\d.]+/);
+      expect(texto(el().querySelector('app-panel-tu-viaje')!)).toMatch(/2 pasajeros × \$[\d.]+/);
       expect(texto()).not.toContain('Reservar y comprar llegan');
       expect(el().querySelector('app-filtros-busqueda')).toBeNull();
       expect(el().querySelector('app-lista-resultados')).toBeNull();
@@ -1002,7 +1002,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       const tarjeta = el().querySelector('app-resumen-viaje .vuelo')!;
       expect(tarjeta.querySelectorAll('s').length).toBe(2);
       expect(texto(tarjeta.querySelector('.promo')!)).toContain('-20 %');
-      expect(texto(tarjeta)).toContain('$ 160.000');
+      expect(texto(tarjeta)).toContain('$160.000');
     });
 
     it('B3.5: sin vuelos y sin filtros, el vacío ofrece «Ver vuelos en otras fechas» y «Modificar búsqueda», y no dice «con estos filtros»', async () => {

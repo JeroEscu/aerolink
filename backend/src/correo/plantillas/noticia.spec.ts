@@ -5,7 +5,7 @@ describe('plantillaNoticia (B2.4)', () => {
     origen: 'Medellín',
     destino: 'Bogotá',
     salida: 'Sale el 18/11/2026 a las 06:40 · Medellín, UTC-5',
-    desde: 'Desde $ 205.000',
+    desde: 'Desde $205.000',
     urlVuelo: 'http://localhost:4200/vuelos/1018',
     urlPerfil: 'http://localhost:4200/perfil',
   };

@@ -122,9 +122,9 @@ describe('PaginaPromociones', () => {
     expect(texto()).toContain('Bogotá → Miami · 05/11/2026 · 06:50 · Bogotá, UTC-5');
     expect(texto()).toContain('Precio que ve hoy un cliente');
     const precio = el().querySelector('.precio')!;
-    expect(precio.querySelectorAll('strong')[0].textContent).toContain('$ 1.161.000');
-    expect(precio.querySelectorAll('strong')[1].textContent).toContain('$ 2.790.000');
-    expect(precio.querySelector('s')?.textContent).toContain('$ 1.290.000');
+    expect(precio.querySelectorAll('strong')[0].textContent).toContain('$1.161.000');
+    expect(precio.querySelectorAll('strong')[1].textContent).toContain('$2.790.000');
+    expect(precio.querySelector('s')?.textContent).toContain('$1.290.000');
     expect(texto()).toContain('se aplica la de mayor porcentaje');
     expect(texto()).toContain('no se puede reactivar');
 
@@ -222,8 +222,8 @@ describe('PaginaPromociones', () => {
     expect(texto()).toContain('05/11/2026 · 06:50 · Bogotá, UTC-5');
     expect(texto()).toContain('25 %');
     const fuertes = qa('.resultado strong').map((s) => s.textContent);
-    expect(fuertes.some((t) => t?.includes('$ 157.500'))).toBe(true);
-    expect(fuertes.some((t) => t?.includes('$ 360.000'))).toBe(true);
+    expect(fuertes.some((t) => t?.includes('$157.500'))).toBe(true);
+    expect(fuertes.some((t) => t?.includes('$360.000'))).toBe(true);
     expect(texto()).toContain('ya aparece en noticias');
     expect(texto()).not.toContain('no tiene efecto por ahora');
     expect(boton('Volver a la lista')?.getAttribute('href')).toBe('/admin/vuelos');

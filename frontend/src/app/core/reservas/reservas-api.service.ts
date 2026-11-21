@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   Cotizacion,
+  PaginaCompras,
   PaginaReservas,
   PedidoCotizacion,
   PedidoReserva,
@@ -38,6 +39,14 @@ export class ReservasApiService {
   listar(pagina: number): Promise<PaginaReservas> {
     const params = new HttpParams().set('pagina', pagina);
     return firstValueFrom(this.http.get<PaginaReservas>(this.base, { params }));
+  }
+
+  /** Compras pagadas de vuelos por salir, 10 por página, de la más reciente a la más antigua. */
+  listarCompras(pagina: number): Promise<PaginaCompras> {
+    const params = new HttpParams().set('pagina', pagina);
+    return firstValueFrom(
+      this.http.get<PaginaCompras>(`${environment.apiUrl}/compras`, { params }),
+    );
   }
 
   detalle(id: string): Promise<Reserva> {

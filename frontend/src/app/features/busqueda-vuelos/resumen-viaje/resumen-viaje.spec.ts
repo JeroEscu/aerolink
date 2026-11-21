@@ -66,6 +66,7 @@ describe('ResumenViaje (B6, HU-15 R1)', () => {
   const salidas = { vuelo: 0, ida: 0, regreso: 0, agregar: 0 };
   const clases: { tramo: Tramo; clase: ClaseVuelo }[] = [];
   const reservas: ClasesElegidas[] = [];
+  const carritos: ClasesElegidas[] = [];
 
   async function crear(
     opciones: {
@@ -80,6 +81,9 @@ describe('ResumenViaje (B6, HU-15 R1)', () => {
       menorDeEdad?: boolean;
       error?: string | null;
       procesando?: boolean;
+      agregando?: boolean;
+      agregados?: number | null;
+      errorCarrito?: { titulo: string; mensaje: string } | null;
     } = {},
   ): Promise<void> {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
@@ -96,6 +100,9 @@ describe('ResumenViaje (B6, HU-15 R1)', () => {
       menorDeEdad: opciones.menorDeEdad ?? false,
       error: opciones.error ?? null,
       procesando: opciones.procesando ?? false,
+      agregando: opciones.agregando ?? false,
+      agregados: opciones.agregados ?? null,
+      errorCarrito: opciones.errorCarrito ?? null,
     };
     for (const [nombre, valor] of Object.entries(entradas)) {
       fixture.componentRef.setInput(nombre, valor);
@@ -107,6 +114,7 @@ describe('ResumenViaje (B6, HU-15 R1)', () => {
     c.agregarRegreso.subscribe(() => salidas.agregar++);
     c.cambiarClase.subscribe((x) => clases.push(x));
     c.reservar.subscribe((x) => reservas.push(x));
+    c.agregarAlCarrito.subscribe((x) => carritos.push(x));
     await fixture.whenStable();
     fixture.detectChanges();
   }
@@ -115,6 +123,7 @@ describe('ResumenViaje (B6, HU-15 R1)', () => {
     salidas.vuelo = salidas.ida = salidas.regreso = salidas.agregar = 0;
     clases.length = 0;
     reservas.length = 0;
+    carritos.length = 0;
   });
 
   describe('acciones de cada vuelo (U15, clarificación 3 de la 014)', () => {
@@ -178,32 +187,39 @@ describe('ResumenViaje (B6, HU-15 R1)', () => {
       expect(texto()).toContain('por tiquete · 20 cupos disponibles');
       expect(texto()).toContain('por tiquete · 5 cupos disponibles');
       expect(texto(el().querySelector('.vuelo__subtotal')!)).toContain('Subtotal del vuelo');
-      expect(texto(el().querySelector('.vuelo__subtotal')!)).toContain('2 pasajeros × $ 200.000');
-      expect(texto(el().querySelector('.vuelo__subtotal')!)).toContain('$ 400.000');
+      expect(texto(el().querySelector('.vuelo__subtotal')!)).toContain('2 pasajeros × $200.000');
+      expect(texto(el().querySelector('.vuelo__subtotal')!)).toContain('$400.000');
       const panel = texto(el().querySelector('app-panel-tu-viaje')!);
       expect(panel).toContain('Tu viaje');
       expect(panel).toContain('Vuelo de ida · 101');
       expect(panel).toContain('Bogotá → Medellín · Económica');
-      expect(panel).toContain('2 pasajeros × $ 200.000');
-      expect(panel).toContain('Total$ 400.000');
+      expect(panel).toContain('2 pasajeros × $200.000');
+      expect(panel).toContain('Total$400.000');
       expect(botonConTexto('Reservar')).toBeTruthy();
     });
 
-    it('no aparecen «Agregar al carrito», el aviso de U5 ni «pagar de una vez» (Q4)', async () => {
+    it('C1.1: «Reservar» sin texto debajo y «Agregar al carrito» (secundario) con su texto', async () => {
       await crear();
-      expect(texto()).not.toContain('Agregar al carrito');
-      expect(texto()).not.toContain('carrito');
-      expect(texto()).not.toContain('siguiente iteración');
+      const reservar = botonConTexto('Reservar')!;
+      const agregar = botonConTexto('Agregar al carrito')!;
+      expect(agregar).toBeTruthy();
+      expect(agregar.classList).toContain('mat-mdc-outlined-button');
+      expect(reservar.classList).toContain('mat-mdc-unelevated-button');
+      expect(reservar.compareDocumentPosition(agregar)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(texto(el().querySelector('app-panel-tu-viaje')!)).toContain(
+        'Guarda este viaje en tu carrito. No guarda cupos ni congela el precio.',
+      );
       expect(texto()).not.toContain('pagar de una vez');
+      expect(texto()).not.toMatch(/retien|retene/i);
     });
 
     it('con promoción cada clase muestra el original tachado, el porcentaje y el precio final', async () => {
       await crear({ ida: vuelo(101, true, 20) });
       expect(el().querySelectorAll('.vuelo s').length).toBe(2);
       expect(texto(el().querySelector('.promo')!)).toContain('-20 %');
-      expect(texto()).toContain('$ 160.000');
-      expect(texto()).toContain('$ 320.000');
-      expect(texto(el().querySelector('app-panel-tu-viaje')!)).toContain('Total$ 320.000');
+      expect(texto()).toContain('$160.000');
+      expect(texto()).toContain('$320.000');
+      expect(texto(el().querySelector('app-panel-tu-viaje')!)).toContain('Total$320.000');
     });
 
     it('la duración y las horas con su zona se muestran', async () => {
@@ -218,7 +234,7 @@ describe('ResumenViaje (B6, HU-15 R1)', () => {
 
     it('un pasajero lo dice en singular', async () => {
       await crear({ pasajeros: 1 });
-      expect(texto(el().querySelector('app-panel-tu-viaje')!)).toContain('1 pasajero × $ 200.000');
+      expect(texto(el().querySelector('app-panel-tu-viaje')!)).toContain('1 pasajero × $200.000');
     });
   });
 
@@ -227,7 +243,7 @@ describe('ResumenViaje (B6, HU-15 R1)', () => {
       await crear({ filtroClaseIda: 'PRIMERA' });
       expect(radioElegido('ida')).toBe(1);
       expect(texto(el().querySelector('app-panel-tu-viaje')!)).toContain('Primera clase');
-      expect(texto(el().querySelector('app-panel-tu-viaje')!)).toContain('Total$ 800.000');
+      expect(texto(el().querySelector('app-panel-tu-viaje')!)).toContain('Total$800.000');
     });
 
     it('con 1 cupo en económica y 3 pasajeros viene elegida Primera y Económica queda deshabilitada', async () => {
@@ -279,12 +295,12 @@ describe('ResumenViaje (B6, HU-15 R1)', () => {
       const subtotales = Array.from(el().querySelectorAll('.vuelo__subtotal-valor')).map((s) =>
         texto(s).trim(),
       );
-      expect(subtotales).toEqual(['$ 600.000', '$ 1.200.000']);
+      expect(subtotales).toEqual(['$600.000', '$1.200.000']);
       const panel = texto(el().querySelector('app-panel-tu-viaje')!);
       expect(panel).toContain('Vuelo de ida · 1056');
       expect(panel).toContain('Vuelo de regreso · 1055');
       expect(panel).toContain('Medellín → Bogotá · Primera clase');
-      expect(panel).toContain('Total$ 1.800.000');
+      expect(panel).toContain('Total$1.800.000');
       expect(panel).toContain('Aplica a los dos vuelos del resumen.');
     });
 
@@ -331,16 +347,71 @@ describe('ResumenViaje (B6, HU-15 R1)', () => {
     });
   });
 
+  describe('«Agregar al carrito» (C1)', () => {
+    it('avisa con las clases elegidas de cada vuelo', async () => {
+      await crear({ vuelta: vuelo(202, false), claseIda: 'PRIMERA', claseVuelta: 'ECONOMICA' });
+      botonConTexto('Agregar al carrito')!.click();
+      expect(carritos).toEqual([{ ida: 'PRIMERA', vuelta: 'ECONOMICA' }]);
+      expect(reservas).toEqual([]);
+    });
+
+    it('mientras agrega queda deshabilitado, con «aria-busy» y «Agregando…»', async () => {
+      await crear({ agregando: true });
+      const b = botonConTexto('Agregando…')!;
+      expect(b.disabled).toBe(true);
+      expect(b.getAttribute('aria-busy')).toBe('true');
+      expect(b.querySelector('mat-spinner')).not.toBeNull();
+    });
+
+    it('C1.2: el éxito dice cuántos vuelos se agregaron y ofrece «Ir al carrito» (HU15-V5)', async () => {
+      await crear({ vuelta: vuelo(202, false), agregados: 2 });
+      const aviso = el().querySelector('.resumen-viaje__carrito')!;
+      expect(aviso.getAttribute('role')).toBe('status');
+      expect(texto(aviso)).toContain('Agregamos 2 vuelos a tu carrito.');
+      expect(texto(aviso)).toContain('no guardan cupos ni congelan el precio');
+      const enlace = Array.from(aviso.querySelectorAll('a')).find((a) =>
+        a.textContent?.includes('Ir al carrito'),
+      );
+      expect(enlace?.getAttribute('href')).toBe('/carrito');
+    });
+
+    it('con un solo vuelo el éxito dice «1 vuelo»', async () => {
+      await crear({ agregados: 1 });
+      expect(texto(el().querySelector('.resumen-viaje__carrito')!)).toContain(
+        'Agregamos 1 vuelo a tu carrito.',
+      );
+    });
+
+    it('C1.3: el error sale como alerta con su título y el mensaje del servidor (HU15-V6)', async () => {
+      await crear({
+        errorCarrito: {
+          titulo: 'Este viaje ya está en tu carrito.',
+          mensaje:
+            'El vuelo 101 (Bogotá → Medellín) ya está en tu carrito. No se agregó ningún vuelo de este viaje.',
+        },
+      });
+      const aviso = el().querySelector('.resumen-viaje__carrito')!;
+      expect(aviso.getAttribute('role')).toBe('alert');
+      expect(texto(aviso)).toContain('Este viaje ya está en tu carrito.');
+      expect(texto(aviso)).toContain('No se agregó ningún vuelo de este viaje.');
+    });
+
+    it('sin resultado no hay avisos del carrito', async () => {
+      await crear();
+      expect(el().querySelector('.resumen-viaje__carrito')).toBeNull();
+    });
+  });
+
   describe('R1.5: cliente menor de edad (J5, O4)', () => {
-    it('sin «Reservar» y con el aviso, sin mención al carrito', async () => {
+    it('sin «Reservar» y con el aviso; sí «Agregar al carrito»', async () => {
       await crear({ menorDeEdad: true });
       expect(botonConTexto('Reservar')).toBeUndefined();
       const panel = texto(el().querySelector('app-panel-tu-viaje')!);
       expect(panel).toContain(
         'No puedes reservar con esta cuenta. Para reservar debes ser mayor de edad. Puedes seguir consultando vuelos.',
       );
-      expect(panel).not.toContain('carrito');
-      expect(panel).toContain('Total$ 400.000');
+      expect(botonConTexto('Agregar al carrito')).toBeTruthy();
+      expect(panel).toContain('Total$400.000');
     });
   });
 });

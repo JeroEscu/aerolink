@@ -47,7 +47,12 @@ export function reserva(parcial: Partial<Reserva> = {}): Reserva {
     // 14:41 UTC = 09:41 en Colombia
     fechaVencimiento: '2026-11-17T14:41:00.000Z',
     fechaCancelacion: null,
+    fechaPago: null,
+    costoTiquete: '170000',
+    precioActualTiquete: null,
     puedeCancelar: true,
+    puedePagar: true,
+    movimientos: [],
     ...parcial,
   };
 }

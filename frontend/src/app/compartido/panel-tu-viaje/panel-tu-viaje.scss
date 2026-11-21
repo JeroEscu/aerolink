@@ -18,6 +18,13 @@
   line-height: 1.25;
 }
 
+.panel__subtitulo {
+  margin: -8px 0 16px;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+  line-height: 1.43;
+}
+
 .panel__lineas {
   margin: 0;
   padding: 0;
@@ -47,6 +54,17 @@
 }
 
 .linea__titulo {
+  font-weight: 700;
+}
+
+// Insignia de Información (Cian suave y Marino), como «Ahora» en el vuelo actual del recorrido.
+.linea__insignia {
+  margin-left: 8px;
+  padding: 2px 12px;
+  border-radius: var(--mat-sys-corner-full);
+  background-color: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+  font-size: 14px;
   font-weight: 700;
 }
 

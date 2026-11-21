@@ -332,6 +332,20 @@ export class ModoViaje {
     });
   }
 
+  /** «Agregar al carrito»: el visitante pide sesión; el cliente (también el menor) agrega los vuelos. */
+  protected agregarAlCarrito(clases: ClasesElegidas): void {
+    const ida = this.vueloIda();
+    if (ida === null) {
+      return;
+    }
+    const vuelta = this.vueloVuelta();
+    const vuelos = [{ codigo: ida.codigo, clase: clases.ida }];
+    if (vuelta !== null) {
+      vuelos.push({ codigo: vuelta.codigo, clase: clases.vuelta ?? 'ECONOMICA' });
+    }
+    void this.reserva.agregarAlCarrito({ pasajeros: this.estado().criterios.pasajeros, vuelos });
+  }
+
   protected modificarBusqueda(): void {
     void this.router.navigate([RUTA_INICIO], { queryParams: parametrosInicio(this.estado()) });
   }

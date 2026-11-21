@@ -184,9 +184,13 @@
                 [menorDeEdad]="reserva.menorDeEdad()"
                 [error]="reserva.error()"
                 [procesando]="reserva.procesando()"
+                [agregando]="reserva.agregando()"
+                [agregados]="reserva.agregados()"
+                [errorCarrito]="reserva.errorCarrito()"
                 (cambiarVuelo)="cambiarVuelo()"
                 (cambiarClase)="cambiarClase($event)"
                 (reservar)="reservar($event)"
+                (agregarAlCarrito)="agregarAlCarrito($event)"
               />
             } @else if (vueloVuelta(); as vuelta) {
               <app-resumen-viaje
@@ -201,10 +205,14 @@
                 [menorDeEdad]="reserva.menorDeEdad()"
                 [error]="reserva.error()"
                 [procesando]="reserva.procesando()"
+                [agregando]="reserva.agregando()"
+                [agregados]="reserva.agregados()"
+                [errorCarrito]="reserva.errorCarrito()"
                 (cambiarIda)="cambiarIda()"
                 (cambiarRegreso)="cambiarRegreso()"
                 (cambiarClase)="cambiarClase($event)"
                 (reservar)="reservar($event)"
+                (agregarAlCarrito)="agregarAlCarrito($event)"
               />
             }
           }

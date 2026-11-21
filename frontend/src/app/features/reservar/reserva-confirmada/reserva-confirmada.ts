@@ -1,6 +1,7 @@
 import {
   afterNextRender,
   Component,
+  computed,
   DestroyRef,
   ElementRef,
   inject,
@@ -25,20 +26,20 @@ import {
   textoPasajeros,
 } from '../../../core/modelos/reserva';
 import { ReservasApiService } from '../../../core/reservas/reservas-api.service';
-import { RUTA_BUSCAR_VUELOS, RUTA_MIS_VIAJES } from '../../../core/rutas';
+import { RUTA_BUSCAR_VUELOS, RUTA_MIS_VIAJES, RUTA_PAGO } from '../../../core/rutas';
 import { SesionService } from '../../../core/sesion/sesion.service';
 
 /** Los identificadores de `?ids=a,b`: solo los que parecen un UUID. */
 export function idsDeUrl(params: ParamMap): string[] {
   const ids = (params.get('ids') ?? '').split(',').map((i) => i.trim());
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  return Array.from(new Set(ids.filter((i) => uuid.test(i)))).slice(0, 2);
+  return Array.from(new Set(ids.filter((i) => uuid.test(i)))).slice(0, 10);
 }
 
 /**
  * Reserva confirmada (HU-15, R3): una tarjeta por vuelo con su código, el plazo de pago y el total.
  * Carga cada reserva con `GET /api/reservas/:id`, así que recargar la página la vuelve a mostrar y un
- * id ajeno da «no encontrada». Sin «Pagar ahora» (Q4).
+ * id ajeno da «no encontrada». «Pagar ahora» lleva al pago de todas las reservas mostradas (Q3).
  */
 @Component({
   selector: 'app-reserva-confirmada',
@@ -55,9 +56,16 @@ export class ReservaConfirmada {
 
   protected readonly rutaMisViajes = RUTA_MIS_VIAJES;
   protected readonly rutaBuscar = RUTA_BUSCAR_VUELOS;
+  protected readonly rutaPago = RUTA_PAGO;
   protected readonly correo = () => this.sesion.usuario()?.correo ?? null;
 
   protected readonly reservas = signal<Reserva[]>([]);
+  /** «Pagar ahora» lleva al pago con todas las reservas recién creadas (Q3). */
+  protected readonly paramsPago = computed(() => ({
+    reservas: this.reservas()
+      .map((r) => r.id)
+      .join(','),
+  }));
   protected readonly cargando = signal(true);
   protected readonly noEncontrada = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -119,6 +127,6 @@ export class ReservaConfirmada {
   }
 
   protected plazo(r: Reserva): string {
-    return textoFechaHora(r.fechaVencimiento);
+    return r.fechaVencimiento === null ? '' : textoFechaHora(r.fechaVencimiento);
   }
 }

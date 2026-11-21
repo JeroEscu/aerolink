@@ -50,7 +50,7 @@ describe('DialogoConfirmarFuerzaMayor (HU12-V6)', () => {
     expect(texto(el)).toContain('31/10/2026 · 14:20 · Bogotá, UTC-5 · Código 1005');
     expect(texto(el)).toContain('Esto no se puede deshacer.');
     expect(texto(el)).toContain(
-      '175 tiquetes pagados: 150 reprogramados, 19 reubicados y 6 reintegrados ($ 2.337.000 a la tarjeta con que se pagó).',
+      '175 tiquetes pagados: 150 reprogramados, 19 reubicados y 6 reintegrados ($2.337.000 a la tarjeta con que se pagó).',
     );
     expect(texto(el)).toContain('6 reservas sin pagar se cancelan solas y se avisa a quien las hizo.');
     expect(texto(el)).toContain('Se publica la noticia de cancelación');
