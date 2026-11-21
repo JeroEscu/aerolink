@@ -447,7 +447,7 @@ describe('PagoService: orden de bloqueo y correos (BD-6, X16)', () => {
 describe('mensajes del pago', () => {
   it('saldo insuficiente con el tipo de tarjeta y lo que falta', () => {
     expect(mensajeSaldoInsuficiente('CREDITO', '9032', '1200000')).toBe(
-      'Tu saldo no alcanza. Con Crédito •••• 9032 te faltan $ 1.200.000 para pagar.',
+      'Tu saldo no alcanza. Con Crédito •••• 9032 te faltan $1.200.000 para pagar.',
     );
     expect(mensajeSaldoInsuficiente('DEBITO', '4417', '50000')).toContain(
       'Débito',

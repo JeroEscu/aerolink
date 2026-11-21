@@ -30,7 +30,7 @@ export const costoValido: ValidatorFn = (control) => {
     return error('costo', 'Escribe un número entero mayor que 0.');
   }
   if (digitos.length > 8) {
-    return error('costo', 'El costo máximo es $ 99.999.999.');
+    return error('costo', 'El costo máximo es $99.999.999.');
   }
   return null;
 };

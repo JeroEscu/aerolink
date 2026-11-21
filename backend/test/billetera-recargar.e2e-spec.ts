@@ -101,7 +101,7 @@ describe('Billetera: recargar saldo (e2e, HU-21)', () => {
       expect(r.status).toBe(400);
       expect(cuerpo(r).errores.map((e) => e.campo)).toContain('monto');
       expect(cuerpo(r).errores[0].mensaje).toBe(
-        'El monto debe estar entre $ 10.000 y $ 50.000.000.',
+        'El monto debe estar entre $10.000 y $50.000.000.',
       );
       expect(await saldo(id)).toBe('1000000');
       expect(await movimientos(id)).toBe(1);
@@ -125,7 +125,7 @@ describe('Billetera: recargar saldo (e2e, HU-21)', () => {
     expect(r.status).toBe(409);
     expect(cuerpo(r).codigo).toBe('SALDO_MAXIMO');
     expect(cuerpo(r).mensaje).toBe(
-      'La recarga supera el saldo máximo. Una tarjeta no puede tener más de $ 999.999.999. A esta tarjeta puedes sumarle hasta $ 49.999.',
+      'La recarga supera el saldo máximo. Una tarjeta no puede tener más de $999.999.999. A esta tarjeta puedes sumarle hasta $49.999.',
     );
     expect(await saldo(id)).toBe('999950000');
 

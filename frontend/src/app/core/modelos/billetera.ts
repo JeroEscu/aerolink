@@ -78,7 +78,7 @@ export function textoVencimiento(vencimiento: string): string {
   return `${mes}/${anio}`;
 }
 
-/** Saldo o monto de la API (cadena de dígitos) en pesos: «$ 1.485.000». */
+/** Saldo o monto de la API (cadena de dígitos) en pesos: «$1.485.000». */
 export function pesosDeCadena(valor: string): string {
   return formatoPesos(Number(valor));
 }

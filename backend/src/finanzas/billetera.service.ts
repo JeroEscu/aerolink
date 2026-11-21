@@ -203,7 +203,7 @@ export class BilleteraService {
         throw new ErrorApi(
           409,
           CODIGOS_ERROR.SALDO_MAXIMO,
-          `La recarga supera el saldo máximo. Una tarjeta no puede tener más de $ ${formatoPesos(SALDO_MAXIMO)}. A esta tarjeta puedes sumarle hasta $ ${formatoPesos(disponibleParaRecargar(saldoActual))}.`,
+          `La recarga supera el saldo máximo. Una tarjeta no puede tener más de $${formatoPesos(SALDO_MAXIMO)}. A esta tarjeta puedes sumarle hasta $${formatoPesos(disponibleParaRecargar(saldoActual))}.`,
         );
       }
       const [mov]: { id_movimiento: string; fecha: Date }[] =

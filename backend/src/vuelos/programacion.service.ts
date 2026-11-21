@@ -41,7 +41,7 @@ export const MENSAJE_HORA_INEXISTENTE =
 export const MENSAJE_CIUDAD_INEXISTENTE = 'La ciudad elegida no existe.';
 export const MENSAJE_OBLIGATORIO = 'Este campo es obligatorio.';
 export const MENSAJE_COSTO =
-  'El costo debe ser un número entero mayor que 0, sin centavos, de máximo $ 99.999.999.';
+  'El costo debe ser un número entero mayor que 0, sin centavos, de máximo $99.999.999.';
 export const MENSAJE_PRIMERA_MENOR =
   'El costo de primera clase no puede ser menor que el de económica.';
 

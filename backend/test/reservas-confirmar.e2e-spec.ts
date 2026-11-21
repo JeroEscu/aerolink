@@ -607,7 +607,7 @@ describe('Reservas: confirmar (e2e, HU-15 R3)', () => {
       expect(c.html).toContain('Primera clase');
       expect(c.html).toContain('Ana María Pérez');
       expect(c.html).toContain('Luis Gómez');
-      expect(c.html).toContain('$ 800.000');
+      expect(c.html).toContain('$800.000');
       expect(c.html).toContain('Paga antes del');
       expect(c.html).not.toContain('ana.viajera@correo.co');
     });

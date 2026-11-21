@@ -379,7 +379,7 @@ describe('Promociones (e2e, HU-13)', () => {
   });
 
   describe('Criterio 5: precio sin acumular', () => {
-    it('con 10 % y 25 % aplica solo 25 %: $ 157.500 y $ 360.000', async () => {
+    it('con 10 % y 25 % aplica solo 25 %: $157.500 y $360.000', async () => {
       const v = await crearVuelo(ds, {
         salida: enDias(3),
         costoEconomica: 210000,

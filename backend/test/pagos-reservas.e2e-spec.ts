@@ -267,7 +267,7 @@ describe('Pagos: reservas vigentes (e2e, HU-17 C4.4)', () => {
     const pobre = await crearTarjeta(ds, idCliente, 100000);
     const r1 = await pagar([res.id], pobre);
     expect((r1.body as CuerpoError).codigo).toBe('SALDO_INSUFICIENTE');
-    expect((r1.body as CuerpoError).mensaje).toContain('$ 200.000');
+    expect((r1.body as CuerpoError).mensaje).toContain('$200.000');
     const vencida = await crearTarjeta(ds, idCliente, 1_000_000, {
       fechaVencimiento: '2020-01-31',
     });

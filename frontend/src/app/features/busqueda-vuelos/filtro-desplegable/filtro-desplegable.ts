@@ -27,7 +27,7 @@ const POSICIONES: ConnectedPosition[] = [
 export class FiltroDesplegable {
   /** Nombre de la caja: «Precio», «Hora»… */
   readonly etiqueta = input.required<string>();
-  /** Texto del valor aplicado («Precio: hasta $ 500.000»), o null si no hay filtro. */
+  /** Texto del valor aplicado («Precio: hasta $500.000»), o null si no hay filtro. */
   readonly valor = input<string | null>(null);
 
   /**

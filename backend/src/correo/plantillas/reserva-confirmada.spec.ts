@@ -36,7 +36,7 @@ describe('plantillaReservaConfirmada (J9, X14)', () => {
     expect(html).toContain('R000123');
     expect(html).toContain('Primera clase');
     expect(html).toContain('Ana Pérez, Luis Gómez');
-    expect(html).toContain('$ 1.234.567');
+    expect(html).toContain('$1.234.567');
   });
 
   it('la salida y la llegada van en hora local con su zona', () => {

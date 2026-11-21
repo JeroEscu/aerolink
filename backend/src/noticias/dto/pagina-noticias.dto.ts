@@ -3,7 +3,7 @@ export class NoticiaDto {
   id: string;
   tipo: string;
   titulo: string;
-  /** Texto con saltos de línea; la última línea de una noticia VUELO es «Desde $ X». */
+  /** Texto con saltos de línea; la última línea de una noticia VUELO es «Desde $X». */
   contenido: string;
   /** Hora de Colombia, `dd/MM/aaaa HH:mm` (DAT-2). */
   fechaPublicacion: string;

@@ -45,7 +45,7 @@ export function plantillaCompraConfirmada(datos: DatosCompraConfirmada) {
     `Pasajeros: ${datos.pasajeros.join(', ')}`,
   ];
   if (datos.total !== undefined) {
-    parrafos.push(`Total pagado: $ ${formatoPesos(datos.total)}`);
+    parrafos.push(`Total pagado: $${formatoPesos(datos.total)}`);
   }
   parrafos.push('El asiento lo eliges en el check-in.');
   return {

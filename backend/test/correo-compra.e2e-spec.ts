@@ -87,7 +87,7 @@ describe('Correos de la compra (e2e, HU-17 C6, K6)', () => {
       `Tu compra ${codigo} · Vuelo ${v.codigo} Pereira → Bogotá`,
     );
     expect(comprador?.html).toContain(codigo);
-    expect(comprador?.html).toContain('Total pagado: $ 200.000');
+    expect(comprador?.html).toContain('Total pagado: $200.000');
     expect(comprador?.html).toContain('UTC-5');
     expect(comprador?.html).toContain('Ana Pérez, Luis Pérez');
     expect(comprador?.html).toContain('El asiento lo eliges en el check-in.');
@@ -186,7 +186,7 @@ describe('Correos de la compra (e2e, HU-17 C6, K6)', () => {
     expect(correos).toHaveLength(2);
     expect(correos.every((c) => c.asunto.includes(res.codigo))).toBe(true);
     expect(correos.find((c) => c.para === 'camila@correo.co')?.html).toContain(
-      'Total pagado: $ 100.000',
+      'Total pagado: $100.000',
     );
   });
 

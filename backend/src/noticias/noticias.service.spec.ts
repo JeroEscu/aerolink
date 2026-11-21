@@ -81,7 +81,7 @@ describe('NoticiasService', () => {
     expect(parametros).toEqual([
       'VUELO',
       'Medellín → Bogotá',
-      'Sale el 18/11/2026 a las 06:40 · Medellín, UTC-5\nDesde $ 205.000',
+      'Sale el 18/11/2026 a las 06:40 · Medellín, UTC-5\nDesde $205.000',
       1018,
     ]);
   });
@@ -99,7 +99,7 @@ describe('NoticiasService', () => {
     expect(sql).toContain('tipo = $4');
     expect(parametros).toEqual([
       'Medellín → Bogotá',
-      'Sale el 18/11/2026 a las 06:40 · Medellín, UTC-5\nDesde $ 205.000',
+      'Sale el 18/11/2026 a las 06:40 · Medellín, UTC-5\nDesde $205.000',
       1018,
       'VUELO',
     ]);

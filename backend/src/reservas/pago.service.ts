@@ -74,7 +74,7 @@ export const mensajeSaldoInsuficiente = (
   ultimos: string,
   falta: string,
 ) =>
-  `Tu saldo no alcanza. Con ${NOMBRE_TIPO_TARJETA[tipo]} •••• ${ultimos} te faltan $ ${formatoPesos(falta)} para pagar.`;
+  `Tu saldo no alcanza. Con ${NOMBRE_TIPO_TARJETA[tipo]} •••• ${ultimos} te faltan $${formatoPesos(falta)} para pagar.`;
 
 export const mensajeTarjetaVencida = (ultimos: string) =>
   `La tarjeta •••• ${ultimos} está vencida. Elige otra tarjeta.`;

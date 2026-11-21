@@ -112,7 +112,7 @@ describe('BilleteraService.recargar', () => {
     await expect(servicio.recargar('c1', 'a', 100000)).rejects.toMatchObject({
       codigo: 'SALDO_MAXIMO',
       message:
-        'La recarga supera el saldo máximo. Una tarjeta no puede tener más de $ 999.999.999. A esta tarjeta puedes sumarle hasta $ 49.999.',
+        'La recarga supera el saldo máximo. Una tarjeta no puede tener más de $999.999.999. A esta tarjeta puedes sumarle hasta $49.999.',
     });
     const justo = montar({ saldo: '999989999' });
     await expect(

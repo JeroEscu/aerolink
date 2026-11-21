@@ -46,7 +46,7 @@ export function plantillaReservaConfirmada(datos: DatosReservaConfirmada) {
     lugarYHora('Llega', vuelo.llegada),
     `Clase: ${NOMBRE_CLASE[datos.clase]}`,
     `Pasajeros: ${datos.pasajeros.join(', ')}`,
-    `Total de la reserva: $ ${formatoPesos(datos.total)}`,
+    `Total de la reserva: $${formatoPesos(datos.total)}`,
     `Paga antes del ${fecha} a las ${hora} (hora de Colombia).`,
     'Si no pagas antes de esa fecha, la reserva vence y los cupos se liberan.',
   ];

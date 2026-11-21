@@ -187,7 +187,7 @@ export const FILTROS_VACIOS: FiltrosVuelos = {
   fechaHasta: null,
 };
 
-/** Formato «$ 3.350.000» (pesos, sin decimales). */
+/** Formato «$3.350.000» (pesos, sin decimales). */
 export function formatoPesos(valor: number): string {
   return `$${new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 }).format(valor)}`;
 }

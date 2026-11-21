@@ -179,7 +179,7 @@ export class MovimientosTarjeta {
     return INSIGNIAS[m.tipo];
   }
 
-  /** «+ $ 300.000» en RECARGA y REINTEGRO; «− $ 215.000» en PAGO. El signo, no el color. */
+  /** «+ $300.000» en RECARGA y REINTEGRO; «− $215.000» en PAGO. El signo, no el color. */
   protected monto(m: Movimiento): string {
     return `${m.tipo === 'PAGO' ? '−' : '+'} ${pesosDeCadena(m.monto)}`;
   }

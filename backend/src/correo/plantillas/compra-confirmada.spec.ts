@@ -37,7 +37,7 @@ describe('plantillaCompraConfirmada (K6)', () => {
   it('con total lo muestra', () => {
     expect(
       plantillaCompraConfirmada({ ...datos, total: '800000' }).html,
-    ).toContain('Total pagado: $ 800.000');
+    ).toContain('Total pagado: $800.000');
   });
 
   it('sin total no lo menciona', () => {

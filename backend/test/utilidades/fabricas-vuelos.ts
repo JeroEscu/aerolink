@@ -362,7 +362,7 @@ export async function crearNoticia(
     [
       opciones.tipo ?? 'VUELO',
       opciones.titulo ?? 'Pereira → Bogotá',
-      opciones.contenido ?? 'Sale pronto\nDesde $ 100.000',
+      opciones.contenido ?? 'Sale pronto\nDesde $100.000',
       opciones.fecha ?? new Date(),
       opciones.codigoVuelo,
       opciones.idPromocion ?? null,

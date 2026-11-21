@@ -281,7 +281,7 @@ describe('Pagos: carrito y compra directa (e2e, HU-17 C4 y C6)', () => {
       const e = r.body as CuerpoError;
       expect(e.codigo).toBe('SALDO_INSUFICIENTE');
       expect(e.mensaje).toMatch(
-        /^Tu saldo no alcanza\. Con Débito •••• \d{4} te faltan \$ 50\.000 para pagar\.$/,
+        /^Tu saldo no alcanza\. Con Débito •••• \d{4} te faltan \$50\.000 para pagar\.$/,
       );
       expect(await saldoDe(pobre)).toBe('50000');
       expect(await contar('tiquete')).toBe(0);
@@ -619,7 +619,7 @@ describe('Pagos: carrito y compra directa (e2e, HU-17 C4 y C6)', () => {
       );
       expect(r.status).toBe(409);
       expect((r.body as CuerpoError).codigo).toBe('SALDO_INSUFICIENTE');
-      expect((r.body as CuerpoError).mensaje).toContain('$ 50.000');
+      expect((r.body as CuerpoError).mensaje).toContain('$50.000');
       expect(await contar('reserva')).toBe(0);
       expect(await saldoDe(pobre)).toBe('150000');
     });

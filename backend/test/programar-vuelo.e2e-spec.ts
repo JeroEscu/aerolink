@@ -729,7 +729,7 @@ describe('Programar vuelo (e2e, HU-9)', () => {
         tipo: 'VUELO',
         titulo: 'Pereira → Bogotá',
         codigo_vuelo: v.codigo,
-        contenido: `Sale el ${v.salida.fecha} a las 10:00 · Pereira, UTC-5\nDesde $ 250.000`,
+        contenido: `Sale el ${v.salida.fecha} a las 10:00 · Pereira, UTC-5\nDesde $250.000`,
       });
     });
 
