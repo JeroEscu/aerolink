@@ -1,4 +1,4 @@
-import { CompraLista, Reserva, ReservaLista } from '../modelos/reserva';
+import { CompraLista, HistorialItem, Reserva, ReservaLista } from '../modelos/reserva';
 
 /** Datos de ejemplo para las pruebas de las pantallas de reservas (no se usan en la aplicación). */
 
@@ -31,12 +31,14 @@ export function reserva(parcial: Partial<Reserva> = {}): Reserva {
         apellidos: 'Restrepo Gil',
         tipoDocumento: 'CEDULA_CIUDADANIA',
         documento: '1088254763',
+        solucion: null,
       },
       {
         nombres: 'Julián David',
         apellidos: 'Restrepo Gil',
         tipoDocumento: 'PASAPORTE',
         documento: 'PE084512',
+        solucion: null,
       },
     ],
     precioTiquete: '153000',
@@ -55,6 +57,9 @@ export function reserva(parcial: Partial<Reserva> = {}): Reserva {
     movimientos: [],
     esCompra: false,
     cancelacionCompra: null,
+    cancelacionCliente: null,
+    cancelacionAerolinea: null,
+    origen: null,
     ...parcial,
   };
 }
@@ -87,6 +92,19 @@ export function compraLista(parcial: Partial<CompraLista> = {}): CompraLista {
     pasajeros: 2,
     total: '306000',
     cancelable: true,
+    ...parcial,
+  };
+}
+
+export function historialItem(parcial: Partial<HistorialItem> = {}): HistorialItem {
+  return {
+    id: 'h1',
+    codigo: 'R000300',
+    etiqueta: 'REALIZADA',
+    vuelo: reservaLista().vuelo,
+    clase: 'ECONOMICA',
+    pasajeros: 2,
+    total: '306000',
     ...parcial,
   };
 }

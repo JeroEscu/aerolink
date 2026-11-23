@@ -1,0 +1,100 @@
+:host {
+  display: block;
+}
+
+// Tarjeta de fila completa: borde Línea y radio de 12 px (DESIGN.md §7.3).
+.tarjeta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px 24px;
+  padding: 24px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+  background-color: var(--mat-sys-surface);
+}
+
+.tarjeta p,
+.tarjeta h2 {
+  margin: 0;
+}
+
+.tarjeta__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.tarjeta__codigo {
+  font-size: 19px;
+}
+
+.tarjeta__vuelo {
+  margin-top: 8px;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.tarjeta__detalle {
+  margin-top: 4px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.tarjeta__lateral {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+
+.tarjeta__total {
+  display: flex;
+  flex-direction: column;
+}
+
+.tarjeta__total-etiqueta {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+}
+
+.tarjeta__total-valor {
+  font-size: 23px;
+  line-height: 1.25;
+}
+
+.tarjeta__enlace {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: var(--mat-sys-on-surface);
+}
+
+.tarjeta__enlace:hover {
+  background-color: var(--mat-sys-surface-container);
+}
+
+@media (min-width: 900px) {
+  .tarjeta {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .tarjeta__total {
+    align-items: flex-end;
+    text-align: right;
+  }
+}
+
+@media (max-width: 599px) {
+  .tarjeta {
+    padding: 16px;
+  }
+
+  .tarjeta__vuelo {
+    font-size: 19px;
+  }
+}

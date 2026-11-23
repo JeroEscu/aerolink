@@ -6,6 +6,7 @@ import { CompraCancelada } from '../modelos/compra';
 import {
   Cotizacion,
   PaginaCompras,
+  PaginaHistorial,
   PaginaReservas,
   PedidoCotizacion,
   PedidoReserva,
@@ -47,6 +48,14 @@ export class ReservasApiService {
     const params = new HttpParams().set('pagina', pagina);
     return firstValueFrom(
       this.http.get<PaginaCompras>(`${environment.apiUrl}/compras`, { params }),
+    );
+  }
+
+  /** Historial (vencidas, canceladas, realizadas y canceladas por la aerolínea), 10 por página. */
+  listarHistorial(pagina: number): Promise<PaginaHistorial> {
+    const params = new HttpParams().set('pagina', pagina);
+    return firstValueFrom(
+      this.http.get<PaginaHistorial>(`${environment.apiUrl}/historial`, { params }),
     );
   }
 

@@ -83,6 +83,15 @@ describe('ReservasApiService', () => {
     expect((await promesa).total).toBe(12);
   });
 
+  it('listarHistorial() hace GET /historial con la página', async () => {
+    const promesa = servicio.listarHistorial(3);
+    const peticion = http.expectOne((r) => r.url === `${environment.apiUrl}/historial`);
+    expect(peticion.request.method).toBe('GET');
+    expect(peticion.request.params.get('pagina')).toBe('3');
+    peticion.flush({ elementos: [], total: 27, pagina: 3, tamano: 10 });
+    expect((await promesa).total).toBe(27);
+  });
+
   it('detalle() hace GET /reservas/:id', async () => {
     const promesa = servicio.detalle('abc-123');
     const peticion = http.expectOne(`${base}/abc-123`);

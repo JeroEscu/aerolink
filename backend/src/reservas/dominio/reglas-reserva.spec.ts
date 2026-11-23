@@ -7,7 +7,10 @@ import {
   compraCancelable,
   compraCancelableSql,
   documentosRepetidos,
+  etiquetaReserva,
+  etiquetaReservaSql,
   hayAdulto,
+  historialSql,
   mensajeCompraNoCancelablePorHora,
   mensajeCompraYaCancelada,
   MENSAJE_COMPRA_VUELO_NO_PROGRAMADO,
@@ -395,5 +398,65 @@ describe('mensajes de compra no cancelable', () => {
     expect(mensajeCompraYaCancelada('R000123')).toBe(
       'La compra R000123 ya está cancelada.',
     );
+  });
+});
+
+describe('etiquetaReserva (L4, V4, V5)', () => {
+  const { PROGRAMADO, REALIZADO, CANCELADO } = EstadoVuelo;
+  it.each([
+    ['RESERVADA vigente', 'RESERVADA', false, PROGRAMADO, 'RESERVADA'],
+    ['RESERVADA con el plazo pasado', 'RESERVADA', true, PROGRAMADO, 'VENCIDA'],
+    ['VENCIDA guardada', 'VENCIDA', false, PROGRAMADO, 'VENCIDA'],
+    ['CANCELADA', 'CANCELADA', false, PROGRAMADO, 'CANCELADA'],
+    [
+      'CANCELADA de un vuelo cancelado',
+      'CANCELADA',
+      false,
+      CANCELADO,
+      'CANCELADA',
+    ],
+    ['PAGADA de un vuelo por salir', 'PAGADA', false, PROGRAMADO, 'PAGADA'],
+    ['PAGADA de un vuelo REALIZADO', 'PAGADA', false, REALIZADO, 'REALIZADA'],
+    [
+      'PAGADA de un vuelo CANCELADO',
+      'PAGADA',
+      false,
+      CANCELADO,
+      'CANCELADA_AEROLINEA',
+    ],
+  ] as const)('%s', (_d, estado, vencida, vueloEfectivo, esperada) => {
+    expect(
+      etiquetaReserva({ estado, vencida, estadoVueloEfectivo: vueloEfectivo }),
+    ).toBe(esperada);
+  });
+});
+
+describe('etiquetaReservaSql e historialSql', () => {
+  it('el CASE replica la función: mismas ramas y la hora de la base', () => {
+    const sql = etiquetaReservaSql('r', 'v');
+    expect(sql).toContain(
+      "r.estado = 'RESERVADA' AND r.fecha_vencimiento <= now() THEN 'VENCIDA'",
+    );
+    expect(sql).toContain(
+      "r.estado = 'PAGADA' AND v.estado = 'CANCELADO' THEN 'CANCELADA_AEROLINEA'",
+    );
+    expect(sql).toContain(
+      "r.estado = 'PAGADA' AND NOT (v.estado = 'PROGRAMADO' AND v.salida > now()) THEN 'REALIZADA'",
+    );
+    expect(sql).toContain('ELSE r.estado');
+  });
+  it('el filtro del historial deja fuera lo vigente y lo que está por salir', () => {
+    const sql = historialSql('r', 'v');
+    expect(sql).toContain("r.estado IN ('VENCIDA', 'CANCELADA')");
+    expect(sql).toContain(
+      "r.estado = 'RESERVADA' AND r.fecha_vencimiento <= now()",
+    );
+    expect(sql).toContain(
+      "r.estado = 'PAGADA' AND NOT (v.estado = 'PROGRAMADO' AND v.salida > now())",
+    );
+  });
+  it('rechazan un alias que no es un identificador', () => {
+    expect(() => etiquetaReservaSql('r; DROP', 'v')).toThrow();
+    expect(() => historialSql('r', 'v--')).toThrow();
   });
 });

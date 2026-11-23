@@ -8,7 +8,10 @@ import {
   VISIBILIDAD_HORAS,
 } from '../../vuelos/constantes-vuelos';
 import { edadEnColombia } from '../../vuelos/dominio/edad';
-import { esVisible } from '../../vuelos/dominio/estado-efectivo';
+import {
+  efectivamenteProgramado,
+  esVisible,
+} from '../../vuelos/dominio/estado-efectivo';
 import { hoyEnZona, horaVuelo } from '../../vuelos/dominio/hora-vuelo';
 import {
   HORAS_CANCELACION_COMPRA,
@@ -196,3 +199,73 @@ export const MENSAJE_COMPRA_VUELO_NO_PROGRAMADO =
 /** Motivo cuando la compra ya estaba cancelada. */
 export const mensajeCompraYaCancelada = (codigo: string): string =>
   `La compra ${codigo} ya está cancelada.`;
+
+/**
+ * Etiqueta derivada de una reserva (L4, diccionario `Reserva.etiqueta`), sin
+ * columnas nuevas. Una RESERVADA con el plazo pasado es VENCIDA (V5); una PAGADA
+ * con el vuelo cancelado es CANCELADA_AEROLINEA y con el vuelo realizado (o ya
+ * salido, V4) es REALIZADA. Los demás estados se devuelven tal cual.
+ */
+export type EtiquetaReserva =
+  | 'RESERVADA'
+  | 'VENCIDA'
+  | 'CANCELADA'
+  | 'PAGADA'
+  | 'REALIZADA'
+  | 'CANCELADA_AEROLINEA';
+
+export function etiquetaReserva(datos: {
+  estado: 'RESERVADA' | 'VENCIDA' | 'CANCELADA' | 'PAGADA';
+  /** RESERVADA con el vencimiento ya pasado. */
+  vencida: boolean;
+  /** Estado del vuelo ya con la regla V4 aplicada (`estadoEfectivo`). */
+  estadoVueloEfectivo: EstadoVuelo;
+}): EtiquetaReserva {
+  if (datos.estado === 'RESERVADA' && datos.vencida) {
+    return 'VENCIDA';
+  }
+  if (datos.estado === 'PAGADA') {
+    if (datos.estadoVueloEfectivo === EstadoVuelo.CANCELADO) {
+      return 'CANCELADA_AEROLINEA';
+    }
+    if (datos.estadoVueloEfectivo === EstadoVuelo.REALIZADO) {
+      return 'REALIZADA';
+    }
+  }
+  return datos.estado;
+}
+
+const ALIAS_VALIDO = /^[a-z_][a-z0-9_]*$/;
+
+function validarAlias(...alias: string[]): void {
+  for (const a of alias) {
+    if (!ALIAS_VALIDO.test(a)) {
+      throw new Error(`Alias SQL no válido: ${a}`);
+    }
+  }
+}
+
+/**
+ * Misma regla que `etiquetaReserva`, como `CASE` de SQL con la hora de la base.
+ * Los alias los escribe el programador, nunca el usuario (SEG-2).
+ */
+export function etiquetaReservaSql(aliasR: string, aliasV: string): string {
+  validarAlias(aliasR, aliasV);
+  return `(CASE
+    WHEN ${aliasR}.estado = 'RESERVADA' AND ${aliasR}.fecha_vencimiento <= now() THEN 'VENCIDA'
+    WHEN ${aliasR}.estado = 'PAGADA' AND ${aliasV}.estado = '${EstadoVuelo.CANCELADO}' THEN 'CANCELADA_AEROLINEA'
+    WHEN ${aliasR}.estado = 'PAGADA' AND NOT ${efectivamenteProgramado(aliasV)} THEN 'REALIZADA'
+    ELSE ${aliasR}.estado
+  END)`;
+}
+
+/**
+ * Filtro SQL de la pestaña Historial (L4): VENCIDA, CANCELADA, RESERVADA con el
+ * plazo pasado (V5) y PAGADA cuyo vuelo ya no está efectivamente PROGRAMADO.
+ */
+export function historialSql(aliasR: string, aliasV: string): string {
+  validarAlias(aliasR, aliasV);
+  return `(${aliasR}.estado IN ('VENCIDA', 'CANCELADA')
+    OR (${aliasR}.estado = 'RESERVADA' AND ${aliasR}.fecha_vencimiento <= now())
+    OR (${aliasR}.estado = 'PAGADA' AND NOT ${efectivamenteProgramado(aliasV)}))`;
+}

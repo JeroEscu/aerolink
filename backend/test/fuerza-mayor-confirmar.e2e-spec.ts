@@ -441,6 +441,38 @@ describe('Cancelación por fuerza mayor: confirmar y correos (e2e, HU-12, T7 y T
       });
     });
 
+    it('019 (plan §3.2, guardiana de V11): cada reserva que cancela la fuerza mayor tiene fecha_cancelacion igual, al microsegundo, a la fecha_publicacion de la noticia CANCELACION; una cancelación anterior del cliente no', async () => {
+      const m = await montar();
+      // Otra RESERVADA vigente y una que el cliente canceló antes (otra transacción).
+      const otro = await cliente('e@correo.co');
+      const re = await crearReserva(ds, {
+        codigoVuelo: m.v.codigo,
+        idCliente: otro,
+        estado: EstadoReserva.RESERVADA,
+        fechaVencimiento: enHoras(10),
+        tiquetes: [{ clase: Clase.ECONOMICA }],
+      });
+      const antes = await crearReserva(ds, {
+        codigoVuelo: m.v.codigo,
+        idCliente: await cliente('f@correo.co'),
+        estado: EstadoReserva.CANCELADA,
+        fechaCancelacion: enHoras(-1),
+        tiquetes: [{ clase: Clase.ECONOMICA }],
+      });
+      await confirmar(m.v.codigo, cuerpoDe(loteCompleto(m))).expect(200);
+      const f: { id_reserva: string; es_igual: boolean }[] = await ds.query(
+        `SELECT r.id_reserva, (r.fecha_cancelacion = n.fecha_publicacion) AS es_igual
+         FROM reserva r
+         JOIN noticia n ON n.codigo_vuelo = r.codigo_vuelo AND n.tipo = 'CANCELACION'
+         WHERE r.id_reserva = ANY($1::uuid[])`,
+        [[m.rc.id, re.id, antes.id]],
+      );
+      const porId = new Map(f.map((x) => [x.id_reserva, x.es_igual]));
+      expect(porId.get(m.rc.id)).toBe(true);
+      expect(porId.get(re.id)).toBe(true);
+      expect(porId.get(antes.id)).toBe(false);
+    });
+
     it('E4.2: la reserva nueva copia fecha_pago y cada tiquete nuevo, precio, viajero y porcentaje', async () => {
       const m = await montar();
       await ds.query(

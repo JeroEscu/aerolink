@@ -39,3 +39,29 @@ export async function tarjetaDeCompra(
     ultimos4: filas[0].ultimos4,
   };
 }
+
+/**
+ * Tarjeta del PAGO de cada tiquete (V10), en una sola consulta, indexada por
+ * `id_tiquete`. Los tiquetes sin PAGO en su cadena no aparecen.
+ */
+export async function tarjetasDeTiquetes(
+  manager: EntityManager,
+  idsTiquete: string[],
+): Promise<Map<string, { tipo: 'CREDITO' | 'DEBITO'; ultimos4: string }>> {
+  if (idsTiquete.length === 0) {
+    return new Map();
+  }
+  const filas: {
+    id_tiquete: string;
+    tipo: 'CREDITO' | 'DEBITO';
+    ultimos4: string;
+  }[] = await manager.query(
+    `SELECT x.id_tiquete, ts.tipo, x.ultimos4
+     FROM (${tarjetaDeTiquetesSql()}) x
+     JOIN tarjeta_simulada ts ON ts.id_tarjeta = x.id_tarjeta`,
+    [idsTiquete],
+  );
+  return new Map(
+    filas.map((f) => [f.id_tiquete, { tipo: f.tipo, ultimos4: f.ultimos4 }]),
+  );
+}

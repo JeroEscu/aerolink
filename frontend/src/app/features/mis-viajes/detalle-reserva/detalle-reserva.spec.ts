@@ -12,7 +12,7 @@ import { DetalleReserva, origenValido } from './detalle-reserva';
 
 const ID = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b';
 
-describe('DetalleReserva (HU19-V6, HU16)', () => {
+describe('DetalleReserva (HU19-V5 a V7B, HU16, HU18)', () => {
   const detalle = vi.fn();
   const cancelar = vi.fn();
   const cancelarCompra = vi.fn();
@@ -105,6 +105,7 @@ describe('DetalleReserva (HU19-V6, HU16)', () => {
     const compra = () =>
       reserva({
         etiqueta: 'PAGADA',
+        esCompra: true,
         puedeCancelar: false,
         puedePagar: false,
         fechaVencimiento: null,
@@ -194,7 +195,7 @@ describe('DetalleReserva (HU19-V6, HU16)', () => {
         },
       });
     const MOTIVO =
-      'Solo se puede cancelar hasta 1 hora antes de la salida y este vuelo sale hoy a las 10:15, en menos de 1 hora.';
+      'Solo se puede cancelar hasta 1 hora antes de la salida. El vuelo sale hoy a las 10:15, en menos de 1 hora.';
     const noCancelable = () =>
       reserva({
         etiqueta: 'PAGADA',
@@ -241,8 +242,9 @@ describe('DetalleReserva (HU19-V6, HU16)', () => {
       await abrir(noCancelable());
       expect(botonPanel()).toBeUndefined();
       const aviso = texto(el().querySelector('.aviso--aviso')!);
-      expect(aviso).toContain('No puedes cancelar esta compra.');
+      expect(aviso).toContain('No puedes cancelar esta compra. Solo se puede cancelar');
       expect(aviso).toContain(MOTIVO);
+      expect(aviso.split('No puedes cancelar esta compra.').length - 1).toBe(1);
       expect(texto()).not.toContain('tampoco se puede cancelar');
     });
 
@@ -357,13 +359,13 @@ describe('DetalleReserva (HU19-V6, HU16)', () => {
         state: {
           aviso: {
             titulo: 'Reserva R000123 cancelada.',
-            texto: 'Liberamos los cupos.',
+            texto: 'Liberamos los cupos. La reserva pasó a tu historial como «Cancelada».',
           },
         },
       });
     });
 
-    it('RESERVA_VENCIDA abre «La reserva ya venció» (solo «Entendido») y recarga el detalle', async () => {
+    it('H3.2: RESERVA_VENCIDA abre «La reserva ya venció» con solo «Ver historial», que lleva a la pestaña Historial', async () => {
       await abrir(reserva());
       const mensaje =
         'La reserva R000123 ya venció. Superó su plazo de pago (17/11/2026 a las 09:41). Ya no se puede cancelar.';
@@ -380,26 +382,265 @@ describe('DetalleReserva (HU19-V6, HU16)', () => {
           ? { afterClosed: () => of({ tipo: 'vencida', mensaje }) }
           : abrirDialogoReal(componente, config);
       }) as never);
+      const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
       Array.from(el().querySelectorAll<HTMLButtonElement>('.panel button'))
         .find((b) => b.textContent?.includes('Cancelar reserva'))!
         .click();
       await hasta(() => textoDialogos().includes('La reserva ya venció'));
       expect(abrirSimulado).toHaveBeenCalledTimes(2);
       expect(texto(enDialogo())).toContain(mensaje);
-      expect(texto(enDialogo())).not.toContain('historial');
       const botones = Array.from(
         document.querySelectorAll<HTMLButtonElement>(
           '.cdk-overlay-container mat-dialog-actions button',
         ),
       );
-      expect(botones.map((b) => texto(b).trim())).toEqual(['Entendido']);
-      const llamadas = detalle.mock.calls.length;
-      detalle.mockResolvedValue(reserva({ etiqueta: 'VENCIDA', puedeCancelar: false }));
+      expect(botones.map((b) => texto(b).trim())).toEqual(['Ver historial']);
       botones[0].click();
-      await hasta(() => detalle.mock.calls.length === llamadas + 1);
+      await hasta(() => navegar.mock.calls.length > 0);
+      expect(navegar).toHaveBeenCalledWith('/mis-viajes?pestana=historial');
+    });
+  });
+
+  describe('historial: cada etiqueta (HU19-V3 a V7B, H2.4 a H2.7)', () => {
+    const TARJETA = { tipo: 'DEBITO' as const, ultimos4: '4417' };
+    const pago = {
+      tipo: 'PAGO' as const,
+      monto: '306000',
+      fecha: '2026-11-14T23:20:00.000Z',
+      tarjeta: TARJETA,
+    };
+    const reintegro = {
+      tipo: 'REINTEGRO' as const,
+      monto: '153000',
+      fecha: '2026-11-16T13:30:00.000Z',
+      tarjeta: TARJETA,
+    };
+    const base = (parcial: Partial<Reserva>) =>
+      reserva({
+        puedeCancelar: false,
+        puedePagar: false,
+        fechaVencimiento: null,
+        esCompra: true,
+        fechaPago: '2026-11-14T23:20:00.000Z',
+        movimientos: [pago],
+        ...parcial,
+      });
+    const botones = () => Array.from(el().querySelectorAll('.panel button'));
+
+    it('REALIZADA: «Compra», insignia «Realizada», movimientos y sin acciones', async () => {
+      await abrir(base({ etiqueta: 'REALIZADA' }));
+      const titulo = texto(el().querySelector('h1')!);
+      expect(titulo).toContain('Compra R000123');
+      expect(titulo).toContain('Realizada');
+      expect(texto(el().querySelector('.panel')!)).toContain('Movimientos de la tarjeta');
+      expect(texto(el().querySelector('.panel')!)).toContain('Total pagado');
+      expect(botones().length).toBe(0);
+      expect(el().querySelector('.aviso')).toBeNull();
+      expect(el().querySelector('a.detalle__volver')?.getAttribute('href')).toBe(
+        '/mis-viajes?pestana=historial',
+      );
+    });
+
+    it('compra CANCELADA por el cliente: nota con la fecha, «$» pegado y la tarjeta, y los dos movimientos', async () => {
+      await abrir(
+        base({
+          etiqueta: 'CANCELADA',
+          fechaCancelacion: '2026-11-16T13:30:00.000Z',
+          cancelacionCliente: {
+            fecha: '2026-11-16T13:30:00.000Z',
+            monto: '306000',
+            tarjeta: TARJETA,
+          },
+          movimientos: [pago, { ...reintegro, monto: '306000' }],
+        }),
+      );
+      expect(texto(el().querySelector('h1')!)).toContain('Compra R000123');
+      expect(texto(el().querySelector('h1')!)).toContain('Cancelada');
+      expect(texto(el().querySelector('.panel__estado')!)).toContain(
+        'Cancelaste esta compra el 16/11/2026. Reintegramos $306.000 a Débito •••• 4417.',
+      );
+      const filas = Array.from(el().querySelectorAll('.movimiento')).map((m) => texto(m));
+      expect(filas.length).toBe(2);
+      expect(filas[1]).toContain('Reintegro');
+      expect(filas[1]).toContain('+ $306.000');
+      expect(botones().length).toBe(0);
+      expect(texto()).not.toContain('Se liberaron los cupos');
+    });
+
+    it('CANCELADA_AEROLINEA: motivo, y en Viajeros una línea por viajero con su solución', async () => {
+      const r = base({
+        etiqueta: 'CANCELADA_AEROLINEA',
+        cancelacionAerolinea: { motivo: 'Mantenimiento no programado de la aeronave.' },
+        movimientos: [pago, reintegro],
+      });
+      r.viajeros[0].solucion = {
+        tipo: 'REINTEGRAR',
+        fecha: '2026-11-16T13:30:00.000Z',
+        monto: '153000',
+        tarjeta: TARJETA,
+        vueloNuevo: null,
+        compraNueva: null,
+      };
+      r.viajeros[1].solucion = {
+        tipo: 'REUBICAR',
+        fecha: '2026-11-16T13:30:00.000Z',
+        monto: null,
+        tarjeta: null,
+        vueloNuevo: {
+          codigo: 1015,
+          origen: 'Cali',
+          destino: 'Cartagena',
+          salida: {
+            instante: '2026-11-30T14:00:00.000Z',
+            fecha: '30/11/2026',
+            hora: '09:00',
+            ciudad: 'Cali',
+            zona: 'UTC-5',
+          },
+        },
+        compraNueva: { id: 'nueva-1', codigo: 'R000124' },
+      };
+      await abrir(r);
+      expect(texto(el().querySelector('h1')!)).toContain('Cancelada por la aerolínea');
+      expect(texto(el().querySelector('.panel__motivo')!)).toContain('Motivo');
+      expect(texto(el().querySelector('.panel__motivo')!)).toContain(
+        'Mantenimiento no programado de la aeronave.',
+      );
+      const lineas = Array.from(el().querySelectorAll('.viajero__solucion')).map((l) => texto(l));
+      expect(lineas.length).toBe(2);
+      expect(lineas[0]).toContain('Reintegramos $153.000 a Débito •••• 4417 el 16/11/2026.');
+      expect(lineas[1]).toContain(
+        'Reubicado en el vuelo 1015 Cali → Cartagena (30/11/2026, 09:00) · Compra R000124',
+      );
+      const enlaces = el().querySelectorAll<HTMLAnchorElement>('.viajero__enlace');
+      expect(enlaces.length).toBe(1);
+      expect(enlaces[0].textContent?.trim()).toBe('Ver la nueva compra');
+      expect(enlaces[0].getAttribute('aria-label')).toBe('Ver la nueva compra R000124');
+      expect(enlaces[0].getAttribute('href')).toBe('/mis-viajes/nueva-1');
+      expect(el().querySelectorAll('.movimiento').length).toBe(2);
+      expect(botones().length).toBe(0);
+    });
+
+    it('REPROGRAMAR: «Reprogramado para el … a las …» con «Ver la compra»', async () => {
+      const r = base({ etiqueta: 'CANCELADA_AEROLINEA', cancelacionAerolinea: { motivo: null } });
+      r.viajeros[0].solucion = {
+        tipo: 'REPROGRAMAR',
+        fecha: '2026-11-16T13:30:00.000Z',
+        monto: null,
+        tarjeta: null,
+        vueloNuevo: {
+          codigo: 1056,
+          origen: 'Medellín',
+          destino: 'Bogotá',
+          salida: {
+            instante: '2026-11-22T19:00:00.000Z',
+            fecha: '22/11/2026',
+            hora: '14:00',
+            ciudad: 'Medellín',
+            zona: 'UTC-5',
+          },
+        },
+        compraNueva: { id: 'nueva-2', codigo: 'R000125' },
+      };
+      await abrir(r);
+      expect(texto(el().querySelector('.viajero__solucion')!)).toContain(
+        'Reprogramado para el 22/11/2026 a las 14:00 · Compra R000125',
+      );
+      expect(texto(el().querySelector('.viajero__enlace')!).trim()).toBe('Ver la compra');
+      // Sin motivo no hay bloque «Motivo».
+      expect(el().querySelector('.panel__motivo')).toBeNull();
+    });
+
+    it('un viajero sin solución no muestra línea', async () => {
+      await abrir(base({ etiqueta: 'REALIZADA' }));
+      expect(el().querySelector('.viajero__solucion')).toBeNull();
+    });
+
+    it('reserva cancelada por V11: nota «sin cobro» con el motivo y sin movimientos', async () => {
+      await abrir(
+        reserva({
+          etiqueta: 'CANCELADA',
+          puedeCancelar: false,
+          puedePagar: false,
+          fechaCancelacion: '2026-11-16T20:00:00.000Z',
+          cancelacionAerolinea: { motivo: 'Cierre del aeropuerto.' },
+        }),
+      );
+      expect(texto(el().querySelector('h1')!)).toContain('Reserva R000123');
+      expect(texto(el().querySelector('.panel')!)).toContain(
+        'La aerolínea canceló este vuelo. La reserva se canceló sin cobro.',
+      );
+      expect(texto(el().querySelector('.panel__motivo')!)).toContain('Cierre del aeropuerto.');
+      expect(el().querySelector('.movimientos')).toBeNull();
+      expect(botones().length).toBe(0);
+    });
+
+    it('reserva cancelada antes por el cliente: sin la nota de la aerolínea ni motivo', async () => {
+      await abrir(
+        reserva({
+          etiqueta: 'CANCELADA',
+          puedeCancelar: false,
+          puedePagar: false,
+          fechaCancelacion: '2026-11-16T20:00:00.000Z',
+        }),
+      );
+      expect(texto()).not.toContain('La aerolínea canceló este vuelo');
+      expect(el().querySelector('.panel__motivo')).toBeNull();
+      expect(texto(el().querySelector('.panel__estado')!)).toContain('Reserva cancelada el');
+    });
+
+    it('«Viene de la compra …» enlaza a la de origen', async () => {
+      await abrir(base({ etiqueta: 'PAGADA', origen: { id: 'origen-1', codigo: 'R000123' } }));
+      const enlace = el().querySelector<HTMLAnchorElement>('.detalle__origen a')!;
+      expect(texto(enlace).trim()).toBe('Viene de la compra R000123');
+      expect(enlace.getAttribute('href')).toBe('/mis-viajes/origen-1');
+    });
+
+    it('una compra normal no muestra «Viene de la compra …»', async () => {
+      await abrir(base({ etiqueta: 'PAGADA' }));
+      expect(el().querySelector('.detalle__origen')).toBeNull();
+    });
+
+    it('un enlace a otra compra cambia el :id y recarga el detalle', async () => {
+      const r = base({ etiqueta: 'CANCELADA_AEROLINEA', cancelacionAerolinea: { motivo: null } });
+      r.viajeros[0].solucion = {
+        tipo: 'REUBICAR',
+        fecha: '2026-11-16T13:30:00.000Z',
+        monto: null,
+        tarjeta: null,
+        vueloNuevo: null,
+        compraNueva: { id: 'nueva-1', codigo: 'R000124' },
+      };
+      await abrir(r);
+      detalle.mockResolvedValue(
+        base({
+          id: 'nueva-1',
+          codigo: 'R000124',
+          etiqueta: 'PAGADA',
+          origen: { id: ID, codigo: 'R000123' },
+        }),
+      );
+      el().querySelector<HTMLAnchorElement>('.viajero__enlace')!.click();
       await asentar();
-      expect(detalle.mock.calls.length).toBe(llamadas + 1);
-      expect(texto(el().querySelector('h1')!)).toContain('Vencida');
+      expect(TestBed.inject(Router).url).toBe('/mis-viajes/nueva-1');
+      expect(detalle).toHaveBeenLastCalledWith('nueva-1');
+      expect(texto(el().querySelector('h1')!)).toContain('Compra R000124');
+      expect(texto(el().querySelector('.detalle__origen')!)).toContain(
+        'Viene de la compra R000123',
+      );
+    });
+
+    it('«‹ Volver» regresa a la billetera si se llegó desde ella (H2.8)', async () => {
+      detalle.mockReset();
+      detalle.mockResolvedValue(base({ etiqueta: 'REALIZADA' }));
+      harness = await RouterTestingHarness.create();
+      await TestBed.inject(Router).navigateByUrl(`/mis-viajes/${ID}`, {
+        state: { volverA: '/billetera' },
+      });
+      await asentar();
+      const volver = el().querySelector<HTMLAnchorElement>('a.detalle__volver')!;
+      expect(texto(volver)).toContain('Billetera');
+      expect(volver.getAttribute('href')).toBe('/billetera');
     });
   });
 
@@ -456,19 +697,15 @@ describe('DetalleReserva (HU19-V6, HU16)', () => {
     expect(el().querySelector('.panel')).toBeNull();
   });
 
-  it('C7.5: el 404 de «detalle no disponible» muestra el mensaje del servidor y «Volver»', async () => {
-    const mensaje =
-      'El detalle de este viaje todavía no está disponible porque el vuelo ya se realizó o fue cancelado. Pronto podrás verlo en el historial de Mis viajes.';
+  it('H2.8: el 404 ya no distingue «detalle no disponible»: siempre «Reserva no encontrada»', async () => {
     await abrir(
-      new HttpErrorResponse({ status: 404, error: { codigo: 'NO_ENCONTRADO', mensaje } }),
+      new HttpErrorResponse({
+        status: 404,
+        error: { codigo: 'NO_ENCONTRADO', mensaje: 'No encontramos esa reserva.' },
+      }),
     );
-    expect(texto(el().querySelector('h1')!).trim()).toBe('Detalle no disponible');
-    expect(texto(el().querySelector('.vacio')!)).toContain(mensaje);
-    expect(texto()).not.toContain('Puede que el enlace esté incompleto');
-    const enlace = Array.from(el().querySelectorAll<HTMLAnchorElement>('a')).find((a) =>
-      a.textContent?.includes('Volver'),
-    );
-    expect(enlace).toBeTruthy();
+    expect(texto(el().querySelector('h1')!).trim()).toBe('Reserva no encontrada');
+    expect(texto()).not.toContain('todavía no está disponible');
   });
 
   it('origenValido: solo la billetera o «Mis viajes»', () => {

@@ -307,12 +307,14 @@ describe('Reservas: Mis viajes, lista y detalle (e2e, HU-15 R5)', () => {
           apellidos: 'Pérez',
           tipoDocumento: 'CEDULA_CIUDADANIA',
           documento: '12345678',
+          solucion: null,
         },
         {
           nombres: 'Luis',
           apellidos: 'Gómez',
           tipoDocumento: 'PASAPORTE',
           documento: 'AB123456',
+          solucion: null,
         },
       ]);
     });
@@ -448,22 +450,77 @@ describe('Reservas: Mis viajes, lista y detalle (e2e, HU-15 R5)', () => {
       ]);
     });
 
-    it('C7.3: una PAGADA de un vuelo realizado o cancelado responde 404 con el mensaje de «no disponible»', async () => {
+    it('019 m2: una compra derivada muestra el PAGO de origen y solo sus propios REINTEGRO, no los del origen', async () => {
+      const tarjeta = await crearTarjeta(ds, idCliente, 500000);
+      const original = await crearReserva(ds, {
+        codigoVuelo: vueloId,
+        idCliente,
+        estado: EstadoReserva.PAGADA,
+        tiquetes: [{ clase: Clase.ECONOMICA }, { clase: Clase.ECONOMICA }],
+        idTarjeta: tarjeta,
+      });
+      // Reintegro del origen (otro viajero), que la derivada no debe mostrar.
+      await ds.query(
+        `INSERT INTO movimiento_financiero (id_tarjeta, id_reserva, tipo, monto, saldo_posterior, fecha)
+         VALUES ($1, $2, 'REINTEGRO', 100000, 500000, now())`,
+        [tarjeta, original.id],
+      );
+      const nuevoVuelo = (await crearVuelo(ds, { salida: enHoras(72) })).codigo;
+      const derivada = await crearReserva(ds, {
+        codigoVuelo: nuevoVuelo,
+        idCliente,
+        estado: EstadoReserva.PAGADA,
+        tiquetes: [{ clase: Clase.ECONOMICA }],
+        idReservaOrigen: original.id,
+      });
+      const antes = (await detalleDe(derivada.id)).body as DetalleCompra;
+      expect(antes.movimientos.map((m) => [m.tipo, m.monto])).toEqual([
+        ['PAGO', '200000'],
+      ]);
+
+      const cancelada = await http()
+        .post(`/api/compras/${derivada.id}/cancelacion`)
+        .set('Authorization', `Bearer ${token}`);
+      expect(cancelada.status).toBe(200);
+      const despues = (await detalleDe(derivada.id)).body as DetalleCompra & {
+        cancelacionCliente: { monto: string } | null;
+      };
+      expect(despues.movimientos.map((m) => [m.tipo, m.monto])).toEqual([
+        ['PAGO', '200000'],
+        ['REINTEGRO', '100000'],
+      ]);
+      expect(despues.cancelacionCliente?.monto).toBe('100000');
+    });
+
+    it('019 H2.4: una PAGADA de un vuelo realizado o cancelado ya no da 404: se ve como REALIZADA o CANCELADA_AEROLINEA, sin acciones', async () => {
+      const tarjeta = await crearTarjeta(ds, idCliente, 500000);
       const realizado = await crearVuelo(ds, { salida: enHoras(-5) });
       const cancelado = await crearVuelo(ds, { estado: EstadoVuelo.CANCELADO });
-      for (const codigoVuelo of [realizado.codigo, cancelado.codigo]) {
+      const esperadas: [number, string][] = [
+        [realizado.codigo, 'REALIZADA'],
+        [cancelado.codigo, 'CANCELADA_AEROLINEA'],
+      ];
+      for (const [codigoVuelo, etiqueta] of esperadas) {
         const c = await crearReserva(ds, {
           codigoVuelo,
           idCliente,
           estado: EstadoReserva.PAGADA,
+          idTarjeta: tarjeta,
           tiquetes: [{ clase: Clase.ECONOMICA }],
         });
         const r = await detalleDe(c.id);
-        expect(r.status).toBe(404);
-        expect((r.body as CuerpoError).codigo).toBe('NO_ENCONTRADO');
-        expect((r.body as CuerpoError).mensaje).toBe(
-          'El detalle de este viaje todavía no está disponible porque el vuelo ya se realizó o fue cancelado. Pronto podrás verlo en el historial de Mis viajes.',
-        );
+        expect(r.status).toBe(200);
+        const d = r.body as DetalleCompra;
+        expect(d).toMatchObject({
+          etiqueta,
+          esCompra: true,
+          puedeCancelar: false,
+          puedePagar: false,
+          cancelacionCompra: null,
+          cancelacionCliente: null,
+          origen: null,
+        });
+        expect(d.movimientos.map((m) => m.tipo)).toEqual(['PAGO']);
       }
     });
 
@@ -583,7 +640,7 @@ describe('Reservas: Mis viajes, lista y detalle (e2e, HU-15 R5)', () => {
       expect(d.cancelacionCompra?.cancelable).toBe(false);
       expect(d.cancelacionCompra?.reintegroPrevisto).toBeNull();
       expect(d.cancelacionCompra?.motivoNoCancelable).toMatch(
-        /^No puedes cancelar esta compra\. Solo se puede cancelar hasta 1 hora antes de la salida y este vuelo sale (hoy|el \d{2}\/\d{2}\/\d{4}) a las \d{2}:\d{2}, en menos de 1 hora\.$/,
+        /^Solo se puede cancelar hasta 1 hora antes de la salida\. El vuelo sale (hoy|el \d{2}\/\d{2}\/\d{4}) a las \d{2}:\d{2}, en menos de 1 hora\.$/,
       );
       expect(d.cancelacionCompra?.motivoNoCancelable).not.toContain(
         'Si el vuelo ya salió',

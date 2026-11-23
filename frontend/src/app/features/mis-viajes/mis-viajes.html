@@ -28,22 +28,14 @@
     <mat-button-toggle value="COMPRAS">
       Compras{{ compras() !== null ? ' (' + compras()!.total + ')' : '' }}
     </mat-button-toggle>
-    <mat-button-toggle value="HISTORIAL" disabled>Historial</mat-button-toggle>
+    <mat-button-toggle value="HISTORIAL">
+      Historial{{ historial() !== null ? ' (' + historial()!.total + ')' : '' }}
+    </mat-button-toggle>
   </mat-button-toggle-group>
-  <app-aviso-proxima-iteracion
-    class="mis-viajes__proximamente"
-    [id]="idAviso"
-    texto="El historial llega pronto."
-  />
 
   <div class="progreso">
     @if (cargando()) {
-      <mat-progress-bar
-        mode="indeterminate"
-        [attr.aria-label]="
-          pestana() === 'COMPRAS' ? 'Cargando tus compras' : 'Cargando tus reservas'
-        "
-      />
+      <mat-progress-bar mode="indeterminate" [attr.aria-label]="textoCarga()" />
     }
   </div>
 
@@ -111,7 +103,7 @@
         />
       }
     }
-  } @else {
+  } @else if (pestana() === 'COMPRAS') {
     @if (compras(); as d) {
       @if (d.total === 0) {
         <div class="vacio" role="status">
@@ -141,6 +133,34 @@
           [total]="d.total"
           [tamano]="d.tamano"
           etiqueta="Páginas de compras"
+          (cambio)="alCambiarPagina($event)"
+        />
+      }
+    }
+  } @else {
+    @if (historial(); as d) {
+      @if (d.total === 0) {
+        <div class="vacio" role="status">
+          <div class="vacio__icono" aria-hidden="true">
+            <mat-icon fontSet="material-symbols-outlined">receipt_long</mat-icon>
+          </div>
+          <h2 class="vacio__titulo">Tu historial está vacío</h2>
+          <p class="vacio__texto">
+            Aquí aparecerán tus reservas vencidas o canceladas y los vuelos que ya realizaste.
+          </p>
+        </div>
+      } @else {
+        <p class="mis-viajes__conteo" role="status">{{ encabezadoHistorial() }}</p>
+        <ul class="reservas" [class.reservas--cargando]="cargando()" aria-label="Historial">
+          @for (h of d.elementos; track h.id) {
+            <li><app-tarjeta-historial [item]="h" [volverA]="urlHistorial()" /></li>
+          }
+        </ul>
+        <app-paginador-numerado
+          [pagina]="d.pagina"
+          [total]="d.total"
+          [tamano]="d.tamano"
+          etiqueta="Páginas del historial"
           (cambio)="alCambiarPagina($event)"
         />
       }

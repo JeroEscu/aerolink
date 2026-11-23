@@ -170,15 +170,227 @@ describe('MisViajesService.detalle de una compra (018)', () => {
     documento: '123456',
   };
 
-  it('una PAGADA de un vuelo que ya no está por salir responde 404 con el mensaje de «no disponible»', async () => {
-    const { servicio } = crear({ 'FROM reserva r': [reservaPagada(false)] });
-    const error = (await servicio
-      .detalle('c1', 'r1')
-      .catch((e: unknown) => e)) as ErrorApi;
-    expect(error.estadoHttp).toBe(404);
-    expect(error.message).toBe(
-      'El detalle de este viaje todavía no está disponible porque el vuelo ya se realizó o fue cancelado. Pronto podrás verlo en el historial de Mis viajes.',
-    );
+  it('H2.4: una PAGADA de un vuelo ya realizado se ve como REALIZADA, sin acciones y con movimientos', async () => {
+    const { servicio, query } = crear({
+      'WITH RECURSIVE': [
+        {
+          id_reserva: 'r1',
+          tipo: 'PAGO',
+          monto: '189000',
+          fecha: new Date('2026-11-19T10:00:00.000Z'),
+          tarjeta_tipo: 'DEBITO',
+          numero: '4000000000004417',
+        },
+      ],
+      'FROM reserva r': [reservaPagada(false)],
+      'FROM tiquete t': [tiquete],
+      'FROM vuelo v': [{ ...vuelo, estado: 'REALIZADO' }],
+    });
+    const d = await servicio.detalle('c1', 'r1');
+    expect(d).toMatchObject({
+      etiqueta: 'REALIZADA',
+      esCompra: true,
+      puedeCancelar: false,
+      puedePagar: false,
+      cancelacionCompra: null,
+      cancelacionCliente: null,
+      cancelacionAerolinea: null,
+      origen: null,
+      movimientos: [{ tipo: 'PAGO', monto: '189000' }],
+    });
+    // Los movimientos no exponen la reserva a la que pertenecen.
+    expect(Object.keys(d.movimientos[0])).not.toContain('idReserva');
+    // Un vuelo realizado no consulta la noticia.
+    expect(
+      query.mock.calls.some(([sql]) => String(sql).includes('FROM noticia')),
+    ).toBe(false);
+  });
+
+  it('un PROGRAMADO cuya salida ya pasó (V4) también es REALIZADA', async () => {
+    const { servicio } = crear({
+      'WITH RECURSIVE': [],
+      'FROM reserva r': [reservaPagada(false)],
+      'FROM tiquete t': [tiquete],
+      'FROM vuelo v': [vuelo],
+    });
+    expect((await servicio.detalle('c1', 'r1')).etiqueta).toBe('REALIZADA');
+  });
+
+  it('H2.5: una PAGADA de un vuelo CANCELADO trae el motivo y una solución por viajero, sin N+1', async () => {
+    const ra = (id: string, viajero: string, extra: object) => ({
+      ...tiquete,
+      id_tiquete: id,
+      id_viajero: viajero,
+      nombres: id === 't1' ? 'Ana' : 'Luis',
+      res_fecha: new Date('2026-11-20T09:00:00.000Z'),
+      res_monto: null,
+      res_vuelo_nuevo: null,
+      ...extra,
+    });
+    const { servicio, query } = crear({
+      'FROM noticia n': [
+        {
+          contenido:
+            'Cali → Cartagena\nSale el 01/12/2026 a las 10:00 · Pereira, UTC-5\nMotivo: Tormenta\nsobre la pista',
+          de_fuerza_mayor: false,
+        },
+      ],
+      'JOIN tarjeta_simulada ts': [
+        { id_tiquete: 't1', tipo: 'DEBITO', ultimos4: '4417' },
+      ],
+      'FROM reserva d': [
+        {
+          id_reserva: 'r2',
+          codigo_reserva: 'R000124',
+          codigo_vuelo: 1015,
+          id_viajero: 'v2',
+        },
+      ],
+      'WITH RECURSIVE': [],
+      'FROM reserva r': [reservaPagada(false)],
+      'FROM tiquete t': [
+        ra('t1', 'v1', { res_tipo: 'REINTEGRAR', res_monto: '189000' }),
+        ra('t2', 'v2', { res_tipo: 'REUBICAR', res_vuelo_nuevo: 1015 }),
+      ],
+      'FROM vuelo v': [
+        { ...vuelo, estado: 'CANCELADO' },
+        { ...vuelo, codigo_vuelo: 1015, origen: 'Cali', destino: 'Cartagena' },
+      ],
+    });
+    const d = await servicio.detalle('c1', 'r1');
+    expect(d.etiqueta).toBe('CANCELADA_AEROLINEA');
+    expect(d.cancelacionAerolinea).toEqual({
+      motivo: 'Tormenta\nsobre la pista',
+    });
+    expect(d.viajeros[0].solucion).toEqual({
+      tipo: 'REINTEGRAR',
+      fecha: '2026-11-20T09:00:00.000Z',
+      monto: '189000',
+      tarjeta: { tipo: 'DEBITO', ultimos4: '4417' },
+      vueloNuevo: null,
+      compraNueva: null,
+    });
+    expect(d.viajeros[1].solucion).toMatchObject({
+      tipo: 'REUBICAR',
+      monto: null,
+      tarjeta: null,
+      vueloNuevo: { codigo: 1015, origen: 'Cali', destino: 'Cartagena' },
+      compraNueva: { id: 'r2', codigo: 'R000124' },
+    });
+    // Reserva, tiquetes, vuelos, movimientos, tarjetas, derivadas y noticia: 7
+    // consultas fijas, sin importar cuántos viajeros haya.
+    expect(query).toHaveBeenCalledTimes(7);
+  });
+
+  it('una reubicación sin compra nueva hallada deja compraNueva en null', async () => {
+    const { servicio } = crear({
+      'FROM reserva d': [],
+      'WITH RECURSIVE': [],
+      'FROM reserva r': [reservaPagada(false)],
+      'FROM tiquete t': [
+        {
+          ...tiquete,
+          res_tipo: 'REPROGRAMAR',
+          res_fecha: new Date('2026-11-20T09:00:00.000Z'),
+          res_vuelo_nuevo: 1015,
+        },
+      ],
+      'FROM vuelo v': [
+        { ...vuelo, estado: 'CANCELADO' },
+        { ...vuelo, codigo_vuelo: 1015 },
+      ],
+    });
+    const d = await servicio.detalle('c1', 'r1');
+    expect(d.viajeros[0].solucion).toMatchObject({
+      tipo: 'REPROGRAMAR',
+      compraNueva: null,
+    });
+  });
+
+  it('H2.4: una compra CANCELADA por el cliente trae su propio REINTEGRO y el PAGO de origen, sin el REINTEGRO de otra reserva de la cadena', async () => {
+    const mov = (id: string, tipo: string, monto: string) => ({
+      id_reserva: id,
+      tipo,
+      monto,
+      fecha: new Date('2026-11-21T10:00:00.000Z'),
+      tarjeta_tipo: 'DEBITO',
+      numero: '4000000000004417',
+    });
+    const { servicio } = crear({
+      'WITH RECURSIVE': [
+        mov('r0', 'PAGO', '400000'),
+        mov('r1', 'REINTEGRO', '189000'),
+      ],
+      'FROM reserva r': [
+        {
+          ...reservaPagada(true),
+          estado: 'CANCELADA',
+          fecha_cancelacion: new Date('2026-11-21T10:00:00.000Z'),
+          id_reserva_origen: 'r0',
+          codigo_origen: 'R000100',
+        },
+      ],
+      'FROM tiquete t': [tiquete],
+      'FROM vuelo v': [vuelo],
+    });
+    const d = await servicio.detalle('c1', 'r1');
+    expect(d).toMatchObject({
+      etiqueta: 'CANCELADA',
+      esCompra: true,
+      puedeCancelar: false,
+      cancelacionCompra: null,
+      cancelacionAerolinea: null,
+      origen: { id: 'r0', codigo: 'R000100' },
+      cancelacionCliente: {
+        fecha: '2026-11-21T10:00:00.000Z',
+        monto: '189000',
+        tarjeta: { tipo: 'DEBITO', ultimos4: '4417' },
+      },
+    });
+    expect(d.movimientos.map((m) => m.tipo)).toEqual(['PAGO', 'REINTEGRO']);
+  });
+
+  it('H2.7: una reserva sin pagar cancelada por V11 trae el motivo; la que canceló el cliente, no', async () => {
+    const reserva = {
+      ...reservaPagada(false),
+      estado: 'CANCELADA',
+      fecha_pago: null,
+      fecha_cancelacion: new Date('2026-11-20T09:00:00.000Z'),
+    };
+    const noticia = (deFuerzaMayor: boolean) => ({
+      'FROM noticia n': [
+        {
+          contenido: 'Cali → Cartagena\nSale el x\nMotivo: Tormenta',
+          de_fuerza_mayor: deFuerzaMayor,
+        },
+      ],
+      'FROM reserva r': [reserva],
+      'FROM tiquete t': [tiquete],
+      'FROM vuelo v': [{ ...vuelo, estado: 'CANCELADO' }],
+    });
+    const v11 = await crear(noticia(true)).servicio.detalle('c1', 'r1');
+    expect(v11).toMatchObject({
+      etiqueta: 'CANCELADA',
+      esCompra: false,
+      movimientos: [],
+      cancelacionCliente: null,
+      cancelacionAerolinea: { motivo: 'Tormenta' },
+    });
+    const cliente = await crear(noticia(false)).servicio.detalle('c1', 'r1');
+    expect(cliente.cancelacionAerolinea).toBeNull();
+  });
+
+  it('una reserva VENCIDA o RESERVADA de un vuelo vivo no consulta la noticia', async () => {
+    const { servicio, query } = crear({
+      'FROM reserva r': [
+        { ...reservaPagada(true), estado: 'VENCIDA', fecha_pago: null },
+      ],
+      'FROM tiquete t': [tiquete],
+      'FROM vuelo v': [vuelo],
+    });
+    const d = await servicio.detalle('c1', 'r1');
+    expect(d.etiqueta).toBe('VENCIDA');
+    expect(query).toHaveBeenCalledTimes(3);
   });
 
   it('una PAGADA por salir trae costo, fecha de pago, movimientos y no se puede cancelar ni pagar', async () => {
@@ -278,7 +490,7 @@ describe('MisViajesService.detalle de una compra (018)', () => {
     expect(d.cancelacionCompra).toEqual({
       cancelable: false,
       motivoNoCancelable:
-        'No puedes cancelar esta compra. Solo se puede cancelar hasta 1 hora antes de la salida y este vuelo sale hoy a las 10:00, en menos de 1 hora.',
+        'Solo se puede cancelar hasta 1 hora antes de la salida. El vuelo sale hoy a las 10:00, en menos de 1 hora.',
       reintegroPrevisto: null,
     });
     // Sin consultar la tarjeta: no hay vista previa del reintegro.
@@ -326,6 +538,75 @@ describe('MisViajesService.detalle de una compra (018)', () => {
     expect(d.cancelacionCompra).toMatchObject({
       cancelable: true,
       reintegroPrevisto: null,
+    });
+  });
+});
+
+describe('MisViajesService.listarHistorial (019)', () => {
+  const entrada = (i: number, etiqueta: string) => ({
+    id_reserva: `r${i}`,
+    codigo_reserva: `R00000${i}`,
+    codigo_vuelo: 1001,
+    salida: new Date('2026-12-01T15:00:00.000Z'),
+    origen: 'Pereira',
+    zona_origen: 'America/Bogota',
+    destino: 'Bogotá',
+    clase: 'ECONOMICA',
+    pasajeros: 2,
+    total: '200000',
+    etiqueta,
+  });
+
+  it('usa dos consultas sin importar cuántas entradas haya y da la etiqueta de cada una', async () => {
+    const etiquetas = [
+      'VENCIDA',
+      'CANCELADA',
+      'REALIZADA',
+      'CANCELADA_AEROLINEA',
+    ];
+    const { servicio, query } = crear({
+      'count(*)::text': [{ total: '27' }],
+      'GROUP BY': Array.from({ length: 10 }, (_, i) =>
+        entrada(i, etiquetas[i % 4]),
+      ),
+    });
+    const p = await servicio.listarHistorial('c1', 1);
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(p).toMatchObject({ total: 27, pagina: 1, tamano: 10 });
+    expect(p.elementos.map((e) => e.etiqueta).slice(0, 4)).toEqual(etiquetas);
+    expect(p.elementos[0]).toEqual({
+      id: 'r0',
+      codigo: 'R000000',
+      etiqueta: 'VENCIDA',
+      vuelo: {
+        codigo: 1001,
+        origen: 'Pereira',
+        destino: 'Bogotá',
+        salida: expect.objectContaining({
+          fecha: '01/12/2026',
+          hora: '10:00',
+        }) as unknown,
+      },
+      clase: 'ECONOMICA',
+      pasajeros: 2,
+      total: '200000',
+    });
+  });
+
+  it('calcula el desplazamiento de la página y ordena por creación descendente', async () => {
+    const { servicio, query } = crear({ 'count(*)::text': [{ total: '27' }] });
+    await servicio.listarHistorial('c1', 3);
+    const [sql, parametros] = query.mock.calls[1];
+    expect(parametros).toEqual(['c1', 20]);
+    expect(sql).toContain('ORDER BY r.fecha_creacion DESC, r.id_reserva DESC');
+  });
+
+  it('una página fuera de rango trae elementos vacío con el total', async () => {
+    const { servicio } = crear({ 'count(*)::text': [{ total: '27' }] });
+    expect(await servicio.listarHistorial('c1', 9)).toMatchObject({
+      elementos: [],
+      total: 27,
+      pagina: 9,
     });
   });
 });
