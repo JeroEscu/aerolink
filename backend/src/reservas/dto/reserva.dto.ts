@@ -21,6 +21,22 @@ export class MovimientoReservaDto {
   tarjeta: { tipo: 'CREDITO' | 'DEBITO'; ultimos4: string };
 }
 
+/** Reintegro de una compra cancelada o por cancelar (L3). */
+export class ReintegroDto {
+  /** Dígitos enteros (DAT-3). */
+  monto: string;
+  tarjeta: { tipo: 'CREDITO' | 'DEBITO'; ultimos4: string };
+}
+
+/** Vista previa de cancelar una compra PAGADA por salir (HU-18). */
+export class CancelacionCompraDto {
+  cancelable: boolean;
+  /** Mensaje de `HU18-V3`; nulo si se puede cancelar. */
+  motivoNoCancelable: string | null;
+  /** Lo que se reintegraría; nulo si no es cancelable. */
+  reintegroPrevisto: ReintegroDto | null;
+}
+
 /** Detalle de una reserva (GET /api/reservas/:id y respuestas de confirmar y cancelar). */
 export class ReservaDto {
   id: string;
@@ -52,6 +68,10 @@ export class ReservaDto {
   puedePagar: boolean;
   /** PAGO y REINTEGRO de la compra (y de sus antecesoras); vacío salvo PAGADA. */
   movimientos: MovimientoReservaDto[];
+  /** Verdadero si hubo pago (`fecha_pago` no nulo): es una compra, también la derivada de V10. */
+  esCompra: boolean;
+  /** Solo PAGADA con el vuelo por salir; nulo en las demás. */
+  cancelacionCompra: CancelacionCompraDto | null;
 }
 
 /** Respuesta de POST /api/reservas: una reserva por vuelo, en el orden de la petición. */

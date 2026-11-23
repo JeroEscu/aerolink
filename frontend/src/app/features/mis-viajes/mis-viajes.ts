@@ -21,6 +21,7 @@ import { PaginadorNumerado } from '../../compartido/paginador-numerado/paginador
 import { mensajeDeError } from '../../core/errores/error-api';
 import {
   AvisoMisViajes,
+  CompraLista,
   PaginaCompras,
   PaginaReservas,
   ReservaLista,
@@ -31,6 +32,11 @@ import {
   DialogoCancelarReserva,
   ResultadoCancelacion,
 } from './dialogo-cancelar-reserva/dialogo-cancelar-reserva';
+import {
+  avisoDeCompraCancelada,
+  DialogoCancelarCompra,
+  ResultadoCancelarCompra,
+} from './dialogo-cancelar-compra/dialogo-cancelar-compra';
 import { DialogoReservaVencida } from './dialogo-reserva-vencida/dialogo-reserva-vencida';
 import { TarjetaCompra } from './tarjeta-compra/tarjeta-compra';
 import { TarjetaReserva } from './tarjeta-reserva/tarjeta-reserva';
@@ -105,6 +111,8 @@ export class MisViajes {
   protected readonly cargando = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly aviso = signal<AvisoMisViajes | null>(null);
+  /** Mensaje del servidor cuando una cancelación de compra ya no procede (409). */
+  protected readonly avisoError = signal<string | null>(null);
 
   private solicitud = 0;
 
@@ -171,6 +179,7 @@ export class MisViajes {
         .subscribe(resolver),
     );
     if (resultado?.tipo === 'cancelada') {
+      this.avisoError.set(null);
       this.aviso.set({
         titulo: `Reserva ${resultado.reserva.codigo} cancelada.`,
         texto: 'Liberamos los cupos.',
@@ -188,6 +197,32 @@ export class MisViajes {
       await this.cargar();
       this.titulo()?.nativeElement.focus({ preventScroll: true });
     }
+  }
+
+  /** `HU18-V1`: confirma y cancela la compra; luego avisa (`HU18-V2`) y recarga, o muestra el 409. */
+  protected async cancelarCompra(compra: CompraLista): Promise<void> {
+    const resultado = await new Promise<ResultadoCancelarCompra | undefined>((resolver) =>
+      this.dialogo
+        .open<DialogoCancelarCompra, { id: string }, ResultadoCancelarCompra>(
+          DialogoCancelarCompra,
+          {
+            data: { id: compra.id },
+          },
+        )
+        .afterClosed()
+        .subscribe(resolver),
+    );
+    if (resultado?.tipo === 'cancelada') {
+      this.avisoError.set(null);
+      this.aviso.set(avisoDeCompraCancelada(resultado.respuesta));
+    } else if (resultado?.tipo === 'no-cancelable') {
+      this.aviso.set(null);
+      this.avisoError.set(resultado.mensaje);
+    } else {
+      return;
+    }
+    await this.cargar();
+    this.titulo()?.nativeElement.focus({ preventScroll: true });
   }
 
   /** Toma el aviso del estado y lo quita del historial: al recargar la página no vuelve. */

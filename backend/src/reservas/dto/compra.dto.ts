@@ -1,6 +1,6 @@
 import { Clase } from '../../common/enums/clase.enum';
 import { VueloListaReservaDto } from './reserva.dto';
-import { ReservaDto } from './reserva.dto';
+import { ReintegroDto, ReservaDto } from './reserva.dto';
 
 export class TarjetaCompraDto {
   tipo: 'CREDITO' | 'DEBITO';
@@ -24,6 +24,8 @@ export class CompraListaDto {
   pasajeros: number;
   /** Dígitos enteros (DAT-3). */
   total: string;
+  /** Faltan más de 1 hora para la salida (L2): se puede cancelar. */
+  cancelable: boolean;
 }
 
 /** Respuesta de GET /api/compras. */
@@ -32,4 +34,10 @@ export class PaginaComprasDto {
   total: number;
   pagina: number;
   tamano: number;
+}
+
+/** Respuesta de POST /api/compras/:id/cancelacion (HU-18). */
+export class CompraCanceladaDto {
+  compra: ReservaDto;
+  reintegro: ReintegroDto;
 }

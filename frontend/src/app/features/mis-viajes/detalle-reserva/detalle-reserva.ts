@@ -37,8 +37,15 @@ import {
   DialogoCancelarReserva,
   ResultadoCancelacion,
 } from '../dialogo-cancelar-reserva/dialogo-cancelar-reserva';
+import {
+  avisoDeCompraCancelada,
+  DialogoCancelarCompra,
+  ResultadoCancelarCompra,
+} from '../dialogo-cancelar-compra/dialogo-cancelar-compra';
 import { DialogoReservaVencida } from '../dialogo-reserva-vencida/dialogo-reserva-vencida';
 import { RUTA_BUSCAR_VUELOS, RUTA_MIS_VIAJES, RUTA_PAGO } from '../../../core/rutas';
+
+const RUTA_COMPRAS = '/mis-viajes?pestana=compras';
 
 export const MENSAJE_RESERVA_NO_ENCONTRADA = 'No encontramos esa reserva.';
 
@@ -86,8 +93,7 @@ export class DetalleReserva {
   /** De dónde vino (`history.state.volverA`): la billetera o «Mis viajes» */
   private readonly origen = origenValido((history.state as { volverA?: unknown } | null)?.volverA);
   protected readonly destinoVolver = computed<UrlTree>(() => {
-    const porDefecto =
-      this.reserva()?.etiqueta === 'PAGADA' ? '/mis-viajes?pestana=compras' : RUTA_MIS_VIAJES;
+    const porDefecto = this.reserva()?.etiqueta === 'PAGADA' ? RUTA_COMPRAS : RUTA_MIS_VIAJES;
     return this.router.parseUrl(this.origen ?? porDefecto);
   });
   protected readonly textoVolver = computed(() =>
@@ -182,6 +188,26 @@ export class DetalleReserva {
           .afterClosed()
           .subscribe(() => resolver()),
       );
+      await this.cargar();
+    }
+  }
+
+  /** `HU18-V1` desde el detalle: la compra ya está cargada. Al cancelar vuelve a Compras con el aviso. */
+  protected async cancelarCompra(compra: Reserva): Promise<void> {
+    const resultado = await new Promise<ResultadoCancelarCompra | undefined>((resolver) =>
+      this.dialogo
+        .open<DialogoCancelarCompra, Reserva, ResultadoCancelarCompra>(DialogoCancelarCompra, {
+          data: compra,
+        })
+        .afterClosed()
+        .subscribe(resolver),
+    );
+    if (resultado?.tipo === 'cancelada') {
+      await this.router.navigateByUrl(RUTA_COMPRAS, {
+        state: { aviso: avisoDeCompraCancelada(resultado.respuesta) },
+      });
+    } else if (resultado?.tipo === 'no-cancelable') {
+      // El plazo se cerró con el diálogo abierto: se recarga y el aviso de `HU18-V3` explica el motivo.
       await this.cargar();
     }
   }

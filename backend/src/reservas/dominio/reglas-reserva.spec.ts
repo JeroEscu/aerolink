@@ -4,8 +4,13 @@ import { TipoVuelo } from '../../common/enums/tipo-vuelo.enum';
 import {
   abiertoAVenta,
   claseInicial,
+  compraCancelable,
+  compraCancelableSql,
   documentosRepetidos,
   hayAdulto,
+  mensajeCompraNoCancelablePorHora,
+  mensajeCompraYaCancelada,
+  MENSAJE_COMPRA_VUELO_NO_PROGRAMADO,
   motivoRetiro,
   subtotal,
   tiquetesDisponiblesParaComprar,
@@ -325,5 +330,70 @@ describe('motivoRetiro (V11, J7)', () => {
     ['abierto a 48 h', EstadoVuelo.PROGRAMADO, TipoVuelo.NACIONAL, 48, null],
   ])('%s', (_d, estado, tipo, horas, esperado) => {
     expect(motivoRetiro(vuelo(estado, tipo, horas), AHORA)).toBe(esperado);
+  });
+});
+
+describe('compraCancelable (L2)', () => {
+  it.each([
+    ['más de 1 h', 3, true],
+    ['1 h y 1 minuto', 1 + 1 / 60, true],
+    ['exactamente 1 h', 1, false],
+    ['menos de 1 h', 0.5, false],
+    ['ya salió', -2, false],
+  ])('%s -> %s (nacional e internacional por igual)', (_d, horas, esperado) => {
+    expect(compraCancelable(desde(horas), AHORA)).toBe(esperado);
+  });
+});
+
+describe('compraCancelableSql', () => {
+  it('usa la hora de la base y la constante', () => {
+    expect(compraCancelableSql('v')).toBe(
+      `(v.salida > now() + 1 * interval '1 hour')`,
+    );
+  });
+  it('rechaza un alias que no es un identificador', () => {
+    expect(() => compraCancelableSql('v; DROP')).toThrow();
+  });
+});
+
+describe('mensajeCompraNoCancelablePorHora (HU18-V3)', () => {
+  it('sale hoy: «hoy a las HH:MM» en la hora del origen', () => {
+    // 15:00 UTC = 10:00 en Bogotá; la salida a las 10:40 del mismo día.
+    const salida = new Date(AHORA.getTime() + 40 * 60_000);
+    expect(
+      mensajeCompraNoCancelablePorHora(
+        salida,
+        'America/Bogota',
+        'Bogotá',
+        AHORA,
+      ),
+    ).toBe(
+      'Solo se puede cancelar hasta 1 hora antes de la salida. El vuelo sale hoy a las 10:40, en menos de 1 hora.',
+    );
+  });
+
+  it('sale otro día en el origen: «el DD/MM/AAAA a las HH:MM»', () => {
+    // 23:50 del 20/11 en Bogotá; el vuelo sale a las 00:30 del 21/11.
+    const ahora = new Date('2026-11-21T04:50:00.000Z');
+    const salida = new Date('2026-11-21T05:30:00.000Z');
+    expect(
+      mensajeCompraNoCancelablePorHora(
+        salida,
+        'America/Bogota',
+        'Bogotá',
+        ahora,
+      ),
+    ).toContain('El vuelo sale el 21/11/2026 a las 00:30,');
+  });
+});
+
+describe('mensajes de compra no cancelable', () => {
+  it('vuelo cancelado o realizado y ya cancelada', () => {
+    expect(MENSAJE_COMPRA_VUELO_NO_PROGRAMADO).toBe(
+      'No puedes cancelar esta compra: el vuelo ya salió o fue cancelado.',
+    );
+    expect(mensajeCompraYaCancelada('R000123')).toBe(
+      'La compra R000123 ya está cancelada.',
+    );
   });
 });

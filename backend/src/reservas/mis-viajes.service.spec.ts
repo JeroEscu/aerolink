@@ -157,8 +157,10 @@ describe('MisViajesService.detalle de una compra (018)', () => {
     fecha_pago: new Date('2026-11-19T10:00:00.000Z'),
     vencida: null,
     por_salir: porSalir,
+    ahora: new Date('2026-11-20T15:00:00.000Z'),
   });
   const tiquete = {
+    id_tiquete: 't1',
     clase: 'ECONOMICA',
     precio: '189000',
     porcentaje_descuento: 10,
@@ -181,6 +183,9 @@ describe('MisViajesService.detalle de una compra (018)', () => {
 
   it('una PAGADA por salir trae costo, fecha de pago, movimientos y no se puede cancelar ni pagar', async () => {
     const { servicio } = crear({
+      'JOIN tarjeta_simulada ts': [
+        { id_tarjeta: 'k1', tipo: 'DEBITO', ultimos4: '4417' },
+      ],
       'WITH RECURSIVE': [
         {
           tipo: 'PAGO',
@@ -203,6 +208,15 @@ describe('MisViajesService.detalle de una compra (018)', () => {
       precioActualTiquete: null,
       puedePagar: false,
       puedeCancelar: false,
+      esCompra: true,
+      cancelacionCompra: {
+        cancelable: true,
+        motivoNoCancelable: null,
+        reintegroPrevisto: {
+          monto: '189000',
+          tarjeta: { tipo: 'DEBITO', ultimos4: '4417' },
+        },
+      },
       movimientos: [
         {
           tipo: 'PAGO',
@@ -237,10 +251,81 @@ describe('MisViajesService.detalle de una compra (018)', () => {
       precioActualTiquete: '189000',
       precioTiquete: '210000',
       movimientos: [],
+      esCompra: false,
+      cancelacionCompra: null,
     });
     // Sin movimientos para una reserva: no consulta la cadena.
     expect(
       query.mock.calls.some(([sql]) => String(sql).includes('WITH RECURSIVE')),
     ).toBe(false);
+  });
+
+  it('H1.1: a menos de 1 h de la salida no es cancelable y trae el motivo con la hora del origen', async () => {
+    const { servicio, query } = crear({
+      'JOIN tarjeta_simulada ts': [],
+      'WITH RECURSIVE': [],
+      'FROM reserva r': [
+        {
+          ...reservaPagada(true),
+          // 10:00 en Bogotá; la salida del vuelo es a las 10:40.
+          ahora: new Date('2026-12-01T15:00:00.000Z'),
+        },
+      ],
+      'FROM tiquete t': [tiquete],
+      'FROM vuelo v': [vuelo],
+    });
+    const d = await servicio.detalle('c1', 'r1');
+    expect(d.cancelacionCompra).toEqual({
+      cancelable: false,
+      motivoNoCancelable:
+        'No puedes cancelar esta compra. Solo se puede cancelar hasta 1 hora antes de la salida y este vuelo sale hoy a las 10:00, en menos de 1 hora.',
+      reintegroPrevisto: null,
+    });
+    // Sin consultar la tarjeta: no hay vista previa del reintegro.
+    expect(
+      query.mock.calls.some(([sql]) =>
+        String(sql).includes('tarjeta_simulada ts'),
+      ),
+    ).toBe(false);
+  });
+
+  it('H1.2: la tarjeta sale de la cadena del PAGO (compra derivada) y el monto es la suma de los tiquetes', async () => {
+    const { servicio, query } = crear({
+      'JOIN tarjeta_simulada ts': [
+        { id_tarjeta: 'k9', tipo: 'CREDITO', ultimos4: '9032' },
+      ],
+      'WITH RECURSIVE': [],
+      'FROM reserva r': [reservaPagada(true)],
+      'FROM tiquete t': [
+        tiquete,
+        { ...tiquete, id_tiquete: 't2', precio: '211000' },
+      ],
+      'FROM vuelo v': [vuelo],
+    });
+    const d = await servicio.detalle('c1', 'r1');
+    expect(d.cancelacionCompra?.reintegroPrevisto).toEqual({
+      monto: '400000',
+      tarjeta: { tipo: 'CREDITO', ultimos4: '9032' },
+    });
+    const [sql, parametros] = query.mock.calls.find(([s]) =>
+      String(s).includes('tarjeta_simulada ts'),
+    ) as [string, unknown[]];
+    expect(sql).toContain('WITH RECURSIVE cadena');
+    expect(parametros).toEqual([['t1', 't2']]);
+  });
+
+  it('sin tarjeta hallada, la vista previa no inventa el reintegro', async () => {
+    const { servicio } = crear({
+      'JOIN tarjeta_simulada ts': [],
+      'WITH RECURSIVE': [],
+      'FROM reserva r': [reservaPagada(true)],
+      'FROM tiquete t': [tiquete],
+      'FROM vuelo v': [vuelo],
+    });
+    const d = await servicio.detalle('c1', 'r1');
+    expect(d.cancelacionCompra).toMatchObject({
+      cancelable: true,
+      reintegroPrevisto: null,
+    });
   });
 });

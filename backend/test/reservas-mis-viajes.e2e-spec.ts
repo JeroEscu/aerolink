@@ -519,6 +519,111 @@ describe('Reservas: Mis viajes, lista y detalle (e2e, HU-15 R5)', () => {
     });
   });
 
+  describe('GET /api/reservas/:id: vista previa de cancelar compra (HU-18)', () => {
+    interface Vista {
+      esCompra: boolean;
+      cancelacionCompra: {
+        cancelable: boolean;
+        motivoNoCancelable: string | null;
+        reintegroPrevisto: {
+          monto: string;
+          tarjeta: { tipo: string; ultimos4: string };
+        } | null;
+      } | null;
+    }
+    const vistaDe = async (id: string) => {
+      const r = await get(`/api/reservas/${id}`);
+      expect(r.status).toBe(200);
+      return r.body as Vista;
+    };
+    const ultimos4De = async (idTarjeta: string) => {
+      const f: { u: string }[] = await ds.query(
+        `SELECT right(numero, 4) AS u FROM tarjeta_simulada WHERE id_tarjeta = $1`,
+        [idTarjeta],
+      );
+      return f[0].u;
+    };
+
+    it('H1.2: una PAGADA a 3 días es cancelable y trae el monto y la tarjeta del PAGO', async () => {
+      const tarjeta = await crearTarjeta(ds, idCliente, 1_000_000, {
+        tipo: 'DEBITO',
+      });
+      const v = await crearVuelo(ds, { salida: enHoras(72) });
+      const compra = await crearReserva(ds, {
+        codigoVuelo: v.codigo,
+        idCliente,
+        estado: EstadoReserva.PAGADA,
+        tiquetes: [
+          { clase: Clase.ECONOMICA, precioPagado: 189000 },
+          { clase: Clase.ECONOMICA, precioPagado: 211000 },
+        ],
+        idTarjeta: tarjeta,
+      });
+      const d = await vistaDe(compra.id);
+      expect(d.esCompra).toBe(true);
+      expect(d.cancelacionCompra).toEqual({
+        cancelable: true,
+        motivoNoCancelable: null,
+        reintegroPrevisto: {
+          monto: '400000',
+          tarjeta: { tipo: 'DEBITO', ultimos4: await ultimos4De(tarjeta) },
+        },
+      });
+    });
+
+    it('H1.1: a 40 minutos de la salida no es cancelable y trae el motivo con la hora del origen', async () => {
+      const v = await crearVuelo(ds, { salida: enHoras(40 / 60) });
+      const compra = await crearReserva(ds, {
+        codigoVuelo: v.codigo,
+        idCliente,
+        estado: EstadoReserva.PAGADA,
+        tiquetes: [{ clase: Clase.ECONOMICA }],
+      });
+      const d = await vistaDe(compra.id);
+      expect(d.cancelacionCompra?.cancelable).toBe(false);
+      expect(d.cancelacionCompra?.reintegroPrevisto).toBeNull();
+      expect(d.cancelacionCompra?.motivoNoCancelable).toMatch(
+        /^No puedes cancelar esta compra\. Solo se puede cancelar hasta 1 hora antes de la salida y este vuelo sale (hoy|el \d{2}\/\d{2}\/\d{4}) a las \d{2}:\d{2}, en menos de 1 hora\.$/,
+      );
+      expect(d.cancelacionCompra?.motivoNoCancelable).not.toContain(
+        'Si el vuelo ya salió',
+      );
+    });
+
+    it('H1.5: una compra derivada trae la tarjeta del PAGO de la reserva de origen', async () => {
+      const tarjeta = await crearTarjeta(ds, idCliente, 1_000_000);
+      const cancelado = await crearVuelo(ds, { estado: EstadoVuelo.CANCELADO });
+      const origen = await crearReserva(ds, {
+        codigoVuelo: cancelado.codigo,
+        idCliente,
+        estado: EstadoReserva.PAGADA,
+        tiquetes: [{ clase: Clase.ECONOMICA }],
+        idTarjeta: tarjeta,
+      });
+      const nuevo = await crearVuelo(ds, { salida: enHoras(72) });
+      const derivada = await crearReserva(ds, {
+        codigoVuelo: nuevo.codigo,
+        idCliente,
+        estado: EstadoReserva.PAGADA,
+        tiquetes: [{ clase: Clase.ECONOMICA }],
+        idReservaOrigen: origen.id,
+      });
+      const d = await vistaDe(derivada.id);
+      expect(d.esCompra).toBe(true);
+      expect(d.cancelacionCompra?.reintegroPrevisto).toEqual({
+        monto: '100000',
+        tarjeta: { tipo: 'CREDITO', ultimos4: await ultimos4De(tarjeta) },
+      });
+    });
+
+    it('una reserva sin pagar no es compra ni trae vista previa', async () => {
+      const r = await reservar(EstadoReserva.RESERVADA);
+      const d = await vistaDe(r.id);
+      expect(d.esCompra).toBe(false);
+      expect(d.cancelacionCompra).toBeNull();
+    });
+  });
+
   describe('acceso (K7)', () => {
     it('401 sin sesión y 403 PROHIBIDO para administrador y root', async () => {
       const { id } = await reservar(EstadoReserva.RESERVADA);

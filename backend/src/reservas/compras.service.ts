@@ -5,6 +5,7 @@ import { Clase } from '../common/enums/clase.enum';
 import { efectivamenteProgramado } from '../vuelos/dominio/estado-efectivo';
 import { horaVuelo } from '../vuelos/dominio/hora-vuelo';
 import { TAMANO_PAGINA_RESERVAS } from './constantes-reservas';
+import { compraCancelableSql } from './dominio/reglas-reserva';
 import { PaginaComprasDto } from './dto/compra.dto';
 
 interface FilaCompra {
@@ -18,6 +19,7 @@ interface FilaCompra {
   clase: Clase;
   pasajeros: number;
   total: string;
+  cancelable: boolean;
 }
 
 /** Pestaña Compras de «Mis viajes» (L4, X6): las PAGADA cuyo vuelo sigue por salir. */
@@ -41,7 +43,8 @@ export class ComprasService {
       `SELECT r.id_reserva, r.codigo_reserva, r.codigo_vuelo, v.salida,
               o.nombre AS origen, o.zona_horaria AS zona_origen, d.nombre AS destino,
               min(t.clase) AS clase, count(t.id_tiquete)::int AS pasajeros,
-              trunc(sum(t.precio_pagado))::text AS total
+              trunc(sum(t.precio_pagado))::text AS total,
+              ${compraCancelableSql('v')} AS cancelable
        FROM reserva r
        JOIN vuelo v ON v.codigo_vuelo = r.codigo_vuelo
        JOIN ciudad o ON o.id_ciudad = v.id_ciudad_origen
@@ -66,6 +69,7 @@ export class ComprasService {
         clase: f.clase,
         pasajeros: f.pasajeros,
         total: f.total,
+        cancelable: f.cancelable,
       })),
       total: Number(total),
       pagina,

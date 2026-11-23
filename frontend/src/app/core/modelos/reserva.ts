@@ -75,6 +75,21 @@ export interface MovimientoReserva {
   tarjeta: { tipo: 'CREDITO' | 'DEBITO'; ultimos4: string };
 }
 
+/** Lo que se reintegra al cancelar una compra (plan 019 §5.1). Monto en dígitos enteros. */
+export interface Reintegro {
+  monto: string;
+  tarjeta: { tipo: 'CREDITO' | 'DEBITO'; ultimos4: string };
+}
+
+/** Vista previa de cancelar una compra PAGADA por salir (plan 019 §5.3, `HU18-V1` y `HU18-V3`). */
+export interface CancelacionCompra {
+  cancelable: boolean;
+  /** Mensaje de `HU18-V3`; nulo si se puede cancelar */
+  motivoNoCancelable: string | null;
+  /** Lo que se reintegraría; nulo si no es cancelable */
+  reintegroPrevisto: Reintegro | null;
+}
+
 export interface Reserva {
   id: string;
   codigo: string;
@@ -110,6 +125,10 @@ export interface Reserva {
   puedePagar: boolean;
   /** PAGO y REINTEGRO de la compra; vacío salvo PAGADA */
   movimientos: MovimientoReserva[];
+  /** Verdadero si hubo pago: es una compra (también la derivada de una fuerza mayor) */
+  esCompra: boolean;
+  /** Solo PAGADA con el vuelo por salir; nulo en las demás */
+  cancelacionCompra: CancelacionCompra | null;
 }
 
 export interface RespuestaReservas {
@@ -136,6 +155,8 @@ export interface CompraLista {
   clase: ClaseVuelo;
   pasajeros: number;
   total: string;
+  /** Faltan más de 1 hora para la salida (L2) */
+  cancelable: boolean;
 }
 
 export interface PaginaCompras {

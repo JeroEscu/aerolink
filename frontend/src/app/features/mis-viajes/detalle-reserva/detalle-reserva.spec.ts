@@ -15,6 +15,7 @@ const ID = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b';
 describe('DetalleReserva (HU19-V6, HU16)', () => {
   const detalle = vi.fn();
   const cancelar = vi.fn();
+  const cancelarCompra = vi.fn();
   let harness: RouterTestingHarness;
 
   const el = () => harness.fixture.nativeElement as HTMLElement;
@@ -46,7 +47,7 @@ describe('DetalleReserva (HU19-V6, HU16)', () => {
           { path: 'mis-viajes/:id', component: DetalleReserva },
           { path: 'mis-viajes', component: DetalleReserva },
         ]),
-        { provide: ReservasApiService, useValue: { detalle, cancelar } },
+        { provide: ReservasApiService, useValue: { detalle, cancelar, cancelarCompra } },
       ],
     });
   });
@@ -175,6 +176,131 @@ describe('DetalleReserva (HU19-V6, HU16)', () => {
         '/mis-viajes?pestana=compras',
       );
       expect(texto(el().querySelector('a.detalle__volver')!)).toContain('Mis viajes');
+    });
+  });
+
+  describe('cancelar compra (HU18-V1, HU18-V3)', () => {
+    const cancelable = () =>
+      reserva({
+        etiqueta: 'PAGADA',
+        esCompra: true,
+        puedeCancelar: false,
+        puedePagar: false,
+        fechaVencimiento: null,
+        cancelacionCompra: {
+          cancelable: true,
+          motivoNoCancelable: null,
+          reintegroPrevisto: { monto: '306000', tarjeta: { tipo: 'DEBITO', ultimos4: '4417' } },
+        },
+      });
+    const MOTIVO =
+      'Solo se puede cancelar hasta 1 hora antes de la salida y este vuelo sale hoy a las 10:15, en menos de 1 hora.';
+    const noCancelable = () =>
+      reserva({
+        etiqueta: 'PAGADA',
+        esCompra: true,
+        puedeCancelar: false,
+        puedePagar: false,
+        fechaVencimiento: null,
+        cancelacionCompra: {
+          cancelable: false,
+          motivoNoCancelable: MOTIVO,
+          reintegroPrevisto: null,
+        },
+      });
+    const enDialogo = () => document.querySelector('.cdk-overlay-container')!;
+    const botonDialogo = (t: string) =>
+      Array.from(
+        document.querySelectorAll<HTMLButtonElement>(
+          '.cdk-overlay-container mat-dialog-actions button',
+        ),
+      ).find((b) => b.textContent?.includes(t));
+    const hasta = async (condicion: () => boolean) => {
+      for (let i = 0; i < 100 && !condicion(); i++) {
+        await new Promise((r) => setTimeout(r, 20));
+        harness.detectChanges();
+      }
+    };
+    const botonPanel = () =>
+      Array.from(el().querySelectorAll<HTMLButtonElement>('.panel button')).find((b) =>
+        b.textContent?.includes('Cancelar compra'),
+      );
+
+    beforeEach(() => {
+      cancelarCompra.mockReset();
+    });
+    afterEach(() => TestBed.inject(MatDialog).closeAll());
+
+    it('cancelable: muestra «Cancelar compra» y ningún aviso', async () => {
+      await abrir(cancelable());
+      expect(botonPanel()).toBeTruthy();
+      expect(texto()).not.toContain('No puedes cancelar esta compra.');
+    });
+
+    it('no cancelable: aviso de HU18-V3 con el motivo, sin la acción y sin «Si el vuelo ya salió…»', async () => {
+      await abrir(noCancelable());
+      expect(botonPanel()).toBeUndefined();
+      const aviso = texto(el().querySelector('.aviso--aviso')!);
+      expect(aviso).toContain('No puedes cancelar esta compra.');
+      expect(aviso).toContain(MOTIVO);
+      expect(texto()).not.toContain('tampoco se puede cancelar');
+    });
+
+    it('una compra sin vista previa (null) no ofrece nada', async () => {
+      await abrir(reserva({ etiqueta: 'PAGADA', esCompra: true, cancelacionCompra: null }));
+      expect(botonPanel()).toBeUndefined();
+      expect(el().querySelector('.aviso--aviso')).toBeNull();
+    });
+
+    it('el diálogo usa la compra ya cargada (sin pedirla otra vez) y «Volver» no cancela', async () => {
+      await abrir(cancelable());
+      botonPanel()!.click();
+      await hasta(() => botonDialogo('Volver') !== undefined);
+      expect(texto(enDialogo())).toContain('Monto que se reintegra$306.000 (100 %)');
+      expect(detalle).toHaveBeenCalledTimes(1);
+      botonDialogo('Volver')!.click();
+      await hasta(() => document.querySelector('mat-dialog-container') === null);
+      expect(cancelarCompra).not.toHaveBeenCalled();
+    });
+
+    it('al cancelar vuelve a ?pestana=compras con el aviso en el estado', async () => {
+      await abrir(cancelable());
+      cancelarCompra.mockResolvedValue({
+        compra: reserva({ codigo: 'R000123', etiqueta: 'CANCELADA' }),
+        reintegro: { monto: '306000', tarjeta: { tipo: 'DEBITO', ultimos4: '4417' } },
+      });
+      const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+      botonPanel()!.click();
+      await hasta(() => botonDialogo('Cancelar compra') !== undefined);
+      botonDialogo('Cancelar compra')!.click();
+      await hasta(() => navegar.mock.calls.length > 0);
+      expect(cancelarCompra).toHaveBeenCalledWith(ID);
+      expect(navegar).toHaveBeenCalledWith('/mis-viajes?pestana=compras', {
+        state: {
+          aviso: {
+            titulo: 'Compra R000123 cancelada.',
+            texto:
+              'Reintegramos $306.000 a Débito •••• 4417 y enviamos la confirmación a tu correo. La compra pasó a tu historial como «Cancelada».',
+          },
+        },
+      });
+    });
+
+    it('si el plazo se cerró (409) recarga el detalle y aparece el aviso de HU18-V3', async () => {
+      await abrir(cancelable());
+      cancelarCompra.mockRejectedValue(
+        new HttpErrorResponse({
+          status: 409,
+          error: { codigo: 'COMPRA_NO_CANCELABLE', mensaje: 'No puedes cancelar esta compra.' },
+        }),
+      );
+      detalle.mockResolvedValue(noCancelable());
+      botonPanel()!.click();
+      await hasta(() => botonDialogo('Cancelar compra') !== undefined);
+      botonDialogo('Cancelar compra')!.click();
+      await hasta(() => el().querySelector('.aviso--aviso') !== null);
+      expect(detalle).toHaveBeenCalledTimes(2);
+      expect(botonPanel()).toBeUndefined();
     });
   });
 

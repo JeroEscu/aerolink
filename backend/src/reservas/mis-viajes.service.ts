@@ -9,15 +9,25 @@ import { ultimos4 } from '../finanzas/dominio/reglas-billetera';
 import { horaVuelo } from '../vuelos/dominio/hora-vuelo';
 import { sumarDigitos } from '../vuelos/dominio/lote-fuerza-mayor';
 import { TAMANO_PAGINA_RESERVAS } from './constantes-reservas';
-import { venceHoy } from './dominio/reglas-reserva';
 import {
+  compraCancelable,
+  mensajeCompraNoCancelablePorHora,
+  venceHoy,
+} from './dominio/reglas-reserva';
+import {
+  CancelacionCompraDto,
   EtiquetaReserva,
   MovimientoReservaDto,
   PaginaReservasDto,
   ReservaDto,
 } from './dto/reserva.dto';
 import { precioDe } from './operaciones-reserva';
-import { aVueloReservaDto, consultarVuelosReserva } from './vuelo-reserva';
+import { tarjetaDeCompra } from './tarjeta-de-compra';
+import {
+  aVueloReservaDto,
+  consultarVuelosReserva,
+  FilaVueloReserva,
+} from './vuelo-reserva';
 
 export const MENSAJE_RESERVA_NO_ENCONTRADA = 'No encontramos esa reserva.';
 export const MENSAJE_DETALLE_NO_DISPONIBLE =
@@ -36,9 +46,12 @@ interface FilaReserva {
   por_salir: boolean;
   /** RESERVADA con el vencimiento ya pasado, según la hora de la base (V5). */
   vencida: boolean;
+  /** Hora de la base, la misma con la que se calcula `por_salir`. */
+  ahora: Date;
 }
 
 interface FilaTiquete {
+  id_tiquete: string;
   clase: Clase;
   precio: string;
   porcentaje_descuento: number;
@@ -138,7 +151,7 @@ export class MisViajesService {
     const filas: FilaReserva[] = await manager.query(
       `SELECT r.id_reserva, r.codigo_reserva, r.estado, r.codigo_vuelo, r.fecha_creacion,
               r.fecha_vencimiento, r.fecha_cancelacion, r.fecha_pago,
-              (r.fecha_vencimiento <= now()) AS vencida,
+              (r.fecha_vencimiento <= now()) AS vencida, now() AS ahora,
               EXISTS (SELECT 1 FROM vuelo v WHERE v.codigo_vuelo = r.codigo_vuelo
                       AND ${efectivamenteProgramado('v')}) AS por_salir
        FROM reserva r
@@ -163,7 +176,7 @@ export class MisViajesService {
       );
     }
     const tiquetes: FilaTiquete[] = await manager.query(
-      `SELECT t.clase, trunc(t.precio_pagado)::text AS precio, t.porcentaje_descuento,
+      `SELECT t.id_tiquete, t.clase, trunc(t.precio_pagado)::text AS precio, t.porcentaje_descuento,
               vj.nombres, vj.apellidos, vj.tipo_documento, vj.documento
        FROM tiquete t JOIN viajero vj ON vj.id_viajero = t.id_viajero
        WHERE t.id_reserva = $1
@@ -219,6 +232,56 @@ export class MisViajesService {
       puedeCancelar: etiqueta === 'RESERVADA',
       puedePagar: etiqueta === 'RESERVADA',
       movimientos,
+      esCompra: Boolean(reserva.fecha_pago),
+      cancelacionCompra:
+        etiqueta === 'PAGADA' && reserva.por_salir
+          ? await this.vistaPreviaCancelacion(
+              manager,
+              vuelo,
+              tiquetes,
+              new Date(reserva.ahora),
+            )
+          : null,
+    };
+  }
+
+  /**
+   * HU-18: si la compra se puede cancelar (más de 1 h para la salida), lo que se
+   * reintegraría y a qué tarjeta (la del PAGO de la cadena, V10); si no, el
+   * motivo de `HU18-V3`.
+   */
+  private async vistaPreviaCancelacion(
+    manager: EntityManager,
+    vuelo: FilaVueloReserva,
+    tiquetes: FilaTiquete[],
+    ahora: Date,
+  ): Promise<CancelacionCompraDto> {
+    const salida = new Date(vuelo.salida);
+    if (!compraCancelable(salida, ahora)) {
+      return {
+        cancelable: false,
+        motivoNoCancelable: mensajeCompraNoCancelablePorHora(
+          salida,
+          vuelo.zona_origen,
+          vuelo.origen,
+          ahora,
+        ),
+        reintegroPrevisto: null,
+      };
+    }
+    const tarjeta = await tarjetaDeCompra(
+      manager,
+      tiquetes.map((t) => t.id_tiquete),
+    );
+    return {
+      cancelable: true,
+      motivoNoCancelable: null,
+      reintegroPrevisto: tarjeta
+        ? {
+            monto: sumarDigitos(tiquetes.map((t) => t.precio)),
+            tarjeta: { tipo: tarjeta.tipo, ultimos4: tarjeta.ultimos4 },
+          }
+        : null,
     };
   }
 

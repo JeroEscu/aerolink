@@ -13,6 +13,7 @@ const fila = (i: number) => ({
   clase: 'ECONOMICA',
   pasajeros: 2,
   total: '200000',
+  cancelable: true,
 });
 
 function crear(total: string, filas: unknown[]) {
@@ -47,6 +48,13 @@ describe('ComprasService.listar', () => {
     expect(parametros).toEqual(['c1', 20]);
   });
 
+  it('la consulta calcula `cancelable` con la hora de la base (L2)', async () => {
+    const { servicio, query } = crear('1', []);
+    await servicio.listar('c1');
+    const [sql] = query.mock.calls[1] as [string];
+    expect(sql).toContain("v.salida > now() + 1 * interval '1 hour'");
+  });
+
   it('arma la compra con la hora de salida en la zona de la ciudad de origen', async () => {
     const { servicio } = crear('1', [fila(1)]);
     const { elementos } = await servicio.listar('c1');
@@ -56,6 +64,7 @@ describe('ComprasService.listar', () => {
       clase: 'ECONOMICA',
       pasajeros: 2,
       total: '200000',
+      cancelable: true,
       vuelo: {
         codigo: 1001,
         origen: 'Pereira',

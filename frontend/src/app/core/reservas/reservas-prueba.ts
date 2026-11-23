@@ -1,4 +1,4 @@
-import { Reserva, ReservaLista } from '../modelos/reserva';
+import { CompraLista, Reserva, ReservaLista } from '../modelos/reserva';
 
 /** Datos de ejemplo para las pruebas de las pantallas de reservas (no se usan en la aplicación). */
 
@@ -53,6 +53,8 @@ export function reserva(parcial: Partial<Reserva> = {}): Reserva {
     puedeCancelar: true,
     puedePagar: true,
     movimientos: [],
+    esCompra: false,
+    cancelacionCompra: null,
     ...parcial,
   };
 }
@@ -72,6 +74,19 @@ export function reservaLista(parcial: Partial<ReservaLista> = {}): ReservaLista 
     total: '306000',
     fechaVencimiento: '2026-11-17T14:41:00.000Z',
     venceHoy: false,
+    ...parcial,
+  };
+}
+
+export function compraLista(parcial: Partial<CompraLista> = {}): CompraLista {
+  return {
+    id: 'c1',
+    codigo: 'R000200',
+    vuelo: reservaLista().vuelo,
+    clase: 'ECONOMICA',
+    pasajeros: 2,
+    total: '306000',
+    cancelable: true,
     ...parcial,
   };
 }

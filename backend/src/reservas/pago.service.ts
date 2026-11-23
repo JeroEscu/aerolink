@@ -8,6 +8,7 @@ import { MENSAJE_VALIDACION } from '../common/errores/fabrica-errores-validacion
 import { hoyEnColombia } from '../common/validaciones/fecha-nacimiento';
 import { CorreoService } from '../correo/correo.service';
 import { plantillaCompraConfirmada } from '../correo/plantillas/compra-confirmada';
+import { destinatariosCompra } from './dominio/destinatarios-correo';
 import { bloquearTarjetas } from '../finanzas/dominio/bloqueo-tarjetas';
 import { formatoPesos } from '../finanzas/dominio/formato-pesos';
 import { ultimos4 } from '../finanzas/dominio/reglas-billetera';
@@ -600,7 +601,6 @@ export class PagoService {
     correoComprador: string,
     correosViajeros: Map<string, string[]>,
   ): void {
-    const normal = (c: string) => c.trim().toLowerCase();
     for (const r of compras) {
       const base = {
         codigo: r.codigo,
@@ -608,16 +608,14 @@ export class PagoService {
         clase: r.clase,
         pasajeros: r.viajeros.map((v) => `${v.nombres} ${v.apellidos}`),
       };
+      const { comprador, viajeros } = destinatariosCompra(
+        correoComprador,
+        correosViajeros.get(r.id) ?? [],
+      );
       const destinos: { para: string; total?: string }[] = [
-        { para: correoComprador, total: r.total },
+        { para: comprador, total: r.total },
+        ...viajeros.map((para) => ({ para })),
       ];
-      const vistos = new Set([normal(correoComprador)]);
-      for (const c of correosViajeros.get(r.id) ?? []) {
-        if (!vistos.has(normal(c))) {
-          vistos.add(normal(c));
-          destinos.push({ para: c });
-        }
-      }
       for (const d of destinos) {
         try {
           this.correo.enviar({

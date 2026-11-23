@@ -6,7 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
 import { CompraLista, PaginaCompras, PaginaReservas } from '../../core/modelos/reserva';
 import { ReservasApiService } from '../../core/reservas/reservas-api.service';
-import { reservaLista } from '../../core/reservas/reservas-prueba';
+import { compraLista, reserva, reservaLista } from '../../core/reservas/reservas-prueba';
 import { ID_AVISO_PESTANAS, MisViajes, paginaDeUrl, pestanaDeUrl } from './mis-viajes';
 
 function pagina(
@@ -16,16 +16,6 @@ function pagina(
 ): PaginaReservas {
   return { elementos, total, pagina: numero, tamano: 10 };
 }
-
-const compraLista = (parcial: Partial<CompraLista> = {}): CompraLista => ({
-  id: 'c1',
-  codigo: 'R000200',
-  vuelo: reservaLista().vuelo,
-  clase: 'ECONOMICA',
-  pasajeros: 2,
-  total: '306000',
-  ...parcial,
-});
 
 function paginaCompras(
   elementos: CompraLista[],
@@ -44,6 +34,8 @@ describe('MisViajes (HU-15, R5; HU-16, R6)', () => {
   const listar = vi.fn();
   const listarCompras = vi.fn();
   const cancelar = vi.fn();
+  const cancelarCompra = vi.fn();
+  const detalle = vi.fn();
   let harness: RouterTestingHarness;
 
   const el = () => harness.fixture.nativeElement as HTMLElement;
@@ -82,7 +74,10 @@ describe('MisViajes (HU-15, R5; HU-16, R6)', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'mis-viajes', component: MisViajes }]),
-        { provide: ReservasApiService, useValue: { listar, listarCompras, cancelar } },
+        {
+          provide: ReservasApiService,
+          useValue: { listar, listarCompras, cancelar, cancelarCompra, detalle },
+        },
       ],
     });
   });
@@ -151,7 +146,7 @@ describe('MisViajes (HU-15, R5; HU-16, R6)', () => {
       expect(listarCompras).toHaveBeenCalledWith(1);
     });
 
-    it('C7.2: pulsar Compras pone ?pestana=compras y muestra las compras sin «Cancelar compra»', async () => {
+    it('C7.2: pulsar Compras pone ?pestana=compras y muestra las compras', async () => {
       pestana('Compras').click();
       await asentar();
       expect(TestBed.inject(Router).url).toBe('/mis-viajes?pestana=compras');
@@ -166,7 +161,6 @@ describe('MisViajes (HU-15, R5; HU-16, R6)', () => {
       expect(texto(filas[0])).toContain('Económica · 2 pasajeros');
       expect(texto(filas[0])).toContain('Total pagado');
       expect(texto(filas[0])).toContain('$306.000');
-      expect(texto()).not.toContain('Cancelar compra');
       expect(el().querySelector('app-tarjeta-reserva')).toBeNull();
       const detalle = filas[0].querySelector('a[aria-label]')!;
       expect(detalle.getAttribute('aria-label')).toBe('Ver detalle de la compra R000200');
@@ -226,6 +220,114 @@ describe('MisViajes (HU-15, R5; HU-16, R6)', () => {
       await harness.navigateByUrl('/mis-viajes?pestana=compras&pagina=3', MisViajes);
       await asentar();
       expect(TestBed.inject(Router).url).toBe('/mis-viajes?pestana=compras&pagina=2');
+    });
+  });
+
+  describe('cancelar compra (HU18, H1.1 y H1.3)', () => {
+    const URL_COMPRAS = '/mis-viajes?pestana=compras';
+    const filas = () => Array.from(el().querySelectorAll('app-tarjeta-compra'));
+    const enDialogo = () => document.querySelector('.cdk-overlay-container')!;
+    const botonDialogo = (t: string) =>
+      Array.from(
+        document.querySelectorAll<HTMLButtonElement>(
+          '.cdk-overlay-container mat-dialog-actions button',
+        ),
+      ).find((b) => b.textContent?.includes(t));
+    const hasta = async (condicion: () => boolean) => {
+      for (let i = 0; i < 100 && !condicion(); i++) {
+        await new Promise((r) => setTimeout(r, 20));
+        harness.detectChanges();
+      }
+    };
+    const vistaPrevia = (parcial = {}) =>
+      reserva({
+        id: 'c1',
+        codigo: 'R000200',
+        etiqueta: 'PAGADA',
+        esCompra: true,
+        cancelacionCompra: {
+          cancelable: true,
+          motivoNoCancelable: null,
+          reintegroPrevisto: { monto: '306000', tarjeta: { tipo: 'DEBITO', ultimos4: '4417' } },
+        },
+        ...parcial,
+      });
+    const respuesta = {
+      compra: reserva({ id: 'c1', codigo: 'R000200', etiqueta: 'CANCELADA' }),
+      reintegro: { monto: '306000', tarjeta: { tipo: 'DEBITO' as const, ultimos4: '4417' } },
+    };
+
+    async function abrirCompras(compras: PaginaCompras): Promise<void> {
+      await abrir(pagina([reservaLista()]), URL_COMPRAS, compras);
+    }
+
+    beforeEach(() => {
+      cancelarCompra.mockReset();
+      detalle.mockReset();
+      detalle.mockResolvedValue(vistaPrevia());
+    });
+    afterEach(() => TestBed.inject(MatDialog).closeAll());
+
+    it('H1.1: la compra cancelable tiene el botón y la que no, el motivo', async () => {
+      await abrirCompras(
+        paginaCompras([
+          compraLista({ id: 'a', codigo: 'R000201', cancelable: false }),
+          compraLista({ id: 'b', codigo: 'R000202' }),
+        ]),
+      );
+      expect(texto(filas()[0])).toContain(
+        'No se puede cancelar: el vuelo sale en menos de 1 hora.',
+      );
+      expect(filas()[0].querySelector('button')).toBeNull();
+      expect(texto(filas()[1])).not.toContain('No se puede cancelar');
+      expect(filas()[1].querySelector('button')!.textContent).toContain('Cancelar compra');
+    });
+
+    it('H1.3: confirma, avisa con «$» pegado y la tarjeta, recarga y actualiza el contador', async () => {
+      await abrirCompras(paginaCompras([compraLista()], 2));
+      cancelarCompra.mockResolvedValue(respuesta);
+      listarCompras.mockResolvedValue(paginaCompras([], 1));
+      filas()[0].querySelector('button')!.click();
+      await hasta(() => botonDialogo('Cancelar compra') !== undefined);
+      expect(detalle).toHaveBeenCalledWith('c1');
+      expect(texto(enDialogo())).toContain('Monto que se reintegra$306.000 (100 %)');
+      botonDialogo('Cancelar compra')!.click();
+      await hasta(() => el().querySelector('.exito') !== null);
+      await asentar();
+      expect(cancelarCompra).toHaveBeenCalledWith('c1');
+      const aviso = texto(el().querySelector('.exito')!);
+      expect(aviso).toContain('Compra R000200 cancelada.');
+      expect(aviso).toContain('Reintegramos $306.000 a Débito •••• 4417');
+      expect(aviso).toContain('La compra pasó a tu historial como «Cancelada».');
+      expect(listarCompras).toHaveBeenCalledTimes(2);
+      expect(texto(pestana('Compras'))).toContain('Compras (1)');
+    });
+
+    it('«Volver» no llama a cancelar ni recarga', async () => {
+      await abrirCompras(paginaCompras([compraLista()]));
+      filas()[0].querySelector('button')!.click();
+      await hasta(() => botonDialogo('Volver') !== undefined);
+      botonDialogo('Volver')!.click();
+      await hasta(() => document.querySelector('mat-dialog-container') === null);
+      expect(cancelarCompra).not.toHaveBeenCalled();
+      expect(listarCompras).toHaveBeenCalledTimes(1);
+      expect(el().querySelector('.exito')).toBeNull();
+    });
+
+    it('un 409 muestra el mensaje del servidor como error y recarga', async () => {
+      const mensaje =
+        'No puedes cancelar esta compra. Solo se puede cancelar hasta 1 hora antes de la salida y este vuelo sale hoy a las 10:15, en menos de 1 hora.';
+      cancelarCompra.mockRejectedValue(
+        new HttpErrorResponse({ status: 409, error: { codigo: 'COMPRA_NO_CANCELABLE', mensaje } }),
+      );
+      await abrirCompras(paginaCompras([compraLista()]));
+      filas()[0].querySelector('button')!.click();
+      await hasta(() => botonDialogo('Cancelar compra') !== undefined);
+      botonDialogo('Cancelar compra')!.click();
+      await hasta(() => el().querySelector('app-aviso[tipo="error"], .aviso--error') !== null);
+      await asentar();
+      expect(texto(el().querySelector('.aviso--error')!)).toContain(mensaje);
+      expect(listarCompras).toHaveBeenCalledTimes(2);
     });
   });
 

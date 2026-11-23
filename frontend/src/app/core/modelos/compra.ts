@@ -1,6 +1,6 @@
 import { TipoTarjeta } from './billetera';
 import { ItemConViajeros } from './carrito';
-import { Reserva, ViajeroEntrada } from './reserva';
+import { Reintegro, Reserva, ViajeroEntrada } from './reserva';
 import { ClaseVuelo } from './vuelo';
 
 /** Contrato de `/api/pagos` (plan 018 §5.8). */
@@ -30,4 +30,11 @@ export interface CompraConfirmada {
   compras: Reserva[];
   total: string;
   tarjeta: { tipo: TipoTarjeta; ultimos4: string };
+}
+
+/** Respuesta 200 de `POST /api/compras/:id/cancelacion` (plan 019 §5.1). */
+export interface CompraCancelada {
+  /** La compra con etiqueta CANCELADA */
+  compra: Reserva;
+  reintegro: Reintegro;
 }
