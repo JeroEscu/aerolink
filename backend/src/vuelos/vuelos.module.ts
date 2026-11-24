@@ -15,6 +15,8 @@ import { ListaVuelosService } from './lista-vuelos.service';
 import { ProgramacionService } from './programacion.service';
 import { PromocionesAdminController } from './promociones-admin.controller';
 import { RegistroBusquedasService } from './registro-busquedas.service';
+import { SolucionFuerzaMayorController } from './solucion-fuerza-mayor.controller';
+import { SolucionFuerzaMayorService } from './solucion-fuerza-mayor.service';
 import { PromocionesService } from './promociones.service';
 import { TareaRealizadoService } from './tarea-realizado.service';
 import { VuelosAdminController } from './vuelos-admin.controller';
@@ -33,6 +35,7 @@ import { VuelosPublicoService } from './vuelos-publico.service';
     VuelosAdminController,
     PromocionesAdminController,
     VuelosPublicoController,
+    SolucionFuerzaMayorController,
   ],
   providers: [
     CiudadesService,
@@ -41,6 +44,7 @@ import { VuelosPublicoService } from './vuelos-publico.service';
     EdicionVueloService,
     CancelacionVueloService,
     FuerzaMayorService,
+    SolucionFuerzaMayorService,
     PromocionesService,
     ListaVuelosService,
     TareaRealizadoService,

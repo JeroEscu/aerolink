@@ -14,7 +14,6 @@ import {
   crearReserva,
   crearTarjeta,
   crearViajero,
-  resolverTiquetes,
   crearVuelo,
 } from './utilidades/fabricas-vuelos';
 import { firmarToken } from './utilidades/firmar-token';
@@ -264,23 +263,32 @@ describe('Detalle de reservas y compras en el historial (e2e, HU-19)', () => {
         fechaCancelacion: enHoras(-2),
         tiquetes: [{ clase: Clase.ECONOMICA }],
       });
-      // El administrador solo cancela (E6); la solución de cada viajero la deja
-      // lista la fábrica, como la dejaría el comprador (V10).
+      // El administrador solo cancela (E6); la solución de cada viajero la
+      // elige el comprador con el POST de su página (V10).
       const r = await cancelarVuelo(v.codigo);
       expect(r.status).toBe(200);
-      await resolverTiquetes(ds, ra.id, {
-        tipo: 'REINTEGRAR',
-        idsTiquete: [ra.idsTiquete[0]],
-      });
-      await resolverTiquetes(ds, ra.id, {
-        tipo: 'REUBICAR',
-        codigoVueloNuevo: n2.codigo,
-        idsTiquete: [ra.idsTiquete[1]],
-      });
-      await resolverTiquetes(ds, rb.id, {
-        tipo: 'REPROGRAMAR',
-        codigoVueloNuevo: n1.codigo,
-      });
+      const elegir = (id: string, soluciones: unknown[]) =>
+        http()
+          .post(`/api/reservas/${id}/solucion`)
+          .set('Authorization', `Bearer ${token}`)
+          .send({ soluciones });
+      const sa = await elegir(ra.id, [
+        { idTiquete: ra.idsTiquete[0], tipo: 'REINTEGRAR' },
+        {
+          idTiquete: ra.idsTiquete[1],
+          tipo: 'REUBICAR',
+          codigoVueloNuevo: n2.codigo,
+        },
+      ]);
+      expect(sa.status).toBe(200);
+      const sb = await elegir(rb.id, [
+        {
+          idTiquete: rb.idsTiquete[0],
+          tipo: 'REPROGRAMAR',
+          codigoVueloNuevo: n1.codigo,
+        },
+      ]);
+      expect(sb.status).toBe(200);
       return { v, n1, n2, ra, rb, sinPagar, antes };
     };
 

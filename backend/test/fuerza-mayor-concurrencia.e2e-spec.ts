@@ -3,11 +3,13 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { Clase } from '../src/common/enums/clase.enum';
 import { EstadoReserva } from '../src/common/enums/estado-reserva.enum';
+import { EstadoVuelo } from '../src/common/enums/estado-vuelo.enum';
 import { TipoUsuario } from '../src/common/enums/tipo-usuario.enum';
 import { bloquearFila, esperarBloqueados } from './utilidades/barrera-bloqueo';
 import { crearAppE2e } from './utilidades/crear-app-e2e';
 import { crearCuenta } from './utilidades/fabricas';
 import {
+  crearNoticia,
   crearReserva,
   crearTarjeta,
   crearVuelo,
@@ -155,5 +157,100 @@ describe('Fuerza mayor: concurrencia con la misma tarjeta (e2e, E5.2, E7, PRU-7)
       `SELECT 1 FROM resolucion_afectacion`,
     );
     expect(resoluciones).toHaveLength(0);
+  }, 60_000);
+
+  it('E5.3: dos confirmaciones de compradores con los mismos vuelos nuevos en orden cruzado dan 200, sin interbloqueo (vuelos por código)', async () => {
+    const cancelado = await crearVuelo(ds, {
+      origen: 'Bogotá',
+      destino: 'Medellín',
+      salida: new Date(Date.now() + 5 * 24 * 3_600_000),
+      estado: EstadoVuelo.CANCELADO,
+    });
+    await crearNoticia(ds, {
+      codigoVuelo: cancelado.codigo,
+      tipo: 'CANCELACION',
+      titulo: `Vuelo ${cancelado.codigo} cancelado por fuerza mayor`,
+      contenido:
+        'Bogotá → Medellín\nSale el 01/01/2027 a las 10:00 · Bogotá, UTC-5\nMotivo: Huelga o paro del personal',
+    });
+    const x1 = await crearVuelo(ds, {
+      origen: 'Bogotá',
+      destino: 'Medellín',
+      salida: new Date(Date.now() + 6 * 24 * 3_600_000),
+    });
+    const x2 = await crearVuelo(ds, {
+      origen: 'Bogotá',
+      destino: 'Medellín',
+      salida: new Date(Date.now() + 7 * 24 * 3_600_000),
+    });
+    expect(x1.codigo).toBeLessThan(x2.codigo);
+    const comprador = async () => {
+      const id = (await crearCuenta(ds)).id;
+      const tarjeta = await crearTarjeta(ds, id, 1_000_000);
+      const reserva = await crearReserva(ds, {
+        codigoVuelo: cancelado.codigo,
+        idCliente: id,
+        estado: EstadoReserva.PAGADA,
+        idTarjeta: tarjeta,
+        tiquetes: [{ clase: Clase.ECONOMICA }, { clase: Clase.ECONOMICA }],
+      });
+      return { token: firmarToken(id), reserva };
+    };
+    const camila = await comprador();
+    const pedro = await comprador();
+    const confirmarCruzado = (
+      c: typeof camila,
+      primero: number,
+      segundo: number,
+    ) =>
+      request(app.getHttpServer())
+        .post(`/api/reservas/${c.reserva.id}/solucion`)
+        .set('Authorization', `Bearer ${c.token}`)
+        .send({
+          soluciones: [
+            {
+              idTiquete: c.reserva.idsTiquete[0],
+              tipo: 'REPROGRAMAR',
+              codigoVueloNuevo: primero,
+            },
+            {
+              idTiquete: c.reserva.idsTiquete[1],
+              tipo: 'REPROGRAMAR',
+              codigoVueloNuevo: segundo,
+            },
+          ],
+        });
+
+    // La barrera retiene el vuelo de menor código: las dos confirmaciones lo
+    // piden primero (orden ascendente) y quedan esperando, así el cruce no
+    // depende de la suerte.
+    const barrera = await bloquearFila(
+      ds,
+      `SELECT 1 FROM vuelo WHERE codigo_vuelo = $1 FOR UPDATE`,
+      [x1.codigo],
+    );
+    let x: request.Response;
+    let y: request.Response;
+    try {
+      const pendientes = Promise.all([
+        confirmarCruzado(camila, x1.codigo, x2.codigo),
+        confirmarCruzado(pedro, x2.codigo, x1.codigo),
+      ]);
+      await esperarBloqueados(ds, 2);
+      await barrera.soltar();
+      [x, y] = await pendientes;
+    } finally {
+      await barrera.soltar();
+    }
+    expect([x.status, y.status]).toEqual([200, 200]);
+    expect(JSON.stringify([x.body, y.body])).not.toMatch(/40P01|deadlock/i);
+    const nuevas: { n: string }[] = await ds.query(
+      `SELECT count(*) AS n FROM reserva WHERE id_reserva_origen IS NOT NULL`,
+    );
+    expect(Number(nuevas[0].n)).toBe(4);
+    const resoluciones: { n: string }[] = await ds.query(
+      `SELECT count(*) AS n FROM resolucion_afectacion WHERE NOT automatica`,
+    );
+    expect(Number(resoluciones[0].n)).toBe(4);
   }, 60_000);
 });
