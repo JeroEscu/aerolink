@@ -83,6 +83,15 @@ describe('ReservasApiService', () => {
     expect((await promesa).total).toBe(12);
   });
 
+  it('listarHistorial() hace GET /historial con la página', async () => {
+    const promesa = servicio.listarHistorial(3);
+    const peticion = http.expectOne((r) => r.url === `${environment.apiUrl}/historial`);
+    expect(peticion.request.method).toBe('GET');
+    expect(peticion.request.params.get('pagina')).toBe('3');
+    peticion.flush({ elementos: [], total: 27, pagina: 3, tamano: 10 });
+    expect((await promesa).total).toBe(27);
+  });
+
   it('detalle() hace GET /reservas/:id', async () => {
     const promesa = servicio.detalle('abc-123');
     const peticion = http.expectOne(`${base}/abc-123`);
@@ -98,5 +107,17 @@ describe('ReservasApiService', () => {
     expect(peticion.request.body).toBeNull();
     peticion.flush({ id: 'abc-123', etiqueta: 'CANCELADA', puedeCancelar: false });
     expect((await promesa).etiqueta).toBe('CANCELADA');
+  });
+
+  it('cancelarCompra() hace POST /compras/:id/cancelacion sin cuerpo', async () => {
+    const promesa = servicio.cancelarCompra('abc-123');
+    const peticion = http.expectOne(`${environment.apiUrl}/compras/abc-123/cancelacion`);
+    expect(peticion.request.method).toBe('POST');
+    expect(peticion.request.body).toBeNull();
+    peticion.flush({
+      compra: { id: 'abc-123', etiqueta: 'CANCELADA' },
+      reintegro: { monto: '306000', tarjeta: { tipo: 'DEBITO', ultimos4: '4417' } },
+    });
+    expect((await promesa).reintegro.monto).toBe('306000');
   });
 });

@@ -9,3 +9,5 @@ export const HORAS_VIGENCIA_RESERVA = 24;
 export const PERIODO_TAREA_VENCIMIENTO_MINUTOS = 5;
 /** Reservas por página en «Mis viajes» (clarificación 4). */
 export const TAMANO_PAGINA_RESERVAS = 10;
+/** Horas antes de la salida hasta las que se puede cancelar una compra, en nacionales e internacionales (L2). */
+export const HORAS_CANCELACION_COMPRA = 1;

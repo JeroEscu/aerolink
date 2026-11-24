@@ -2,9 +2,11 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { CompraCancelada } from '../modelos/compra';
 import {
   Cotizacion,
   PaginaCompras,
+  PaginaHistorial,
   PaginaReservas,
   PedidoCotizacion,
   PedidoReserva,
@@ -49,6 +51,14 @@ export class ReservasApiService {
     );
   }
 
+  /** Historial (vencidas, canceladas, realizadas y canceladas por la aerolínea), 10 por página. */
+  listarHistorial(pagina: number): Promise<PaginaHistorial> {
+    const params = new HttpParams().set('pagina', pagina);
+    return firstValueFrom(
+      this.http.get<PaginaHistorial>(`${environment.apiUrl}/historial`, { params }),
+    );
+  }
+
   detalle(id: string): Promise<Reserva> {
     return firstValueFrom(this.http.get<Reserva>(`${this.base}/${id}`));
   }
@@ -56,5 +66,12 @@ export class ReservasApiService {
   /** Cancela la reserva completa (sin cuerpo). 409 `RESERVA_VENCIDA` o `RESERVA_NO_CANCELABLE`. */
   cancelar(id: string): Promise<Reserva> {
     return firstValueFrom(this.http.post<Reserva>(`${this.base}/${id}/cancelacion`, null));
+  }
+
+  /** Cancela la compra completa y reintegra el 100 % (sin cuerpo). 409 `COMPRA_NO_CANCELABLE`. */
+  cancelarCompra(id: string): Promise<CompraCancelada> {
+    return firstValueFrom(
+      this.http.post<CompraCancelada>(`${environment.apiUrl}/compras/${id}/cancelacion`, null),
+    );
   }
 }

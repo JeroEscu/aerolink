@@ -57,13 +57,46 @@ export interface PedidoReserva {
   viajeros: ViajeroEntrada[];
 }
 
-export type EtiquetaReserva = 'RESERVADA' | 'VENCIDA' | 'CANCELADA' | 'PAGADA';
+/** Etiqueta derivada de una reserva o compra (L4); REALIZADA y CANCELADA_AEROLINEA llegan con la 019. */
+export type EtiquetaReserva =
+  'RESERVADA' | 'VENCIDA' | 'CANCELADA' | 'PAGADA' | 'REALIZADA' | 'CANCELADA_AEROLINEA';
+
+/** Etiquetas que puede traer una entrada del Historial. */
+export type EtiquetaHistorial = Extract<
+  EtiquetaReserva,
+  'VENCIDA' | 'CANCELADA' | 'REALIZADA' | 'CANCELADA_AEROLINEA'
+>;
+
+export type TipoSolucion = 'REINTEGRAR' | 'REUBICAR' | 'REPROGRAMAR';
+
+/** Otra compra del mismo cliente a la que enlaza el detalle (la nueva o la de origen). */
+export interface ReferenciaCompra {
+  id: string;
+  codigo: string;
+}
+
+/**
+ * Solución de fuerza mayor de un viajero (plan 019 §5.3). Todas las claves llegan siempre, con nulo
+ * cuando no aplican: `monto` y `tarjeta` solo con REINTEGRAR; `vueloNuevo` y `compraNueva`, con
+ * REUBICAR y REPROGRAMAR.
+ */
+export interface SolucionViajero {
+  tipo: TipoSolucion;
+  /** ISO 8601: cuándo se resolvió */
+  fecha: string;
+  monto: string | null;
+  tarjeta: { tipo: 'CREDITO' | 'DEBITO'; ultimos4: string } | null;
+  vueloNuevo: { codigo: number; origen: string; destino: string; salida: HoraVuelo } | null;
+  compraNueva: ReferenciaCompra | null;
+}
 
 export interface ViajeroReserva {
   nombres: string;
   apellidos: string;
   tipoDocumento: string;
   documento: string;
+  /** Nulo si su tiquete no tuvo fuerza mayor */
+  solucion: SolucionViajero | null;
 }
 
 /** PAGO o REINTEGRO de una compra, con la tarjeta que se usó (018 §5.10). */
@@ -73,6 +106,21 @@ export interface MovimientoReserva {
   /** ISO 8601 */
   fecha: string;
   tarjeta: { tipo: 'CREDITO' | 'DEBITO'; ultimos4: string };
+}
+
+/** Lo que se reintegra al cancelar una compra (plan 019 §5.1). Monto en dígitos enteros. */
+export interface Reintegro {
+  monto: string;
+  tarjeta: { tipo: 'CREDITO' | 'DEBITO'; ultimos4: string };
+}
+
+/** Vista previa de cancelar una compra PAGADA por salir (plan 019 §5.3, `HU18-V1` y `HU18-V3`). */
+export interface CancelacionCompra {
+  cancelable: boolean;
+  /** Mensaje de `HU18-V3`; nulo si se puede cancelar */
+  motivoNoCancelable: string | null;
+  /** Lo que se reintegraría; nulo si no es cancelable */
+  reintegroPrevisto: Reintegro | null;
 }
 
 export interface Reserva {
@@ -108,8 +156,18 @@ export interface Reserva {
   puedeCancelar: boolean;
   /** Verdadero con una RESERVADA vigente */
   puedePagar: boolean;
-  /** PAGO y REINTEGRO de la compra; vacío salvo PAGADA */
+  /** PAGO y REINTEGRO de la compra (y de su cadena de origen); vacío si no es compra */
   movimientos: MovimientoReserva[];
+  /** Verdadero si hubo pago: es una compra (también la derivada de una fuerza mayor) */
+  esCompra: boolean;
+  /** Solo PAGADA con el vuelo por salir; nulo en las demás */
+  cancelacionCompra: CancelacionCompra | null;
+  /** Compra cancelada por el cliente: su reintegro (nota de la clarificación 4) */
+  cancelacionCliente: { fecha: string; monto: string; tarjeta: Reintegro['tarjeta'] } | null;
+  /** Vuelo cancelado por fuerza mayor (CANCELADA_AEROLINEA o reserva cancelada por V11) */
+  cancelacionAerolinea: { motivo: string | null } | null;
+  /** La compra de la que viene, si nació de una reubicación o reprogramación (clarificación 7) */
+  origen: ReferenciaCompra | null;
 }
 
 export interface RespuestaReservas {
@@ -136,10 +194,30 @@ export interface CompraLista {
   clase: ClaseVuelo;
   pasajeros: number;
   total: string;
+  /** Faltan más de 1 hora para la salida (L2) */
+  cancelable: boolean;
 }
 
 export interface PaginaCompras {
   elementos: CompraLista[];
+  total: number;
+  pagina: number;
+  tamano: number;
+}
+
+/** Una entrada del Historial (`GET /api/historial`, plan 019 §5.2). */
+export interface HistorialItem {
+  id: string;
+  codigo: string;
+  etiqueta: EtiquetaHistorial;
+  vuelo: { codigo: number; origen: string; destino: string; salida: HoraVuelo };
+  clase: ClaseVuelo;
+  pasajeros: number;
+  total: string;
+}
+
+export interface PaginaHistorial {
+  elementos: HistorialItem[];
   total: number;
   pagina: number;
   tamano: number;
@@ -177,6 +255,11 @@ export function textoFechaHora(iso: string): string {
   const partes = FORMATO_FECHA_HORA.formatToParts(new Date(iso));
   const valor = (tipo: string) => partes.find((p) => p.type === tipo)?.value ?? '';
   return `${valor('day')}/${valor('month')}/${valor('year')} a las ${valor('hour')}:${valor('minute')}`;
+}
+
+/** «17/11/2026», en hora de Colombia, a partir de un ISO 8601. */
+export function textoFecha(iso: string): string {
+  return textoFechaHora(iso).split(' a las ')[0];
 }
 
 /** «14/11/2026 · 18:20», en hora de Colombia, a partir de un ISO 8601 (movimientos de la tarjeta). */

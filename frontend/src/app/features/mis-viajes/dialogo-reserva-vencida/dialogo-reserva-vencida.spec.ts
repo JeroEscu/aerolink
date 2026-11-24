@@ -25,7 +25,7 @@ describe('DialogoReservaVencida (HU16-V3)', () => {
     await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).toBeNull());
   });
 
-  it('muestra el título y el texto del servidor, sin mencionar el historial, con solo «Entendido»', async () => {
+  it('muestra el título y el texto del servidor, con solo «Ver historial»', async () => {
     dialogo.open(DialogoReservaVencida, { data: { mensaje: MENSAJE } });
     await vi.waitFor(() => expect(botones().length).toBe(1));
     await vi.waitFor(() =>
@@ -34,11 +34,10 @@ describe('DialogoReservaVencida (HU16-V3)', () => {
     const contenedor = document.querySelector('.cdk-overlay-container')!;
     expect(contenedor.querySelector('h2')?.textContent).toBe('La reserva ya venció');
     expect(contenedor.textContent).toContain(MENSAJE);
-    expect(contenedor.textContent).not.toContain('istorial');
-    expect(botones()[0].textContent?.trim()).toBe('Entendido');
+    expect(botones()[0].textContent?.trim()).toBe('Ver historial');
   });
 
-  it('«Entendido» cierra con true', async () => {
+  it('«Ver historial» cierra con true', async () => {
     const cerrado = vi.fn();
     dialogo
       .open(DialogoReservaVencida, { data: { mensaje: MENSAJE } })

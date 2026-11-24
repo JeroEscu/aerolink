@@ -7,6 +7,9 @@ describe('InsigniaReserva', () => {
     ['RESERVADA', 'Reservada', 'schedule'],
     ['VENCIDA', 'Vencida', 'event_busy'],
     ['CANCELADA', 'Cancelada', 'block'],
+    ['PAGADA', 'Pagada', 'check_circle'],
+    ['REALIZADA', 'Realizada', 'check_circle'],
+    ['CANCELADA_AEROLINEA', 'Cancelada por la aerolínea', 'error'],
   ])('%s muestra icono y texto «%s»', (etiqueta, texto, icono) => {
     const fixture = TestBed.createComponent(InsigniaReserva);
     fixture.componentRef.setInput('etiqueta', etiqueta);

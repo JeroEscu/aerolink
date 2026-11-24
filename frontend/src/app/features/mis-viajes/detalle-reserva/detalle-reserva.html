@@ -19,20 +19,13 @@
   }
 
   @if (noEncontrada()) {
-    <h1 class="titulo-pagina" tabindex="-1" #encabezado>
-      {{ esNoDisponible() ? 'Detalle no disponible' : 'Reserva no encontrada' }}
-    </h1>
+    <h1 class="titulo-pagina" tabindex="-1" #encabezado>Reserva no encontrada</h1>
     <div class="vacio" role="status">
       <div class="vacio__icono" aria-hidden="true">
         <mat-icon fontSet="material-symbols-outlined">search_off</mat-icon>
       </div>
-      @if (esNoDisponible()) {
-        <h2 class="vacio__titulo">Este detalle todavía no está disponible.</h2>
-        <p class="vacio__texto">{{ mensajeNoEncontrada() }}</p>
-      } @else {
-        <h2 class="vacio__titulo">{{ mensajeNoEncontrada() }}</h2>
-        <p class="vacio__texto">Puede que el enlace esté incompleto o que no sea de tu cuenta.</p>
-      }
+      <h2 class="vacio__titulo">{{ mensajeNoEncontrada() }}</h2>
+      <p class="vacio__texto">Puede que el enlace esté incompleto o que no sea de tu cuenta.</p>
       <a mat-flat-button [routerLink]="destinoVolver()">
         <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_left</mat-icon>
         Volver
@@ -43,115 +36,183 @@
   @if (reserva(); as r) {
     <h1 class="titulo-pagina detalle__titulo" tabindex="-1" #encabezado>
       <span
-        >{{ r.etiqueta === 'PAGADA' ? 'Compra' : 'Reserva' }}
+        >{{ r.esCompra ? 'Compra' : 'Reserva' }}
         <span class="codigo-reserva">{{ r.codigo }}</span></span
       >
       <app-insignia-reserva [etiqueta]="r.etiqueta" />
     </h1>
+    @if (r.origen; as origen) {
+      <p class="detalle__origen">
+        <a class="enlace-flecha" [routerLink]="rutaCompra(origen.id)" [state]="estadoEnlace()"
+          >Viene de la compra {{ origen.codigo }}</a
+        >
+      </p>
+    }
 
-    <div class="detalle">
-      <div class="detalle__contenido">
-        <article class="vuelo" [attr.aria-label]="'Vuelo ' + r.vuelo.codigo">
-          <p class="vuelo__insignias">
-            <span class="vuelo__etiqueta">Vuelo {{ r.vuelo.codigo }}</span>
-            <span class="vuelo__clase">{{ clase() }}</span>
-          </p>
-          <h2 class="vuelo__ruta">{{ r.vuelo.origen }} → {{ r.vuelo.destino }}</h2>
-          <div class="vuelo__horas">
-            <div>
-              <p class="vuelo__dato-etiqueta">Salida · {{ r.vuelo.salida.fecha }}</p>
-              <p class="vuelo__dato">
-                {{ r.vuelo.salida.hora }} · {{ r.vuelo.salida.ciudad }}, {{ r.vuelo.salida.zona }}
-              </p>
-            </div>
-            <p class="vuelo__duracion">
-              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">schedule</mat-icon>
-              <span class="solo-lectores">Duración </span>{{ duracion() }}
+    <div class="detalle__contenido">
+      @if (r.etiqueta === 'PAGADA' && r.cancelacionCompra && !r.cancelacionCompra.cancelable) {
+        <app-aviso tipo="aviso">
+          <strong>No puedes cancelar esta compra.</strong>
+          {{ r.cancelacionCompra.motivoNoCancelable }}
+        </app-aviso>
+      }
+
+      <div class="detalle">
+        <div class="detalle__contenido">
+          <article class="vuelo" [attr.aria-label]="'Vuelo ' + r.vuelo.codigo">
+            <p class="vuelo__insignias">
+              <span class="vuelo__etiqueta">Vuelo {{ r.vuelo.codigo }}</span>
+              <span class="vuelo__clase">{{ clase() }}</span>
             </p>
-            <div>
-              <p class="vuelo__dato-etiqueta">Llegada · {{ r.vuelo.llegada.fecha }}</p>
-              <p class="vuelo__dato">
-                {{ r.vuelo.llegada.hora }} · {{ r.vuelo.llegada.ciudad }},
-                {{ r.vuelo.llegada.zona }}
+            <h2 class="vuelo__ruta">{{ r.vuelo.origen }} → {{ r.vuelo.destino }}</h2>
+            <div class="vuelo__horas">
+              <div>
+                <p class="vuelo__dato-etiqueta">Salida · {{ r.vuelo.salida.fecha }}</p>
+                <p class="vuelo__dato">
+                  {{ r.vuelo.salida.hora }} · {{ r.vuelo.salida.ciudad }}, {{ r.vuelo.salida.zona }}
+                </p>
+              </div>
+              <p class="vuelo__duracion">
+                <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">schedule</mat-icon>
+                <span class="solo-lectores">Duración </span>{{ duracion() }}
               </p>
+              <div>
+                <p class="vuelo__dato-etiqueta">Llegada · {{ r.vuelo.llegada.fecha }}</p>
+                <p class="vuelo__dato">
+                  {{ r.vuelo.llegada.hora }} · {{ r.vuelo.llegada.ciudad }},
+                  {{ r.vuelo.llegada.zona }}
+                </p>
+              </div>
             </div>
-          </div>
-        </article>
+          </article>
 
-        <section aria-labelledby="titulo-viajeros">
-          <h2 class="titulo-seccion" id="titulo-viajeros">Viajeros</h2>
-          <ol class="viajeros">
-            @for (v of r.viajeros; track $index) {
-              <li class="viajero">
-                <span class="viajero__numero" aria-hidden="true">{{ $index + 1 }}</span>
-                <span class="viajero__datos">
-                  <strong class="viajero__nombre">{{ nombreCompleto(v) }}</strong>
-                  <span class="viajero__documento">{{ documento(v) }}</span>
-                </span>
-              </li>
-            }
-          </ol>
-        </section>
-      </div>
+          <section aria-labelledby="titulo-viajeros">
+            <h2 class="titulo-seccion" id="titulo-viajeros">Viajeros</h2>
+            <ol class="viajeros">
+              @for (v of r.viajeros; track $index) {
+                <li class="viajero">
+                  <span class="viajero__numero" aria-hidden="true">{{ $index + 1 }}</span>
+                  <span class="viajero__datos">
+                    <strong class="viajero__nombre">{{ nombreCompleto(v) }}</strong>
+                    <span class="viajero__documento">{{ documento(v) }}</span>
+                    @if (v.solucion; as solucion) {
+                      <span class="viajero__solucion">
+                        {{ textoSolucion(solucion) }}
+                        @if (solucion.compraNueva; as nueva) {
+                          <a
+                            class="viajero__enlace"
+                            [routerLink]="rutaCompra(nueva.id)"
+                            [state]="estadoEnlace()"
+                            [attr.aria-label]="textoEnlaceSolucion(solucion) + ' ' + nueva.codigo"
+                            >{{ textoEnlaceSolucion(solucion) }}</a
+                          >
+                        }
+                      </span>
+                    }
+                  </span>
+                </li>
+              }
+            </ol>
+          </section>
+        </div>
 
-      <aside class="panel" aria-label="Resumen de la reserva">
-        <p class="panel__etiqueta">Código de reserva</p>
-        <p class="codigo-reserva codigo-reserva--grande panel__codigo">{{ r.codigo }}</p>
-        <dl class="panel__filas">
-          <div class="panel__fila">
-            <dt>Precio por tiquete</dt>
-            <dd>
-              @if (r.etiqueta === 'PAGADA' && r.porcentajeDescuento > 0) {
-                <s class="panel__original"
-                  ><span class="solo-lectores">Precio original </span>{{ pesos(r.costoTiquete) }}</s
+        <aside class="panel" aria-label="Resumen de la reserva">
+          <p class="panel__etiqueta">Código de reserva</p>
+          <p class="codigo-reserva codigo-reserva--grande panel__codigo">{{ r.codigo }}</p>
+          <dl class="panel__filas">
+            <div class="panel__fila">
+              <dt>Precio por tiquete</dt>
+              <dd>
+                @if (r.esCompra && r.porcentajeDescuento > 0) {
+                  <s class="panel__original"
+                    ><span class="solo-lectores">Precio original </span
+                    >{{ pesos(r.costoTiquete) }}</s
+                  >
+                }
+                {{ pesos(r.precioTiquete) }}
+                @if (r.porcentajeDescuento > 0) {
+                  <span class="panel__descuento">(−{{ r.porcentajeDescuento }} %)</span>
+                }
+              </dd>
+            </div>
+            <div class="panel__fila">
+              <dt>Pasajeros</dt>
+              <dd>{{ r.pasajeros }}</dd>
+            </div>
+            <div class="panel__fila panel__fila--total">
+              <dt>{{ r.esCompra ? 'Total pagado' : 'Total de la reserva' }}</dt>
+              <dd>{{ pesos(r.total) }}</dd>
+            </div>
+          </dl>
+
+          @switch (r.etiqueta) {
+            @case ('RESERVADA') {
+              <app-aviso tipo="aviso" class="panel__estado">
+                <strong>{{ plazo() }}</strong>
+              </app-aviso>
+              <p class="panel__nota">El precio quedó congelado cuando reservaste.</p>
+              @if (r.puedePagar) {
+                <a
+                  mat-flat-button
+                  class="panel__pagar"
+                  [routerLink]="rutaPago"
+                  [queryParams]="{ reservas: r.id }"
                 >
+                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                    >payments</mat-icon
+                  >
+                  Pagar
+                </a>
               }
-              {{ pesos(r.precioTiquete) }}
-              @if (r.porcentajeDescuento > 0) {
-                <span class="panel__descuento">(−{{ r.porcentajeDescuento }} %)</span>
+              @if (r.puedeCancelar) {
+                <button
+                  mat-stroked-button
+                  type="button"
+                  class="panel__cancelar"
+                  (click)="cancelar(r)"
+                >
+                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+                  Cancelar reserva
+                </button>
               }
-            </dd>
-          </div>
-          <div class="panel__fila">
-            <dt>Pasajeros</dt>
-            <dd>{{ r.pasajeros }}</dd>
-          </div>
-          <div class="panel__fila panel__fila--total">
-            <dt>{{ r.etiqueta === 'PAGADA' ? 'Total pagado' : 'Total de la reserva' }}</dt>
-            <dd>{{ pesos(r.total) }}</dd>
-          </div>
-        </dl>
-
-        @switch (r.etiqueta) {
-          @case ('RESERVADA') {
-            <app-aviso tipo="aviso" class="panel__estado">
-              <strong>{{ plazo() }}</strong>
-            </app-aviso>
-            <p class="panel__nota">El precio quedó congelado cuando reservaste.</p>
-            @if (r.puedePagar) {
-              <a
-                mat-flat-button
-                class="panel__pagar"
-                [routerLink]="rutaPago"
-                [queryParams]="{ reservas: r.id }"
-              >
-                <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">payments</mat-icon>
-                Pagar
-              </a>
             }
-            @if (r.puedeCancelar) {
-              <button
-                mat-stroked-button
-                type="button"
-                class="panel__cancelar"
-                (click)="cancelar(r)"
-              >
-                <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
-                Cancelar reserva
-              </button>
+            @case ('VENCIDA') {
+              <app-aviso tipo="aviso" class="panel__estado">
+                <strong>La reserva venció el {{ fechaVencida() }}.</strong> Ya no se puede pagar ni
+                cancelar.
+              </app-aviso>
+            }
+            @case ('CANCELADA') {
+              @if (r.cancelacionCliente) {
+                <app-aviso tipo="informacion" class="panel__estado">
+                  {{ notaCancelacionCliente() }}
+                </app-aviso>
+              } @else if (!r.esCompra) {
+                <app-aviso tipo="informacion" class="panel__estado">
+                  @if (fechaCancelada()) {
+                    <strong>Reserva cancelada el {{ fechaCancelada() }}.</strong>
+                  } @else {
+                    <strong>Reserva cancelada.</strong>
+                  }
+                  Se liberaron los cupos.
+                </app-aviso>
+              }
+              @if (r.cancelacionAerolinea && !r.esCompra) {
+                <app-aviso tipo="informacion" class="panel__estado">
+                  La aerolínea canceló este vuelo. La reserva se canceló sin cobro.
+                </app-aviso>
+              }
             }
           }
-          @case ('PAGADA') {
+
+          @if (r.cancelacionAerolinea?.motivo; as motivo) {
+            <section class="panel__motivo" aria-labelledby="titulo-motivo">
+              <h2 class="titulo-seccion" id="titulo-motivo">Motivo</h2>
+              <p class="panel__motivo-texto">{{ motivo }}</p>
+            </section>
+          }
+
+          @if (r.esCompra) {
             <section class="movimientos" aria-labelledby="titulo-movimientos">
               <h2 class="titulo-seccion" id="titulo-movimientos">Movimientos de la tarjeta</h2>
               <ul class="movimientos__lista">
@@ -172,24 +233,20 @@
               </ul>
             </section>
           }
-          @case ('VENCIDA') {
-            <app-aviso tipo="aviso" class="panel__estado">
-              <strong>La reserva venció el {{ fechaVencida() }}.</strong> Ya no se puede pagar ni
-              cancelar.
-            </app-aviso>
+
+          @if (r.etiqueta === 'PAGADA' && r.cancelacionCompra?.cancelable) {
+            <button
+              mat-stroked-button
+              type="button"
+              class="panel__cancelar"
+              (click)="cancelarCompra(r)"
+            >
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+              Cancelar compra
+            </button>
           }
-          @default {
-            <app-aviso tipo="informacion" class="panel__estado">
-              @if (fechaCancelada()) {
-                <strong>Reserva cancelada el {{ fechaCancelada() }}.</strong>
-              } @else {
-                <strong>Reserva cancelada.</strong>
-              }
-              Se liberaron los cupos.
-            </app-aviso>
-          }
-        }
-      </aside>
+        </aside>
+      </div>
     </div>
   }
 </section>

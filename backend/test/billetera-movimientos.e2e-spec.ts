@@ -179,6 +179,36 @@ describe('Billetera: movimientos (e2e, HU-22)', () => {
     expect(r.elementos[2].reserva).toBeNull();
   });
 
+  it('019 H2.8: el detalle del viaje de un PAGO y de un REINTEGRO da 200, también con el vuelo ya realizado', async () => {
+    const detalle = (id: string) =>
+      request(app.getHttpServer())
+        .get(`/api/reservas/${id}`)
+        .set('Authorization', `Bearer ${token}`);
+    const r = cuerpo(await pedir(tarjeta));
+    const enlaces = r.elementos
+      .filter((m) => m.tipo === 'PAGO' || m.tipo === 'REINTEGRO')
+      .map((m) => m.reserva!.id);
+    expect(enlaces).toHaveLength(2);
+    for (const id of enlaces) {
+      const ok = await detalle(id);
+      expect(ok.status).toBe(200);
+      expect(ok.body).toMatchObject({ id: idReserva, etiqueta: 'PAGADA' });
+    }
+    await ds.query(
+      `UPDATE vuelo SET estado = 'REALIZADO'
+       WHERE codigo_vuelo = (SELECT codigo_vuelo FROM reserva WHERE id_reserva = $1)`,
+      [idReserva],
+    );
+    const realizado = await detalle(idReserva);
+    expect(realizado.status).toBe(200);
+    expect(realizado.body).toMatchObject({ etiqueta: 'REALIZADA' });
+    expect(
+      (realizado.body as { movimientos: { tipo: string }[] }).movimientos.map(
+        (m) => m.tipo,
+      ),
+    ).toEqual(['PAGO', 'REINTEGRO']);
+  });
+
   it('A22.6: el REINTEGRO posterior al vencimiento aparece y el saldo lo incluye', async () => {
     const lista = await request(app.getHttpServer())
       .get('/api/billetera')

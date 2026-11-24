@@ -15,8 +15,9 @@ export interface DatosReservaVencida {
 }
 
 /**
- * «La reserva ya venció» (`HU16-V3`): un solo botón «Entendido» (foco inicial) que cierra con `true`;
- * quien lo abre recarga la lista o el detalle. No habla del historial (clarificación 1).
+ * «La reserva ya venció» (`HU16-V3`): un solo botón «Ver historial» (foco inicial) que cierra con
+ * `true`; quien lo abre lleva a la pestaña Historial, donde la reserva ya aparece como «Vencida»
+ * (clarificación 3 de la 019).
  */
 @Component({
   selector: 'app-dialogo-reserva-vencida',

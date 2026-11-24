@@ -4,10 +4,21 @@ import { MatDialog } from '@angular/material/dialog';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
-import { CompraLista, PaginaCompras, PaginaReservas } from '../../core/modelos/reserva';
+import {
+  CompraLista,
+  HistorialItem,
+  PaginaCompras,
+  PaginaHistorial,
+  PaginaReservas,
+} from '../../core/modelos/reserva';
 import { ReservasApiService } from '../../core/reservas/reservas-api.service';
-import { reservaLista } from '../../core/reservas/reservas-prueba';
-import { ID_AVISO_PESTANAS, MisViajes, paginaDeUrl, pestanaDeUrl } from './mis-viajes';
+import {
+  compraLista,
+  historialItem,
+  reserva,
+  reservaLista,
+} from '../../core/reservas/reservas-prueba';
+import { MisViajes, paginaDeUrl, pestanaDeUrl } from './mis-viajes';
 
 function pagina(
   elementos: ReturnType<typeof reservaLista>[],
@@ -17,21 +28,19 @@ function pagina(
   return { elementos, total, pagina: numero, tamano: 10 };
 }
 
-const compraLista = (parcial: Partial<CompraLista> = {}): CompraLista => ({
-  id: 'c1',
-  codigo: 'R000200',
-  vuelo: reservaLista().vuelo,
-  clase: 'ECONOMICA',
-  pasajeros: 2,
-  total: '306000',
-  ...parcial,
-});
-
 function paginaCompras(
   elementos: CompraLista[],
   total = elementos.length,
   numero = 1,
 ): PaginaCompras {
+  return { elementos, total, pagina: numero, tamano: 10 };
+}
+
+function paginaHistorial(
+  elementos: HistorialItem[],
+  total = elementos.length,
+  numero = 1,
+): PaginaHistorial {
   return { elementos, total, pagina: numero, tamano: 10 };
 }
 
@@ -43,7 +52,10 @@ const doce = (desde: number, cuantas: number) =>
 describe('MisViajes (HU-15, R5; HU-16, R6)', () => {
   const listar = vi.fn();
   const listarCompras = vi.fn();
+  const listarHistorial = vi.fn();
   const cancelar = vi.fn();
+  const cancelarCompra = vi.fn();
+  const detalle = vi.fn();
   let harness: RouterTestingHarness;
 
   const el = () => harness.fixture.nativeElement as HTMLElement;
@@ -64,10 +76,13 @@ describe('MisViajes (HU-15, R5; HU-16, R6)', () => {
     respuesta: PaginaReservas | Error,
     url = '/mis-viajes',
     compras: PaginaCompras = paginaCompras([]),
+    historial: PaginaHistorial = paginaHistorial([]),
   ): Promise<void> {
     listar.mockReset();
     listarCompras.mockReset();
+    listarHistorial.mockReset();
     listarCompras.mockResolvedValue(compras);
+    listarHistorial.mockResolvedValue(historial);
     if (respuesta instanceof HttpErrorResponse) {
       listar.mockRejectedValue(respuesta);
     } else {
@@ -79,10 +94,15 @@ describe('MisViajes (HU-15, R5; HU-16, R6)', () => {
   }
 
   beforeEach(() => {
+    listarHistorial.mockReset();
+    listarHistorial.mockResolvedValue(paginaHistorial([]));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'mis-viajes', component: MisViajes }]),
-        { provide: ReservasApiService, useValue: { listar, listarCompras, cancelar } },
+        {
+          provide: ReservasApiService,
+          useValue: { listar, listarCompras, listarHistorial, cancelar, cancelarCompra, detalle },
+        },
       ],
     });
   });
@@ -96,10 +116,11 @@ describe('MisViajes (HU-15, R5; HU-16, R6)', () => {
     expect(paginaDeUrl('2.5')).toBe(1);
   });
 
-  it('pestanaDeUrl: solo «compras» abre Compras', () => {
+  it('pestanaDeUrl: «compras» y «historial» abren las suyas; todo lo demás, Reservas', () => {
     expect(pestanaDeUrl('compras')).toBe('COMPRAS');
+    expect(pestanaDeUrl('historial')).toBe('HISTORIAL');
     expect(pestanaDeUrl(null)).toBe('RESERVAS');
-    expect(pestanaDeUrl('historial')).toBe('RESERVAS');
+    expect(pestanaDeUrl('otra')).toBe('RESERVAS');
     expect(pestanaDeUrl('')).toBe('RESERVAS');
   });
 
@@ -109,49 +130,46 @@ describe('MisViajes (HU-15, R5; HU-16, R6)', () => {
         pagina([reservaLista(), reservaLista({ id: 'otra', codigo: 'R000124' })]),
         '/mis-viajes',
         paginaCompras([compraLista(), compraLista({ id: 'c2', codigo: 'R000201' })], 3),
+        paginaHistorial([historialItem()], 27),
       ),
     );
 
-    it('tres pestañas con los dos contadores y Reservas activa', () => {
+    it('tres pestañas con sus tres contadores y Reservas activa', () => {
       const grupo = el().querySelector('mat-button-toggle-group')!;
       expect(grupo.getAttribute('aria-label')).toBe('Secciones de Mis viajes');
       expect(pestanas().map((b) => texto(b).trim())).toEqual([
         'Reservas (2)',
         'Compras (3)',
-        'Historial',
+        'Historial (27)',
       ]);
       expect(pestana('Reservas').getAttribute('aria-checked')).toBe('true');
     });
 
-    it('Compras está habilitada; Historial sigue deshabilitada pero accesible y descrita', () => {
-      expect(pestana('Compras').getAttribute('aria-disabled')).not.toBe('true');
-      const b = pestana('Historial');
-      expect(b.getAttribute('aria-disabled')).toBe('true');
-      expect(b.disabled).toBe(false);
-      expect(b.tabIndex).toBeGreaterThanOrEqual(0);
-      expect(b.getAttribute('aria-describedby')).toBe(ID_AVISO_PESTANAS);
-      b.focus();
-      expect(document.activeElement).toBe(b);
+    it('H2: las tres pestañas están habilitadas y no queda el aviso «llega pronto»', () => {
+      for (const t of ['Reservas', 'Compras', 'Historial']) {
+        const b = pestana(t);
+        expect(b.getAttribute('aria-disabled')).not.toBe('true');
+        expect(b.disabled).toBe(false);
+      }
+      expect(texto()).not.toContain('llega pronto');
     });
 
-    it('el aviso de Historial dice que llega pronto', () => {
-      const aviso = el().querySelector(`#${ID_AVISO_PESTANAS}`);
-      expect(aviso).not.toBeNull();
-      expect(texto(aviso!)).toContain('El historial llega pronto.');
-    });
-
-    it('pulsar Historial no hace nada', () => {
-      pestana('Historial').click();
-      expect(pestana('Reservas').getAttribute('aria-checked')).toBe('true');
-      expect(pestana('Historial').getAttribute('aria-checked')).not.toBe('true');
-    });
-
-    it('al abrir pide las dos listas (para los dos contadores)', () => {
+    it('al abrir pide las tres listas (para los tres contadores)', () => {
       expect(listar).toHaveBeenCalledWith(1);
       expect(listarCompras).toHaveBeenCalledWith(1);
+      expect(listarHistorial).toHaveBeenCalledWith(1);
     });
 
-    it('C7.2: pulsar Compras pone ?pestana=compras y muestra las compras sin «Cancelar compra»', async () => {
+    it('pulsar Historial pone ?pestana=historial y muestra sus filas', async () => {
+      pestana('Historial').click();
+      await asentar();
+      expect(TestBed.inject(Router).url).toBe('/mis-viajes?pestana=historial');
+      expect(pestana('Historial').getAttribute('aria-checked')).toBe('true');
+      expect(el().querySelectorAll('app-tarjeta-historial').length).toBe(1);
+      expect(el().querySelector('app-tarjeta-reserva')).toBeNull();
+    });
+
+    it('C7.2: pulsar Compras pone ?pestana=compras y muestra las compras', async () => {
       pestana('Compras').click();
       await asentar();
       expect(TestBed.inject(Router).url).toBe('/mis-viajes?pestana=compras');
@@ -166,7 +184,6 @@ describe('MisViajes (HU-15, R5; HU-16, R6)', () => {
       expect(texto(filas[0])).toContain('Económica · 2 pasajeros');
       expect(texto(filas[0])).toContain('Total pagado');
       expect(texto(filas[0])).toContain('$306.000');
-      expect(texto()).not.toContain('Cancelar compra');
       expect(el().querySelector('app-tarjeta-reserva')).toBeNull();
       const detalle = filas[0].querySelector('a[aria-label]')!;
       expect(detalle.getAttribute('aria-label')).toBe('Ver detalle de la compra R000200');
@@ -226,6 +243,237 @@ describe('MisViajes (HU-15, R5; HU-16, R6)', () => {
       await harness.navigateByUrl('/mis-viajes?pestana=compras&pagina=3', MisViajes);
       await asentar();
       expect(TestBed.inject(Router).url).toBe('/mis-viajes?pestana=compras&pagina=2');
+    });
+  });
+
+  describe('cancelar compra (HU18, H1.1 y H1.3)', () => {
+    const URL_COMPRAS = '/mis-viajes?pestana=compras';
+    const filas = () => Array.from(el().querySelectorAll('app-tarjeta-compra'));
+    const enDialogo = () => document.querySelector('.cdk-overlay-container')!;
+    const botonDialogo = (t: string) =>
+      Array.from(
+        document.querySelectorAll<HTMLButtonElement>(
+          '.cdk-overlay-container mat-dialog-actions button',
+        ),
+      ).find((b) => b.textContent?.includes(t));
+    const hasta = async (condicion: () => boolean) => {
+      for (let i = 0; i < 100 && !condicion(); i++) {
+        await new Promise((r) => setTimeout(r, 20));
+        harness.detectChanges();
+      }
+    };
+    const vistaPrevia = (parcial = {}) =>
+      reserva({
+        id: 'c1',
+        codigo: 'R000200',
+        etiqueta: 'PAGADA',
+        esCompra: true,
+        cancelacionCompra: {
+          cancelable: true,
+          motivoNoCancelable: null,
+          reintegroPrevisto: { monto: '306000', tarjeta: { tipo: 'DEBITO', ultimos4: '4417' } },
+        },
+        ...parcial,
+      });
+    const respuesta = {
+      compra: reserva({ id: 'c1', codigo: 'R000200', etiqueta: 'CANCELADA' }),
+      reintegro: { monto: '306000', tarjeta: { tipo: 'DEBITO' as const, ultimos4: '4417' } },
+    };
+
+    async function abrirCompras(compras: PaginaCompras): Promise<void> {
+      await abrir(pagina([reservaLista()]), URL_COMPRAS, compras);
+    }
+
+    beforeEach(() => {
+      cancelarCompra.mockReset();
+      detalle.mockReset();
+      detalle.mockResolvedValue(vistaPrevia());
+    });
+    afterEach(() => TestBed.inject(MatDialog).closeAll());
+
+    it('H1.1: la compra cancelable tiene el botón y la que no, el motivo', async () => {
+      await abrirCompras(
+        paginaCompras([
+          compraLista({ id: 'a', codigo: 'R000201', cancelable: false }),
+          compraLista({ id: 'b', codigo: 'R000202' }),
+        ]),
+      );
+      expect(texto(filas()[0])).toContain(
+        'No se puede cancelar: el vuelo sale en menos de 1 hora.',
+      );
+      expect(filas()[0].querySelector('button')).toBeNull();
+      expect(texto(filas()[1])).not.toContain('No se puede cancelar');
+      expect(filas()[1].querySelector('button')!.textContent).toContain('Cancelar compra');
+    });
+
+    it('H1.3: confirma, avisa con «$» pegado y la tarjeta, recarga y actualiza el contador', async () => {
+      await abrirCompras(paginaCompras([compraLista()], 2));
+      cancelarCompra.mockResolvedValue(respuesta);
+      listarCompras.mockResolvedValue(paginaCompras([], 1));
+      filas()[0].querySelector('button')!.click();
+      await hasta(() => botonDialogo('Cancelar compra') !== undefined);
+      expect(detalle).toHaveBeenCalledWith('c1');
+      expect(texto(enDialogo())).toContain('Monto que se reintegra$306.000 (100 %)');
+      botonDialogo('Cancelar compra')!.click();
+      await hasta(() => el().querySelector('.exito') !== null);
+      await asentar();
+      expect(cancelarCompra).toHaveBeenCalledWith('c1');
+      const aviso = texto(el().querySelector('.exito')!);
+      expect(aviso).toContain('Compra R000200 cancelada.');
+      expect(aviso).toContain('Reintegramos $306.000 a Débito •••• 4417');
+      expect(aviso).toContain('La compra pasó a tu historial como «Cancelada».');
+      expect(listarCompras).toHaveBeenCalledTimes(2);
+      expect(texto(pestana('Compras'))).toContain('Compras (1)');
+    });
+
+    it('«Volver» no llama a cancelar ni recarga', async () => {
+      await abrirCompras(paginaCompras([compraLista()]));
+      filas()[0].querySelector('button')!.click();
+      await hasta(() => botonDialogo('Volver') !== undefined);
+      botonDialogo('Volver')!.click();
+      await hasta(() => document.querySelector('mat-dialog-container') === null);
+      expect(cancelarCompra).not.toHaveBeenCalled();
+      expect(listarCompras).toHaveBeenCalledTimes(1);
+      expect(el().querySelector('.exito')).toBeNull();
+    });
+
+    it('un 409 muestra el mensaje del servidor como error y recarga', async () => {
+      const mensaje =
+        'No puedes cancelar esta compra. Solo se puede cancelar hasta 1 hora antes de la salida. El vuelo sale hoy a las 10:15, en menos de 1 hora.';
+      cancelarCompra.mockRejectedValue(
+        new HttpErrorResponse({ status: 409, error: { codigo: 'COMPRA_NO_CANCELABLE', mensaje } }),
+      );
+      await abrirCompras(paginaCompras([compraLista()]));
+      filas()[0].querySelector('button')!.click();
+      await hasta(() => botonDialogo('Cancelar compra') !== undefined);
+      botonDialogo('Cancelar compra')!.click();
+      await hasta(() => el().querySelector('app-aviso[tipo="error"], .aviso--error') !== null);
+      await asentar();
+      expect(texto(el().querySelector('.aviso--error')!)).toContain(mensaje);
+      expect(listarCompras).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('Historial (HU19-V3, H2.1 a H2.3)', () => {
+    const cuatro = [
+      historialItem({ id: 'a', codigo: 'R000401', etiqueta: 'CANCELADA_AEROLINEA' }),
+      historialItem({ id: 'b', codigo: 'R000400', etiqueta: 'VENCIDA' }),
+      historialItem({ id: 'c', codigo: 'R000399', etiqueta: 'CANCELADA' }),
+      historialItem({ id: 'd', codigo: 'R000398', etiqueta: 'REALIZADA' }),
+    ];
+
+    it('H2.1 y H2.2: una fila por entrada, en el orden que llega, con su etiqueta y sin acciones', async () => {
+      await abrir(
+        pagina([]),
+        '/mis-viajes?pestana=historial',
+        paginaCompras([]),
+        paginaHistorial(cuatro, 4),
+      );
+      expect(pestana('Historial').getAttribute('aria-checked')).toBe('true');
+      expect(texto(pestana('Historial'))).toContain('Historial (4)');
+      const filas = Array.from(el().querySelectorAll('app-tarjeta-historial'));
+      expect(filas.map((f) => texto(f.querySelector('.codigo-reserva')!))).toEqual([
+        'R000401',
+        'R000400',
+        'R000399',
+        'R000398',
+      ]);
+      expect(filas.map((f) => texto(f.querySelector('app-insignia-reserva')!).trim())).toEqual([
+        'errorCancelada por la aerolínea',
+        'event_busyVencida',
+        'blockCancelada',
+        'check_circleRealizada',
+      ]);
+      expect(el().querySelectorAll('app-tarjeta-historial button').length).toBe(0);
+      expect(listarHistorial).toHaveBeenCalledWith(1);
+    });
+
+    it('H2.3: con 27 entradas dice «Mostrando 1–10 de 27 · más recientes primero» y pagina', async () => {
+      const diez = (desde: number, n = 10) =>
+        Array.from({ length: n }, (_, i) =>
+          historialItem({ id: `h${desde + i}`, codigo: `R${String(500 + desde + i)}` }),
+        );
+      await abrir(
+        pagina([]),
+        '/mis-viajes?pestana=historial',
+        paginaCompras([]),
+        paginaHistorial(diez(0), 27),
+      );
+      expect(texto(el().querySelector('.mis-viajes__conteo')!)).toBe(
+        'Mostrando 1–10 de 27 · más recientes primero',
+      );
+      expect(el().querySelectorAll('app-tarjeta-historial').length).toBe(10);
+      expect(el().querySelector('nav[aria-label="Páginas del historial"]')).not.toBeNull();
+      listarHistorial.mockResolvedValue(paginaHistorial(diez(20, 7), 27, 3));
+      const tres = Array.from(
+        el().querySelectorAll<HTMLButtonElement>('app-paginador-numerado button'),
+      ).find((b) => b.textContent?.trim() === '3')!;
+      tres.click();
+      await asentar();
+      expect(TestBed.inject(Router).url).toBe('/mis-viajes?pestana=historial&pagina=3');
+      expect(listarHistorial).toHaveBeenLastCalledWith(3);
+      expect(listar).toHaveBeenLastCalledWith(1);
+      expect(el().querySelectorAll('app-tarjeta-historial').length).toBe(7);
+      expect(texto(el().querySelector('.mis-viajes__conteo')!)).toBe(
+        'Mostrando 21–27 de 27 · más recientes primero',
+      );
+    });
+
+    it('cada fila enlaza a su detalle', async () => {
+      await abrir(
+        pagina([]),
+        '/mis-viajes?pestana=historial&pagina=2',
+        paginaCompras([]),
+        paginaHistorial([historialItem()], 12, 2),
+      );
+      expect(listarHistorial).toHaveBeenCalledWith(2);
+      expect(el().querySelector('app-tarjeta-historial a')!.getAttribute('href')).toBe(
+        '/mis-viajes/h1',
+      );
+    });
+
+    it('H2.3: sin entradas muestra el vacío de HU19-V4 y sin conteo', async () => {
+      await abrir(pagina([reservaLista()]), '/mis-viajes?pestana=historial');
+      const vacio = el().querySelector('.vacio')!;
+      expect(texto(vacio)).toContain('Tu historial está vacío');
+      expect(texto(vacio)).toContain(
+        'Aquí aparecerán tus reservas vencidas o canceladas y los vuelos que ya realizaste.',
+      );
+      expect(el().querySelector('.mis-viajes__conteo')).toBeNull();
+      expect(texto(pestana('Historial'))).toContain('Historial (0)');
+    });
+
+    it('una página del historial que ya no existe pasa a la última', async () => {
+      listar.mockReset();
+      listarCompras.mockReset();
+      listar.mockResolvedValue(pagina([]));
+      listarCompras.mockResolvedValue(paginaCompras([]));
+      listarHistorial
+        .mockResolvedValueOnce(paginaHistorial([], 11, 4))
+        .mockResolvedValue(paginaHistorial([historialItem()], 11, 2));
+      harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/mis-viajes?pestana=historial&pagina=4', MisViajes);
+      await asentar();
+      expect(TestBed.inject(Router).url).toBe('/mis-viajes?pestana=historial&pagina=2');
+    });
+
+    it('un error de red en el historial se muestra y permite reintentar', async () => {
+      listar.mockReset();
+      listarCompras.mockReset();
+      listar.mockResolvedValue(pagina([]));
+      listarCompras.mockResolvedValue(paginaCompras([]));
+      listarHistorial.mockReset();
+      listarHistorial.mockRejectedValueOnce(new HttpErrorResponse({ status: 0 }));
+      harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl('/mis-viajes?pestana=historial', MisViajes);
+      await asentar();
+      expect(texto()).toContain('No hay conexión con el servidor.');
+      listarHistorial.mockResolvedValue(paginaHistorial([historialItem()]));
+      Array.from(el().querySelectorAll<HTMLButtonElement>('button'))
+        .find((b) => b.textContent?.includes('Reintentar'))!
+        .click();
+      await asentar();
+      expect(el().querySelectorAll('app-tarjeta-historial').length).toBe(1);
     });
   });
 
@@ -394,7 +642,7 @@ describe('MisViajes (HU-15, R5; HU-16, R6)', () => {
       expect(el().querySelector('.exito')).toBeNull();
     });
 
-    it('R6.3: al confirmar avisa sin mencionar el historial, recarga y actualiza el contador', async () => {
+    it('R6.3 y H3.1: al confirmar avisa que pasó al historial como «Cancelada», recarga y actualiza el contador', async () => {
       cancelar.mockResolvedValue({ id: 'a', codigo: 'R000130', etiqueta: 'CANCELADA' });
       listar.mockResolvedValue(pagina([reservaLista({ id: 'b', codigo: 'R000129' })]));
       await abrirDialogo();
@@ -404,8 +652,9 @@ describe('MisViajes (HU-15, R5; HU-16, R6)', () => {
       expect(cancelar).toHaveBeenCalledWith('a');
       expect(listar).toHaveBeenCalledTimes(2);
       const aviso = texto(el().querySelector('.exito')!);
-      expect(aviso).toContain('Reserva R000130 cancelada. Liberamos los cupos.');
-      expect(aviso).not.toContain('istorial');
+      expect(aviso).toContain(
+        'Reserva R000130 cancelada. Liberamos los cupos. La reserva pasó a tu historial como «Cancelada».',
+      );
       expect(tarjetas().length).toBe(1);
       expect(texto(el().querySelector('mat-button-toggle')!)).toContain('Reservas (1)');
     });
@@ -425,7 +674,7 @@ describe('MisViajes (HU-15, R5; HU-16, R6)', () => {
       await asentar();
     });
 
-    it('R6.4: RESERVA_VENCIDA abre «La reserva ya venció» con solo «Entendido», que recarga', async () => {
+    it('R6.4 y H3.2: RESERVA_VENCIDA abre «La reserva ya venció» con solo «Ver historial», que abre la pestaña Historial', async () => {
       cancelar.mockRejectedValue(
         new HttpErrorResponse({
           status: 409,
@@ -439,20 +688,23 @@ describe('MisViajes (HU-15, R5; HU-16, R6)', () => {
       const d = texto(enDialogo());
       expect(d).toContain('La reserva ya venció');
       expect(d).toContain(MENSAJE);
-      expect(d).not.toContain('istorial');
       const botones = Array.from(
         document.querySelectorAll<HTMLButtonElement>(
           '.cdk-overlay-container mat-dialog-actions button',
         ),
       );
-      expect(botones.map((b) => b.textContent?.trim())).toEqual(['Entendido']);
-      expect(listar).toHaveBeenCalledTimes(1);
-      listar.mockResolvedValue(pagina([reservaLista({ id: 'b', codigo: 'R000129' })]));
+      expect(botones.map((b) => b.textContent?.trim())).toEqual(['Ver historial']);
+      listarHistorial.mockResolvedValue(
+        paginaHistorial([historialItem({ etiqueta: 'VENCIDA', codigo: 'R000130' })]),
+      );
       botones[0].click();
-      await hasta(() => listar.mock.calls.length === 2);
+      await hasta(() => TestBed.inject(Router).url === '/mis-viajes?pestana=historial');
       await asentar();
-      expect(listar).toHaveBeenCalledTimes(2);
-      expect(tarjetas().length).toBe(1);
+      expect(TestBed.inject(Router).url).toBe('/mis-viajes?pestana=historial');
+      expect(pestana('Historial').getAttribute('aria-checked')).toBe('true');
+      const fila = el().querySelector('app-tarjeta-historial')!;
+      expect(texto(fila)).toContain('R000130');
+      expect(texto(fila)).toContain('Vencida');
       expect(el().querySelector('.exito')).toBeNull();
     });
 

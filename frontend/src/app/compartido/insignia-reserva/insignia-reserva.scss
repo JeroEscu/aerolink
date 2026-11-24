@@ -20,7 +20,8 @@ mat-icon {
   color: var(--mat-sys-on-primary-container);
 }
 
-:host(.insignia--pagada) {
+:host(.insignia--pagada),
+:host(.insignia--realizada) {
   background-color: var(--aero-exito-suave);
   color: var(--aero-exito);
 }
@@ -36,4 +37,9 @@ mat-icon {
   border: 1px solid var(--mat-sys-outline-variant);
   background-color: var(--mat-sys-surface-container);
   color: var(--mat-sys-on-surface);
+}
+
+:host(.insignia--cancelada_aerolinea) {
+  background-color: var(--mat-sys-error-container);
+  color: var(--mat-sys-error);
 }

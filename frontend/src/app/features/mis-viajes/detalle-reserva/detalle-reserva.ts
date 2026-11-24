@@ -25,7 +25,9 @@ import {
   AvisoMisViajes,
   MovimientoReserva,
   Reserva,
+  SolucionViajero,
   TEXTO_CLASE,
+  textoFecha,
   textoFechaHora,
   textoFechaHoraCorta,
   textoPagaAntes,
@@ -37,8 +39,21 @@ import {
   DialogoCancelarReserva,
   ResultadoCancelacion,
 } from '../dialogo-cancelar-reserva/dialogo-cancelar-reserva';
+import {
+  avisoDeCompraCancelada,
+  DialogoCancelarCompra,
+  ResultadoCancelarCompra,
+} from '../dialogo-cancelar-compra/dialogo-cancelar-compra';
 import { DialogoReservaVencida } from '../dialogo-reserva-vencida/dialogo-reserva-vencida';
-import { RUTA_BUSCAR_VUELOS, RUTA_MIS_VIAJES, RUTA_PAGO } from '../../../core/rutas';
+import {
+  RUTA_BUSCAR_VUELOS,
+  RUTA_MIS_VIAJES,
+  RUTA_PAGO,
+  rutaDetalleReserva,
+} from '../../../core/rutas';
+
+const RUTA_COMPRAS = '/mis-viajes?pestana=compras';
+const RUTA_HISTORIAL = '/mis-viajes?pestana=historial';
 
 export const MENSAJE_RESERVA_NO_ENCONTRADA = 'No encontramos esa reserva.';
 
@@ -54,12 +69,12 @@ export function origenValido(valor: unknown): string | null {
 const NOMBRE_DOCUMENTO = new Map<string, string>(TIPOS_DOCUMENTO.map((t) => [t.valor, t.nombre]));
 
 /**
- * Detalle de una reserva (`HU19-V6`, `/mis-viajes/:id`): código con su etiqueta, el vuelo completo
- * (salida y llegada con zona, duración), la clase, los viajeros y, a la derecha, el precio por
- * tiquete congelado, los pasajeros, el total y el plazo. Una reserva vencida o cancelada se ve con su
- * etiqueta y sin acciones. «Cancelar reserva» (`HU16-V1`) solo si `puedeCancelar`; al cancelar vuelve a
- * Mis viajes con el aviso, y si ya venció (`HU16-V3`) «Entendido» recarga este detalle. Sin «Pagar»
- * hasta la 018.
+ * Detalle de una reserva o compra (`HU19-V5` a `V7B`, `/mis-viajes/:id`): título «Compra» o «Reserva»
+ * con su etiqueta, el vuelo completo, la clase y, en Viajeros, una línea por viajero con su solución de
+ * fuerza mayor y el enlace a la compra nueva. A la derecha, el resumen, el motivo, las notas de
+ * cancelación y los movimientos de la tarjeta de toda compra. «Cancelar reserva» (`HU16-V1`) y
+ * «Cancelar compra» (`HU18-V1`) solo si proceden; las demás etiquetas no tienen acciones. Una compra
+ * que viene de otra enlaza a la de origen. Al pasar de una compra a otra se recarga.
  */
 @Component({
   selector: 'app-detalle-reserva',
@@ -78,20 +93,26 @@ export class DetalleReserva {
   protected readonly rutaMisViajes = RUTA_MIS_VIAJES;
   protected readonly rutaBuscar = RUTA_BUSCAR_VUELOS;
   protected readonly rutaPago = RUTA_PAGO;
-  /** Mensaje del servidor del 404: «No encontramos esa reserva.» o el de «detalle no disponible». */
+  /** Mensaje del servidor del 404 («No encontramos esa reserva.») */
   protected readonly mensajeNoEncontrada = signal(MENSAJE_RESERVA_NO_ENCONTRADA);
-  protected readonly esNoDisponible = computed(
-    () => this.mensajeNoEncontrada() !== MENSAJE_RESERVA_NO_ENCONTRADA,
-  );
-  /** De dónde vino (`history.state.volverA`): la billetera o «Mis viajes» */
-  private readonly origen = origenValido((history.state as { volverA?: unknown } | null)?.volverA);
+  /** De dónde vino (`history.state.volverA`): la billetera o «Mis viajes»; se lee en cada `:id` */
+  private readonly origen = signal<string | null>(null);
   protected readonly destinoVolver = computed<UrlTree>(() => {
+    const etiqueta = this.reserva()?.etiqueta;
     const porDefecto =
-      this.reserva()?.etiqueta === 'PAGADA' ? '/mis-viajes?pestana=compras' : RUTA_MIS_VIAJES;
-    return this.router.parseUrl(this.origen ?? porDefecto);
+      etiqueta === 'PAGADA'
+        ? RUTA_COMPRAS
+        : etiqueta === undefined || etiqueta === 'RESERVADA'
+          ? RUTA_MIS_VIAJES
+          : RUTA_HISTORIAL;
+    return this.router.parseUrl(this.origen() ?? porDefecto);
   });
   protected readonly textoVolver = computed(() =>
-    this.origen === '/billetera' ? 'Billetera' : 'Mis viajes',
+    this.origen() === '/billetera' ? 'Billetera' : 'Mis viajes',
+  );
+  /** Estado de navegación de los enlaces a otra compra: «Volver» conserva el origen inicial. */
+  protected readonly estadoEnlace = computed(() =>
+    this.origen() === null ? undefined : { volverA: this.origen() },
   );
 
   protected readonly reserva = signal<Reserva | null>(null);
@@ -115,6 +136,13 @@ export class DetalleReserva {
     const r = this.reserva();
     return r === null || r.fechaVencimiento === null ? '' : textoFechaHora(r.fechaVencimiento);
   });
+  /** «Cancelaste esta compra el DD/MM/AAAA. Reintegramos $X a Débito •••• NNNN.» (clarificación 4) */
+  protected readonly notaCancelacionCliente = computed(() => {
+    const c = this.reserva()?.cancelacionCliente;
+    return c === null || c === undefined
+      ? ''
+      : `Cancelaste esta compra el ${textoFecha(c.fecha)}. Reintegramos ${pesosDeCadena(c.monto)} a ${datoTarjeta(c.tarjeta)}.`;
+  });
   protected readonly fechaCancelada = computed(() => {
     const f = this.reserva()?.fechaCancelacion;
     return f === null || f === undefined ? '' : textoFechaHora(f);
@@ -126,6 +154,10 @@ export class DetalleReserva {
   constructor() {
     this.ruta.paramMap.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe((params) => {
       this.id = params.get('id') ?? '';
+      const estado = (this.router.currentNavigation()?.extras.state ?? history.state) as {
+        volverA?: unknown;
+      } | null;
+      this.origen.set(origenValido(estado?.volverA));
       void this.cargar();
     });
   }
@@ -172,7 +204,7 @@ export class DetalleReserva {
     if (resultado?.tipo === 'cancelada') {
       const aviso: AvisoMisViajes = {
         titulo: `Reserva ${resultado.reserva.codigo} cancelada.`,
-        texto: 'Liberamos los cupos.',
+        texto: 'Liberamos los cupos. La reserva pasó a tu historial como «Cancelada».',
       };
       await this.router.navigateByUrl(RUTA_MIS_VIAJES, { state: { aviso } });
     } else if (resultado?.tipo === 'vencida') {
@@ -182,6 +214,27 @@ export class DetalleReserva {
           .afterClosed()
           .subscribe(() => resolver()),
       );
+      // «Ver historial» (`HU16-V3`): la reserva ya está allí como «Vencida».
+      await this.router.navigateByUrl(RUTA_HISTORIAL);
+    }
+  }
+
+  /** `HU18-V1` desde el detalle: la compra ya está cargada. Al cancelar vuelve a Compras con el aviso. */
+  protected async cancelarCompra(compra: Reserva): Promise<void> {
+    const resultado = await new Promise<ResultadoCancelarCompra | undefined>((resolver) =>
+      this.dialogo
+        .open<DialogoCancelarCompra, Reserva, ResultadoCancelarCompra>(DialogoCancelarCompra, {
+          data: compra,
+        })
+        .afterClosed()
+        .subscribe(resolver),
+    );
+    if (resultado?.tipo === 'cancelada') {
+      await this.router.navigateByUrl(RUTA_COMPRAS, {
+        state: { aviso: avisoDeCompraCancelada(resultado.respuesta) },
+      });
+    } else if (resultado?.tipo === 'no-cancelable') {
+      // El plazo se cerró con el diálogo abierto: se recarga y el aviso de `HU18-V3` explica el motivo.
       await this.cargar();
     }
   }
@@ -201,6 +254,38 @@ export class DetalleReserva {
 
   protected pesos(valor: string): string {
     return pesosDeCadena(valor);
+  }
+
+  /** Una línea por viajero con su solución de fuerza mayor (clarificación 1); sin el enlace. */
+  protected textoSolucion(s: SolucionViajero): string {
+    const compra = s.compraNueva === null ? '' : ` · Compra ${s.compraNueva.codigo}`;
+    switch (s.tipo) {
+      case 'REINTEGRAR': {
+        const monto = s.monto === null ? '' : ` ${pesosDeCadena(s.monto)}`;
+        const tarjeta = s.tarjeta === null ? '' : ` a ${datoTarjeta(s.tarjeta)}`;
+        return `Reintegramos${monto}${tarjeta} el ${textoFecha(s.fecha)}.`;
+      }
+      case 'REUBICAR': {
+        const v = s.vueloNuevo;
+        return v === null
+          ? `Reubicado${compra}`
+          : `Reubicado en el vuelo ${v.codigo} ${v.origen} → ${v.destino} (${v.salida.fecha}, ${v.salida.hora})${compra}`;
+      }
+      case 'REPROGRAMAR': {
+        const v = s.vueloNuevo;
+        return v === null
+          ? `Reprogramado${compra}`
+          : `Reprogramado para el ${v.salida.fecha} a las ${v.salida.hora}${compra}`;
+      }
+    }
+  }
+
+  protected textoEnlaceSolucion(s: SolucionViajero): string {
+    return s.tipo === 'REUBICAR' ? 'Ver la nueva compra' : 'Ver la compra';
+  }
+
+  protected rutaCompra(id: string): string {
+    return rutaDetalleReserva(id);
   }
 
   protected nombreCompleto(v: ViajeroReserva): string {

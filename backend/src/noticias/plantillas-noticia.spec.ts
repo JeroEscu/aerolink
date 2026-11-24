@@ -4,6 +4,7 @@ import {
   contenidoNoticiaPromocion,
   contenidoNoticiaVuelo,
   formatearPesos,
+  motivoDeContenidoCancelacion,
   textoSalida,
   tituloNoticiaCancelacion,
   tituloNoticiaPromocion,
@@ -89,5 +90,35 @@ describe('plantillas de la noticia de cancelación (P5)', () => {
       'x'.repeat(300),
     );
     expect(texto.length).toBeLessThanOrEqual(1000);
+  });
+});
+
+describe('motivoDeContenidoCancelacion (019, plan §3.1)', () => {
+  const ida = (motivo: string) =>
+    motivoDeContenidoCancelacion(
+      contenidoNoticiaCancelacion('Cali', 'Cartagena', SALIDA, motivo),
+    );
+
+  it.each([
+    ['simple', 'Cierre del aeropuerto por tormenta'],
+    ['con saltos de línea', 'Línea uno\nLínea dos\n\nLínea cuatro'],
+    ['con «Motivo:» dentro', 'Motivo: otro motivo\nMotivo: y otro'],
+    ['con «→» y fechas', 'Cali → Bogotá\nSale el 01/01/2027 a las 10:00'],
+    ['de 300 caracteres', 'x'.repeat(300)],
+  ])('ida y vuelta: %s', (_d, motivo) => {
+    expect(ida(motivo)).toBe(motivo);
+  });
+
+  it('un contenido sin motivo da null', () => {
+    expect(
+      motivoDeContenidoCancelacion('Cali → Cartagena\nSale el 18/11/2026'),
+    ).toBeNull();
+    expect(motivoDeContenidoCancelacion('')).toBeNull();
+  });
+
+  it('un motivo vacío da null', () => {
+    expect(
+      motivoDeContenidoCancelacion('Cali → Cartagena\nSale\nMotivo: '),
+    ).toBeNull();
   });
 });

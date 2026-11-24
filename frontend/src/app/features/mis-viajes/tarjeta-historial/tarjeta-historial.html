@@ -1,0 +1,30 @@
+<article class="tarjeta">
+  <div class="tarjeta__datos">
+    <p class="tarjeta__cabecera">
+      <span class="codigo-reserva tarjeta__codigo">{{ item().codigo }}</span>
+      <app-insignia-reserva [etiqueta]="item().etiqueta" />
+    </p>
+    <h2 class="tarjeta__vuelo">
+      Vuelo {{ item().vuelo.codigo }} · {{ item().vuelo.origen }} → {{ item().vuelo.destino }}
+    </h2>
+    <p class="tarjeta__detalle">
+      {{ item().vuelo.salida.fecha }} · {{ item().vuelo.salida.hora }}
+      {{ item().vuelo.salida.zona }} · {{ clase() }} · {{ pasajeros() }}
+    </p>
+  </div>
+
+  <div class="tarjeta__lateral">
+    <p class="tarjeta__total">
+      <span class="tarjeta__total-etiqueta">Total</span>
+      <strong class="tarjeta__total-valor">{{ total() }}</strong>
+    </p>
+    <a
+      class="tarjeta__enlace"
+      [routerLink]="detalle()"
+      [state]="{ volverA: volverA() }"
+      [attr.aria-label]="'Ver detalle de ' + item().codigo"
+    >
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_right</mat-icon>
+    </a>
+  </div>
+</article>

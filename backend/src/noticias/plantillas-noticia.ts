@@ -61,3 +61,21 @@ export function contenidoNoticiaCancelacion(
 ): string {
   return `${origen} → ${destino}\n${textoSalida(salida)}\nMotivo: ${motivo}`;
 }
+
+const SEPARADOR_MOTIVO = '\nMotivo: ';
+
+/**
+ * Inversa de `contenidoNoticiaCancelacion`: el motivo que escribió el
+ * administrador, lo que sigue a la primera aparición de «\nMotivo: ». Las dos
+ * líneas anteriores son ciudades y una fecha, así que nunca lo contienen: un
+ * motivo con saltos de línea o con «Motivo:» dentro se conserva entero. Si el
+ * contenido no trae motivo, `null`.
+ */
+export function motivoDeContenidoCancelacion(contenido: string): string | null {
+  const i = contenido.indexOf(SEPARADOR_MOTIVO);
+  if (i < 0) {
+    return null;
+  }
+  const motivo = contenido.slice(i + SEPARADOR_MOTIVO.length);
+  return motivo.length > 0 ? motivo : null;
+}

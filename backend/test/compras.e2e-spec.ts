@@ -33,6 +33,7 @@ interface Pagina {
     clase: string;
     pasajeros: number;
     total: string;
+    cancelable: boolean;
   }[];
   total: number;
   pagina: number;
@@ -146,6 +147,28 @@ describe('Compras: lista de «Mis viajes» (e2e, HU-17 C7)', () => {
     expect(p3.total).toBe(12);
     const ids = [...p1.elementos, ...p2.elementos].map((e) => e.id);
     expect(new Set(ids).size).toBe(12);
+  });
+
+  it('H1.1: cancelable es true con más de 1 h para la salida (1015 a 3 días; 1009 internacional a 2 h) y false con 40 min (1002)', async () => {
+    const v1015 = await crearVuelo(ds, {
+      origen: 'Cali',
+      destino: 'Cartagena',
+      salida: enHoras(72),
+    });
+    const v1002 = await crearVuelo(ds, { salida: enHoras(40 / 60) });
+    const v1009 = await crearVuelo(ds, {
+      origen: 'Bogotá',
+      destino: 'Miami',
+      salida: enHoras(2),
+    });
+    const c1015 = await compra({ codigoVuelo: v1015.codigo });
+    const c1002 = await compra({ codigoVuelo: v1002.codigo });
+    const c1009 = await compra({ codigoVuelo: v1009.codigo });
+    const p = (await get('/api/compras')).body as Pagina;
+    const porId = new Map(p.elementos.map((e) => [e.id, e.cancelable]));
+    expect(porId.get(c1015.id)).toBe(true);
+    expect(porId.get(c1002.id)).toBe(false);
+    expect(porId.get(c1009.id)).toBe(true);
   });
 
   it('sin compras trae la lista vacía', async () => {

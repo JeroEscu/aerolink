@@ -1,15 +1,50 @@
 import { Clase } from '../../common/enums/clase.enum';
 import { HoraVueloDto } from '../../vuelos/dto/hora-vuelo.dto';
+import type { EtiquetaReserva } from '../dominio/reglas-reserva';
 import { VueloReservaDto } from './cotizacion.dto';
 
-/** Etiqueta de una reserva: una RESERVADA con vencimiento pasado es VENCIDA (V5). */
-export type EtiquetaReserva = 'RESERVADA' | 'VENCIDA' | 'CANCELADA' | 'PAGADA';
+/**
+ * Etiqueta derivada de una reserva (L4, V4, V5): una RESERVADA con vencimiento
+ * pasado es VENCIDA; una PAGADA de un vuelo realizado es REALIZADA y de uno
+ * cancelado, CANCELADA_AEROLINEA.
+ */
+export type { EtiquetaReserva };
+
+export type TipoSolucion = 'REINTEGRAR' | 'REUBICAR' | 'REPROGRAMAR';
+
+/** Compra nueva creada por una reubicación o reprogramación (V10). */
+export class ReferenciaCompraDto {
+  id: string;
+  codigo: string;
+}
+
+/** Solución de fuerza mayor para un viajero (V9, V10, clarificación 1). */
+export class SolucionViajeroDto {
+  tipo: TipoSolucion;
+  /** ISO 8601: cuándo se resolvió. */
+  fecha: string;
+  /** Dígitos enteros (DAT-3); solo REINTEGRAR. */
+  monto: string | null;
+  /** Tarjeta que recibió el reintegro; solo REINTEGRAR. */
+  tarjeta: { tipo: 'CREDITO' | 'DEBITO'; ultimos4: string } | null;
+  /** Solo REUBICAR y REPROGRAMAR. */
+  vueloNuevo: {
+    codigo: number;
+    origen: string;
+    destino: string;
+    salida: HoraVueloDto;
+  } | null;
+  /** Compra nueva que cubre a este viajero; solo REUBICAR y REPROGRAMAR. */
+  compraNueva: ReferenciaCompraDto | null;
+}
 
 export class ViajeroReservaDto {
   nombres: string;
   apellidos: string;
   tipoDocumento: string;
   documento: string;
+  /** Solución de fuerza mayor de su tiquete; nulo si no la tiene. */
+  solucion: SolucionViajeroDto | null;
 }
 
 export class MovimientoReservaDto {
@@ -19,6 +54,22 @@ export class MovimientoReservaDto {
   /** ISO 8601. */
   fecha: string;
   tarjeta: { tipo: 'CREDITO' | 'DEBITO'; ultimos4: string };
+}
+
+/** Reintegro de una compra cancelada o por cancelar (L3). */
+export class ReintegroDto {
+  /** Dígitos enteros (DAT-3). */
+  monto: string;
+  tarjeta: { tipo: 'CREDITO' | 'DEBITO'; ultimos4: string };
+}
+
+/** Vista previa de cancelar una compra PAGADA por salir (HU-18). */
+export class CancelacionCompraDto {
+  cancelable: boolean;
+  /** Mensaje de `HU18-V3`; nulo si se puede cancelar. */
+  motivoNoCancelable: string | null;
+  /** Lo que se reintegraría; nulo si no es cancelable. */
+  reintegroPrevisto: ReintegroDto | null;
 }
 
 /** Detalle de una reserva (GET /api/reservas/:id y respuestas de confirmar y cancelar). */
@@ -50,8 +101,31 @@ export class ReservaDto {
   puedeCancelar: boolean;
   /** Verdadero con una RESERVADA vigente. */
   puedePagar: boolean;
-  /** PAGO y REINTEGRO de la compra (y de sus antecesoras); vacío salvo PAGADA. */
+  /** PAGO y REINTEGRO de la compra (y de sus antecesoras); vacío si no es compra. */
   movimientos: MovimientoReservaDto[];
+  /** Verdadero si hubo pago (`fecha_pago` no nulo): es una compra, también la derivada de V10. */
+  esCompra: boolean;
+  /** Solo PAGADA con el vuelo por salir; nulo en las demás. */
+  cancelacionCompra: CancelacionCompraDto | null;
+  /** Compra CANCELADA por el cliente: su propio REINTEGRO (clarificación 4); nulo en las demás. */
+  cancelacionCliente: CancelacionClienteDto | null;
+  /** CANCELADA_AEROLINEA, o reserva sin pagar cancelada por fuerza mayor (V11); nulo en las demás. */
+  cancelacionAerolinea: CancelacionAerolineaDto | null;
+  /** Reserva de la que viene esta compra (V10, clarificación 7); nulo si no viene de otra. */
+  origen: ReferenciaCompraDto | null;
+}
+
+export class CancelacionClienteDto {
+  /** ISO 8601. */
+  fecha: string;
+  /** Dígitos enteros (DAT-3). */
+  monto: string;
+  tarjeta: { tipo: 'CREDITO' | 'DEBITO'; ultimos4: string };
+}
+
+export class CancelacionAerolineaDto {
+  /** Lo que escribió el administrador; nulo si no se puede leer de la noticia. */
+  motivo: string | null;
 }
 
 /** Respuesta de POST /api/reservas: una reserva por vuelo, en el orden de la petición. */

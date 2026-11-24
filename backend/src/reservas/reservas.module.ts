@@ -7,7 +7,9 @@ import { ComprasService } from './compras.service';
 import { PagoService } from './pago.service';
 import { PagosController } from './pagos.controller';
 import { CarritoService } from './carrito.service';
+import { CancelacionCompraService } from './cancelacion-compra.service';
 import { CancelacionReservaService } from './cancelacion-reserva.service';
+import { HistorialController } from './historial.controller';
 import { MisViajesService } from './mis-viajes.service';
 import { ReservasController } from './reservas.controller';
 import { ReservasService } from './reservas.service';
@@ -20,6 +22,7 @@ import { TareaVencimientoService } from './tarea-vencimiento.service';
     CarritoController,
     PagosController,
     ComprasController,
+    HistorialController,
   ],
   providers: [
     ReservasService,
@@ -28,6 +31,7 @@ import { TareaVencimientoService } from './tarea-vencimiento.service';
     ComprasService,
     MisViajesService,
     CancelacionReservaService,
+    CancelacionCompraService,
     TareaVencimientoService,
   ],
 })

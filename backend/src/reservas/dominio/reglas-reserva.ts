@@ -8,8 +8,15 @@ import {
   VISIBILIDAD_HORAS,
 } from '../../vuelos/constantes-vuelos';
 import { edadEnColombia } from '../../vuelos/dominio/edad';
-import { esVisible } from '../../vuelos/dominio/estado-efectivo';
-import { HORAS_VIGENCIA_RESERVA } from '../constantes-reservas';
+import {
+  efectivamenteProgramado,
+  esVisible,
+} from '../../vuelos/dominio/estado-efectivo';
+import { hoyEnZona, horaVuelo } from '../../vuelos/dominio/hora-vuelo';
+import {
+  HORAS_CANCELACION_COMPRA,
+  HORAS_VIGENCIA_RESERVA,
+} from '../constantes-reservas';
 
 /** Reglas puras de las reservas (J3 a J7, X13, clarificaciones 6 y 7). Sin base de datos ni reloj propio. */
 
@@ -139,4 +146,126 @@ export function motivoRetiro(
     return 'REALIZADO';
   }
   return abiertoAVenta(vuelo, ahora) ? null : 'VENTA_CERRADA';
+}
+
+/**
+ * La compra aún se puede cancelar (L2): faltan más de `HORAS_CANCELACION_COMPRA`
+ * horas para la salida, en nacionales e internacionales. A exactamente 1 h ya no.
+ * El estado del vuelo se comprueba aparte (efectivamente PROGRAMADO).
+ */
+export function compraCancelable(salida: Date, ahora: Date): boolean {
+  return (
+    salida.getTime() - ahora.getTime() > HORAS_CANCELACION_COMPRA * MS_POR_HORA
+  );
+}
+
+/**
+ * Misma regla que `compraCancelable`, en SQL con la hora de la base. El alias
+ * lo escribe el programador, nunca el usuario (SEG-2).
+ */
+export function compraCancelableSql(alias: string): string {
+  if (!/^[a-z_][a-z0-9_]*$/.test(alias)) {
+    throw new Error(`Alias SQL no válido: ${alias}`);
+  }
+  return `(${alias}.salida > now() + ${HORAS_CANCELACION_COMPRA} * interval '1 hour')`;
+}
+
+/**
+ * Motivo (sin el prefijo) por el que una compra no se puede cancelar por la
+ * hora (HU18-V3): el
+ * vuelo sale en el origen «hoy a las HH:MM» o «el DD/MM/AAAA a las HH:MM».
+ */
+export function mensajeCompraNoCancelablePorHora(
+  salida: Date,
+  zonaOrigen: string,
+  ciudadOrigen: string,
+  ahora: Date,
+): string {
+  const h = horaVuelo(salida, zonaOrigen, ciudadOrigen);
+  const esHoy = hoyEnZona(zonaOrigen, salida) === hoyEnZona(zonaOrigen, ahora);
+  const cuando = esHoy
+    ? `hoy a las ${h.hora}`
+    : `el ${h.fecha} a las ${h.hora}`;
+  return `Solo se puede cancelar hasta 1 hora antes de la salida. El vuelo sale ${cuando}, en menos de 1 hora.`;
+}
+
+/** Título del aviso; el 409 lo antepone al motivo, el DTO solo lleva el motivo. */
+export const PREFIJO_COMPRA_NO_CANCELABLE = 'No puedes cancelar esta compra.';
+
+/** Motivo cuando el vuelo se canceló o ya salió (CU-21). */
+export const MENSAJE_COMPRA_VUELO_NO_PROGRAMADO =
+  'No puedes cancelar esta compra: el vuelo ya salió o fue cancelado.';
+
+/** Motivo cuando la compra ya estaba cancelada. */
+export const mensajeCompraYaCancelada = (codigo: string): string =>
+  `La compra ${codigo} ya está cancelada.`;
+
+/**
+ * Etiqueta derivada de una reserva (L4, diccionario `Reserva.etiqueta`), sin
+ * columnas nuevas. Una RESERVADA con el plazo pasado es VENCIDA (V5); una PAGADA
+ * con el vuelo cancelado es CANCELADA_AEROLINEA y con el vuelo realizado (o ya
+ * salido, V4) es REALIZADA. Los demás estados se devuelven tal cual.
+ */
+export type EtiquetaReserva =
+  | 'RESERVADA'
+  | 'VENCIDA'
+  | 'CANCELADA'
+  | 'PAGADA'
+  | 'REALIZADA'
+  | 'CANCELADA_AEROLINEA';
+
+export function etiquetaReserva(datos: {
+  estado: 'RESERVADA' | 'VENCIDA' | 'CANCELADA' | 'PAGADA';
+  /** RESERVADA con el vencimiento ya pasado. */
+  vencida: boolean;
+  /** Estado del vuelo ya con la regla V4 aplicada (`estadoEfectivo`). */
+  estadoVueloEfectivo: EstadoVuelo;
+}): EtiquetaReserva {
+  if (datos.estado === 'RESERVADA' && datos.vencida) {
+    return 'VENCIDA';
+  }
+  if (datos.estado === 'PAGADA') {
+    if (datos.estadoVueloEfectivo === EstadoVuelo.CANCELADO) {
+      return 'CANCELADA_AEROLINEA';
+    }
+    if (datos.estadoVueloEfectivo === EstadoVuelo.REALIZADO) {
+      return 'REALIZADA';
+    }
+  }
+  return datos.estado;
+}
+
+const ALIAS_VALIDO = /^[a-z_][a-z0-9_]*$/;
+
+function validarAlias(...alias: string[]): void {
+  for (const a of alias) {
+    if (!ALIAS_VALIDO.test(a)) {
+      throw new Error(`Alias SQL no válido: ${a}`);
+    }
+  }
+}
+
+/**
+ * Misma regla que `etiquetaReserva`, como `CASE` de SQL con la hora de la base.
+ * Los alias los escribe el programador, nunca el usuario (SEG-2).
+ */
+export function etiquetaReservaSql(aliasR: string, aliasV: string): string {
+  validarAlias(aliasR, aliasV);
+  return `(CASE
+    WHEN ${aliasR}.estado = 'RESERVADA' AND ${aliasR}.fecha_vencimiento <= now() THEN 'VENCIDA'
+    WHEN ${aliasR}.estado = 'PAGADA' AND ${aliasV}.estado = '${EstadoVuelo.CANCELADO}' THEN 'CANCELADA_AEROLINEA'
+    WHEN ${aliasR}.estado = 'PAGADA' AND NOT ${efectivamenteProgramado(aliasV)} THEN 'REALIZADA'
+    ELSE ${aliasR}.estado
+  END)`;
+}
+
+/**
+ * Filtro SQL de la pestaña Historial (L4): VENCIDA, CANCELADA, RESERVADA con el
+ * plazo pasado (V5) y PAGADA cuyo vuelo ya no está efectivamente PROGRAMADO.
+ */
+export function historialSql(aliasR: string, aliasV: string): string {
+  validarAlias(aliasR, aliasV);
+  return `(${aliasR}.estado IN ('VENCIDA', 'CANCELADA')
+    OR (${aliasR}.estado = 'RESERVADA' AND ${aliasR}.fecha_vencimiento <= now())
+    OR (${aliasR}.estado = 'PAGADA' AND NOT ${efectivamenteProgramado(aliasV)}))`;
 }

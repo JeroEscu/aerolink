@@ -11,6 +11,12 @@
       {{ compra().vuelo.salida.fecha }} · {{ compra().vuelo.salida.hora }}
       {{ compra().vuelo.salida.zona }} · {{ clase() }} · {{ pasajeros() }}
     </p>
+    @if (!compra().cancelable) {
+      <p class="tarjeta__motivo">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">info</mat-icon>
+        No se puede cancelar: el vuelo sale en menos de 1 hora.
+      </p>
+    }
   </div>
 
   <div class="tarjeta__lateral">
@@ -20,6 +26,17 @@
     </p>
     <div class="tarjeta__acciones">
       <ng-content select="[acciones]" />
+      @if (compra().cancelable) {
+        <button
+          mat-stroked-button
+          type="button"
+          [attr.aria-label]="'Cancelar compra ' + compra().codigo"
+          (click)="cancelar.emit()"
+        >
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+          Cancelar compra
+        </button>
+      }
     </div>
     <a
       class="tarjeta__enlace"
