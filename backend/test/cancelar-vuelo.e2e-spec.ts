@@ -362,7 +362,12 @@ describe('Cancelar vuelo (e2e, HU-11)', () => {
         .get(`/api/admin/vuelos/${v.codigo}/ventas`)
         .set('Authorization', `Bearer ${tokenAdmin}`)
         .expect(200);
-      expect(r.body).toEqual({ tiquetesPagados: 3, reservasSinPagar: 1 });
+      expect(r.body).toEqual({
+        tiquetesPagados: 3,
+        reservasSinPagar: 1,
+        reservasPagadas: 2,
+        sinVentana: false,
+      });
     });
 
     it('un vuelo sin ventas da ceros y uno inexistente 404', async () => {
@@ -371,7 +376,12 @@ describe('Cancelar vuelo (e2e, HU-11)', () => {
         .get(`/api/admin/vuelos/${v.codigo}/ventas`)
         .set('Authorization', `Bearer ${tokenAdmin}`)
         .expect(200);
-      expect(r.body).toEqual({ tiquetesPagados: 0, reservasSinPagar: 0 });
+      expect(r.body).toEqual({
+        tiquetesPagados: 0,
+        reservasSinPagar: 0,
+        reservasPagadas: 0,
+        sinVentana: false,
+      });
       await http()
         .get('/api/admin/vuelos/999999/ventas')
         .set('Authorization', `Bearer ${tokenAdmin}`)

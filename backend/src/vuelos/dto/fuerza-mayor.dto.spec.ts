@@ -1,11 +1,15 @@
 import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
-import { ConfirmarFuerzaMayorDto } from './fuerza-mayor.dto';
+import { CODIGOS_MOTIVO } from '../dominio/motivos-fuerza-mayor';
+import {
+  ConfirmarFuerzaMayorDto,
+  MENSAJE_MOTIVO,
+  MENSAJE_OTRO_MOTIVO,
+  MENSAJE_OTRO_MOTIVO_PROHIBIDO,
+} from './fuerza-mayor.dto';
 
-const ID = '11111111-1111-4111-8111-111111111111';
-const ID2 = '22222222-2222-4222-8222-222222222222';
-const MOTIVO = 'Cierre del aeropuerto por tormenta';
+const TEXTO_OTRO = 'Cierre por la visita oficial';
 
 function validar(valores: Record<string, unknown>) {
   const dto = plainToInstance(ConfirmarFuerzaMayorDto, valores);
@@ -14,151 +18,96 @@ function validar(valores: Record<string, unknown>) {
     forbidNonWhitelisted: true,
   });
   const mensajes: Record<string, string> = {};
-  const recorrer = (lista: typeof errores, prefijo = '') => {
-    for (const e of lista) {
-      const campo = prefijo ? `${prefijo}.${e.property}` : e.property;
-      if (e.constraints) {
-        mensajes[campo] = Object.values(e.constraints)[0];
-      }
-      recorrer(e.children ?? [], campo);
+  for (const e of errores) {
+    if (e.constraints) {
+      mensajes[e.property] = Object.values(e.constraints)[0];
     }
-  };
-  recorrer(errores);
+  }
   return { dto, mensajes };
 }
 
 const valido = (extra: Record<string, unknown> = {}) => ({
   version: 1,
-  motivo: MOTIVO,
-  resoluciones: [{ idTiquete: ID, tipo: 'REINTEGRAR' }],
+  motivo: 'HUELGA',
   ...extra,
 });
 
-describe('ConfirmarFuerzaMayorDto', () => {
-  it('acepta un lote válido con las tres soluciones y una lista vacía', () => {
-    expect(
-      validar(
-        valido({
-          resoluciones: [
-            { idTiquete: ID, tipo: 'REPROGRAMAR', codigoVueloNuevo: 1020 },
-            { idTiquete: ID2, tipo: 'REINTEGRAR' },
-          ],
-        }),
-      ).mensajes,
-    ).toEqual({});
-    expect(validar(valido({ resoluciones: [] })).mensajes).toEqual({});
-  });
-
-  it('recorta los espacios del motivo antes de contar', () => {
-    const { dto, mensajes } = validar(valido({ motivo: `   ${MOTIVO}  ` }));
-    expect(mensajes).toEqual({});
-    expect(dto.motivo).toBe(MOTIVO);
-  });
-
-  it.each([
-    ['5 caracteres', 'corto'],
-    ['5 con espacios alrededor', '   corto   '],
-    ['9 caracteres', '123456789'],
-    ['301 caracteres', 'x'.repeat(301)],
-    ['vacío', ''],
-    ['un número', 123],
-  ])('el motivo %s es inválido, en español', (_n, motivo) => {
-    expect(validar(valido({ motivo })).mensajes.motivo).toBe(
-      'El motivo debe tener entre 10 y 300 caracteres.',
-    );
-  });
-
-  it('el límite del motivo: 10 y 300 caracteres exactos son válidos', () => {
-    expect(validar(valido({ motivo: '1234567890' })).mensajes).toEqual({});
-    expect(validar(valido({ motivo: 'x'.repeat(300) })).mensajes).toEqual({});
-  });
-
-  it.each([0, -1, 1.5, '1', null, 2147483648])(
-    'la versión %p es inválida',
-    (version) => {
-      expect(validar(valido({ version })).mensajes.version).toBe(
-        'La versión del vuelo no es válida.',
-      );
+describe('ConfirmarFuerzaMayorDto (E5, E6)', () => {
+  it.each(CODIGOS_MOTIVO.filter((c) => c !== 'OTRO'))(
+    'acepta el motivo %s sin texto',
+    (motivo) => {
+      expect(validar(valido({ motivo })).mensajes).toEqual({});
     },
   );
 
-  it('acepta hasta 250 resoluciones y rechaza 251', () => {
-    const lote = (n: number) =>
-      Array.from({ length: n }, (_, i) => ({
-        idTiquete: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
-        tipo: 'REINTEGRAR',
-      }));
-    expect(validar(valido({ resoluciones: lote(250) })).mensajes).toEqual({});
-    expect(
-      validar(valido({ resoluciones: lote(251) })).mensajes.resoluciones,
-    ).toBe('Envía entre 0 y 250 resoluciones, una por tiquete.');
-  });
-
-  it('rechaza tiquetes repetidos y listas que no son listas', () => {
-    expect(
-      validar(
-        valido({
-          resoluciones: [
-            { idTiquete: ID, tipo: 'REINTEGRAR' },
-            { idTiquete: ID, tipo: 'REINTEGRAR' },
-          ],
-        }),
-      ).mensajes.resoluciones,
-    ).toBe('Envía entre 0 y 250 resoluciones, una por tiquete.');
-    expect(
-      validar(valido({ resoluciones: 'x' })).mensajes.resoluciones,
-    ).toBeDefined();
-    expect(
-      validar({ version: 1, motivo: MOTIVO }).mensajes.resoluciones,
-    ).toBeDefined();
-  });
-
-  it('el vuelo nuevo es obligatorio salvo en REINTEGRAR y está prohibido en REINTEGRAR', () => {
-    expect(
-      validar(
-        valido({ resoluciones: [{ idTiquete: ID, tipo: 'REPROGRAMAR' }] }),
-      ).mensajes['resoluciones.0.codigoVueloNuevo'],
-    ).toBe('Elige el vuelo nuevo.');
-    expect(
-      validar(
-        valido({
-          resoluciones: [
-            { idTiquete: ID, tipo: 'REUBICAR', codigoVueloNuevo: 0 },
-          ],
-        }),
-      ).mensajes['resoluciones.0.codigoVueloNuevo'],
-    ).toBe('Elige el vuelo nuevo.');
-    expect(
-      validar(
-        valido({
-          resoluciones: [
-            { idTiquete: ID, tipo: 'REINTEGRAR', codigoVueloNuevo: 1020 },
-          ],
-        }),
-      ).mensajes['resoluciones.0.codigoVueloNuevo'],
-    ).toBe('Reintegrar no lleva vuelo nuevo.');
-  });
-
-  it('valida el tiquete y el tipo de cada resolución', () => {
-    const { mensajes } = validar(
-      valido({ resoluciones: [{ idTiquete: 'abc', tipo: 'BORRAR' }] }),
+  it('acepta «Otro» con su texto y lo recorta antes de contar', () => {
+    const { dto, mensajes } = validar(
+      valido({ motivo: 'OTRO', otroMotivo: `   ${TEXTO_OTRO}  ` }),
     );
-    expect(mensajes['resoluciones.0.idTiquete']).toBe(
-      'El tiquete no es válido.',
-    );
-    expect(mensajes['resoluciones.0.tipo']).toBe(
-      'Elige una solución: reprogramar, reubicar o reintegrar.',
-    );
+    expect(mensajes).toEqual({});
+    expect(dto.otroMotivo).toBe(TEXTO_OTRO);
   });
 
-  it('rechaza campos no declarados, también dentro de una resolución', () => {
-    expect(validar(valido({ otro: 1 })).mensajes.otro).toBeDefined();
+  it.each([
+    ['10 caracteres exactos', '1234567890', true],
+    ['300 caracteres exactos', 'a'.repeat(300), true],
+    ['9 caracteres', '123456789', false],
+    ['301 caracteres', 'a'.repeat(301), false],
+    ['9 caracteres con espacios alrededor', '   123456789   ', false],
+    ['vacío', '', false],
+    ['solo espacios', '            ', false],
+  ])('«Otro» con %s', (_nombre, texto, ok) => {
+    const { mensajes } = validar(valido({ motivo: 'OTRO', otroMotivo: texto }));
+    expect(mensajes).toEqual(ok ? {} : { otroMotivo: MENSAJE_OTRO_MOTIVO });
+  });
+
+  it('«Otro» sin texto o con un texto que no es cadena es un error en otroMotivo', () => {
+    expect(validar(valido({ motivo: 'OTRO' })).mensajes).toEqual({
+      otroMotivo: MENSAJE_OTRO_MOTIVO,
+    });
     expect(
-      validar(
-        valido({
-          resoluciones: [{ idTiquete: ID, tipo: 'REINTEGRAR', monto: 5 }],
-        }),
-      ).mensajes['resoluciones.0.monto'],
-    ).toBeDefined();
+      validar(valido({ motivo: 'OTRO', otroMotivo: 12345678901 })).mensajes,
+    ).toEqual({ otroMotivo: MENSAJE_OTRO_MOTIVO });
+  });
+
+  it('con un motivo de la lista el texto está prohibido', () => {
+    expect(
+      validar(valido({ motivo: 'HUELGA', otroMotivo: TEXTO_OTRO })).mensajes,
+    ).toEqual({ otroMotivo: MENSAJE_OTRO_MOTIVO_PROHIBIDO });
+  });
+
+  it.each([
+    ['un texto libre', 'Tormenta en la ruta'],
+    ['el texto de la lista', 'Huelga o paro del personal'],
+    ['minúsculas', 'huelga'],
+    ['vacío', ''],
+    ['un número', 3],
+    ['nulo', null],
+  ])('rechaza un motivo que es %s', (_nombre, motivo) => {
+    expect(validar(valido({ motivo })).mensajes).toEqual({
+      motivo: MENSAJE_MOTIVO,
+    });
+  });
+
+  it('sin motivo es un error solo en motivo (no se valida otroMotivo)', () => {
+    expect(validar({ version: 1 }).mensajes).toEqual({
+      motivo: MENSAJE_MOTIVO,
+    });
+  });
+
+  it.each([0, -1, 1.5, '1', null, 2147483648])(
+    'rechaza la versión %p',
+    (version) => {
+      expect(Object.keys(validar(valido({ version })).mensajes)).toEqual([
+        'version',
+      ]);
+    },
+  );
+
+  it('rechaza campos no declarados, como las resoluciones de la 011 (DAT-5)', () => {
+    expect(validar(valido({ resoluciones: [] })).mensajes).toHaveProperty(
+      'resoluciones',
+    );
+    expect(validar(valido({ extra: 1 })).mensajes).toHaveProperty('extra');
   });
 });

@@ -15,7 +15,7 @@ import { NoticiasService } from '../src/noticias/noticias.service';
 import { DisponibilidadService } from '../src/vuelos/disponibilidad.service';
 import { tarjetaDeTiquetesSql } from '../src/vuelos/dominio/cadena-reserva';
 import { FuerzaMayorService } from '../src/vuelos/fuerza-mayor.service';
-import { ConfirmarFuerzaMayorDto } from '../src/vuelos/dto/fuerza-mayor.dto';
+import { cargarTiquetesReserva } from '../src/vuelos/reembolso-fuerza-mayor';
 import {
   CLIENTES_DEMO,
   LAURA,
@@ -584,54 +584,64 @@ describe('seed:demo (e2e, B6)', () => {
           app.get(DisponibilidadService),
           noticias,
           correoBrevo,
+          config,
         ),
       };
     };
 
-    it('B5.2: dos vuelos con pagados y reservados en ambas clases, candidatos para reprogramar y reubicar, uno sin cupo y una reserva con un menor', async () => {
+    it('B5.2: dos vuelos con pagados y reservados en ambas clases, candidatos sin cupo y una reserva con un menor', async () => {
       await sembrar();
       const cod = await codigos();
-      const { servicio } = fuerzaMayorConBrevo();
+      const disponibilidad = app.get(DisponibilidadService);
+      const pagadosPorClase = async (codigo: number) => {
+        const f: { clase: string; n: string }[] = await ds.query(
+          `SELECT t.clase, count(*) AS n
+           FROM reserva r JOIN tiquete t ON t.id_reserva = r.id_reserva
+           WHERE r.codigo_vuelo = $1 AND r.estado = 'PAGADA' GROUP BY t.clase`,
+          [codigo],
+        );
+        return new Map(f.map((x) => [x.clase, Number(x.n)]));
+      };
 
-      const v24 = await servicio.obtener(cod[23]);
-      expect(v24.conteos.economica).toBeGreaterThan(0);
-      expect(v24.conteos.primera).toBeGreaterThan(0);
-      expect(v24.conteos.reservasSinPagar).toBe(3);
-      const porAccion = (a: string) =>
-        v24.candidatos.filter((c) => c.accion === a).map((c) => c.codigo);
-      expect(porAccion('REPROGRAMAR')).toEqual([cod[18], cod[19]]);
-      expect(porAccion('REUBICAR')).toEqual(
-        expect.arrayContaining([cod[5], cod[22]]),
-      );
-      // El 19 tiene la primera llena: candidato sin cupo en esa clase.
-      const c19 = v24.candidatos.find((c) => c.codigo === cod[18])!;
-      expect(c19.cupos).toEqual({ ECONOMICA: 125, PRIMERA: 0 });
-      // Una reserva con un adulto en primera y un menor de 9 años en económica.
-      const mixta = v24.reservas.find((r) => r.incluyeMenor)!;
+      const v24 = await pagadosPorClase(cod[23]);
+      expect(v24.get('ECONOMICA')).toBeGreaterThan(0);
+      expect(v24.get('PRIMERA')).toBeGreaterThan(0);
       expect(
-        mixta.tiquetes
-          .map((t) => [t.clase, t.viajero.menor, t.viajero.edad])
-          .sort(),
-      ).toEqual([
-        ['ECONOMICA', true, 9],
-        ['PRIMERA', false, expect.any(Number) as number],
+        (await disponibilidad.resumenVentas(cod[23])).reservasSinPagar,
+      ).toBe(3);
+      // El 19 tiene la primera llena y el 25 está lleno: candidatos sin cupo en esa clase.
+      const cupos = await disponibilidad.cuposDeVuelos([cod[18], cod[24]]);
+      expect(cupos.get(cod[18])).toEqual({ ECONOMICA: 125, PRIMERA: 0 });
+      expect(cupos.get(cod[24])).toEqual({ ECONOMICA: 0, PRIMERA: 0 });
+      // Una reserva con un adulto en primera y un menor de 9 años en económica.
+      const mixta: { clase: string; edad: number }[] = await ds.query(
+        `SELECT t.clase, extract(year from age(v.fecha_nacimiento))::int AS edad
+         FROM reserva r JOIN tiquete t ON t.id_reserva = r.id_reserva
+         JOIN viajero v ON v.id_viajero = t.id_viajero
+         WHERE r.codigo_vuelo = $1 AND r.estado = 'PAGADA'
+           AND EXISTS (SELECT 1 FROM tiquete t2 JOIN viajero v2 ON v2.id_viajero = t2.id_viajero
+                       WHERE t2.id_reserva = r.id_reserva
+                         AND v2.fecha_nacimiento > current_date - interval '18 years')
+         ORDER BY t.clase`,
+        [cod[23]],
+      );
+      expect(mixta.map((x) => [x.clase, x.edad < 18])).toEqual([
+        ['ECONOMICA', true],
+        ['PRIMERA', false],
       ]);
 
-      const v11 = await servicio.obtener(cod[10]);
-      expect(v11.conteos.economica).toBeGreaterThan(0);
-      expect(v11.conteos.primera).toBeGreaterThan(0);
-      expect(v11.conteos.reservasSinPagar).toBe(2);
-      const c25 = v11.candidatos.find((c) => c.codigo === cod[24])!;
-      expect(c25.accion).toBe('REPROGRAMAR');
-      expect(c25.cupos).toEqual({ ECONOMICA: 0, PRIMERA: 0 });
-      expect(v11.candidatos.map((c) => c.codigo)).toEqual(
-        expect.arrayContaining([cod[9], cod[0], cod[4], cod[11]]),
-      );
+      const v11 = await pagadosPorClase(cod[10]);
+      expect(v11.get('ECONOMICA')).toBeGreaterThan(0);
+      expect(v11.get('PRIMERA')).toBeGreaterThan(0);
+      expect(
+        (await disponibilidad.resumenVentas(cod[10])).reservasSinPagar,
+      ).toBe(2);
 
       // Vuelo 15: solo reservas sin pagar (HU12-V7).
-      const v15 = await servicio.obtener(cod[14]);
-      expect(v15.reservas).toEqual([]);
-      expect(v15.conteos.reservasSinPagar).toBe(2);
+      expect((await pagadosPorClase(cod[14])).size).toBe(0);
+      expect(
+        (await disponibilidad.resumenVentas(cod[14])).reservasSinPagar,
+      ).toBe(2);
     });
 
     it('B5.3: los datos sembrados cumplen RF-20, J4 y RF-27', async () => {
@@ -727,16 +737,20 @@ describe('seed:demo (e2e, B6)', () => {
         [tiquetes.map((t) => t.id_tiquete)],
       );
       expect(tarjeta.map((t) => t.ultimos4)).toEqual(['0002', '0002']);
-      // Cancelar el vuelo 1 muestra el reintegro por la cadena, a esa tarjeta.
-      const { servicio } = fuerzaMayorConBrevo();
-      const pantalla = await servicio.obtener(cod[0]);
-      const delTPrima = pantalla.reservas.find((r) =>
-        r.tiquetes.some((t) => t.tarjetaUltimos4 === '0002'),
+      // Cancelar el vuelo 1 reembolsaría por la cadena, a esa tarjeta.
+      const pendientes = await cargarTiquetesReserva(
+        ds.manager,
+        { codigoVuelo: cod[0] },
+        new Date(),
       );
-      expect(delTPrima).toBeDefined();
+      expect(
+        pendientes.some((r) =>
+          r.tiquetes.some((t) => t.tarjeta?.ultimos4 === '0002'),
+        ),
+      ).toBe(true);
     });
 
-    it('B5.4: cancelar el vuelo 24 con las tres soluciones se completa y, con brevo simulado, no se envía ningún correo a @example.test', async () => {
+    it('B5.4: cancelar el vuelo 24 deja sus reservas pagadas pendientes de solución y, con brevo simulado, no se envía ningún correo a @example.test', async () => {
       await sembrar();
       const cod = await codigos();
       const { servicio, correoBrevo } = fuerzaMayorConBrevo();
@@ -744,62 +758,36 @@ describe('seed:demo (e2e, B6)', () => {
         .spyOn(globalThis, 'fetch')
         .mockResolvedValue({ ok: true, status: 201 } as Response);
       try {
-        const antes = await servicio.obtener(cod[23]);
+        const v: { version: number }[] = await ds.query(
+          `SELECT version FROM vuelo WHERE codigo_vuelo = $1`,
+          [cod[23]],
+        );
         const saldosAntes: { s: string }[] = await ds.query(
           `SELECT sum(saldo)::text AS s FROM tarjeta_simulada`,
         );
-        const resoluciones: ConfirmarFuerzaMayorDto['resoluciones'] = [];
-        let economicas = 0;
-        for (const reserva of antes.reservas) {
-          for (const t of reserva.tiquetes) {
-            if (reserva.incluyeMenor || t.clase === 'PRIMERA') {
-              // La reserva con el menor va unida al mismo vuelo (V9); primera, a Miami.
-              resoluciones.push({
-                idTiquete: t.idTiquete,
-                tipo: 'REUBICAR',
-                codigoVueloNuevo: cod[22],
-              } as ConfirmarFuerzaMayorDto['resoluciones'][number]);
-            } else if (economicas++ % 2 === 0) {
-              resoluciones.push({
-                idTiquete: t.idTiquete,
-                tipo: 'REPROGRAMAR',
-                codigoVueloNuevo: cod[19],
-              } as ConfirmarFuerzaMayorDto['resoluciones'][number]);
-            } else {
-              resoluciones.push({
-                idTiquete: t.idTiquete,
-                tipo: 'REINTEGRAR',
-              } as ConfirmarFuerzaMayorDto['resoluciones'][number]);
-            }
-          }
-        }
+        const resolucionesAntes = await contar('resolucion_afectacion');
         const resultado = await servicio.confirmar(cod[23], {
-          version: antes.vuelo.version,
-          motivo: 'Cierre del aeropuerto por tormenta eléctrica',
-          resoluciones,
+          version: v[0].version,
+          motivo: 'CIERRE_AEROPUERTO',
         });
         await correoBrevo.esperarPendientes();
 
         expect(resultado.estado).toBe('CANCELADO');
-        expect(resultado.reprogramados).toBeGreaterThan(0);
-        expect(resultado.reubicados).toBeGreaterThan(0);
-        expect(resultado.reintegrados).toBeGreaterThan(0);
+        expect(resultado.motivo).toBe(
+          'Cierre del aeropuerto o del espacio aéreo',
+        );
+        expect(resultado.sinVentana).toBe(false);
+        expect(resultado.reservasPendientes).toBeGreaterThan(0);
         expect(resultado.reservasSinPagarCanceladas).toBe(3);
-        expect(
-          await contar(
-            `resolucion_afectacion WHERE codigo_vuelo_nuevo IS NULL`,
-          ),
-        ).toBe(resultado.reintegrados);
-        // Todos los destinatarios son @example.test: no se llamó a Brevo.
-        expect(fetchSimulado).not.toHaveBeenCalled();
-        expect(correo.correosEnMemoria()).toHaveLength(0);
-        // Los saldos suben exactamente por los reintegros.
+        // Con ventana no se guarda ninguna resolución ni se mueve dinero (E6).
+        expect(await contar('resolucion_afectacion')).toBe(resolucionesAntes);
         const saldosDespues: { s: string }[] = await ds.query(
           `SELECT sum(saldo)::text AS s FROM tarjeta_simulada`,
         );
-        expect(Number(saldosDespues[0].s) - Number(saldosAntes[0].s)).toBe(
-          Number(resultado.totalReintegrado),
-        );
+        expect(saldosDespues[0].s).toBe(saldosAntes[0].s);
+        // Todos los destinatarios son @example.test: no se llamó a Brevo.
+        expect(fetchSimulado).not.toHaveBeenCalled();
+        expect(correo.correosEnMemoria()).toHaveLength(0);
       } finally {
         fetchSimulado.mockRestore();
       }

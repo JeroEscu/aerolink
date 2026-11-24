@@ -10,7 +10,7 @@ import { bloquearTarjetas } from '../finanzas/dominio/bloqueo-tarjetas';
 import { encadenarSaldos } from '../finanzas/dominio/saldos';
 import { DisponibilidadService } from '../vuelos/disponibilidad.service';
 import { estadoEfectivo } from '../vuelos/dominio/estado-efectivo';
-import { sumarDigitos } from '../vuelos/dominio/lote-fuerza-mayor';
+import { sumarDigitos } from '../vuelos/dominio/solucion-reserva';
 import { destinatariosCompra } from './dominio/destinatarios-correo';
 import {
   compraCancelable,

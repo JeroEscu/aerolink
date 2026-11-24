@@ -40,7 +40,12 @@ function crear(
     ),
     tieneVentas: jest.fn(() => Promise.resolve(ventas)),
     resumenVentas: jest.fn(() =>
-      Promise.resolve({ tiquetesPagados: 4, reservasSinPagar: 1 }),
+      Promise.resolve({
+        tiquetesPagados: 4,
+        reservasSinPagar: 1,
+        reservasPagadas: 2,
+        sinVentana: false,
+      }),
     ),
   };
   const servicio = new CancelacionVueloService(
@@ -122,6 +127,8 @@ describe('CancelacionVueloService', () => {
     expect(await servicio.ventas(1011)).toEqual({
       tiquetesPagados: 4,
       reservasSinPagar: 1,
+      reservasPagadas: 2,
+      sinVentana: false,
     });
   });
 });

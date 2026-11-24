@@ -286,7 +286,7 @@ describe('Pagos: concurrencia (e2e, PRU-7, K2, W6)', () => {
     });
     const duenio = await cliente();
     const tarjetaDuenio = await crearTarjeta(ds, duenio.id, 1_000_000);
-    const previa = await crearReserva(ds, {
+    await crearReserva(ds, {
       codigoVuelo: v.codigo,
       idCliente: duenio.id,
       estado: EstadoReserva.PAGADA,
@@ -307,14 +307,7 @@ describe('Pagos: concurrencia (e2e, PRU-7, K2, W6)', () => {
         'post',
         `/admin/vuelos/${v.codigo}/fuerza-mayor`,
         firmarToken(admin.id),
-        {
-          version: 1,
-          motivo: 'Cierre del aeropuerto por tormenta eléctrica',
-          resoluciones: previa.idsTiquete.map((idTiquete) => ({
-            idTiquete,
-            tipo: 'REINTEGRAR',
-          })),
-        },
+        { version: 1, motivo: 'HUELGA' },
       ),
     ]);
     for (const x of r) {

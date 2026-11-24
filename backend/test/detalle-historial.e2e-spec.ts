@@ -14,6 +14,7 @@ import {
   crearReserva,
   crearTarjeta,
   crearViajero,
+  resolverTiquetes,
   crearVuelo,
 } from './utilidades/fabricas-vuelos';
 import { firmarToken } from './utilidades/firmar-token';
@@ -97,11 +98,11 @@ describe('Detalle de reservas y compras en el historial (e2e, HU-19)', () => {
     );
     return f[0].u;
   };
-  const cancelarVuelo = (codigo: number, resoluciones: object[]) =>
+  const cancelarVuelo = (codigo: number) =>
     http()
       .post(`/api/admin/vuelos/${codigo}/fuerza-mayor`)
       .set('Authorization', `Bearer ${tokenAdmin}`)
-      .send({ version: 1, motivo: MOTIVO, resoluciones });
+      .send({ version: 1, motivo: 'OTRO', otroMotivo: MOTIVO });
 
   beforeAll(async () => {
     app = await crearAppE2e();
@@ -263,20 +264,23 @@ describe('Detalle de reservas y compras en el historial (e2e, HU-19)', () => {
         fechaCancelacion: enHoras(-2),
         tiquetes: [{ clase: Clase.ECONOMICA }],
       });
-      const r = await cancelarVuelo(v.codigo, [
-        { idTiquete: ra.idsTiquete[0], tipo: 'REINTEGRAR' },
-        {
-          idTiquete: ra.idsTiquete[1],
-          tipo: 'REUBICAR',
-          codigoVueloNuevo: n2.codigo,
-        },
-        {
-          idTiquete: rb.idsTiquete[0],
-          tipo: 'REPROGRAMAR',
-          codigoVueloNuevo: n1.codigo,
-        },
-      ]);
+      // El administrador solo cancela (E6); la solución de cada viajero la deja
+      // lista la fábrica, como la dejaría el comprador (V10).
+      const r = await cancelarVuelo(v.codigo);
       expect(r.status).toBe(200);
+      await resolverTiquetes(ds, ra.id, {
+        tipo: 'REINTEGRAR',
+        idsTiquete: [ra.idsTiquete[0]],
+      });
+      await resolverTiquetes(ds, ra.id, {
+        tipo: 'REUBICAR',
+        codigoVueloNuevo: n2.codigo,
+        idsTiquete: [ra.idsTiquete[1]],
+      });
+      await resolverTiquetes(ds, rb.id, {
+        tipo: 'REPROGRAMAR',
+        codigoVueloNuevo: n1.codigo,
+      });
       return { v, n1, n2, ra, rb, sinPagar, antes };
     };
 

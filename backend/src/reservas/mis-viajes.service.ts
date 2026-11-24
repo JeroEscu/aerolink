@@ -9,7 +9,7 @@ import { motivoDeContenidoCancelacion } from '../noticias/plantillas-noticia';
 import { efectivamenteProgramado } from '../vuelos/dominio/estado-efectivo';
 import { ultimos4 } from '../finanzas/dominio/reglas-billetera';
 import { horaVuelo } from '../vuelos/dominio/hora-vuelo';
-import { sumarDigitos } from '../vuelos/dominio/lote-fuerza-mayor';
+import { sumarDigitos } from '../vuelos/dominio/solucion-reserva';
 import { TAMANO_PAGINA_RESERVAS } from './constantes-reservas';
 import {
   compraCancelable,

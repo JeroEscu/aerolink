@@ -1,11 +1,18 @@
+import { Clase } from '../common/enums/clase.enum';
+import { TipoTarjeta } from '../common/enums/tipo-tarjeta.enum';
 import { CorreoParaEnviar } from '../correo/correo.service';
 import {
   DatosVueloCancelado,
   SolucionTiquete,
+  plantillaFuerzaMayorAvisoSolucion,
   plantillaFuerzaMayorComprador,
+  plantillaFuerzaMayorInformativoViajero,
+  plantillaFuerzaMayorReembolsoInmediatoComprador,
+  plantillaFuerzaMayorReembolsoInmediatoViajero,
   plantillaFuerzaMayorReservaSinPago,
   plantillaFuerzaMayorViajero,
 } from '../correo/plantillas/fuerza-mayor';
+import { destinatariosCompra } from '../reservas/dominio/destinatarios-correo';
 
 /** Tiquete afectado con el correo de su viajero. */
 export interface TiqueteAfectado extends SolucionTiquete {
@@ -68,6 +75,137 @@ export function armarCorreos(
       });
     }
   }
+  for (const r of datos.sinPago) {
+    correos.push({
+      para: r.correoComprador,
+      ...plantillaFuerzaMayorReservaSinPago({
+        vuelo: datos.vuelo,
+        codigoReserva: r.codigoReserva,
+      }),
+    });
+  }
+  return correos;
+}
+
+/* ---------- Cancelación del administrador (feature 020, E8) ---------- */
+
+/** Reserva pagada que queda pendiente de solución (con ventana): correos 1 y 2. */
+export interface ReservaPendienteAvisada {
+  idReserva: string;
+  codigoReserva: string;
+  correoComprador: string;
+  viajeros: { viajero: string; clase: Clase; correo: string }[];
+  plazo: Date;
+}
+
+/** Reserva reembolsada de inmediato (sin ventana): correo 3. */
+export interface ReservaReembolsadaInmediato {
+  codigoReserva: string;
+  correoComprador: string;
+  /** Dígitos enteros (DAT-3). */
+  monto: string;
+  tarjeta: { tipo: TipoTarjeta; ultimos4: string };
+  correosViajeros: string[];
+}
+
+export interface DatosCorreosCancelacion {
+  vuelo: DatosVueloCancelado;
+  /** `FRONTEND_URL` sin barra final. */
+  urlBase: string;
+  pendientes: ReservaPendienteAvisada[];
+  reembolsadas: ReservaReembolsadaInmediato[];
+  /** Reservas RESERVADA vigentes que se cancelaron (V11). */
+  sinPago: { codigoReserva: string; correoComprador: string }[];
+}
+
+/**
+ * Correos de la cancelación del administrador (E8), después del COMMIT:
+ * - Con ventana: el aviso con enlace (1) al comprador de cada reserva pendiente
+ *   y el informativo (2) a cada viajero con otro correo; sin enlace ni nombre
+ *   del comprador.
+ * - Sin ventana: solo el del reembolso (3), sin el 1 ni el 2 (clarificación 4):
+ *   al comprador con monto y tarjeta, a cada viajero sin ellos.
+ * - V11 a cada comprador de una reserva sin pagar cancelada.
+ * Cada dirección recibe un solo correo de su tipo; si el viajero tiene la
+ * dirección del comprador, solo el del comprador (sin distinguir mayúsculas).
+ */
+export function armarCorreosCancelacion(
+  datos: DatosCorreosCancelacion,
+): CorreoParaEnviar[] {
+  const correos: CorreoParaEnviar[] = [];
+  const informados = new Set<string>();
+  const nuevo = (correo: string): boolean => {
+    const llave = correo.trim().toLowerCase();
+    if (llave === '' || informados.has(llave)) {
+      return false;
+    }
+    informados.add(llave);
+    return true;
+  };
+
+  for (const r of datos.pendientes) {
+    correos.push({
+      para: r.correoComprador,
+      ...plantillaFuerzaMayorAvisoSolucion({
+        vuelo: datos.vuelo,
+        codigoReserva: r.codigoReserva,
+        viajeros: r.viajeros.map((v) => ({
+          viajero: v.viajero,
+          clase: v.clase,
+        })),
+        plazo: r.plazo,
+        enlace: `${datos.urlBase}/mis-viajes/${r.idReserva}/solucion`,
+      }),
+    });
+    const { viajeros } = destinatariosCompra(
+      r.correoComprador,
+      r.viajeros.map((v) => v.correo).filter((c) => c.trim() !== ''),
+    );
+    for (const correo of viajeros) {
+      if (nuevo(correo)) {
+        correos.push({
+          para: correo,
+          ...plantillaFuerzaMayorInformativoViajero({ vuelo: datos.vuelo }),
+        });
+      }
+    }
+  }
+
+  const reembolsados = new Set<string>();
+  const nuevoReembolso = (correo: string): boolean => {
+    const llave = correo.trim().toLowerCase();
+    if (llave === '' || reembolsados.has(llave)) {
+      return false;
+    }
+    reembolsados.add(llave);
+    return true;
+  };
+  for (const r of datos.reembolsadas) {
+    correos.push({
+      para: r.correoComprador,
+      ...plantillaFuerzaMayorReembolsoInmediatoComprador({
+        vuelo: datos.vuelo,
+        codigoReserva: r.codigoReserva,
+        monto: r.monto,
+        tarjeta: r.tarjeta,
+      }),
+    });
+    const { viajeros } = destinatariosCompra(
+      r.correoComprador,
+      r.correosViajeros.filter((c) => c.trim() !== ''),
+    );
+    for (const correo of viajeros) {
+      if (nuevoReembolso(correo)) {
+        correos.push({
+          para: correo,
+          ...plantillaFuerzaMayorReembolsoInmediatoViajero({
+            vuelo: datos.vuelo,
+          }),
+        });
+      }
+    }
+  }
+
   for (const r of datos.sinPago) {
     correos.push({
       para: r.correoComprador,

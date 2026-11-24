@@ -21,7 +21,6 @@ import { CancelarVueloDto, VueloCanceladoDto } from './dto/cancelar-vuelo.dto';
 import { VentasVueloDto } from './dto/ventas-vuelo.dto';
 import {
   ConfirmarFuerzaMayorDto,
-  PantallaFuerzaMayorDto,
   ResultadoFuerzaMayorDto,
 } from './dto/fuerza-mayor.dto';
 import { FuerzaMayorService } from './fuerza-mayor.service';
@@ -117,15 +116,7 @@ export class VuelosAdminController {
     return this.cancelacion.cancelar(codigoDeRuta(codigo), dto.version);
   }
 
-  /** Datos de la pantalla de cancelación por fuerza mayor (HU-12). */
-  @Get(':codigo/fuerza-mayor')
-  pantallaFuerzaMayor(
-    @Param('codigo') codigo: string,
-  ): Promise<PantallaFuerzaMayorDto> {
-    return this.fuerzaMayor.obtener(codigoDeRuta(codigo));
-  }
-
-  /** Cancela el vuelo y aplica el lote de resoluciones (HU-12). JSON. */
+  /** Cancela el vuelo por fuerza mayor con un motivo de la lista (HU-12, E5, E6). JSON. */
   @Post(':codigo/fuerza-mayor')
   @HttpCode(200)
   confirmarFuerzaMayor(
