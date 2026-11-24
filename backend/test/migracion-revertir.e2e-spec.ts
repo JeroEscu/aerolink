@@ -46,7 +46,7 @@ const npm = (script: string) =>
     stdio: 'pipe',
   });
 
-describe('Migraciones BaseDeReservas y BaseDeVuelos: vaciar, revertir y volver a aplicar (e2e)', () => {
+describe('Migraciones ResolucionAutomatica, BaseDeReservas y BaseDeVuelos: vaciar, revertir y volver a aplicar (e2e)', () => {
   let app: NestExpressApplication;
   let ds: DataSource;
 
@@ -102,6 +102,12 @@ describe('Migraciones BaseDeReservas y BaseDeVuelos: vaciar, revertir y volver a
       [tabla],
     );
     return filas.map((f) => f.conname);
+  };
+
+  const revertir = (veces: number) => {
+    for (let i = 0; i < veces; i++) {
+      npm('migration:revert');
+    }
   };
 
   const estadoDeLaSecuencia = async (): Promise<string> => {
@@ -205,6 +211,7 @@ describe('Migraciones BaseDeReservas y BaseDeVuelos: vaciar, revertir y volver a
       ]),
     );
     expect(await columnas('tiquete')).toContain('porcentaje_descuento');
+    expect(await columnas('resolucion_afectacion')).toContain('automatica');
     expect(await columnas('viajero')).toEqual(
       expect.arrayContaining(['tipo_documento', 'genero_otro']),
     );
@@ -224,14 +231,14 @@ describe('Migraciones BaseDeReservas y BaseDeVuelos: vaciar, revertir y volver a
     }
   };
 
-  it('E2, E3: vacía las seis tablas al aplicar; revertir restaura BaseDeVuelos y se vuelven a aplicar las dos', async () => {
+  it('E2, E3: vacía las seis tablas al aplicar; revertir restaura BaseDeVuelos y se vuelven a aplicar las tres', async () => {
     await limpiarBase(ds);
     await crearCuenta(ds, { tipo: TipoUsuario.ROOT });
     const cliente = (await crearCuenta(ds)).id;
     expect(await cuentasRoot()).toBe('1');
     try {
-      // ---- E2: del esquema provisional al definitivo.
-      npm('migration:revert');
+      // ---- E2: del esquema provisional al definitivo (revierte ResolucionAutomatica y BaseDeReservas).
+      revertir(2);
       expect(await tablasExistentes()).not.toContain('carrito');
       const vuelo = await crearVuelo(ds);
       await ds.query(
@@ -284,7 +291,7 @@ describe('Migraciones BaseDeReservas y BaseDeVuelos: vaciar, revertir y volver a
 
       // ---- E3: revertir con datos en las tablas de la 015.
       await sembrarDefinitivo(cliente, vuelo.codigo);
-      npm('migration:revert');
+      revertir(2);
       let tablas = await tablasExistentes();
       expect(tablas).not.toContain('carrito');
       expect(await columnas('reserva')).not.toContain('fecha_pago');
@@ -309,8 +316,8 @@ describe('Migraciones BaseDeReservas y BaseDeVuelos: vaciar, revertir y volver a
       }
       expect(await conteo('vuelo')).toBe(1);
 
-      // ---- Segunda reversa: BaseDeVuelos.
-      npm('migration:revert');
+      // ---- Tercera reversa: BaseDeVuelos.
+      revertir(1);
       tablas = await tablasExistentes();
       for (const tabla of NUEVAS) {
         expect(tablas).not.toContain(tabla);
@@ -325,7 +332,7 @@ describe('Migraciones BaseDeReservas y BaseDeVuelos: vaciar, revertir y volver a
       expect(paises[0].n).toBe('249');
       expect(await cuentasRoot()).toBe('1');
 
-      // ---- Se aplican de nuevo las dos.
+      // ---- Se aplican de nuevo las tres.
       npm('migration:run');
       tablas = await tablasExistentes();
       for (const tabla of NUEVAS) {
@@ -339,11 +346,47 @@ describe('Migraciones BaseDeReservas y BaseDeVuelos: vaciar, revertir y volver a
     }
   }, 240_000);
 
+  it('F1.1: revertir ResolucionAutomatica quita `automatica` y aplicarla la repone en falso para las filas existentes', async () => {
+    await limpiarBase(ds);
+    await crearCuenta(ds, { tipo: TipoUsuario.ROOT });
+    const cliente = (await crearCuenta(ds)).id;
+    try {
+      const vuelo = await crearVuelo(ds);
+      await sembrarDefinitivo(cliente, vuelo.codigo);
+      const antes: { automatica: boolean }[] = await ds.query(
+        `SELECT automatica FROM resolucion_afectacion`,
+      );
+      expect(antes).toEqual([{ automatica: false }]);
+
+      revertir(1);
+      expect(await columnas('resolucion_afectacion')).not.toContain(
+        'automatica',
+      );
+      // Solo se quitó la columna: la fila se conserva.
+      expect(await conteo('resolucion_afectacion')).toBe(1);
+
+      npm('migration:run');
+      const despues: { automatica: boolean }[] = await ds.query(
+        `SELECT automatica FROM resolucion_afectacion`,
+      );
+      expect(despues).toEqual([{ automatica: false }]);
+      const definicion: { column_default: string; is_nullable: string }[] =
+        await ds.query(
+          `SELECT column_default, is_nullable FROM information_schema.columns
+           WHERE table_name = 'resolucion_afectacion' AND column_name = 'automatica'`,
+        );
+      expect(definicion[0].is_nullable).toBe('NO');
+      expect(definicion[0].column_default).toBe('false');
+    } finally {
+      npm('migration:run');
+    }
+  }, 240_000);
+
   it('E2.3: sobre una base sin tablas (la del CI) las migraciones terminan sin error y dejan el esquema definitivo', async () => {
     await limpiarBase(ds);
     try {
       // Revierte todas las migraciones: queda solo la tabla de migraciones.
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 7; i++) {
         const antes = await tablasExistentes();
         if (!antes.includes('usuario')) {
           break;
