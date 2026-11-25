@@ -13,6 +13,6 @@ export class VueloDestacadoDto {
   promocion: number | null;
   /** Precio final «desde» con la promoción (igual al costo si no hay), de la misma clase que `costoDesde`. */
   precioDesde: number;
-  /** URL de la imagen o de la ilustración por defecto. */
+  /** URL de la imagen mostrada: la propia, la de la ciudad destino o la genérica. */
   imagenUrl: string;
 }

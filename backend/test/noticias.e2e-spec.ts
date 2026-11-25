@@ -60,6 +60,29 @@ describe('Noticias (e2e, CU-28)', () => {
     await limpiarBase(ds);
   });
 
+  it('E4: la noticia usa la imagen de la ciudad destino o la genérica', async () => {
+    const medellin = await crearVuelo(ds, {
+      salida: dentroDe(2 * DIA),
+      destino: 'Medellín',
+    });
+    const barranquilla = await crearVuelo(ds, {
+      salida: dentroDe(2 * DIA),
+      destino: 'Barranquilla',
+    });
+    await crearNoticia(ds, { codigoVuelo: medellin.codigo });
+    await crearNoticia(ds, { codigoVuelo: barranquilla.codigo });
+    const r = await noticias().expect(200);
+    const url = new Map(
+      (r.body as Pagina).elementos.map((n) => [n.codigoVuelo, n.imagenUrl]),
+    );
+    expect(url.get(medellin.codigo)).toMatch(
+      /\/predeterminadas\/ciudades\/medellin\.png$/,
+    );
+    expect(url.get(barranquilla.codigo)).toMatch(
+      /\/predeterminadas\/vuelo1\.jpg$/,
+    );
+  });
+
   it('B7.1: con 12 vigentes la página 1 trae las 10 más recientes y la 2 las otras 2', async () => {
     const creados: number[] = [];
     for (let i = 0; i < 12; i++) {
@@ -83,7 +106,7 @@ describe('Noticias (e2e, CU-28)', () => {
       /\/archivos\/vuelos\/0123abcd-0123-0123-0123-0123456789ab\.png$/,
     );
     expect(p1.elementos[1].imagenUrl).toMatch(
-      /\/recursos\/vuelo-por-defecto\.svg$/,
+      /\/predeterminadas\/ciudades\/bogota\.png$/,
     );
     expect(Object.keys(p1.elementos[0]).sort()).toEqual(
       [

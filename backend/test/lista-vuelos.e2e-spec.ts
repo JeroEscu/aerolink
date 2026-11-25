@@ -35,7 +35,6 @@ interface Fila {
   estado: string;
   costoEconomica: number;
   costoPrimera: number;
-  puerta: string | null;
   cupos: { PRIMERA: number; ECONOMICA: number } | null;
   promocion: number | null;
   tieneVentas: boolean;
@@ -104,7 +103,6 @@ describe('Lista de vuelos del administrador (e2e, HU-9)', () => {
       estado: 'PROGRAMADO',
       costoEconomica: 100000,
       costoPrimera: 200000,
-      puerta: null,
       cupos: { PRIMERA: 25, ECONOMICA: 125 },
       promocion: null,
     });
@@ -122,7 +120,6 @@ describe('Lista de vuelos del administrador (e2e, HU-9)', () => {
         'estado',
         'origen',
         'promocion',
-        'puerta',
         'salida',
         'tieneVentas',
         'tipo',

@@ -10,7 +10,6 @@ const ACTUAL: DatosEditables = {
   salida: new Date('2026-06-10T15:00:00Z'),
   costoEconomica: 210000,
   costoPrimera: 480000,
-  puerta: 'A3',
   imagen: null,
 };
 const PEDIDO: PedidoEdicion = { imagenNueva: false, quitarImagen: false };
@@ -19,7 +18,6 @@ describe('cambiosDeEdicion', () => {
   it('sin nada pedido no cambia nada', () => {
     expect(cambiosDeEdicion(ACTUAL, PEDIDO)).toMatchObject({
       alguno: false,
-      datos: false,
     });
   });
 
@@ -29,12 +27,11 @@ describe('cambiosDeEdicion', () => {
       salida: new Date('2026-06-10T10:00:00-05:00'),
       costoEconomica: 210000,
       costoPrimera: 480000,
-      puerta: 'A3',
     });
     expect(r.alguno).toBe(false);
   });
 
-  it('detecta cada cambio y separa datos de puerta', () => {
+  it('detecta cada cambio', () => {
     const r = cambiosDeEdicion(ACTUAL, {
       ...PEDIDO,
       salida: new Date('2026-06-10T16:00:00Z'),
@@ -44,23 +41,19 @@ describe('cambiosDeEdicion', () => {
       salida: true,
       costoEconomica: true,
       costoPrimera: false,
-      puerta: false,
-      datos: true,
+      imagen: false,
       alguno: true,
     });
   });
 
-  it('solo la puerta no es un cambio de datos; vaciarla (null) sí cambia', () => {
-    expect(cambiosDeEdicion(ACTUAL, { ...PEDIDO, puerta: 'B4' })).toMatchObject(
-      { puerta: true, datos: false, alguno: true },
-    );
-    expect(cambiosDeEdicion(ACTUAL, { ...PEDIDO, puerta: null }).puerta).toBe(
-      true,
-    );
-    expect(
-      cambiosDeEdicion({ ...ACTUAL, puerta: null }, { ...PEDIDO, puerta: null })
-        .puerta,
-    ).toBe(false);
+  it('el resultado solo trae los cambios de datos', () => {
+    expect(Object.keys(cambiosDeEdicion(ACTUAL, PEDIDO)).sort()).toEqual([
+      'alguno',
+      'costoEconomica',
+      'costoPrimera',
+      'imagen',
+      'salida',
+    ]);
   });
 
   it('imagen nueva cambia; quitar solo cambia si había imagen', () => {
@@ -80,9 +73,9 @@ describe('cambiosDeEdicion', () => {
 });
 
 describe('modoEdicion', () => {
-  it('PROGRAMADO sin ventas edita datos; con ventas, solo la puerta', () => {
+  it('PROGRAMADO sin ventas edita datos; con ventas es CON_VENTAS', () => {
     expect(modoEdicion(EstadoVuelo.PROGRAMADO, false)).toBe('DATOS');
-    expect(modoEdicion(EstadoVuelo.PROGRAMADO, true)).toBe('PUERTA');
+    expect(modoEdicion(EstadoVuelo.PROGRAMADO, true)).toBe('CON_VENTAS');
   });
 
   it('REALIZADO y CANCELADO son solo lectura', () => {

@@ -30,7 +30,6 @@ function fila(parcial: Partial<FilaVuelo> & Pick<FilaVuelo, 'codigo'>): FilaVuel
     estado: 'PROGRAMADO',
     costoEconomica: 1290000,
     costoPrimera: 3100000,
-    puerta: 'D3',
     cupos: { PRIMERA: 38, ECONOMICA: 140 },
     promocion: null,
     tieneVentas: false,
@@ -53,6 +52,8 @@ const ciudades: Ciudad[] = [
     codigoPais: 'CO',
     zonaHoraria: 'America/Bogota',
     habilitadaInternacional: true,
+
+    imagenUrl: 'http://localhost:3000/predeterminadas/vuelo1.jpg',
   },
   {
     id: 'c-per',
@@ -60,14 +61,16 @@ const ciudades: Ciudad[] = [
     codigoPais: 'CO',
     zonaHoraria: 'America/Bogota',
     habilitadaInternacional: false,
+
+    imagenUrl: 'http://localhost:3000/predeterminadas/vuelo1.jpg',
   },
 ];
 
 const variadas = [
-  fila({ codigo: 1003, estado: 'REALIZADO', cupos: null, puerta: 'B4' }),
-  fila({ codigo: 1011, tipo: 'NACIONAL', puerta: null, cupos: { PRIMERA: 0, ECONOMICA: 125 } }),
+  fila({ codigo: 1003, estado: 'REALIZADO', cupos: null }),
+  fila({ codigo: 1011, tipo: 'NACIONAL', cupos: { PRIMERA: 0, ECONOMICA: 125 } }),
   fila({ codigo: 1005, promocion: 15 }),
-  fila({ codigo: 1014, estado: 'CANCELADO', cupos: null, puerta: null }),
+  fila({ codigo: 1014, estado: 'CANCELADO', cupos: null }),
 ];
 
 describe('ListaVuelos', () => {
@@ -133,7 +136,6 @@ describe('ListaVuelos', () => {
         'Salida (origen)',
         'Estado',
         'Costos',
-        'Puerta',
         'Cupos libres',
         'Promoción',
       ]),
@@ -152,14 +154,19 @@ describe('ListaVuelos', () => {
     expect(qa('app-insignia-vuelo mat-icon').length).toBe(4);
   });
 
-  it('puerta: «Por asignar» si está PROGRAMADO sin puerta y «—» en los demás sin puerta', async () => {
+  it('la tabla trae solo las columnas del contrato, sin dato de embarque', async () => {
     await crear();
-    const filas = qa('tr.mat-mdc-row');
-    const celdaPuerta = (f: HTMLElement) =>
-      f.querySelector('td.mat-column-puerta')?.textContent?.trim();
-    expect(celdaPuerta(filas[1])).toBe('Por asignar');
-    expect(celdaPuerta(filas[3])).toBe('—');
-    expect(celdaPuerta(filas[0])).toBe('B4');
+    expect(qa('th').map((t) => t.textContent?.trim())).toEqual([
+      'Código',
+      'Ruta',
+      'Salida (origen)',
+      'Estado',
+      'Costos',
+      'Cupos libres',
+      'Promoción',
+      'Acciones',
+    ]);
+    expect(texto()).not.toContain('Por asignar');
   });
 
   it('cupos: «—» si no está PROGRAMADO y el 0 se marca; promoción con icono y porcentaje', async () => {
@@ -193,27 +200,24 @@ describe('ListaVuelos', () => {
     expect(q('tr.fila--activa')).not.toBeNull();
   });
 
-  it('C1: PROGRAMADO sin ventas: «Editar vuelo», «Asignar puerta» (con ?foco=puerta), «Crear promoción», «Ver promociones» y «Ver detalle»', async () => {
+  it('C1: PROGRAMADO sin ventas: «Editar vuelo», «Crear promoción», «Ver promociones», «Ver detalle» y «Cancelar vuelo»', async () => {
     await crear();
     const opciones = await opcionesDelMenu(1011);
     expect(opciones.map((o) => o.textContent?.replace(/^[a-z_]+/, '').trim())).toEqual([
       'Editar vuelo',
-      'Asignar puerta',
       'Crear promoción',
       'Ver promociones',
       'Ver detalle',
       'Cancelar vuelo',
     ]);
     expect(opciones[0].getAttribute('href')).toBe('/admin/vuelos/1011/editar');
-    expect(opciones[1].getAttribute('href')).toBe('/admin/vuelos/1011/editar?foco=puerta');
-    expect(opciones[3].getAttribute('href')).toBe('/admin/vuelos/1011/promociones');
+    expect(opciones[2].getAttribute('href')).toBe('/admin/vuelos/1011/promociones');
   });
 
-  it('C1: PROGRAMADO con ventas: sin «Editar vuelo», con «Crear promoción» y «Ver promociones»', async () => {
+  it('C1: PROGRAMADO con ventas: «Crear promoción», «Ver promociones», «Ver detalle» y «Cancelar por fuerza mayor»', async () => {
     await crear(false, pagina([fila({ codigo: 1020, tieneVentas: true })]));
     const opciones = await opcionesDelMenu(1020);
     expect(opciones.map((o) => o.textContent?.replace(/^[a-z_]+/, '').trim())).toEqual([
-      'Asignar puerta',
       'Crear promoción',
       'Ver promociones',
       'Ver detalle',
@@ -509,7 +513,7 @@ describe('ListaVuelos', () => {
     });
   });
 
-  it('en móvil muestra tarjetas con código, estado, ruta, salida con zona, costos, cupos y puerta', async () => {
+  it('en móvil muestra tarjetas con código, estado, ruta, salida con zona, costos, cupos', async () => {
     await crear(true);
     expect(q('table')).toBeNull();
     const tarjetas = qa('li.tarjeta');
@@ -518,7 +522,9 @@ describe('ListaVuelos', () => {
     expect(tarjetas[0].textContent).toContain('05/11/2026 · 06:50 UTC-5');
     expect(tarjetas[0].textContent).toContain('$1.290.000');
     expect(tarjetas[2].textContent).toContain('-15 %');
-    expect(tarjetas[1].textContent).toContain('Por asignar');
+    expect(
+      Array.from(tarjetas[1].querySelectorAll('dt')).map((d) => d.textContent?.trim()),
+    ).toEqual(['Económica', 'Primera', 'Cupos libres']);
   });
 
   it('con total 0 y sin filtros invita a programar el primero', async () => {

@@ -2,20 +2,27 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
-import { mkdir, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { CODIGOS_ERROR } from '../common/errores/codigos-error';
 import { ErrorApi } from '../common/errores/error-api';
 import { detectarTipoImagen } from './detectar-tipo-imagen';
+import {
+  CARPETA_CIUDADES,
+  CARPETA_IMAGENES_SEMILLA,
+  IMAGEN_GENERICA,
+  PREFIJO_CIUDADES,
+  mapaImagenesCiudad,
+  normalizarNombreCiudad,
+  rutaImagenGenerica,
+} from './imagenes-predeterminadas';
 
 export const CLIENTE_SUPABASE = 'CLIENTE_SUPABASE';
 export const CARPETA_UPLOADS_TOKEN = 'CARPETA_UPLOADS';
+export const CARPETA_CIUDADES_TOKEN = 'CARPETA_CIUDADES';
 
 /** `backend/uploads`, igual desde `src/` (pruebas) y desde `dist/` (producción). */
 export const CARPETA_UPLOADS = join(__dirname, '..', '..', 'uploads');
-
-/** `backend/recursos`: archivos estáticos versionados (ilustración por defecto del vuelo). */
-export const CARPETA_RECURSOS = join(__dirname, '..', '..', 'recursos');
 
 export const TAMANO_MAXIMO_BYTES = 2 * 1024 * 1024;
 
@@ -23,13 +30,13 @@ const NOMBRE_VALIDO = /^[0-9a-f-]{36}\.(jpg|png|webp)$/;
 /** Clave relativa de la imagen de un vuelo, `vuelos/<uuid>.<ext>` (la misma regla del CHECK de la base). */
 const CLAVE_VUELO = /^vuelos\/([0-9a-f-]{36}\.(jpg|png|webp))$/;
 
-export const RUTA_ILUSTRACION_VUELO = '/recursos/vuelo-por-defecto.svg';
-
 /** Guarda imágenes de perfil en disco (`local`) o en Supabase Storage (`supabase`). */
 @Injectable()
 export class AlmacenamientoService {
   private readonly carpetaPerfiles: string;
   private readonly carpetaVuelos: string;
+  private readonly carpetaCiudades: string;
+  private readonly imagenesCiudad: Map<string, string>;
 
   constructor(
     private readonly config: ConfigService,
@@ -39,10 +46,15 @@ export class AlmacenamientoService {
     @Optional()
     @Inject(CARPETA_UPLOADS_TOKEN)
     carpetaUploads?: string,
+    @Optional()
+    @Inject(CARPETA_CIUDADES_TOKEN)
+    carpetaCiudades?: string,
   ) {
     const raiz = carpetaUploads ?? CARPETA_UPLOADS;
     this.carpetaPerfiles = join(raiz, 'perfiles');
     this.carpetaVuelos = join(raiz, 'vuelos');
+    this.carpetaCiudades = carpetaCiudades ?? CARPETA_CIUDADES;
+    this.imagenesCiudad = mapaImagenesCiudad(this.carpetaCiudades);
   }
 
   /**
@@ -144,12 +156,12 @@ export class AlmacenamientoService {
   }
 
   /**
-   * URL pública de la imagen de un vuelo. Con clave nula, la de la ilustración
-   * por defecto (la sirve el backend en `/recursos` en los dos modos).
+   * URL pública de la imagen mostrada de un vuelo: la propia (`clave`), si no la de
+   * su ciudad de destino y, si la ciudad no tiene, la genérica. Único punto de resolución.
    */
-  urlImagenVuelo(clave: string | null): string {
+  urlImagenVuelo(clave: string | null, ciudadDestino: string): string {
     if (clave === null) {
-      return `${this.urlBase()}${RUTA_ILUSTRACION_VUELO}`;
+      return this.urlImagenCiudad(ciudadDestino);
     }
     const nombre = CLAVE_VUELO.exec(clave)?.[1];
     if (!nombre) {
@@ -159,6 +171,64 @@ export class AlmacenamientoService {
       return this.almacenVuelos().getPublicUrl(nombre).data.publicUrl;
     }
     return `${this.urlBase()}/archivos/vuelos/${nombre}`;
+  }
+
+  /** Imagen predeterminada de una ciudad, o la genérica si no tiene. */
+  urlImagenCiudad(nombre: string): string {
+    const archivo = this.imagenesCiudad.get(normalizarNombreCiudad(nombre));
+    return archivo
+      ? this.urlPredeterminada(`${PREFIJO_CIUDADES}/${archivo}`)
+      : this.urlImagenGenerica();
+  }
+
+  /** Imagen genérica (`vuelo1.jpg`). */
+  urlImagenGenerica(): string {
+    return this.urlPredeterminada(rutaImagenGenerica());
+  }
+
+  /**
+   * Sube al bucket de vuelos las predeterminadas (las de ciudad y la genérica) con
+   * `upsert`, así que repetirlo no duplica nada. Solo con STORAGE_MODE=supabase.
+   * Devuelve las rutas subidas.
+   */
+  async subirPredeterminadas(): Promise<string[]> {
+    if (this.modo() !== 'supabase') {
+      throw new Error(
+        'imagenes:subir solo funciona con STORAGE_MODE=supabase.',
+      );
+    }
+    const bucket = this.almacenVuelos();
+    const origenes: { ruta: string; archivo: string }[] = [
+      ...[...this.imagenesCiudad.values()].map((archivo) => ({
+        ruta: `${PREFIJO_CIUDADES}/${archivo}`,
+        archivo: join(this.carpetaCiudades, archivo),
+      })),
+      {
+        ruta: rutaImagenGenerica(),
+        archivo: join(CARPETA_IMAGENES_SEMILLA, IMAGEN_GENERICA),
+      },
+    ];
+    const subidas: string[] = [];
+    for (const { ruta, archivo } of origenes) {
+      const buffer = await readFile(archivo);
+      const tipo = this.validarImagenSubida({ buffer, size: buffer.length });
+      const { error } = await bucket.upload(ruta, buffer, {
+        contentType: tipo.mime,
+        upsert: true,
+      });
+      if (error) {
+        throw new Error(`No se pudo subir la imagen ${ruta}.`);
+      }
+      subidas.push(ruta);
+    }
+    return subidas;
+  }
+
+  private urlPredeterminada(ruta: string): string {
+    if (this.modo() === 'supabase') {
+      return this.almacenVuelos().getPublicUrl(ruta).data.publicUrl;
+    }
+    return `${this.urlBase()}/${ruta}`;
   }
 
   /** Borra la imagen por su clave. Una clave que no cumple el formato no borra nada. */

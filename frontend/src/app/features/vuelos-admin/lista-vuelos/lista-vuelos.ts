@@ -193,8 +193,8 @@ function fechaLegible(iso: string): string {
 /**
  * Lista de vuelos del administrador (U7, LV-V1 a LV-V3 y LV-V6): tabla en escritorio y tarjetas
  * en móvil, filtros que se aplican con «Aplicar filtros», chips de filtros activos, estado
- * vacío y paginador numerado. El menú de cada fila depende del estado y de las ventas (008): «Editar vuelo» y «Asignar puerta» en
- * un PROGRAMADO sin ventas, solo «Asignar puerta» con ventas, y «Ver detalle» siempre.
+ * vacío y paginador numerado. El menú de cada fila depende del estado y de las ventas (008): «Editar vuelo» solo en un
+ * PROGRAMADO sin ventas; con ventas, sin «Editar vuelo»; y «Ver detalle» siempre.
  */
 @Component({
   selector: 'app-lista-vuelos',
@@ -262,7 +262,6 @@ export class ListaVuelos {
     'salida',
     'estado',
     'costos',
-    'puerta',
     'cupos',
     'promocion',
     'acciones',
@@ -588,14 +587,6 @@ export class ListaVuelos {
 
   protected ficha(codigo: number): string {
     return rutaFichaVuelo(codigo);
-  }
-
-  /** «Por asignar» solo si el vuelo está PROGRAMADO sin puerta; «—» en los demás sin puerta. */
-  protected puerta(fila: FilaVuelo): string | null {
-    if (fila.puerta !== null) {
-      return fila.puerta;
-    }
-    return fila.estado === 'PROGRAMADO' ? 'Por asignar' : null;
   }
 
   protected trackFila(_: number, fila: FilaVuelo): number {

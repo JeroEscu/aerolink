@@ -90,7 +90,7 @@ describe('FiltrosBusqueda', () => {
 
   it('con conTipo=false el tipo emitido es siempre null, aunque la URL traiga uno', async () => {
     await crear({ ...CRITERIOS_VACIOS, tipo: 'NACIONAL' }, false, false);
-    await aplicarEnCaja('Precio', '#filtro-precio', '1000');
+    await aplicarEnCaja('Precio', '#filtro-precio-maximo', '1000');
     expect(aplicados[0].tipo).toBeNull();
     expect(aplicados[0].precioMaximo).toBe(1000);
   });
@@ -99,9 +99,14 @@ describe('FiltrosBusqueda', () => {
     await crear();
     caja('Precio').querySelector<HTMLButtonElement>('.filtro__boton')!.click();
     await asentar();
-    expect(panel()?.querySelector('label[for="filtro-precio"]')?.textContent?.trim()).toBe(
+    expect(panel()?.querySelector('label[for="filtro-precio-minimo"]')?.textContent?.trim()).toBe(
+      'Ingresa el precio mínimo que deseas',
+    );
+    expect(panel()?.querySelector('label[for="filtro-precio-maximo"]')?.textContent?.trim()).toBe(
       'Ingresa el precio máximo que deseas',
     );
+    expect(panel()?.querySelectorAll('.campo__ayuda').length).toBe(1);
+    expect(panel()?.textContent).toContain('En pesos, sin puntos. Se compara con el precio final.');
     caja('Precio').querySelector<HTMLButtonElement>('.filtro__boton')!.click();
     await asentar();
     caja('Duración').querySelector<HTMLButtonElement>('.filtro__boton')!.click();
@@ -133,11 +138,12 @@ describe('FiltrosBusqueda', () => {
 
   it('aplicar emite todos los filtros juntos, con los valores de la URL en las demás cajas', async () => {
     await crear({ ...CRITERIOS_VACIOS, clase: 'PRIMERA', horaDesde: '06:00' });
-    await aplicarEnCaja('Precio', '#filtro-precio', '500000');
+    await aplicarEnCaja('Precio', '#filtro-precio-maximo', '500000');
     expect(aplicados).toEqual([
       {
         horaDesde: '06:00',
         horaHasta: '',
+        precioMinimo: null,
         precioMaximo: 500000,
         clase: 'PRIMERA',
         tipo: null,
@@ -155,6 +161,7 @@ describe('FiltrosBusqueda', () => {
       {
         horaDesde: '',
         horaHasta: '',
+        precioMinimo: null,
         precioMaximo: null,
         clase: 'PRIMERA',
         tipo: null,
@@ -166,7 +173,7 @@ describe('FiltrosBusqueda', () => {
 
   it('con conCodigo=false el código emitido es siempre null', async () => {
     await crear({ ...CRITERIOS_VACIOS, codigo: 1009 }, false);
-    await aplicarEnCaja('Precio', '#filtro-precio', '1000');
+    await aplicarEnCaja('Precio', '#filtro-precio-maximo', '1000');
     expect(aplicados[0].codigo).toBeNull();
     expect(aplicados[0].precioMaximo).toBe(1000);
   });
@@ -176,6 +183,54 @@ describe('FiltrosBusqueda', () => {
     await aplicarEnCaja('Duración', '#filtro-duracion', '25');
     expect(panel()?.querySelector('[role="alert"]')?.textContent).toContain('de 1 a 24');
     expect(aplicados).toEqual([]);
+  });
+
+  it('el resumen de la caja dice desde, hasta o el rango', async () => {
+    await crear({ ...CRITERIOS_VACIOS, precioMinimo: 100000 });
+    expect(texto(caja('Precio'))).toContain('Precio: desde $100.000');
+    fixture.componentRef.setInput('criterios', { ...CRITERIOS_VACIOS, precioMaximo: 500000 });
+    await asentar();
+    expect(texto(caja('Precio'))).toContain('Precio: hasta $500.000');
+    fixture.componentRef.setInput('criterios', {
+      ...CRITERIOS_VACIOS,
+      precioMinimo: 100000,
+      precioMaximo: 500000,
+    });
+    await asentar();
+    expect(texto(caja('Precio'))).toContain('Precio: $100.000 a $500.000');
+  });
+
+  it('aplica solo el mínimo', async () => {
+    await crear();
+    await aplicarEnCaja('Precio', '#filtro-precio-minimo', '100000');
+    expect(aplicados[0].precioMinimo).toBe(100000);
+    expect(aplicados[0].precioMaximo).toBeNull();
+  });
+
+  it('con el mínimo mayor que el máximo muestra el error y no aplica', async () => {
+    await crear({ ...CRITERIOS_VACIOS, precioMaximo: 100000 });
+    await aplicarEnCaja('Precio', '#filtro-precio-minimo', '200000');
+    expect(panel()?.querySelector('[role="alert"]')?.textContent).toContain(
+      'El precio mínimo no puede ser mayor que el máximo.',
+    );
+    expect(aplicados).toEqual([]);
+  });
+
+  it('un mínimo fuera de rango no se aplica', async () => {
+    await crear();
+    await aplicarEnCaja('Precio', '#filtro-precio-minimo', '0');
+    expect(panel()?.querySelector('[role="alert"]')?.textContent).toContain(
+      'precio mínimo como un número entero de 1 a 99.999.999',
+    );
+    expect(aplicados).toEqual([]);
+  });
+
+  it('«×» de la caja de precio quita los dos valores', async () => {
+    await crear({ ...CRITERIOS_VACIOS, precioMinimo: 1000, precioMaximo: 5000 });
+    caja('Precio').querySelector<HTMLButtonElement>('.filtro__quitar')!.click();
+    await asentar();
+    expect(aplicados[0].precioMinimo).toBeNull();
+    expect(aplicados[0].precioMaximo).toBeNull();
   });
 
   it('la hora final anterior a la inicial no se emite', async () => {

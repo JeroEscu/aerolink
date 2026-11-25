@@ -27,7 +27,9 @@ const ciudad = (id: string, nombre: string, zona: string, pais = 'CO'): Ciudad =
   codigoPais: pais,
   zonaHoraria: zona,
   habilitadaInternacional: true,
+  imagenUrl: `http://localhost:3000/predeterminadas/ciudades/${id}.png`,
 });
+const GENERICA = 'http://localhost:3000/predeterminadas/vuelo1.jpg';
 const ciudades = [
   ciudad('c-med', 'Medellín', 'America/Bogota'),
   ciudad('c-bog', 'Bogotá', 'America/Bogota'),
@@ -62,7 +64,7 @@ const creado: VueloProgramado = {
   llegada: calculoCompleto.llegada!,
   costoEconomica: 3350000,
   costoPrimera: 7600000,
-  imagenUrl: 'http://localhost:3000/recursos/vuelo-por-defecto.svg',
+  imagenUrl: 'http://localhost:3000/predeterminadas/vuelo1.jpg',
   imagenOmitida: false,
 };
 
@@ -116,7 +118,12 @@ describe('ProgramarVuelo', () => {
         provideRouter([]),
         {
           provide: VuelosApiService,
-          useValue: { ciudades: () => Promise.resolve(ciudades), calcular, programar },
+          useValue: {
+            ciudades: () => Promise.resolve(ciudades),
+            imagenGenerica: () => Promise.resolve(GENERICA),
+            calcular,
+            programar,
+          },
         },
       ],
     });
@@ -128,6 +135,17 @@ describe('ProgramarVuelo', () => {
     q<HTMLButtonElement>('button[type="submit"]')?.click();
     await asentar();
   }
+
+  it('E1: los costos llevan «$» y «COP» y la etiqueta dice «, en COP» a los lectores de pantalla', () => {
+    for (const id of ['costo-economica', 'costo-primera']) {
+      const campo = q(`#${id}`)?.closest('mat-form-field');
+      expect(campo?.querySelector('.prefijo')?.textContent?.trim()).toBe('$');
+      expect(campo?.querySelector('.sufijo')?.textContent?.trim()).toBe('COP');
+      expect(q(`label[for="${id}"] .solo-lectores`)?.textContent).toBe(', en COP');
+    }
+    // Los demás campos no llevan «COP».
+    expect(q('#fecha')?.closest('mat-form-field')?.textContent).not.toContain('COP');
+  });
 
   it('vacío: «Datos calculados» sin valores y el aviso de la hora del origen sin zona', () => {
     expect(q('h1')?.textContent).toContain('Programar vuelo');
@@ -253,6 +271,7 @@ describe('ProgramarVuelo', () => {
     expect(texto()).toContain('1018');
     expect(texto()).toContain('Medellín → Londres');
     expect(texto()).toContain('$3.350.000');
+    expect(texto()).not.toContain('$3.350.000 COP');
     expect(texto()).toContain('20/11/2026 · 23:45 · Medellín, UTC-5');
     expect(texto()).toContain('Ver en la lista');
     expect(texto()).toContain('Programar otro vuelo');
@@ -260,12 +279,56 @@ describe('ProgramarVuelo', () => {
     expect(texto()).toContain('se avisó por correo a los clientes suscritos');
   });
 
-  it('éxito con imagenOmitida: avisa que se usó la ilustración por defecto', async () => {
+  describe('imagen predeterminada (E4)', () => {
+    const vista = () => el().querySelector<HTMLImageElement>('app-selector-imagen-vuelo img');
+    const botones = () =>
+      Array.from(el().querySelectorAll('app-selector-imagen-vuelo button')).map((b) =>
+        (b.textContent ?? '').trim(),
+      );
+
+    it('sin destino muestra la genérica con la nota y solo «Cambiar imagen»', () => {
+      expect(vista()?.getAttribute('src')).toBe(GENERICA);
+      expect(texto()).toContain('Elige el destino para ver su imagen predeterminada');
+      expect(botones()).toEqual(['Cambiar imagen']);
+    });
+
+    it('al elegir el destino y cambiarlo, la vista previa pasa de una ciudad a la otra', async () => {
+      formulario().patchValue({ tipo: 'INTERNACIONAL', idOrigen: 'c-med', idDestino: 'c-lon' });
+      await asentar();
+      expect(vista()?.getAttribute('src')).toBe(
+        'http://localhost:3000/predeterminadas/ciudades/c-lon.png',
+      );
+      expect(texto()).not.toContain('Elige el destino para ver su imagen predeterminada');
+      formulario().patchValue({ idDestino: 'c-mad' });
+      await asentar();
+      expect(vista()?.getAttribute('src')).toBe(
+        'http://localhost:3000/predeterminadas/ciudades/c-mad.png',
+      );
+    });
+
+    it('con un archivo elegido aparece «Usar la predeterminada», que lo descarta', async () => {
+      formulario().patchValue({ ...ruta });
+      elegirImagen('mia.png', 'image/png', 1000);
+      await asentar();
+      expect(botones().some((t) => t.includes('Usar la predeterminada'))).toBe(true);
+      Array.from(el().querySelectorAll<HTMLButtonElement>('app-selector-imagen-vuelo button'))
+        .find((b) => b.textContent?.includes('Usar la predeterminada'))
+        ?.click();
+      await asentar();
+      expect(formulario().controls['imagen'].value).toBeNull();
+      expect(vista()?.getAttribute('src')).toBe(
+        'http://localhost:3000/predeterminadas/ciudades/c-lon.png',
+      );
+      expect(botones()).toEqual(['Cambiar imagen']);
+    });
+  });
+
+  it('éxito con imagenOmitida: avisa que se usó la imagen predeterminada', async () => {
     formulario().patchValue({ ...ruta, ...salida, ...costos });
     programar.mockResolvedValue({ ...creado, imagenOmitida: true });
     await enviar();
     expect(texto()).toContain('No pudimos guardar la imagen');
-    expect(texto()).toContain('ilustración por defecto');
+    expect(texto()).toContain('imagen predeterminada');
   });
 
   it('«Programar otro vuelo» vuelve al formulario vacío', async () => {
@@ -396,13 +459,13 @@ describe('ProgramarVuelo', () => {
       },
     );
 
-    it('«Quitar» limpia el error y permite programar', async () => {
+    it('«Usar la predeterminada» limpia el error y permite programar', async () => {
       formulario().patchValue({ ...ruta, ...salida, ...costos });
       elegirImagen('vuelo-final.gif', 'image/gif', 1000);
       await asentar();
       const quitar = Array.from(
         el().querySelectorAll<HTMLButtonElement>('app-selector-imagen-vuelo button'),
-      ).find((b) => b.textContent?.includes('Quitar'));
+      ).find((b) => b.textContent?.includes('Usar la predeterminada'));
       quitar?.click();
       await asentar();
       expect(formulario().controls['imagen'].errors).toBeNull();
@@ -510,7 +573,12 @@ describe('ProgramarVuelo: tipo de vuelo (V13)', () => {
         provideRouter([]),
         {
           provide: VuelosApiService,
-          useValue: { ciudades: () => Promise.resolve(ciudades), calcular, programar },
+          useValue: {
+            ciudades: () => Promise.resolve(ciudades),
+            imagenGenerica: () => Promise.resolve(GENERICA),
+            calcular,
+            programar,
+          },
         },
       ],
     });

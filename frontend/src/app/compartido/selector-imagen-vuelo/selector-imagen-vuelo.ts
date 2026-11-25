@@ -42,7 +42,7 @@ export interface ImagenActual {
 
 /**
  * Selector de la imagen opcional del vuelo (HU09-V1 a V3): caja punteada vacía, vista previa con
- * «Cambiar imagen» y «Quitar», y estado de error con el archivo rechazado y «Elegir otra». Valida
+ * «Cambiar imagen» y «Usar la predeterminada», y estado de error con el archivo rechazado y «Elegir otra». Valida
  * formato y tamaño solo para dar respuesta inmediata; el servidor valida siempre y su error (400 o
  * 413) llega por los errores del control.
  */
@@ -55,8 +55,12 @@ export interface ImagenActual {
 export class SelectorImagenVuelo {
   readonly control = input.required<FormControl<File | null>>();
   readonly idCampo = input.required<string>();
-  /** Edición (HU-10): la imagen guardada, con «Cambiar imagen» y «Quitar». Sin ella, no cambia nada. */
+  /** Edición (HU-10): la imagen guardada, la propia, con «Cambiar imagen» y «Usar la predeterminada». Sin ella se muestra la predeterminada. */
   readonly imagenActual = input<ImagenActual | null>(null);
+  /** Imagen predeterminada del destino (o la genérica) que se muestra mientras no haya otra (E4). */
+  readonly urlPredeterminada = input<string | null>(null);
+  /** Nota bajo la imagen predeterminada (por ejemplo, antes de elegir el destino). */
+  readonly notaPredeterminada = input<string | null>(null);
   /** Emite `true` cuando se quita la imagen actual. */
   readonly quitada = output<boolean>();
   protected readonly actualQuitada = signal(false);
@@ -162,26 +166,21 @@ export class SelectorImagenVuelo {
     afterNextRender(() => this.botonElegir()?.nativeElement.focus(), { injector: this.injector });
   }
 
-  protected quitar(): void {
-    const sobreActual =
-      this.actualVisible() && this.archivo() === null && this.archivoMostrado() === null;
-    if (sobreActual) {
-      this.actualQuitada.set(true);
-      this.quitada.emit(true);
-      this.aviso.set('Imagen quitada. Se usará la ilustración por defecto.');
-      afterNextRender(() => this.botonElegir()?.nativeElement.focus(), { injector: this.injector });
-      return;
-    }
+  /**
+   * «Usar la predeterminada» (un solo botón, 021): descarta el archivo elegido y, si hay una propia
+   * guardada, también la quita (se borra al guardar).
+   */
+  protected usarPredeterminada(): void {
     this.liberarVista();
     this.errorLocal.set(null);
     this.rechazado.set(null);
     this.control().setValue(null);
-    this.aviso.set(
-      this.actualVisible()
-        ? 'Archivo descartado. Se conserva la imagen actual.'
-        : 'Imagen quitada. Se usará la ilustración por defecto.',
-    );
-    // «Quitar» desaparece: el foco pasa a «Elegir imagen» para no caer en <body>.
+    if (this.actualVisible()) {
+      this.actualQuitada.set(true);
+      this.quitada.emit(true);
+    }
+    this.aviso.set('Se usará la imagen predeterminada.');
+    // El botón desaparece: el foco pasa a «Cambiar imagen» para no caer en <body>.
     afterNextRender(() => this.botonElegir()?.nativeElement.focus(), { injector: this.injector });
   }
 

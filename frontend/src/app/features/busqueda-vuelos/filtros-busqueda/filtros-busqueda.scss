@@ -33,6 +33,12 @@
   gap: 16px;
 }
 
+.panel__campos {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 .panel__radios {
   display: flex;
   flex-direction: column;

@@ -27,9 +27,9 @@
     >
       Elegir otra
     </button>
-    <button mat-button type="button" class="accion-error" (click)="quitar()">
-      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">delete</mat-icon>
-      Quitar
+    <button mat-button type="button" class="accion-error" (click)="usarPredeterminada()">
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">hide_image</mat-icon>
+      Usar la predeterminada
     </button>
   </div>
   <p class="campo__error" role="alert" [id]="idCampo() + '-error'">
@@ -48,9 +48,9 @@
         <button #elegir mat-stroked-button type="button" (click)="entrada.click()">
           Cambiar imagen
         </button>
-        <button mat-button type="button" class="accion-error" (click)="quitar()">
-          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">delete</mat-icon>
-          Quitar
+        <button mat-button type="button" class="accion-error" (click)="usarPredeterminada()">
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">hide_image</mat-icon>
+          Usar la predeterminada
         </button>
       </div>
     </div>
@@ -66,9 +66,38 @@
           <button #elegir mat-stroked-button type="button" (click)="entrada.click()">
             Cambiar imagen
           </button>
-          <button mat-button type="button" class="accion-error" (click)="quitar()">
-            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">delete</mat-icon>
-            Quitar
+          <button mat-button type="button" class="accion-error" (click)="usarPredeterminada()">
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">hide_image</mat-icon>
+            Usar la predeterminada
+          </button>
+        </div>
+      </div>
+    </div>
+  } @else {
+    <ng-container *ngTemplateOutlet="predeterminada" />
+  }
+} @else {
+  <ng-container *ngTemplateOutlet="predeterminada" />
+}
+<ng-template #predeterminada>
+  @if (urlPredeterminada(); as url) {
+    <div class="previa">
+      <img class="previa__imagen" [src]="url" alt="Imagen predeterminada del vuelo" />
+      <div class="previa__datos">
+        <p class="caja__nombre">Imagen predeterminada</p>
+        <p class="caja__detalle" [id]="idCampo() + '-ayuda'">
+          {{ notaPredeterminada() ?? 'Se usa mientras no subas una propia.' }}
+        </p>
+        <p class="caja__detalle">JPG, PNG o WebP, máximo 2 MB.</p>
+        <div class="previa__acciones">
+          <button
+            #elegir
+            mat-stroked-button
+            type="button"
+            [attr.aria-describedby]="idCampo() + '-ayuda'"
+            (click)="entrada.click()"
+          >
+            Cambiar imagen
           </button>
         </div>
       </div>
@@ -76,9 +105,7 @@
   } @else {
     <ng-container *ngTemplateOutlet="vacia" />
   }
-} @else {
-  <ng-container *ngTemplateOutlet="vacia" />
-}
+</ng-template>
 <ng-template #vacia>
   <div class="caja caja--vacia">
     <div class="caja__icono">
@@ -87,7 +114,7 @@
     <div class="caja__texto">
       <p class="caja__nombre" [id]="idCampo() + '-titulo'">Sube una imagen del destino</p>
       <p class="caja__detalle" [id]="idCampo() + '-ayuda'">
-        JPG, PNG o WebP, máximo 2 MB. Si no subes una, se verá una ilustración por defecto.
+        JPG, PNG o WebP, máximo 2 MB. Si no subes una, se usará la imagen predeterminada.
       </p>
     </div>
     <button

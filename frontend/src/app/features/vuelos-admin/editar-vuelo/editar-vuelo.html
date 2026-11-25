@@ -88,7 +88,7 @@
       </a>
       <div class="encabezado">
         <h1 class="titulo-pagina encabezado__titulo" tabindex="-1" #titulo>
-          {{ v.modo === 'LECTURA' ? 'Vuelo' : 'Editar vuelo' }} {{ v.codigo }}
+          {{ v.modo === 'DATOS' ? 'Editar vuelo' : 'Vuelo' }} {{ v.codigo }}
         </h1>
         <app-insignia-vuelo [estado]="v.estado" />
       </div>
@@ -126,13 +126,14 @@
         @case ('DATOS') {
           <app-aviso class="banda" tipo="informacion">
             Este vuelo no tiene ventas ni reservas vigentes. Puedes cambiar la fecha, la hora, los
-            costos, la imagen y la puerta. El origen y el destino no se pueden cambiar.
+            costos y la imagen. El origen y el destino no se pueden cambiar.
           </app-aviso>
         }
-        @case ('PUERTA') {
+        @case ('CON_VENTAS') {
           <app-aviso class="banda" tipo="aviso">
             Este vuelo ya tiene tiquetes vendidos o reservas vigentes. Para no afectar a los
-            clientes, solo puedes cambiar la puerta de embarque.
+            clientes, ya no se puede editar: solo puedes cancelarlo por fuerza mayor o crear una
+            promoción.
           </app-aviso>
         }
         @default {
@@ -250,9 +251,13 @@
             <div class="par">
               <div class="campo">
                 @if (v.modo === 'DATOS') {
-                  <label class="campo__etiqueta" for="costo-economica">Costo clase económica</label>
+                  <label class="campo__etiqueta" for="costo-economica"
+                    >Costo clase económica<span class="solo-lectores">, en COP</span></label
+                  >
                 } @else {
-                  <span class="campo__etiqueta" id="costo-economica-etiqueta">Costo clase económica</span>
+                  <span class="campo__etiqueta" id="costo-economica-etiqueta"
+                    >Costo clase económica<span class="solo-lectores">, en COP</span></span
+                  >
                 }
                 @if (v.modo === 'DATOS') {
                   <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -267,6 +272,7 @@
                       aria-describedby="costo-economica-ayuda"
                       (input)="formatearCosto(formulario.controls.costoEconomica, $event)"
                     />
+                    <span matTextSuffix class="prefijo sufijo" aria-hidden="true">&nbsp;COP</span>
                     <mat-error>
                       <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
                         >error</mat-icon
@@ -282,15 +288,19 @@
                 } @else {
                   <p class="bloqueado" role="group" aria-labelledby="costo-economica-etiqueta">
                     <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">lock</mat-icon>
-                    <span>{{ pesos(v.costoEconomica) }}</span>
+                    <span>{{ pesos(v.costoEconomica) }} COP</span>
                   </p>
                 }
               </div>
               <div class="campo">
                 @if (v.modo === 'DATOS') {
-                  <label class="campo__etiqueta" for="costo-primera">Costo primera clase</label>
+                  <label class="campo__etiqueta" for="costo-primera"
+                    >Costo primera clase<span class="solo-lectores">, en COP</span></label
+                  >
                 } @else {
-                  <span class="campo__etiqueta" id="costo-primera-etiqueta">Costo primera clase</span>
+                  <span class="campo__etiqueta" id="costo-primera-etiqueta"
+                    >Costo primera clase<span class="solo-lectores">, en COP</span></span
+                  >
                 }
                 @if (v.modo === 'DATOS') {
                   <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -305,6 +315,7 @@
                       aria-describedby="costo-primera-ayuda"
                       (input)="formatearCosto(formulario.controls.costoPrimera, $event)"
                     />
+                    <span matTextSuffix class="prefijo sufijo" aria-hidden="true">&nbsp;COP</span>
                     <mat-error>
                       <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
                         >error</mat-icon
@@ -320,7 +331,7 @@
                 } @else {
                   <p class="bloqueado" role="group" aria-labelledby="costo-primera-etiqueta">
                     <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">lock</mat-icon>
-                    <span>{{ pesos(v.costoPrimera) }}</span>
+                    <span>{{ pesos(v.costoPrimera) }} COP</span>
                   </p>
                 }
               </div>
@@ -334,6 +345,7 @@
                 [control]="formulario.controls.imagen"
                 idCampo="imagen"
                 [imagenActual]="imagenActual()"
+                [urlPredeterminada]="v.imagenPredeterminadaUrl"
                 (quitada)="alQuitarImagen($event)"
               />
             } @else {
@@ -352,46 +364,6 @@
                 </div>
               </div>
             }
-          </section>
-
-          <section class="seccion" aria-labelledby="seccion-puerta">
-            <h2 class="titulo-seccion" id="seccion-puerta">Puerta de embarque</h2>
-            <div class="par">
-            <div class="campo">
-              @if (v.modo !== 'LECTURA') {
-                  <label class="campo__etiqueta" for="puerta">Puerta de embarque</label>
-                } @else {
-                  <span class="campo__etiqueta" id="puerta-etiqueta">Puerta de embarque</span>
-                }
-              @if (v.modo !== 'LECTURA') {
-                <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                  <input
-                    matInput
-                    id="puerta"
-                    formControlName="puerta"
-                    autocomplete="off"
-                    placeholder="Por asignar"
-                    aria-describedby="puerta-ayuda"
-                    (input)="puertaEnMayusculas($event)"
-                  />
-                  <mat-error>
-                    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
-                    <span>{{ mensaje('puerta') }}</span>
-                  </mat-error>
-                </mat-form-field>
-              } @else {
-                <p class="bloqueado" role="group" aria-labelledby="puerta-etiqueta">
-                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">lock</mat-icon>
-                  <span>{{ v.puerta ?? 'Por asignar' }}</span>
-                </p>
-              }
-              @if (!mensaje('puerta') && v.modo !== 'LECTURA') {
-                <p class="campo__ayuda" id="puerta-ayuda">
-                  De 1 a 10 letras o números, sin espacios ni símbolos.
-                </p>
-              }
-            </div>
-            </div>
           </section>
         </div>
 
@@ -438,7 +410,7 @@
         </aside>
 
         <div class="editar__acciones">
-          @if (v.modo === 'LECTURA') {
+          @if (v.modo !== 'DATOS') {
             <a mat-stroked-button [routerLink]="rutaLista">Volver a la lista</a>
           } @else {
             <button

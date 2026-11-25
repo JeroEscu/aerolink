@@ -1,14 +1,21 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl } from '@angular/forms';
 import { SelectorImagenVuelo, tamanoLegible } from './selector-imagen-vuelo';
 
 @Component({
   imports: [SelectorImagenVuelo],
-  template: `<app-selector-imagen-vuelo [control]="control" idCampo="imagen" />`,
+  template: `<app-selector-imagen-vuelo
+    [control]="control"
+    idCampo="imagen"
+    [urlPredeterminada]="predeterminada()"
+    [notaPredeterminada]="nota()"
+  />`,
 })
 class Anfitrion {
   readonly control = new FormControl<File | null>(null);
+  readonly predeterminada = signal<string | null>(null);
+  readonly nota = signal<string | null>(null);
 }
 
 function archivo(nombre: string, tipo: string, bytes: number): File {
@@ -38,33 +45,44 @@ describe('SelectorImagenVuelo', () => {
 
   const texto = () => el.textContent ?? '';
 
-  it('vacío: invita a subir y dice que sin imagen se usa la ilustración por defecto', () => {
+  it('sin predeterminada: invita a subir y dice que sin imagen se usa la imagen predeterminada', () => {
     expect(texto()).toContain('Sube una imagen del destino');
-    expect(texto()).toContain('ilustración por defecto');
+    expect(texto()).toContain('imagen predeterminada');
     expect(texto()).toContain('Elegir imagen');
   });
 
-  it('con una imagen válida muestra vista previa, nombre, tamaño, «Cambiar imagen» y «Quitar»', () => {
+  it('con predeterminada la muestra con la nota y solo «Cambiar imagen»', () => {
+    fixture.componentInstance.predeterminada.set('http://localhost/predeterminadas/vuelo1.jpg');
+    fixture.componentInstance.nota.set('Elige el destino para ver su imagen predeterminada');
+    fixture.detectChanges();
+    expect(el.querySelector('img')?.getAttribute('src')).toBe(
+      'http://localhost/predeterminadas/vuelo1.jpg',
+    );
+    expect(texto()).toContain('Elige el destino para ver su imagen predeterminada');
+    const botones = Array.from(el.querySelectorAll('button')).map((b) => b.textContent?.trim());
+    expect(botones).toEqual(['Cambiar imagen']);
+  });
+
+  it('con una imagen válida muestra vista previa, nombre, tamaño, «Cambiar imagen» y «Usar la predeterminada»', () => {
     elegir(archivo('londres.jpg', 'image/jpeg', 1_258_291));
     expect(el.querySelector('img')?.getAttribute('src')).toBe('blob:vista');
     expect(texto()).toContain('londres.jpg');
     expect(texto()).toContain('1,2 MB');
     expect(texto()).toContain('Cambiar imagen');
-    expect(texto()).toContain('Quitar');
+    expect(texto()).toContain('Usar la predeterminada');
     expect(fixture.componentInstance.control.value?.name).toBe('londres.jpg');
   });
 
-  it('«Quitar» vuelve al estado vacío, libera la vista previa y anuncia el cambio', () => {
+  it('«Usar la predeterminada» vuelve al estado sin archivo, libera la vista previa y anuncia el cambio', () => {
     elegir(archivo('londres.jpg', 'image/jpeg', 1000));
     const quitar = Array.from(el.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Quitar'),
+      b.textContent?.includes('Usar la predeterminada'),
     )!;
     quitar.click();
     fixture.detectChanges();
     expect(fixture.componentInstance.control.value).toBeNull();
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:vista');
-    expect(texto()).toContain('Sube una imagen del destino');
-    expect(el.querySelector('[role="status"]')?.textContent).toContain('Imagen quitada');
+    expect(el.querySelector('[role="status"]')?.textContent).toContain('imagen predeterminada');
   });
 
   it('un GIF se rechaza con el nombre del archivo y no queda en el control', () => {
@@ -118,6 +136,7 @@ describe('tamanoLegible', () => {
     [control]="control"
     idCampo="imagen"
     [imagenActual]="actual"
+    urlPredeterminada="http://localhost/predeterminadas/ciudades/bogota.png"
     (quitada)="quitadas.push($event)"
   />`,
 })
@@ -141,32 +160,37 @@ describe('SelectorImagenVuelo con imagen actual (edición)', () => {
     el = fixture.nativeElement as HTMLElement;
   });
 
-  it('muestra la imagen guardada con «Cambiar imagen» y «Quitar»', () => {
+  it('muestra la imagen guardada con «Cambiar imagen» y «Usar la predeterminada»', () => {
     expect(el.querySelector('img')?.getAttribute('src')).toBe('http://localhost/vuelos/a.jpg');
     expect(el.textContent).toContain('pereira-bogota.jpg');
     expect(boton('Cambiar imagen')).toBeTruthy();
-    expect(boton('Quitar')).toBeTruthy();
+    expect(boton('Usar la predeterminada')).toBeTruthy();
   });
 
-  it('«Quitar» emite quitada, muestra el estado vacío y no toca el control', () => {
-    boton('Quitar')!.click();
+  it('«Usar la predeterminada» emite quitada, muestra la predeterminada y no toca el control', () => {
+    boton('Usar la predeterminada')!.click();
     fixture.detectChanges();
     expect(fixture.componentInstance.quitadas).toEqual([true]);
-    expect(el.textContent).toContain('Sube una imagen del destino');
+    expect(el.querySelector('img')?.getAttribute('src')).toBe(
+      'http://localhost/predeterminadas/ciudades/bogota.png',
+    );
+    expect(boton('Usar la predeterminada')).toBeUndefined();
     expect(fixture.componentInstance.control.value).toBeNull();
   });
 
-  it('elegir un archivo nuevo muestra su vista previa y «Quitar» vuelve a la imagen actual', () => {
+  it('elegir un archivo nuevo muestra su vista previa y «Usar la predeterminada» quita también la guardada', () => {
     const entrada = el.querySelector<HTMLInputElement>('input[type="file"]')!;
     const f = archivo('nueva.png', 'image/png', 1000);
     Object.defineProperty(entrada, 'files', { value: [f], configurable: true });
     entrada.dispatchEvent(new Event('change'));
     fixture.detectChanges();
     expect(el.querySelector('img')?.getAttribute('src')).toBe('blob:vista');
-    boton('Quitar')!.click();
+    boton('Usar la predeterminada')!.click();
     fixture.detectChanges();
     expect(fixture.componentInstance.control.value).toBeNull();
-    expect(el.querySelector('img')?.getAttribute('src')).toBe('http://localhost/vuelos/a.jpg');
-    expect(fixture.componentInstance.quitadas).toEqual([]);
+    expect(fixture.componentInstance.quitadas).toEqual([true]);
+    expect(el.querySelector('img')?.getAttribute('src')).toBe(
+      'http://localhost/predeterminadas/ciudades/bogota.png',
+    );
   });
 });

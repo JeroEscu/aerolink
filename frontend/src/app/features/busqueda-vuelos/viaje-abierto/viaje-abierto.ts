@@ -130,6 +130,7 @@ export class ViajeAbierto {
     return (
       f.horaDesde !== '' ||
       f.horaHasta !== '' ||
+      f.precioMinimo !== null ||
       f.precioMaximo !== null ||
       f.clase !== null ||
       f.duracionMaxima !== null
@@ -260,6 +261,7 @@ export class ViajeAbierto {
       filtrosRegreso: {
         horaDesde: f.horaDesde,
         horaHasta: f.horaHasta,
+        precioMinimo: f.precioMinimo,
         precioMaximo: f.precioMaximo,
         clase: f.clase,
         duracionMaxima: f.duracionMaxima,

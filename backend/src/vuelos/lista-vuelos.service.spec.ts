@@ -35,7 +35,6 @@ const fila = (extra: Record<string, unknown> = {}) => ({
   estado: EstadoVuelo.PROGRAMADO,
   costo_economica: '250000.00',
   costo_primera: '600000.00',
-  puerta_embarque: null,
   promocion: 20,
   version: 3,
   ...extra,
@@ -61,7 +60,6 @@ describe('ListaVuelosService', () => {
       estado: 'PROGRAMADO',
       costoEconomica: 250000,
       costoPrimera: 600000,
-      puerta: null,
       cupos: { PRIMERA: 20, ECONOMICA: 100 },
       promocion: 20,
       tieneVentas: true,
@@ -99,15 +97,12 @@ describe('ListaVuelosService', () => {
   });
 
   it('B4.3: sin cupos ni promoción si el vuelo no está PROGRAMADO', async () => {
-    const { servicio } = crear([
-      fila({ estado: EstadoVuelo.CANCELADO, puerta_embarque: 'A4' }),
-    ]);
+    const { servicio } = crear([fila({ estado: EstadoVuelo.CANCELADO })]);
     const r = await servicio.listar({});
     expect(r.elementos[0]).toMatchObject({
       estado: 'CANCELADO',
       cupos: null,
       promocion: null,
-      puerta: 'A4',
     });
   });
 

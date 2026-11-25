@@ -263,17 +263,13 @@ describe('seed:demo (e2e, B6)', () => {
     expect(g.salida.hora).toBe('07:00');
   });
 
-  it('B6.3: tres vuelos tienen imagen en el almacenamiento con clave vuelos/<uuid>.jpg y los demás la ilustración', async () => {
+  it('B6.3: dos vuelos (8 y 24) tienen imagen propia con clave vuelos/<uuid>.jpg y los demás la predeterminada de su destino', async () => {
     await sembrar();
     const cod = await codigos();
     const filas: { codigo_vuelo: number; imagen: string | null }[] =
       await ds.query(`SELECT codigo_vuelo, imagen FROM vuelo ORDER BY 1`);
     const conImagen = filas.filter((f) => f.imagen !== null);
-    expect(conImagen.map((f) => f.codigo_vuelo)).toEqual([
-      cod[0],
-      cod[7],
-      cod[23],
-    ]);
+    expect(conImagen.map((f) => f.codigo_vuelo)).toEqual([cod[7], cod[23]]);
     for (const f of conImagen) {
       expect(f.imagen).toMatch(/^vuelos\/[0-9a-f-]{36}\.jpg$/);
       expect(existsSync(join(carpeta, f.imagen!))).toBe(true);
@@ -284,11 +280,17 @@ describe('seed:demo (e2e, B6)', () => {
         `http://localhost:3000/archivos/${f.imagen}`,
       );
     }
-    expect(archivosDeVuelos()).toHaveLength(3);
+    expect(archivosDeVuelos()).toHaveLength(2);
+    // Vuelo 1 (Pereira → Bogotá): sin propia, muestra la de Bogotá.
+    const uno = (await http().get(`/api/vuelos/${cod[0]}`).expect(200))
+      .body as Ficha;
+    expect(uno.imagenUrl).toBe(
+      'http://localhost:3000/predeterminadas/ciudades/bogota.png',
+    );
     const otra = (await http().get(`/api/vuelos/${cod[1]}`).expect(200))
       .body as Ficha;
-    expect(otra.imagenUrl).toBe(
-      'http://localhost:3000/recursos/vuelo-por-defecto.svg',
+    expect(otra.imagenUrl).toMatch(
+      /^http:\/\/localhost:3000\/predeterminadas\/(ciudades\/[a-z-]+\.(png|jpg)|vuelo1\.jpg)$/,
     );
   });
 
@@ -445,7 +447,7 @@ describe('seed:demo (e2e, B6)', () => {
     await sembrar();
     const primeras = await claves();
     const maximoPrimera = Math.max(...(await codigos()));
-    expect(primeras).toHaveLength(3);
+    expect(primeras).toHaveLength(2);
     const viejosArchivos = archivosDeVuelos();
 
     // Datos a mano: un vuelo con imagen, un viajero, una búsqueda guardada y un administrador de prueba.
@@ -503,14 +505,14 @@ describe('seed:demo (e2e, B6)', () => {
     expect(sobrevive[0].id_usuario).toBe(admin.id);
     // La numeración de vuelos continúa.
     expect(Math.min(...(await codigos()))).toBeGreaterThan(maximoPrimera);
-    // Imágenes: las anteriores y la del vuelo borrado ya no están; hay 3 nuevas.
+    // Imágenes: las anteriores y la del vuelo borrado ya no están; hay 2 nuevas.
     const nuevas = await claves();
-    expect(nuevas).toHaveLength(3);
+    expect(nuevas).toHaveLength(2);
     expect(nuevas.filter((c) => primeras.includes(c))).toEqual([]);
     for (const vieja of [...primeras, imagenManual]) {
       expect(existsSync(join(carpeta, vieja))).toBe(false);
     }
-    expect(archivosDeVuelos()).toHaveLength(3);
+    expect(archivosDeVuelos()).toHaveLength(2);
     expect(
       archivosDeVuelos().filter((a) => viejosArchivos.includes(a)),
     ).toEqual([]);

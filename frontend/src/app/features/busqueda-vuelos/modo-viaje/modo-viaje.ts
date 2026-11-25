@@ -190,6 +190,7 @@ export class ModoViaje {
     return (
       f.horaDesde !== '' ||
       f.horaHasta !== '' ||
+      f.precioMinimo !== null ||
       f.precioMaximo !== null ||
       f.clase !== null ||
       f.duracionMaxima !== null
@@ -366,6 +367,7 @@ export class ModoViaje {
         filtrosRegreso: {
           horaDesde: f.horaDesde,
           horaHasta: f.horaHasta,
+          precioMinimo: f.precioMinimo,
           precioMaximo: f.precioMaximo,
           clase: f.clase,
           duracionMaxima: f.duracionMaxima,
@@ -397,6 +399,7 @@ export class ModoViaje {
         ...e.criterios,
         horaDesde: CRITERIOS_VACIOS.horaDesde,
         horaHasta: CRITERIOS_VACIOS.horaHasta,
+        precioMinimo: null,
         precioMaximo: null,
         clase: null,
         tipo: null,

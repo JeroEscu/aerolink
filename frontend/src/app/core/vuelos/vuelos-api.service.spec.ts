@@ -94,7 +94,6 @@ describe('VuelosApiService', () => {
   it('editar() envía multipart solo con los campos definidos', async () => {
     const promesa = servicio.editar('1011', {
       version: 3,
-      puerta: '',
       costoEconomica: '220000',
       quitarImagen: true,
     });
@@ -102,7 +101,6 @@ describe('VuelosApiService', () => {
     expect(peticion.request.method).toBe('PATCH');
     const cuerpo = peticion.request.body as FormData;
     expect(cuerpo.get('version')).toBe('3');
-    expect(cuerpo.get('puerta')).toBe('');
     expect(cuerpo.get('costoEconomica')).toBe('220000');
     expect(cuerpo.get('quitarImagen')).toBe('true');
     expect(cuerpo.has('fecha')).toBe(false);
@@ -166,6 +164,14 @@ describe('VuelosApiService', () => {
     controlador.expectOne(`${environment.apiUrl}/ciudades`).flush([]);
     expect(await segunda).toEqual([]);
     expect(await tercera).toEqual([]);
+  });
+
+  it('imagenGenerica() devuelve la URL de la imagen genérica', async () => {
+    const url = servicio.imagenGenerica();
+    controlador
+      .expectOne(`${environment.apiUrl}/ciudades/imagen-generica`)
+      .flush({ imagenUrl: 'http://localhost:3000/predeterminadas/vuelo1.jpg' });
+    expect(await url).toBe('http://localhost:3000/predeterminadas/vuelo1.jpg');
   });
 });
 

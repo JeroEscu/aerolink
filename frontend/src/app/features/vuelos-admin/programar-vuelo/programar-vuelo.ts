@@ -20,7 +20,7 @@ import {
   MatDatepickerInput,
   MatDatepickerToggle,
 } from '@angular/material/datepicker';
-import { MatError, MatFormField, MatPrefix } from '@angular/material/form-field';
+import { MatError, MatFormField, MatPrefix, MatSuffix } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
 import { MatOption, MatSelect } from '@angular/material/select';
@@ -123,6 +123,7 @@ export function textoHora(h: HoraVuelo, conFecha: boolean): string {
     MatInput,
     MatOption,
     MatPrefix,
+    MatSuffix,
     MatProgressBar,
     MatProgressSpinner,
     MatSelect,
@@ -224,6 +225,8 @@ export class ProgramarVuelo {
   private readonly version = signal(0);
 
   private readonly valorOrigen = signal('');
+  private readonly valorDestino = signal('');
+  private readonly imagenGenerica = signal<string | null>(null);
   private readonly valorTipo = signal<TipoVuelo>('NACIONAL');
 
   /** Listas filtradas por el tipo elegido (V13); el backend vuelve a validar la ruta. */
@@ -237,6 +240,14 @@ export class ProgramarVuelo {
     this.valorTipo() === 'NACIONAL'
       ? 'Vuelo nacional: dos capitales colombianas distintas.'
       : 'Vuelo internacional: una ciudad habilitada de Colombia y una del exterior, en cualquier sentido.',
+  );
+  /** Vista previa de la imagen: la del destino elegido o, sin destino, la genérica (E4). */
+  protected readonly imagenPredeterminada = computed(
+    () =>
+      this.ciudades().find((c) => c.id === this.valorDestino())?.imagenUrl ?? this.imagenGenerica(),
+  );
+  protected readonly notaImagen = computed(() =>
+    this.valorDestino() === '' ? 'Elige el destino para ver su imagen predeterminada' : null,
   );
   protected readonly nombreOrigen = computed(
     () => this.ciudades().find((c) => c.id === this.valorOrigen())?.nombre ?? null,
@@ -258,10 +269,15 @@ export class ProgramarVuelo {
   constructor() {
     const destroyRef = inject(DestroyRef);
     void this.cargarCiudades();
+    this.api
+      .imagenGenerica()
+      .then((url) => this.imagenGenerica.set(url))
+      .catch(() => undefined);
 
     this.formulario.events.pipe(takeUntilDestroyed(destroyRef)).subscribe(() => {
       this.version.update((n) => n + 1);
       this.valorOrigen.set(this.formulario.controls.idOrigen.value);
+      this.valorDestino.set(this.formulario.controls.idDestino.value);
       this.valorTipo.set(this.formulario.controls.tipo.value);
     });
 

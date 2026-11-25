@@ -17,6 +17,7 @@ import {
 const NOMBRE_R: Record<string, string> = {
   horaDesde: 'rHoraDesde',
   horaHasta: 'rHoraHasta',
+  precioMinimo: 'rPrecioMinimo',
   precioMaximo: 'rPrecioMaximo',
   clase: 'rClase',
   duracionMaxima: 'rDuracionMaxima',
@@ -26,10 +27,10 @@ const NOMBRE_R: Record<string, string> = {
 
 /** Filtros del regreso (`rHoraDesde`, `rPrecioMaximo`…) a partir de la URL; lo inválido se descarta. */
 export function filtrosRegresoDeUrl(params: ParametrosUrl): FiltrosRegreso {
-  const { horaDesde, horaHasta, precioMaximo, clase, duracionMaxima } = estadoDeUrl({
+  const { horaDesde, horaHasta, precioMinimo, precioMaximo, clase, duracionMaxima } = estadoDeUrl({
     get: (nombre) => (NOMBRE_R[nombre] === undefined ? null : params.get(NOMBRE_R[nombre])),
   }).criterios;
-  return { horaDesde, horaHasta, precioMaximo, clase, duracionMaxima };
+  return { horaDesde, horaHasta, precioMinimo, precioMaximo, clase, duracionMaxima };
 }
 
 /** Agrega a `salida` los filtros del regreso que estén puestos, con su nombre `r*`. */
@@ -39,6 +40,9 @@ export function agregarFiltrosRegreso(salida: Record<string, string>, f: Filtros
   }
   if (f.horaHasta !== '') {
     salida[NOMBRE_R['horaHasta']] = f.horaHasta;
+  }
+  if (f.precioMinimo !== null) {
+    salida[NOMBRE_R['precioMinimo']] = String(f.precioMinimo);
   }
   if (f.precioMaximo !== null) {
     salida[NOMBRE_R['precioMaximo']] = String(f.precioMaximo);
@@ -120,11 +124,11 @@ export function parametrosViajeAbierto(e: EstadoViajeAbierto): Record<string, st
  * regreso (sin su orden ni su página). Conserva los criterios, el orden y la página de la lista.
  */
 export function conIdaElegida(e: EstadoViajeAbierto, codigo: number): EstadoViajeAbierto {
-  const { horaDesde, horaHasta, precioMaximo, clase, duracionMaxima } = e.criterios;
+  const { horaDesde, horaHasta, precioMinimo, precioMaximo, clase, duracionMaxima } = e.criterios;
   return {
     ...e,
     ida: codigo,
-    filtrosRegreso: { horaDesde, horaHasta, precioMaximo, clase, duracionMaxima },
+    filtrosRegreso: { horaDesde, horaHasta, precioMinimo, precioMaximo, clase, duracionMaxima },
     ordenRegreso: 'SALIDA',
     paginaRegreso: 1,
     vuelta: null,

@@ -39,6 +39,7 @@ const CIUDADES: Ciudad[] = [
     codigoPais: 'CO',
     zonaHoraria: 'America/Bogota',
     habilitadaInternacional: true,
+    imagenUrl: 'http://localhost:3000/predeterminadas/vuelo1.jpg',
   },
   {
     id: ID_MED,
@@ -46,6 +47,7 @@ const CIUDADES: Ciudad[] = [
     codigoPais: 'CO',
     zonaHoraria: 'America/Bogota',
     habilitadaInternacional: true,
+    imagenUrl: 'http://localhost:3000/predeterminadas/vuelo1.jpg',
   },
 ];
 
@@ -69,7 +71,7 @@ function vuelo(codigo: number, promocion: number | null = null): ResultadoBusque
     salida: hora(fecha, '07:00', ida ? 'Bogotá' : 'Medellín'),
     llegada: hora(fecha, '08:00', ida ? 'Medellín' : 'Bogotá'),
     duracionMinutos: 60,
-    imagenUrl: 'http://localhost:3000/recursos/vuelo-por-defecto.svg',
+    imagenUrl: 'http://localhost:3000/predeterminadas/vuelo1.jpg',
     promocion,
     clases: {
       ECONOMICA: { costo: 200000, precio: promocion === null ? 200000 : 160000, cupos: 20 },
@@ -281,7 +283,7 @@ describe('ViajeAbierto (flujo 2, dentro de /vuelos)', { timeout: 20_000 }, () =>
       await abrir(`/vuelos?${LISTA}&pagina=2`);
       boton('Elegir vuelo: vuelo 101')!.click();
       await asentar();
-      await aplicarEnCaja('Precio', '#filtro-precio', '300000');
+      await aplicarEnCaja('Precio', '#filtro-precio-maximo', '300000');
       expect(consulta()['rPrecioMaximo']).toBe('300000');
       expect(consulta()['precioMaximo']).toBe('500000');
       boton('Cambiar ida: vuelo 101')!.click();
@@ -302,10 +304,24 @@ describe('ViajeAbierto (flujo 2, dentro de /vuelos)', { timeout: 20_000 }, () =>
       );
     });
 
+    it('el mínimo de la lista se copia a rPrecioMinimo, se manda al regreso y «Limpiar filtros» lo quita', async () => {
+      await abrir(`/vuelos?${LISTA}&precioMinimo=100000`);
+      boton('Elegir vuelo: vuelo 101')!.click();
+      await asentar();
+      expect(consulta()).toMatchObject({ precioMinimo: '100000', rPrecioMinimo: '100000' });
+      expect(llamadas().pop()).toMatchObject({ regresoDe: '101', precioMinimo: '100000' });
+      expect(texto(caja('Precio')!)).toContain('Precio: $100.000 a $500.000');
+      el().querySelector<HTMLButtonElement>('.filtros__limpiar')!.click();
+      await asentar();
+      expect(consulta()['rPrecioMinimo']).toBeUndefined();
+      expect(consulta()['rPrecioMaximo']).toBeUndefined();
+      expect(consulta()['precioMinimo']).toBe('100000');
+    });
+
     it('un filtro aplicado en el paso vuelve a su página 1 y consulta el regreso otra vez', async () => {
       await abrir(`/vuelos?${LISTA}&ida=101&rPagina=3`);
       consultar.mockClear();
-      await aplicarEnCaja('Precio', '#filtro-precio', '300000');
+      await aplicarEnCaja('Precio', '#filtro-precio-maximo', '300000');
       expect(consulta()['rPagina']).toBeUndefined();
       expect(llamadas()).toContainEqual({
         regresoDe: '101',
@@ -637,7 +653,7 @@ describe('ViajeAbierto (flujo 2, dentro de /vuelos)', { timeout: 20_000 }, () =>
     it('aplicar un filtro o abrir la URL directo no mueve el foco al h1', async () => {
       await abrir(`/vuelos?${LISTA}&ida=101`);
       expect(enTitulo()).toBe(false);
-      await aplicarEnCaja('Precio', '#filtro-precio', '300000');
+      await aplicarEnCaja('Precio', '#filtro-precio-maximo', '300000');
       expect(enTitulo()).toBe(false);
     });
   });

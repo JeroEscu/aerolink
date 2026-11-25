@@ -243,20 +243,45 @@ describe('AlmacenamientoService: imagen de vuelo (local)', () => {
       buffer: PNG,
       size: PNG.length,
     });
-    expect(servicio.urlImagenVuelo(clave)).toBe(
+    expect(servicio.urlImagenVuelo(clave, 'Medellín')).toBe(
       `http://localhost:3000/archivos/${clave}`,
     );
   });
 
-  it('B6.4: con clave nula devuelve la ilustración por defecto', () => {
-    expect(servicio.urlImagenVuelo(null)).toBe(
-      'http://localhost:3000/recursos/vuelo-por-defecto.svg',
+  it('E4: sin propia usa la imagen de la ciudad destino y, si no tiene, la genérica', () => {
+    expect(servicio.urlImagenVuelo(null, 'Medellín')).toBe(
+      'http://localhost:3000/predeterminadas/ciudades/medellin.png',
+    );
+    expect(servicio.urlImagenVuelo(null, 'Nueva York')).toBe(
+      'http://localhost:3000/predeterminadas/ciudades/nueva-york.jpg',
+    );
+    expect(servicio.urlImagenVuelo(null, 'Barranquilla')).toBe(
+      'http://localhost:3000/predeterminadas/vuelo1.jpg',
+    );
+    expect(servicio.urlImagenGenerica()).toBe(
+      'http://localhost:3000/predeterminadas/vuelo1.jpg',
+    );
+  });
+
+  it('E4: con propia usa la propia aunque el destino tenga predeterminada', async () => {
+    const { clave } = await servicio.guardarImagenVuelo({
+      buffer: PNG,
+      size: PNG.length,
+    });
+    expect(servicio.urlImagenVuelo(clave, 'Cali')).toBe(
+      `http://localhost:3000/archivos/${clave}`,
+    );
+  });
+
+  it('E4: subirPredeterminadas falla con STORAGE_MODE=local', async () => {
+    await expect(servicio.subirPredeterminadas()).rejects.toThrow(
+      'imagenes:subir solo funciona con STORAGE_MODE=supabase.',
     );
   });
 
   it('una clave con formato inválido no genera URL', () => {
-    expect(() => servicio.urlImagenVuelo('vuelos/../x.png')).toThrow();
-    expect(() => servicio.urlImagenVuelo('perfiles/a.png')).toThrow();
+    expect(() => servicio.urlImagenVuelo('vuelos/../x.png', 'Cali')).toThrow();
+    expect(() => servicio.urlImagenVuelo('perfiles/a.png', 'Cali')).toThrow();
   });
 
   it('B6.5: borrar elimina el archivo y repetirlo no falla', async () => {
@@ -346,19 +371,54 @@ describe('AlmacenamientoService: imagen de vuelo (supabase)', () => {
   it('B6.3: la URL sale del bucket de vuelos con el nombre de la clave', () => {
     const { servicio, bucket, desde } = crear();
     const nombre = '123e4567-e89b-12d3-a456-426614174000.webp';
-    expect(servicio.urlImagenVuelo(`vuelos/${nombre}`)).toBe(
+    expect(servicio.urlImagenVuelo(`vuelos/${nombre}`, 'Cali')).toBe(
       `https://x.supabase.co/storage/v1/object/public/vuelos/${nombre}`,
     );
     expect(desde).toHaveBeenCalledWith('vuelos');
     expect(bucket.getPublicUrl).toHaveBeenCalledWith(nombre);
   });
 
-  it('B6.4: con clave nula usa la ilustración del backend, sin tocar Supabase', () => {
-    const { servicio, desde } = crear();
-    expect(servicio.urlImagenVuelo(null)).toBe(
-      'http://localhost:3000/recursos/vuelo-por-defecto.svg',
+  it('E4: sin propia da la URL del bucket de vuelos para la ciudad o la genérica', () => {
+    const { servicio, bucket } = crear();
+    expect(servicio.urlImagenVuelo(null, 'Cali')).toBe(
+      'https://x.supabase.co/storage/v1/object/public/vuelos/predeterminadas/ciudades/cali.png',
     );
-    expect(desde).not.toHaveBeenCalled();
+    expect(servicio.urlImagenVuelo(null, 'Barranquilla')).toBe(
+      'https://x.supabase.co/storage/v1/object/public/vuelos/predeterminadas/vuelo1.jpg',
+    );
+    expect(bucket.getPublicUrl).toHaveBeenCalledWith(
+      'predeterminadas/vuelo1.jpg',
+    );
+  });
+
+  it('E4: subirPredeterminadas sube las 21 rutas con upsert y su contentType, y repetir da lo mismo', async () => {
+    const { servicio, bucket, desde } = crear();
+    const primera = await servicio.subirPredeterminadas();
+    const segunda = await servicio.subirPredeterminadas();
+    expect(primera).toHaveLength(21);
+    expect(primera).toContain('predeterminadas/vuelo1.jpg');
+    expect(primera).toContain('predeterminadas/ciudades/cali.png');
+    expect(primera).toContain('predeterminadas/ciudades/madrid.jpg');
+    expect(segunda).toEqual(primera);
+    expect(desde).toHaveBeenCalledWith('vuelos');
+    const llamadas = bucket.upload.mock.calls.slice(0, 21) as [
+      string,
+      Buffer,
+      { contentType: string; upsert: boolean },
+    ][];
+    for (const [ruta, , opciones] of llamadas) {
+      expect(opciones.upsert).toBe(true);
+      expect(opciones.contentType).toBe(
+        ruta.endsWith('.png') ? 'image/png' : 'image/jpeg',
+      );
+    }
+  });
+
+  it('E4: un error de Supabase al subir no filtra detalles', async () => {
+    const { servicio } = crear({ error: { message: 'clave-secreta' } });
+    await expect(servicio.subirPredeterminadas()).rejects.toThrow(
+      /^No se pudo subir la imagen predeterminadas\/[^ ]+\.$/,
+    );
   });
 
   it('B6.5: borrar quita el objeto por su nombre y no borra claves ajenas', async () => {

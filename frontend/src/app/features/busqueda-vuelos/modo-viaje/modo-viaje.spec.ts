@@ -39,6 +39,7 @@ const CIUDADES: Ciudad[] = [
     codigoPais: 'CO',
     zonaHoraria: 'America/Bogota',
     habilitadaInternacional: true,
+    imagenUrl: 'http://localhost:3000/predeterminadas/vuelo1.jpg',
   },
   {
     id: ID_MED,
@@ -46,6 +47,7 @@ const CIUDADES: Ciudad[] = [
     codigoPais: 'CO',
     zonaHoraria: 'America/Bogota',
     habilitadaInternacional: true,
+    imagenUrl: 'http://localhost:3000/predeterminadas/vuelo1.jpg',
   },
 ];
 
@@ -69,7 +71,7 @@ function vuelo(codigo: number, promocion: number | null = null): ResultadoBusque
     salida: hora(fecha, '07:00', ida ? 'Bogotá' : 'Medellín'),
     llegada: hora(fecha, '08:00', ida ? 'Medellín' : 'Bogotá'),
     duracionMinutos: 60,
-    imagenUrl: 'http://localhost:3000/recursos/vuelo-por-defecto.svg',
+    imagenUrl: 'http://localhost:3000/predeterminadas/vuelo1.jpg',
     promocion,
     clases: {
       ECONOMICA: { costo: 200000, precio: promocion === null ? 200000 : 160000, cupos: 20 },
@@ -236,7 +238,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(caja('Tipo')).toBeUndefined();
       expect(caja('Duración')).toBeDefined();
       expect(caja('Código')).toBeUndefined();
-      await aplicarEnCaja('Precio', '#filtro-precio', '500000');
+      await aplicarEnCaja('Precio', '#filtro-precio-maximo', '500000');
       expect(consulta()['precioMaximo']).toBe('500000');
       expect(consulta()['pagina']).toBeUndefined();
       expect(ultima()['precioMaximo']).toBe('500000');
@@ -446,7 +448,9 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
     });
 
     it('C1: «Elegir ida» copia los filtros de la ida a los del regreso (r*) y la lista de ida los conserva', async () => {
-      await abrir(`/vuelos?${BASE}&clase=PRIMERA&precioMaximo=500000&horaDesde=06:00`);
+      await abrir(
+        `/vuelos?${BASE}&clase=PRIMERA&precioMinimo=100000&precioMaximo=500000&horaDesde=06:00`,
+      );
       boton('Elegir ida: vuelo 101')!.click();
       await asentar();
       expect(consulta()).toMatchObject({
@@ -455,6 +459,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
         precioMaximo: '500000',
         horaDesde: '06:00',
         rClase: 'PRIMERA',
+        rPrecioMinimo: '100000',
         rPrecioMaximo: '500000',
         rHoraDesde: '06:00',
       });
@@ -463,6 +468,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(regreso).toMatchObject({
         regresoDe: '101',
         clase: 'PRIMERA',
+        precioMinimo: '100000',
         precioMaximo: '500000',
         horaDesde: '06:00',
       });
@@ -470,7 +476,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
 
     it('C1: cambiar un filtro del regreso no toca los de la ida; la consulta usa los r*', async () => {
       await abrir(`${URL_PASO_2}&clase=PRIMERA&rClase=PRIMERA&pagina=2`);
-      await aplicarEnCaja('Precio', '#filtro-precio', '300000');
+      await aplicarEnCaja('Precio', '#filtro-precio-maximo', '300000');
       expect(consulta()).toMatchObject({
         clase: 'PRIMERA',
         rClase: 'PRIMERA',
@@ -480,6 +486,21 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(consulta()['precioMaximo']).toBeUndefined();
       expect(consulta()['pagina']).toBeUndefined();
       expect(regresoPedido().pop()!['precioMaximo']).toBe('300000');
+    });
+
+    it('el mínimo del regreso va en rPrecioMinimo y no toca el de la ida', async () => {
+      await abrir(`${URL_PASO_2}&precioMinimo=1000`);
+      await aplicarEnCaja('Precio', '#filtro-precio-minimo', '200000');
+      expect(consulta()).toMatchObject({ precioMinimo: '1000', rPrecioMinimo: '200000' });
+      expect(regresoPedido().pop()!['precioMinimo']).toBe('200000');
+    });
+
+    it('en el flujo 1 el mínimo se aplica y se manda a la API', async () => {
+      await abrir(`/vuelos?${BASE}`);
+      await aplicarEnCaja('Precio', '#filtro-precio-minimo', '100000');
+      expect(consulta()['precioMinimo']).toBe('100000');
+      expect(ultima()['precioMinimo']).toBe('100000');
+      expect(texto(caja('Precio')!)).toContain('Precio: desde $100.000');
     });
 
     it('C1: la consulta del regreso usa los filtros r*, no los de la ida', async () => {
@@ -1154,7 +1175,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
     it('aplicar un filtro o abrir la página directo no mueve el foco al h1', async () => {
       await abrir(`/vuelos?${SOLO}`);
       expect(enTitulo()).toBe(false);
-      await aplicarEnCaja('Precio', '#filtro-precio', '500000');
+      await aplicarEnCaja('Precio', '#filtro-precio-maximo', '500000');
       expect(enTitulo()).toBe(false);
     });
   });

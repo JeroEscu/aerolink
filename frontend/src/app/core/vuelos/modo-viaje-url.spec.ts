@@ -91,6 +91,7 @@ describe('estadoModoViaje (URL a estado)', () => {
     expect(e.filtrosRegreso).toEqual({
       horaDesde: '06:00',
       horaHasta: '12:00',
+      precioMinimo: null,
       precioMaximo: 300000,
       clase: 'ECONOMICA',
       duracionMaxima: 3,
@@ -262,6 +263,7 @@ describe('parametrosModoViaje (estado a URL)', () => {
       filtrosRegreso: {
         horaDesde: '06:00',
         horaHasta: '',
+        precioMinimo: null,
         precioMaximo: 300000,
         clase: 'ECONOMICA',
         duracionMaxima: 3,
@@ -309,7 +311,12 @@ describe('parametrosModoViaje (estado a URL)', () => {
       pagina: 4,
       ida: 101,
       orden: 'PRECIO_ASC',
-      filtrosRegreso: { ...FILTROS_REGRESO_VACIOS, clase: 'PRIMERA', precioMaximo: 450000 },
+      filtrosRegreso: {
+        ...FILTROS_REGRESO_VACIOS,
+        clase: 'PRIMERA',
+        precioMinimo: 100000,
+        precioMaximo: 450000,
+      },
     };
     expect(leer(parametrosModoViaje(doble))).toEqual(doble);
     const solo: EstadoModoViaje = { ...SOLO_IDA, pagina: 2, ida: 101 };
@@ -473,6 +480,7 @@ describe('filtrosDeLista', () => {
         ...CRITERIOS_VACIOS,
         origen: ID_BOG,
         horaDesde: '06:00',
+        precioMinimo: 500,
         precioMaximo: 1000,
         clase: 'PRIMERA',
         tipo: 'NACIONAL',
@@ -482,6 +490,7 @@ describe('filtrosDeLista', () => {
     ).toEqual({
       horaDesde: '06:00',
       horaHasta: '',
+      precioMinimo: 500,
       precioMaximo: 1000,
       clase: 'PRIMERA',
       duracionMaxima: 2,

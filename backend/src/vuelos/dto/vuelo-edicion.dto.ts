@@ -19,11 +19,12 @@ export class VueloEdicionDto {
   duracionMinutos: number;
   costoEconomica: number;
   costoPrimera: number;
-  puerta: string | null;
-  /** URL de la imagen o de la ilustración por defecto. */
+  /** URL de la imagen mostrada: la propia o la predeterminada del destino. */
   imagenUrl: string;
+  /** Imagen predeterminada del destino (o la genérica), para «Usar la predeterminada». */
+  imagenPredeterminadaUrl: string;
   tieneImagen: boolean;
   version: number;
-  /** `DATOS`, `PUERTA` o `LECTURA`. */
+  /** `DATOS`, `CON_VENTAS` o `LECTURA`. */
   modo: string;
 }

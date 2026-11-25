@@ -286,7 +286,7 @@ export class SolucionFuerzaMayorService {
     if (codigosNuevos.length > 0) {
       await this.disponibilidad.bloquearVuelos(manager, codigosNuevos);
     }
-    // 2. La reserva: es la puerta única contra el comprador (doble envío) y la
+    // 2. La reserva: es la barrera única contra el comprador (doble envío) y la
     // tarea de reembolso (plan §4.B).
     const bloqueadas: { id_reserva: string }[] = await manager.query(
       `SELECT id_reserva FROM reserva

@@ -10,7 +10,7 @@ export class ResultadoBusquedaDto {
   salida: HoraVueloDto;
   llegada: HoraVueloDto;
   duracionMinutos: number;
-  /** URL de la imagen o de la ilustración por defecto. */
+  /** URL de la imagen mostrada: la propia, la de la ciudad destino o la genérica. */
   imagenUrl: string;
   /** Porcentaje de la mayor promoción vigente (P1, P2); `null` si no hay. */
   promocion: number | null;

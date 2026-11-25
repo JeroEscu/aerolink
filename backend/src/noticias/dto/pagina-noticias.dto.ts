@@ -8,7 +8,7 @@ export class NoticiaDto {
   /** Hora de Colombia, `dd/MM/aaaa HH:mm` (DAT-2). */
   fechaPublicacion: string;
   codigoVuelo: number;
-  /** Imagen del vuelo o ilustración por defecto. */
+  /** Imagen mostrada del vuelo: la propia, la de la ciudad destino o la genérica. */
   imagenUrl: string;
   /** Porcentaje de descuento de una noticia PROMOCION; `null` en VUELO y CANCELACION. */
   porcentaje: number | null;

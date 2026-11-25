@@ -104,14 +104,13 @@ describe('datos de seed:demo', () => {
     }
   });
 
-  it('tres vuelos llevan imagen de muestra, cada una distinta', () => {
+  it('dos vuelos llevan imagen propia de muestra; el vuelo 1 usa la de su destino', () => {
     const conImagen = VUELOS_DEMO.filter((v) => v.imagen);
     expect(conImagen.map((v) => [v.numero, v.imagen])).toEqual([
-      [1, 'vuelo1.jpg'],
       [8, 'vuelo2.jpg'],
       [24, 'vuelo3.jpg'],
     ]);
-    expect(IMAGENES_DEMO).toHaveLength(3);
+    expect(IMAGENES_DEMO).toEqual(['vuelo2.jpg', 'vuelo3.jpg']);
   });
 
   it('cuatro clientes de prueba con correo @example.test y datos únicos', () => {

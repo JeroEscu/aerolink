@@ -36,7 +36,7 @@ export const RUTA_VUELOS_ADMIN = '/admin/vuelos';
 export const RUTA_PROGRAMAR_VUELO = '/admin/vuelos/nuevo';
 /** Ficha pública de un vuelo. */
 export const rutaFichaVuelo = (codigo: number): string => `/vuelos/${codigo}`;
-/** Edición de un vuelo; con `?foco=puerta` el foco va a la puerta de embarque. */
+/** Edición de un vuelo. */
 export const rutaEditarVuelo = (codigo: number): string => `/admin/vuelos/${codigo}/editar`;
 /** Promociones de un vuelo (HU-13). */
 export const rutaPromocionesVuelo = (codigo: number): string =>

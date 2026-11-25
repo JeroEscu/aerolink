@@ -28,14 +28,11 @@ import { EditarVueloDto } from './dto/editar-vuelo.dto';
 import {
   MENSAJE_FECHA,
   MENSAJE_HORA,
-  MENSAJE_PUERTA,
   MENSAJE_VERSION,
   esCostoVuelo,
   esFechaIso,
   esHoraHHmm,
-  esPuerta,
   esVersion,
-  normalizarPuerta,
 } from './dto/validaciones-vuelo';
 import { VueloEdicionDto } from './dto/vuelo-edicion.dto';
 import { DatosEdicionDto, VueloEditadoDto } from './dto/vuelo-editado.dto';
@@ -50,7 +47,7 @@ import {
 export const MENSAJE_VUELO_MODIFICADO = 'El vuelo cambió, recarga.';
 export const MENSAJE_VUELO_NO_EDITABLE = 'Este vuelo ya no se puede editar.';
 export const MENSAJE_VUELO_CON_VENTAS =
-  'Este vuelo tiene ventas o reservas vigentes: solo puedes cambiar la puerta de embarque.';
+  'Este vuelo tiene ventas o reservas vigentes: ya no se puede editar.';
 export const MENSAJE_IMAGEN_Y_QUITAR =
   'Elige una imagen nueva o quita la actual, no las dos cosas.';
 export const MENSAJE_QUITAR_IMAGEN =
@@ -66,7 +63,6 @@ interface VueloCompleto {
   economica: number;
   primera: number;
   imagen: string | null;
-  puerta: string | null;
   version: number;
   origen: { id: string; nombre: string; zonaHoraria: string };
   destino: { id: string; nombre: string; zonaHoraria: string };
@@ -81,7 +77,6 @@ interface FilaVueloCompleto {
   costo_economica: string;
   costo_primera: string;
   imagen: string | null;
-  puerta_embarque: string | null;
   version: number;
   id_origen: string;
   origen: string;
@@ -104,7 +99,7 @@ interface ResultadoTransaccion {
   reemplazada: boolean;
 }
 
-/** Edición de un vuelo y de su puerta de embarque (CU-11, V2, V4, V5, V6, V7). */
+/** Edición de un vuelo sin ventas (CU-11, V2, V4, V5, V6, V7). */
 @Injectable()
 export class EdicionVueloService {
   private readonly logger = new Logger(EdicionVueloService.name);
@@ -144,8 +139,10 @@ export class EdicionVueloService {
       duracionMinutos: v.duracion,
       costoEconomica: v.economica,
       costoPrimera: v.primera,
-      puerta: v.puerta,
-      imagenUrl: this.almacenamiento.urlImagenVuelo(v.imagen),
+      imagenUrl: this.almacenamiento.urlImagenVuelo(v.imagen, v.destino.nombre),
+      imagenPredeterminadaUrl: this.almacenamiento.urlImagenCiudad(
+        v.destino.nombre,
+      ),
       tieneImagen: v.imagen !== null,
       version: v.version,
       modo: modoEdicion(estado, conVentas),
@@ -153,7 +150,7 @@ export class EdicionVueloService {
   }
 
   /**
-   * Edita datos y/o puerta (plan §6). Valida campos, comprueba el estado con una
+   * Edita los datos de un vuelo sin ventas (plan §6). Valida campos, comprueba el estado con una
    * lectura previa, sube la imagen fuera de la transacción y escribe con el
    * vuelo bloqueado, revalidando versión, estado y ventas.
    */
@@ -260,7 +257,6 @@ export class EdicionVueloService {
       salida: cambios.salida && pedido.salida ? pedido.salida : v.salida,
       economica: pedido.costoEconomica ?? v.economica,
       primera: pedido.costoPrimera ?? v.primera,
-      puerta: pedido.puerta !== undefined ? pedido.puerta : v.puerta,
       imagen: cambios.imagen ? clave : v.imagen,
     };
     if (cambios.salida) {
@@ -293,9 +289,6 @@ export class EdicionVueloService {
     }
     if (cambios.imagen) {
       poner('imagen', nueva.imagen);
-    }
-    if (cambios.puerta) {
-      poner('puerta_embarque', nueva.puerta);
     }
     valores.push(codigo);
     await manager.query(
@@ -348,7 +341,7 @@ export class EdicionVueloService {
         MENSAJE_VUELO_NO_EDITABLE,
       );
     }
-    if (cambios.datos && (await hayVentas())) {
+    if (cambios.alguno && (await hayVentas())) {
       throw new ErrorApi(
         409,
         CODIGOS_ERROR.VUELO_CON_VENTAS,
@@ -446,21 +439,6 @@ export class EdicionVueloService {
       agregar('costoPrimera', MENSAJE_PRIMERA_MENOR);
     }
 
-    // Puerta: recortada y en mayúsculas; vacía = sin puerta (Clarificación 4).
-    let puerta: string | null | undefined;
-    if (dto.puerta !== undefined) {
-      if (typeof dto.puerta !== 'string') {
-        agregar('puerta', MENSAJE_PUERTA);
-      } else {
-        const normal = normalizarPuerta(dto.puerta);
-        if (normal !== null && !esPuerta(normal)) {
-          agregar('puerta', MENSAJE_PUERTA);
-        } else {
-          puerta = normal;
-        }
-      }
-    }
-
     // Imagen.
     let quitarImagen = false;
     if (dto.quitarImagen === 'true') {
@@ -504,7 +482,6 @@ export class EdicionVueloService {
         salida,
         costoEconomica: economica ?? undefined,
         costoPrimera: primera ?? undefined,
-        puerta,
         imagenNueva: imagen !== undefined,
         quitarImagen,
       },
@@ -516,7 +493,6 @@ export class EdicionVueloService {
       salida: v.salida,
       costoEconomica: v.economica,
       costoPrimera: v.primera,
-      puerta: v.puerta,
       imagen: v.imagen,
     };
   }
@@ -532,8 +508,10 @@ export class EdicionVueloService {
       ),
       costoEconomica: v.economica,
       costoPrimera: v.primera,
-      puerta: v.puerta,
-      imagenUrl: this.almacenamiento.urlImagenVuelo(v.imagen),
+      imagenUrl: this.almacenamiento.urlImagenVuelo(
+        v.imagen,
+        base.destino.nombre,
+      ),
     };
   }
 
@@ -561,7 +539,7 @@ export class EdicionVueloService {
   ): Promise<VueloCompleto> {
     const filas: FilaVueloCompleto[] = await manager.query(
       `SELECT v.codigo_vuelo, v.tipo, v.estado, v.salida, v.duracion_minutos,
-              v.costo_economica, v.costo_primera, v.imagen, v.puerta_embarque, v.version,
+              v.costo_economica, v.costo_primera, v.imagen, v.version,
               o.id_ciudad AS id_origen, o.nombre AS origen, o.zona_horaria AS zona_origen,
               d.id_ciudad AS id_destino, d.nombre AS destino, d.zona_horaria AS zona_destino
        FROM vuelo v
@@ -587,7 +565,6 @@ export class EdicionVueloService {
       economica: Number(f.costo_economica),
       primera: Number(f.costo_primera),
       imagen: f.imagen,
-      puerta: f.puerta_embarque,
       version: f.version,
       origen: {
         id: f.id_origen,

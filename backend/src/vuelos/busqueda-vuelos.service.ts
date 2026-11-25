@@ -35,6 +35,8 @@ import { RegistroBusquedasService } from './registro-busquedas.service';
 
 export const MENSAJE_RANGO_FECHAS_BUSQUEDA =
   'La fecha final no puede ser anterior a la inicial.';
+export const MENSAJE_RANGO_PRECIOS_BUSQUEDA =
+  'El precio mínimo no puede ser mayor que el máximo.';
 export const MENSAJE_RANGO_HORAS_BUSQUEDA =
   'La hora final no puede ser anterior a la inicial.';
 
@@ -207,6 +209,11 @@ export class BusquedaVuelosService {
           ? `cupos_economica >= ${p}::int`
           : `(cupos_economica >= ${p}::int OR cupos_primera >= ${p}::int)`,
     ];
+    if (consulta.precioMinimo !== undefined) {
+      filtros.push(
+        `${columnaPrecio} >= ${parametro(consulta.precioMinimo)}::numeric`,
+      );
+    }
     if (consulta.precioMaximo !== undefined) {
       filtros.push(
         `${columnaPrecio} <= ${parametro(consulta.precioMaximo)}::numeric`,
@@ -274,6 +281,16 @@ export class BusquedaVuelosService {
       campos.push({
         campo: 'horaHasta',
         mensaje: MENSAJE_RANGO_HORAS_BUSQUEDA,
+      });
+    }
+    if (
+      consulta.precioMinimo !== undefined &&
+      consulta.precioMaximo !== undefined &&
+      consulta.precioMinimo > consulta.precioMaximo
+    ) {
+      campos.push({
+        campo: 'precioMinimo',
+        mensaje: MENSAJE_RANGO_PRECIOS_BUSQUEDA,
       });
     }
     this.validarElegido(consulta, campos);
@@ -371,6 +388,7 @@ export class BusquedaVuelosService {
       'fechaHasta',
       'horaDesde',
       'horaHasta',
+      'precioMinimo',
       'precioMaximo',
       'clase',
       'tipo',
@@ -416,7 +434,7 @@ export class BusquedaVuelosService {
       salida: horaVuelo(new Date(f.salida), f.zona_origen, f.origen),
       llegada: horaVuelo(new Date(f.llegada), f.zona_destino, f.destino),
       duracionMinutos: f.duracion_minutos,
-      imagenUrl: this.almacenamiento.urlImagenVuelo(f.imagen),
+      imagenUrl: this.almacenamiento.urlImagenVuelo(f.imagen, f.destino),
       promocion: f.promocion,
       clases: {
         ECONOMICA: {

@@ -23,6 +23,7 @@ const LISTA: EstadoViajeAbierto = {
     fechaDesde: '2026-12-01',
     fechaHasta: '2026-12-10',
     horaDesde: '06:00',
+    precioMinimo: 100000,
     precioMaximo: 500000,
     clase: 'PRIMERA',
     tipo: 'NACIONAL',
@@ -67,6 +68,7 @@ describe('estadoViajeAbierto (URL a estado)', () => {
       ida: '101',
       rHoraDesde: '08:00',
       rHoraHasta: '20:00',
+      rPrecioMinimo: '50000',
       rPrecioMaximo: '400000',
       rClase: 'ECONOMICA',
       rDuracionMaxima: '2',
@@ -77,6 +79,7 @@ describe('estadoViajeAbierto (URL a estado)', () => {
     expect(e.filtrosRegreso).toEqual({
       horaDesde: '08:00',
       horaHasta: '20:00',
+      precioMinimo: 50000,
       precioMaximo: 400000,
       clase: 'ECONOMICA',
       duracionMaxima: 2,
@@ -84,6 +87,7 @@ describe('estadoViajeAbierto (URL a estado)', () => {
     expect(e.ordenRegreso).toBe('PRECIO_DESC');
     expect(e.paginaRegreso).toBe(4);
     // Los r* no mezclan con los criterios de la lista.
+    expect(e.criterios.precioMinimo).toBeNull();
     expect(e.criterios.precioMaximo).toBeNull();
     expect(e.criterios.clase).toBeNull();
   });
@@ -145,6 +149,7 @@ describe('parametrosViajeAbierto (estado a URL)', () => {
       fechaDesde: '2026-12-01',
       fechaHasta: '2026-12-10',
       horaDesde: '06:00',
+      precioMinimo: '100000',
       precioMaximo: '500000',
       clase: 'PRIMERA',
       tipo: 'NACIONAL',
@@ -162,6 +167,7 @@ describe('parametrosViajeAbierto (estado a URL)', () => {
     expect(p).toMatchObject({
       ida: '101',
       rHoraDesde: '06:00',
+      rPrecioMinimo: '100000',
       rPrecioMaximo: '500000',
       rClase: 'PRIMERA',
       rDuracionMaxima: '3',
@@ -196,6 +202,7 @@ describe('«Elegir vuelo» y «Cambiar ida»', () => {
     expect(e.filtrosRegreso).toEqual({
       horaDesde: '06:00',
       horaHasta: '',
+      precioMinimo: 100000,
       precioMaximo: 500000,
       clase: 'PRIMERA',
       duracionMaxima: 3,
@@ -255,6 +262,7 @@ describe('consultas a GET /api/vuelos', () => {
       regresoDe: '101',
       pasajeros: '2',
       horaDesde: '06:00',
+      precioMinimo: '100000',
       precioMaximo: '500000',
       clase: 'PRIMERA',
       duracionMaxima: '3',

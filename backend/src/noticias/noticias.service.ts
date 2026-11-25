@@ -236,6 +236,7 @@ export class NoticiasService {
           AND EXISTS (SELECT 1 FROM promocion p WHERE p.id_promocion = n.id_promocion AND p.activa))
     )`;
     const desde = `FROM noticia n JOIN vuelo v ON v.codigo_vuelo = n.codigo_vuelo
+       JOIN ciudad d ON d.id_ciudad = v.id_ciudad_destino
        LEFT JOIN promocion pr ON pr.id_promocion = n.id_promocion WHERE ${vigente}`;
     const conteo: { n: string }[] = await this.dataSource.query(
       `SELECT count(*) AS n ${desde}`,
@@ -248,10 +249,11 @@ export class NoticiasService {
       fecha_publicacion: Date;
       codigo_vuelo: number;
       imagen: string | null;
+      destino: string;
       porcentaje_descuento: number | null;
     }[] = await this.dataSource.query(
       `SELECT n.id_noticia, n.tipo, n.titulo, n.contenido, n.fecha_publicacion,
-              n.codigo_vuelo, v.imagen, pr.porcentaje_descuento
+              n.codigo_vuelo, v.imagen, d.nombre AS destino, pr.porcentaje_descuento
        ${desde}
        ORDER BY n.fecha_publicacion DESC, n.id_noticia
        LIMIT ${TAMANO_PAGINA_NOTICIAS} OFFSET $1`,
@@ -265,7 +267,7 @@ export class NoticiasService {
         contenido: f.contenido,
         fechaPublicacion: fechaHoraColombia(new Date(f.fecha_publicacion)),
         codigoVuelo: f.codigo_vuelo,
-        imagenUrl: this.almacenamiento.urlImagenVuelo(f.imagen),
+        imagenUrl: this.almacenamiento.urlImagenVuelo(f.imagen, f.destino),
         porcentaje: f.porcentaje_descuento,
       })),
       total: Number(conteo[0].n),

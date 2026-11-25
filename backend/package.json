@@ -26,6 +26,7 @@
     "migration:revert": "npm run typeorm -- migration:revert",
     "seed:root": "ts-node src/database/semilla-root.ts",
     "seed:demo": "ts-node src/database/semilla-demo.ts",
+    "imagenes:subir": "ts-node src/database/subir-imagenes-predeterminadas.ts",
     "db:preparar": "npm run migration:run && npm run seed:root"
   },
   "dependencies": {

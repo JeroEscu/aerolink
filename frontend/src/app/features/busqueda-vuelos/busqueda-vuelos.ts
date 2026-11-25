@@ -240,6 +240,7 @@ export class BusquedaVuelos {
       fechaHasta: iso(hasta),
       horaDesde: filtros.horaDesde,
       horaHasta: filtros.horaHasta,
+      precioMinimo: filtros.precioMinimo,
       precioMaximo: filtros.precioMaximo,
       clase: filtros.clase,
       tipo: filtros.tipo,
@@ -341,6 +342,7 @@ export class BusquedaVuelos {
     this.alAplicarFiltros({
       horaDesde: CRITERIOS_VACIOS.horaDesde,
       horaHasta: CRITERIOS_VACIOS.horaHasta,
+      precioMinimo: null,
       precioMaximo: null,
       clase: null,
       tipo: null,

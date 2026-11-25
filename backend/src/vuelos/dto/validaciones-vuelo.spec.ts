@@ -1,27 +1,6 @@
-import {
-  esCostoVuelo,
-  esPuerta,
-  esTipoVuelo,
-  esVersion,
-  normalizarPuerta,
-} from './validaciones-vuelo';
+import { esCostoVuelo, esTipoVuelo, esVersion } from './validaciones-vuelo';
 
 describe('validaciones de vuelo', () => {
-  it('normalizarPuerta recorta, pasa a mayúsculas y la vacía es null', () => {
-    expect(normalizarPuerta(' a3 ')).toBe('A3');
-    expect(normalizarPuerta('')).toBeNull();
-    expect(normalizarPuerta('   ')).toBeNull();
-  });
-
-  it('esPuerta acepta de 1 a 10 letras o números y rechaza espacios o símbolos', () => {
-    expect(esPuerta('A3')).toBe(true);
-    expect(esPuerta('ABCDE12345')).toBe(true);
-    expect(esPuerta('B 12-A')).toBe(false);
-    expect(esPuerta('ABCDE123456')).toBe(false);
-    expect(esPuerta('')).toBe(false);
-    expect(esPuerta(5)).toBe(false);
-  });
-
   it('esVersion exige un entero positivo', () => {
     expect(esVersion('1')).toBe(true);
     expect(esVersion('42')).toBe(true);

@@ -124,15 +124,13 @@ describe('SemillaDemoService', () => {
     const t = preparar();
     t.guardarImagenVuelo
       .mockResolvedValueOnce({ clave: 'vuelos/a.jpg' })
-      .mockResolvedValueOnce({ clave: 'vuelos/b.jpg' })
       .mockRejectedValueOnce(new Error('sin red'));
     await expect(t.servicio.ejecutar()).rejects.toThrow(
       'No se pudo subir la imagen de muestra vuelo3.jpg',
     );
     expect(t.transaction).not.toHaveBeenCalled();
-    expect(t.borrarImagenVuelo.mock.calls.map((c) => c[0]).sort()).toEqual([
+    expect(t.borrarImagenVuelo.mock.calls.map((c) => c[0])).toEqual([
       'vuelos/a.jpg',
-      'vuelos/b.jpg',
     ]);
   });
 
@@ -143,14 +141,13 @@ describe('SemillaDemoService', () => {
     expect(t.borrarImagenVuelo.mock.calls.map((c) => c[0]).sort()).toEqual([
       'vuelos/nueva-1.jpg',
       'vuelos/nueva-2.jpg',
-      'vuelos/nueva-3.jpg',
     ]);
   });
 
-  it('con éxito sube las 3 imágenes, corre una transacción y borra solo las anteriores', async () => {
+  it('con éxito sube las 2 imágenes, corre una transacción y borra solo las anteriores', async () => {
     const t = preparar();
     const resumen = await t.servicio.ejecutar();
-    expect(t.guardarImagenVuelo).toHaveBeenCalledTimes(3);
+    expect(t.guardarImagenVuelo).toHaveBeenCalledTimes(2);
     expect(t.transaction).toHaveBeenCalledTimes(1);
     expect(t.borrarImagenVuelo.mock.calls.map((c) => c[0])).toEqual([
       'vuelos/vieja.jpg',

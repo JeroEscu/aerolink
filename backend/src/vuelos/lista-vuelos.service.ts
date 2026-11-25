@@ -27,7 +27,6 @@ interface FilaSql {
   estado: EstadoVuelo;
   costo_economica: string;
   costo_primera: string;
-  puerta_embarque: string | null;
   promocion: number | null;
   version: number;
 }
@@ -117,7 +116,7 @@ export class ListaVuelosService {
     const filas: FilaSql[] = await this.dataSource.query(
       `SELECT v.codigo_vuelo, o.nombre AS origen, d.nombre AS destino, v.tipo, v.salida,
               o.zona_horaria, ${ESTADO_EFECTIVO} AS estado, v.costo_economica, v.costo_primera,
-              v.puerta_embarque, v.version, ${porcentajeVigenteSql('v')} AS promocion
+              v.version, ${porcentajeVigenteSql('v')} AS promocion
        ${desde}
        WHERE ${donde}
        ORDER BY v.salida ASC, v.codigo_vuelo ASC
@@ -143,7 +142,6 @@ export class ListaVuelosService {
         estado: f.estado,
         costoEconomica: Number(f.costo_economica),
         costoPrimera: Number(f.costo_primera),
-        puerta: f.puerta_embarque,
         cupos:
           programado && cuposVuelo
             ? { PRIMERA: cuposVuelo.PRIMERA, ECONOMICA: cuposVuelo.ECONOMICA }

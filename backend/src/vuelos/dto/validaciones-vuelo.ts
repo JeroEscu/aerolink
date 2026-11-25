@@ -38,19 +38,7 @@ export function esFechaIso(valor: unknown): boolean {
 export const esHoraHHmm = (valor: unknown): boolean =>
   typeof valor === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(valor);
 
-export const MENSAJE_PUERTA =
-  'La puerta debe tener de 1 a 10 letras o números, sin espacios ni símbolos.';
 export const MENSAJE_VERSION = 'La versión del vuelo no es válida.';
-
-/** Recorta los extremos y pasa a mayúsculas; vacía = sin puerta (`null`). */
-export function normalizarPuerta(texto: string): string | null {
-  const limpio = texto.trim().toUpperCase();
-  return limpio === '' ? null : limpio;
-}
-
-/** Puerta ya normalizada: de 1 a 10 letras o números. */
-export const esPuerta = (valor: unknown): boolean =>
-  typeof valor === 'string' && /^[A-Z0-9]{1,10}$/.test(valor);
 
 /** Entero positivo en texto (la `version` del vuelo). */
 export const esVersion = (valor: unknown): boolean =>

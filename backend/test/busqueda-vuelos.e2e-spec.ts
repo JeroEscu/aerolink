@@ -194,6 +194,21 @@ describe('Búsqueda de vuelos (e2e, HU-14)', () => {
       expect(e.imagenUrl).toContain('0123abcd-0123-0123-0123-0123456789ab.png');
     });
 
+    it('E4: sin imagen propia usa la de la ciudad destino y, si no tiene, la genérica', async () => {
+      const medellin = await crearVuelo(ds, { destino: 'Medellín' });
+      const barranquilla = await crearVuelo(ds, { destino: 'Barranquilla' });
+      const r = await buscar().expect(200);
+      const url = new Map(
+        (r.body as Pagina).elementos.map((v) => [v.codigo, v.imagenUrl]),
+      );
+      expect(url.get(medellin.codigo)).toMatch(
+        /\/predeterminadas\/ciudades\/medellin\.png$/,
+      );
+      expect(url.get(barranquilla.codigo)).toMatch(
+        /\/predeterminadas\/vuelo1\.jpg$/,
+      );
+    });
+
     it('B1.2: los criterios se combinan y solo salen los vuelos que cumplen todos', async () => {
       const pereira = await ciudadPorNombre(ds, 'Pereira');
       const bogota = await ciudadPorNombre(ds, 'Bogotá');
@@ -310,6 +325,46 @@ describe('Búsqueda de vuelos (e2e, HU-14)', () => {
       expect(await con({ precioMaximo: 360000, clase: 'PRIMERA' })).toEqual([
         v.codigo,
       ]);
+    });
+
+    it('E3: el precio mínimo es inclusivo y se compara con el precio final; solo el mínimo basta', async () => {
+      const v = await crearVuelo(ds, {
+        costoEconomica: 200000,
+        costoPrimera: 400000,
+      });
+      await crearPromocion(ds, v.codigo, 10); // económica 180.000, primera 360.000
+      const con = (consulta: Record<string, string | number>) =>
+        buscar(consulta).then((r) => codigos(r));
+
+      expect(await con({ precioMinimo: 180000 })).toEqual([v.codigo]);
+      expect(await con({ precioMinimo: 180001 })).toEqual([]);
+      expect(await con({ precioMinimo: 200000 })).toEqual([]); // no el precio base
+      expect(await con({ precioMinimo: 360000, clase: 'PRIMERA' })).toEqual([
+        v.codigo,
+      ]);
+      expect(await con({ precioMinimo: 360001, clase: 'PRIMERA' })).toEqual([]);
+      expect(await con({ precioMinimo: 180000, precioMaximo: 180000 })).toEqual(
+        [v.codigo],
+      );
+    });
+
+    it('E3: mínimo mayor que máximo o fuera de rango responde 400 en precioMinimo', async () => {
+      const r = await buscar({
+        precioMinimo: 200001,
+        precioMaximo: 200000,
+      }).expect(400);
+      expect((r.body as CuerpoError).errores).toContainEqual({
+        campo: 'precioMinimo',
+        mensaje: 'El precio mínimo no puede ser mayor que el máximo.',
+      });
+      for (const valor of ['0', '100000000', '1500.5', 'barato']) {
+        const f = await buscar({ precioMinimo: valor }).expect(400);
+        expect((f.body as CuerpoError).errores).toContainEqual({
+          campo: 'precioMinimo',
+          mensaje:
+            'El precio mínimo debe ser un número entero de 1 a 99.999.999.',
+        });
+      }
     });
 
     it('B1.5: la duración máxima en horas incluye los vuelos de 60 minutos o menos', async () => {

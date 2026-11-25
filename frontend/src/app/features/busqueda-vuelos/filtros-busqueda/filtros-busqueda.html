@@ -36,18 +36,40 @@
       (descartar)="descartar('precio')"
       (quitar)="quitarCaja('precio')"
     >
-      <label class="campo__etiqueta" for="filtro-precio">Ingresa el precio máximo que deseas</label>
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
-        <span matTextPrefix>$&nbsp;</span>
-        <input
-          matInput
-          id="filtro-precio"
-          inputmode="numeric"
-          autocomplete="off"
-          placeholder="500000"
-          formControlName="precio"
-        />
-      </mat-form-field>
+      <div class="panel__campos">
+        <div class="campo">
+          <label class="campo__etiqueta" for="filtro-precio-minimo">
+            Ingresa el precio mínimo que deseas
+          </label>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <span matTextPrefix>$&nbsp;</span>
+            <input
+              matInput
+              id="filtro-precio-minimo"
+              inputmode="numeric"
+              autocomplete="off"
+              placeholder="100000"
+              formControlName="precioMinimo"
+            />
+          </mat-form-field>
+        </div>
+        <div class="campo">
+          <label class="campo__etiqueta" for="filtro-precio-maximo">
+            Ingresa el precio máximo que deseas
+          </label>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <span matTextPrefix>$&nbsp;</span>
+            <input
+              matInput
+              id="filtro-precio-maximo"
+              inputmode="numeric"
+              autocomplete="off"
+              placeholder="500000"
+              formControlName="precioMaximo"
+            />
+          </mat-form-field>
+        </div>
+      </div>
       <p class="campo__ayuda">En pesos, sin puntos. Se compara con el precio final.</p>
     </app-filtro-desplegable>
 
