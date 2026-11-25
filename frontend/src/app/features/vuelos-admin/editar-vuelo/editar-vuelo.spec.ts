@@ -179,6 +179,26 @@ describe('EditarVuelo', () => {
     expect(guardar()?.disabled).toBe(true);
   });
 
+  it('E1: en DATOS los costos llevan «$» y «COP» y la etiqueta dice «, en COP»', async () => {
+    await crear(vueloBase());
+    for (const id of ['costo-economica', 'costo-primera']) {
+      const campo = q(`#${id}`)?.closest('mat-form-field');
+      expect(campo?.querySelector('.prefijo')?.textContent?.trim()).toBe('$');
+      expect(campo?.querySelector('.sufijo')?.textContent?.trim()).toBe('COP');
+      expect(q(`label[for="${id}"] .solo-lectores`)?.textContent).toBe(', en COP');
+    }
+  });
+
+  it('E1: con costos bloqueados se ven como «$210.000 COP» y la etiqueta dice «, en COP»', async () => {
+    await crear(vueloBase('PUERTA'));
+    const economica = q('p.bloqueado[aria-labelledby="costo-economica-etiqueta"]');
+    expect(economica?.textContent?.replace(/\s+/g, ' ')).toContain('$210.000 COP');
+    expect(q('p.bloqueado[aria-labelledby="costo-primera-etiqueta"]')?.textContent).toContain(
+      '$480.000 COP',
+    );
+    expect(q('#costo-economica-etiqueta .solo-lectores')?.textContent).toBe(', en COP');
+  });
+
   it('un cambio activa «Guardar cambios» y volver al valor guardado lo inactiva', async () => {
     await crear(vueloBase());
     formulario().patchValue({ costoEconomica: '220.000' });
@@ -415,6 +435,7 @@ describe('EditarVuelo', () => {
     expect(q('h1')?.textContent).toContain('Cambios guardados');
     expect(texto()).toContain('Vuelo 1011 · Pereira → Bogotá');
     expect(texto()).toContain('Económica$210.000$220.000');
+    expect(texto()).not.toContain('COP');
     expect(texto()).toContain('PuertaPor asignarA3');
     // La salida, la llegada y la primera clase no cambiaron: no aparecen.
     expect(texto()).not.toContain('Llegada');

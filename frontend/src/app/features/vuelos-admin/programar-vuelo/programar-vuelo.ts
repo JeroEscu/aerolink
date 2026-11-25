@@ -20,7 +20,7 @@ import {
   MatDatepickerInput,
   MatDatepickerToggle,
 } from '@angular/material/datepicker';
-import { MatError, MatFormField, MatPrefix } from '@angular/material/form-field';
+import { MatError, MatFormField, MatPrefix, MatSuffix } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
 import { MatOption, MatSelect } from '@angular/material/select';
@@ -123,6 +123,7 @@ export function textoHora(h: HoraVuelo, conFecha: boolean): string {
     MatInput,
     MatOption,
     MatPrefix,
+    MatSuffix,
     MatProgressBar,
     MatProgressSpinner,
     MatSelect,

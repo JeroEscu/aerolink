@@ -26,7 +26,7 @@ import {
   MatDatepickerInput,
   MatDatepickerToggle,
 } from '@angular/material/datepicker';
-import { MatError, MatFormField, MatPrefix } from '@angular/material/form-field';
+import { MatError, MatFormField, MatPrefix, MatSuffix } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
 import { MatProgressBar } from '@angular/material/progress-bar';
@@ -110,6 +110,7 @@ interface FilaCambio {
     MatIcon,
     MatInput,
     MatPrefix,
+    MatSuffix,
     MatProgressBar,
     MatProgressSpinner,
     Aviso,

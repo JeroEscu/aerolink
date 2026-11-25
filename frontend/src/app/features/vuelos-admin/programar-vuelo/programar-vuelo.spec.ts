@@ -129,6 +129,17 @@ describe('ProgramarVuelo', () => {
     await asentar();
   }
 
+  it('E1: los costos llevan «$» y «COP» y la etiqueta dice «, en COP» a los lectores de pantalla', () => {
+    for (const id of ['costo-economica', 'costo-primera']) {
+      const campo = q(`#${id}`)?.closest('mat-form-field');
+      expect(campo?.querySelector('.prefijo')?.textContent?.trim()).toBe('$');
+      expect(campo?.querySelector('.sufijo')?.textContent?.trim()).toBe('COP');
+      expect(q(`label[for="${id}"] .solo-lectores`)?.textContent).toBe(', en COP');
+    }
+    // Los demás campos no llevan «COP».
+    expect(q('#fecha')?.closest('mat-form-field')?.textContent).not.toContain('COP');
+  });
+
   it('vacío: «Datos calculados» sin valores y el aviso de la hora del origen sin zona', () => {
     expect(q('h1')?.textContent).toContain('Programar vuelo');
     expect(q('.programar__tarjeta h2')?.textContent).toContain('Datos calculados');
@@ -253,6 +264,7 @@ describe('ProgramarVuelo', () => {
     expect(texto()).toContain('1018');
     expect(texto()).toContain('Medellín → Londres');
     expect(texto()).toContain('$3.350.000');
+    expect(texto()).not.toContain('$3.350.000 COP');
     expect(texto()).toContain('20/11/2026 · 23:45 · Medellín, UTC-5');
     expect(texto()).toContain('Ver en la lista');
     expect(texto()).toContain('Programar otro vuelo');

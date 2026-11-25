@@ -250,9 +250,9 @@
             <div class="par">
               <div class="campo">
                 @if (v.modo === 'DATOS') {
-                  <label class="campo__etiqueta" for="costo-economica">Costo clase económica</label>
+                  <label class="campo__etiqueta" for="costo-economica">Costo clase económica<span class="solo-lectores">, en COP</span></label>
                 } @else {
-                  <span class="campo__etiqueta" id="costo-economica-etiqueta">Costo clase económica</span>
+                  <span class="campo__etiqueta" id="costo-economica-etiqueta">Costo clase económica<span class="solo-lectores">, en COP</span></span>
                 }
                 @if (v.modo === 'DATOS') {
                   <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -267,6 +267,7 @@
                       aria-describedby="costo-economica-ayuda"
                       (input)="formatearCosto(formulario.controls.costoEconomica, $event)"
                     />
+                    <span matTextSuffix class="prefijo sufijo" aria-hidden="true">&nbsp;COP</span>
                     <mat-error>
                       <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
                         >error</mat-icon
@@ -282,15 +283,15 @@
                 } @else {
                   <p class="bloqueado" role="group" aria-labelledby="costo-economica-etiqueta">
                     <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">lock</mat-icon>
-                    <span>{{ pesos(v.costoEconomica) }}</span>
+                    <span>{{ pesos(v.costoEconomica) }} COP</span>
                   </p>
                 }
               </div>
               <div class="campo">
                 @if (v.modo === 'DATOS') {
-                  <label class="campo__etiqueta" for="costo-primera">Costo primera clase</label>
+                  <label class="campo__etiqueta" for="costo-primera">Costo primera clase<span class="solo-lectores">, en COP</span></label>
                 } @else {
-                  <span class="campo__etiqueta" id="costo-primera-etiqueta">Costo primera clase</span>
+                  <span class="campo__etiqueta" id="costo-primera-etiqueta">Costo primera clase<span class="solo-lectores">, en COP</span></span>
                 }
                 @if (v.modo === 'DATOS') {
                   <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -305,6 +306,7 @@
                       aria-describedby="costo-primera-ayuda"
                       (input)="formatearCosto(formulario.controls.costoPrimera, $event)"
                     />
+                    <span matTextSuffix class="prefijo sufijo" aria-hidden="true">&nbsp;COP</span>
                     <mat-error>
                       <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
                         >error</mat-icon
@@ -320,7 +322,7 @@
                 } @else {
                   <p class="bloqueado" role="group" aria-labelledby="costo-primera-etiqueta">
                     <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">lock</mat-icon>
-                    <span>{{ pesos(v.costoPrimera) }}</span>
+                    <span>{{ pesos(v.costoPrimera) }} COP</span>
                   </p>
                 }
               </div>

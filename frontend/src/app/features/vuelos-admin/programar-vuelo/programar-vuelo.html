@@ -227,7 +227,7 @@
           <h2 class="titulo-seccion" id="seccion-costos">Costos</h2>
           <div class="par">
             <div class="campo">
-              <label class="campo__etiqueta" for="costo-economica">Costo clase económica</label>
+              <label class="campo__etiqueta" for="costo-economica">Costo clase económica<span class="solo-lectores">, en COP</span></label>
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <span matTextPrefix class="prefijo">$&nbsp;</span>
                 <input
@@ -240,6 +240,7 @@
                   aria-describedby="costo-economica-ayuda"
                   (input)="formatearCosto(formulario.controls.costoEconomica, $event)"
                 />
+                <span matTextSuffix class="prefijo sufijo" aria-hidden="true">&nbsp;COP</span>
                 <mat-error>
                   <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
                   <span>{{ mensaje('costoEconomica') }}</span>
@@ -252,7 +253,7 @@
               }
             </div>
             <div class="campo">
-              <label class="campo__etiqueta" for="costo-primera">Costo primera clase</label>
+              <label class="campo__etiqueta" for="costo-primera">Costo primera clase<span class="solo-lectores">, en COP</span></label>
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <span matTextPrefix class="prefijo">$&nbsp;</span>
                 <input
@@ -265,6 +266,7 @@
                   aria-describedby="costo-primera-ayuda"
                   (input)="formatearCosto(formulario.controls.costoPrimera, $event)"
                 />
+                <span matTextSuffix class="prefijo sufijo" aria-hidden="true">&nbsp;COP</span>
                 <mat-error>
                   <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
                   <span>{{ mensaje('costoPrimera') }}</span>
