@@ -6,6 +6,7 @@ import { EstadoReserva } from '../src/common/enums/estado-reserva.enum';
 import { EstadoVuelo } from '../src/common/enums/estado-vuelo.enum';
 import { TipoUsuario } from '../src/common/enums/tipo-usuario.enum';
 import { CuerpoError } from '../src/common/errores/error-api';
+import { TareaReembolsoAutomaticoService } from '../src/vuelos/tarea-reembolso-automatico.service';
 import { bloquearFila, esperarBloqueados } from './utilidades/barrera-bloqueo';
 import { crearAppE2e } from './utilidades/crear-app-e2e';
 import { crearCuenta } from './utilidades/fabricas';
@@ -29,6 +30,7 @@ type Solucion = {
 describe('Solución de la fuerza mayor: concurrencia (e2e, E6, E7, X16, PRU-7)', () => {
   let app: NestExpressApplication;
   let ds: DataSource;
+  let tarea: TareaReembolsoAutomaticoService;
 
   const http = () => request(app.getHttpServer());
   const confirmar = (
@@ -109,6 +111,7 @@ describe('Solución de la fuerza mayor: concurrencia (e2e, E6, E7, X16, PRU-7)',
   beforeAll(async () => {
     app = await crearAppE2e();
     ds = app.get(DataSource);
+    tarea = app.get(TareaReembolsoAutomaticoService);
   });
 
   afterAll(async () => {
@@ -334,5 +337,81 @@ describe('Solución de la fuerza mayor: concurrencia (e2e, E6, E7, X16, PRU-7)',
         .set('Authorization', `Bearer ${camila.token}`)
         .expect(200);
     }
+  }, 60_000);
+
+  it('F3.8 (caso 1): la confirmación del comprador y el reembolso automático a la vez dan un solo resultado, nunca los dos, con el saldo igual a la suma de los movimientos', async () => {
+    // Sale en 2 h: el plazo (1 h antes) aún no vence para el comprador, pero
+    // la tarea corre con la hora del plazo + 1 minuto.
+    const salida = new Date(Date.now() + 2 * 3_600_000);
+    const v = await vueloCancelado('Bogotá', 'Medellín', salida);
+    const n1 = await crearVuelo(ds, {
+      origen: 'Bogotá',
+      destino: 'Medellín',
+      salida: enDias(6),
+    });
+    const c = await comprador(v.codigo, 3);
+    const soluciones: Solucion[] = [
+      {
+        idTiquete: c.reserva.idsTiquete[0],
+        tipo: 'REPROGRAMAR',
+        codigoVueloNuevo: n1.codigo,
+      },
+      { idTiquete: c.reserva.idsTiquete[1], tipo: 'REINTEGRAR' },
+      { idTiquete: c.reserva.idsTiquete[2], tipo: 'REINTEGRAR' },
+    ];
+    const tardia = new Date(salida.getTime() - 3_600_000 + 60_000);
+
+    const barrera = await bloquearFila(
+      ds,
+      `SELECT 1 FROM reserva WHERE id_reserva = $1 FOR UPDATE`,
+      [c.reserva.id],
+    );
+    let respuesta: request.Response;
+    let reembolsadas: number;
+    try {
+      const pendientes = Promise.all([
+        confirmar(c.reserva.id, soluciones, c.token),
+        tarea.reembolsarVencidas(tardia),
+      ]);
+      await esperarBloqueados(ds, 2);
+      await barrera.soltar();
+      [respuesta, reembolsadas] = await pendientes;
+    } finally {
+      await barrera.soltar();
+    }
+    expect(JSON.stringify(respuesta.body)).not.toMatch(/40P01|deadlock/i);
+    const filas: { automatica: boolean }[] = await ds.query(
+      `SELECT automatica FROM resolucion_afectacion`,
+    );
+    const reintegros = await contar(
+      `SELECT count(*) AS n FROM movimiento_financiero WHERE tipo = 'REINTEGRO'`,
+    );
+    if (respuesta.status === 200) {
+      // Ganó el comprador: la tarea no encuentra nada.
+      expect(reembolsadas).toBe(0);
+      expect(filas).toHaveLength(3);
+      expect(filas.every((f) => !f.automatica)).toBe(true);
+      expect(reintegros).toBe(2);
+    } else {
+      // Ganó la tarea: reembolsó todos los tiquetes y el comprador ve «ya tiene solución».
+      expect(respuesta.status).toBe(409);
+      expect(codigoError(respuesta)).toBe('SOLUCION_NO_DISPONIBLE');
+      expect(reembolsadas).toBe(1);
+      expect(filas).toHaveLength(3);
+      expect(filas.every((f) => f.automatica)).toBe(true);
+      expect(reintegros).toBe(3);
+      expect(
+        await contar(
+          `SELECT count(*) AS n FROM reserva WHERE id_reserva_origen IS NOT NULL`,
+        ),
+      ).toBe(0);
+    }
+    // El saldo es la suma de los movimientos (RECARGA, PAGO y REINTEGRO).
+    const suma: { s: string }[] = await ds.query(
+      `SELECT trunc(sum(CASE WHEN tipo = 'PAGO' THEN -monto ELSE monto END))::text AS s
+       FROM movimiento_financiero WHERE id_tarjeta = $1`,
+      [c.tarjeta],
+    );
+    expect(await saldo(c.tarjeta)).toBe(suma[0].s);
   }, 60_000);
 });

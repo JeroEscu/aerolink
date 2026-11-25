@@ -33,6 +33,8 @@ export interface DatosCorreosFuerzaMayor {
   reservas: ReservaAfectada[];
   /** Reservas RESERVADA vigentes que se cancelaron (V11). */
   sinPago: { codigoReserva: string; correoComprador: string }[];
+  /** Reembolso del sistema por plazo vencido (E7, E8). */
+  automatico?: boolean;
 }
 
 const mismoCorreo = (a: string, b: string): boolean =>
@@ -56,6 +58,7 @@ export function armarCorreos(
       codigoReserva: reserva.codigoReserva,
       tiquetes: reserva.tiquetes,
       tarjetaUltimos4: reserva.tarjetaUltimos4,
+      automatico: datos.automatico,
     });
     correos.push({ para: reserva.correoComprador, ...comprador });
     for (const t of reserva.tiquetes) {
@@ -71,6 +74,7 @@ export function armarCorreos(
         ...plantillaFuerzaMayorViajero({
           vuelo: datos.vuelo,
           tiquete: solucion,
+          automatico: datos.automatico,
         }),
       });
     }

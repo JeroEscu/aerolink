@@ -42,12 +42,21 @@ export interface DatosCorreoComprador {
   tiquetes: SolucionTiquete[];
   /** Últimos 4 dígitos de la tarjeta del reintegro; solo si algún tiquete se reintegra. */
   tarjetaUltimos4?: string;
+  /** Reembolso del sistema por plazo vencido (E7): antepone el aviso de que no se eligió a tiempo. */
+  automatico?: boolean;
 }
 
 export interface DatosCorreoViajero {
   vuelo: DatosVueloCancelado;
   tiquete: SolucionTiquete;
+  /** Reembolso del sistema por plazo vencido (E7). */
+  automatico?: boolean;
 }
+
+export const AVISO_AUTOMATICO_COMPRADOR =
+  'No se eligió una solución a tiempo, así que reembolsamos tu compra.';
+export const AVISO_AUTOMATICO_VIAJERO =
+  'No se eligió una solución a tiempo, así que reembolsamos tu tiquete.';
 
 export interface DatosCorreoReservaSinPago {
   vuelo: DatosVueloCancelado;
@@ -95,6 +104,7 @@ export function plantillaFuerzaMayorComprador(datos: DatosCorreoComprador) {
   const titulo = `Cancelamos el vuelo ${datos.vuelo.codigoVuelo} por fuerza mayor`;
   const parrafos = [
     ...encabezado(datos.vuelo),
+    ...(datos.automatico ? [AVISO_AUTOMATICO_COMPRADOR] : []),
     `Esto cambia tu reserva ${datos.codigoReserva}:`,
     ...datos.tiquetes.map(lineaTiquete),
   ];
@@ -115,6 +125,7 @@ export function plantillaFuerzaMayorViajero(datos: DatosCorreoViajero) {
   const titulo = `Cancelamos el vuelo ${datos.vuelo.codigoVuelo} por fuerza mayor`;
   const parrafos = [
     ...encabezado(datos.vuelo),
+    ...(datos.automatico ? [AVISO_AUTOMATICO_VIAJERO] : []),
     'Esto cambia tu tiquete:',
     lineaTiquete(datos.tiquete),
     'Lamentamos el inconveniente.',

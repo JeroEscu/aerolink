@@ -18,6 +18,7 @@ import { RegistroBusquedasService } from './registro-busquedas.service';
 import { SolucionFuerzaMayorController } from './solucion-fuerza-mayor.controller';
 import { SolucionFuerzaMayorService } from './solucion-fuerza-mayor.service';
 import { PromocionesService } from './promociones.service';
+import { TareaReembolsoAutomaticoService } from './tarea-reembolso-automatico.service';
 import { TareaRealizadoService } from './tarea-realizado.service';
 import { VuelosAdminController } from './vuelos-admin.controller';
 import { VuelosPublicoController } from './vuelos-publico.controller';
@@ -48,6 +49,7 @@ import { VuelosPublicoService } from './vuelos-publico.service';
     PromocionesService,
     ListaVuelosService,
     TareaRealizadoService,
+    TareaReembolsoAutomaticoService,
     VuelosPublicoService,
     BusquedaVuelosService,
     RegistroBusquedasService,
