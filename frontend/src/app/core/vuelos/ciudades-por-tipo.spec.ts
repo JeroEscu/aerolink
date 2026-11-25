@@ -15,6 +15,7 @@ const ciudades: Ciudad[] = [
     codigoPais: 'CO',
     zonaHoraria: 'America/Bogota',
     habilitadaInternacional: i < 5,
+    imagenUrl: 'http://localhost:3000/predeterminadas/vuelo1.jpg',
   })),
   ...['Madrid', 'Londres', 'Miami', 'Ciudad de México', 'Lima'].map((nombre, i) => ({
     id: `ex-${i}`,
@@ -22,6 +23,7 @@ const ciudades: Ciudad[] = [
     codigoPais: 'XX',
     zonaHoraria: 'UTC',
     habilitadaInternacional: true,
+    imagenUrl: 'http://localhost:3000/predeterminadas/vuelo1.jpg',
   })),
 ];
 

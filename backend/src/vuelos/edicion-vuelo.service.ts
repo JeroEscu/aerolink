@@ -139,7 +139,10 @@ export class EdicionVueloService {
       duracionMinutos: v.duracion,
       costoEconomica: v.economica,
       costoPrimera: v.primera,
-      imagenUrl: this.almacenamiento.urlImagenVuelo(v.imagen),
+      imagenUrl: this.almacenamiento.urlImagenVuelo(v.imagen, v.destino.nombre),
+      imagenPredeterminadaUrl: this.almacenamiento.urlImagenCiudad(
+        v.destino.nombre,
+      ),
       tieneImagen: v.imagen !== null,
       version: v.version,
       modo: modoEdicion(estado, conVentas),
@@ -505,7 +508,10 @@ export class EdicionVueloService {
       ),
       costoEconomica: v.economica,
       costoPrimera: v.primera,
-      imagenUrl: this.almacenamiento.urlImagenVuelo(v.imagen),
+      imagenUrl: this.almacenamiento.urlImagenVuelo(
+        v.imagen,
+        base.destino.nombre,
+      ),
     };
   }
 

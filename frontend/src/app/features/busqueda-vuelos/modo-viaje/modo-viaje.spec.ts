@@ -39,6 +39,7 @@ const CIUDADES: Ciudad[] = [
     codigoPais: 'CO',
     zonaHoraria: 'America/Bogota',
     habilitadaInternacional: true,
+    imagenUrl: 'http://localhost:3000/predeterminadas/vuelo1.jpg',
   },
   {
     id: ID_MED,
@@ -46,6 +47,7 @@ const CIUDADES: Ciudad[] = [
     codigoPais: 'CO',
     zonaHoraria: 'America/Bogota',
     habilitadaInternacional: true,
+    imagenUrl: 'http://localhost:3000/predeterminadas/vuelo1.jpg',
   },
 ];
 
@@ -69,7 +71,7 @@ function vuelo(codigo: number, promocion: number | null = null): ResultadoBusque
     salida: hora(fecha, '07:00', ida ? 'Bogotá' : 'Medellín'),
     llegada: hora(fecha, '08:00', ida ? 'Medellín' : 'Bogotá'),
     duracionMinutos: 60,
-    imagenUrl: 'http://localhost:3000/recursos/vuelo-por-defecto.svg',
+    imagenUrl: 'http://localhost:3000/predeterminadas/vuelo1.jpg',
     promocion,
     clases: {
       ECONOMICA: { costo: 200000, precio: promocion === null ? 200000 : 160000, cupos: 20 },

@@ -66,6 +66,14 @@ export class VuelosApiService {
     return firstValueFrom(this.http.post<VueloProgramado>(`${this.base}/admin/vuelos`, cuerpo));
   }
 
+  /** Imagen genérica del sistema, para la vista previa antes de elegir el destino (E4). */
+  async imagenGenerica(): Promise<string> {
+    const r = await firstValueFrom(
+      this.http.get<{ imagenUrl: string }>(`${this.base}/ciudades/imagen-generica`),
+    );
+    return r.imagenUrl;
+  }
+
   /** Datos para la pantalla de edición; 404 si no existe. */
   obtenerParaEditar(codigo: string): Promise<VueloEdicion> {
     return firstValueFrom(

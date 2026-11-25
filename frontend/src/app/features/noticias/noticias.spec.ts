@@ -13,7 +13,7 @@ function noticia(parcial: Partial<Noticia> & Pick<Noticia, 'id'>): Noticia {
     contenido: 'Sale el 18/11/2026 a las 06:40 · Medellín, UTC-5\nDesde $205.000',
     fechaPublicacion: '28/10/2026 09:40',
     codigoVuelo: 1028,
-    imagenUrl: 'http://localhost:3000/recursos/vuelo-por-defecto.svg',
+    imagenUrl: 'http://localhost:3000/predeterminadas/vuelo1.jpg',
     porcentaje: null,
     ...parcial,
   };
@@ -81,7 +81,7 @@ describe('Noticias', () => {
     expect(t(1)).toContain('Promoción');
     expect(t(2)).toContain('Vuelo cancelado');
     expect(items[0].querySelector('.tipo mat-icon')).not.toBeNull();
-    expect(items[0].querySelector('img')?.getAttribute('src')).toContain('vuelo-por-defecto.svg');
+    expect(items[0].querySelector('img')?.getAttribute('src')).toContain('vuelo1.jpg');
     expect(items[1].querySelector('a')?.getAttribute('href')).toBe('/vuelos/1009');
   });
 

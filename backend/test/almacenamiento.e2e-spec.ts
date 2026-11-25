@@ -59,7 +59,8 @@ describe('Almacenamiento local (e2e)', () => {
       size: PNG.length,
     });
     try {
-      const ruta = new URL(almacenamiento.urlImagenVuelo(clave)).pathname;
+      const ruta = new URL(almacenamiento.urlImagenVuelo(clave, 'Cali'))
+        .pathname;
       expect(ruta).toMatch(/^\/archivos\/vuelos\/[0-9a-f-]{36}\.png$/);
       const respuesta = await request(app.getHttpServer())
         .get(ruta)
@@ -73,13 +74,37 @@ describe('Almacenamiento local (e2e)', () => {
     }
   });
 
-  it('B6.4: /recursos/vuelo-por-defecto.svg responde 200 con image/svg+xml', async () => {
-    const ruta = new URL(almacenamiento.urlImagenVuelo(null)).pathname;
-    expect(ruta).toBe('/recursos/vuelo-por-defecto.svg');
-    const respuesta = await request(app.getHttpServer()).get(ruta).expect(200);
-    expect(respuesta.headers['content-type']).toContain('image/svg+xml');
-    expect(respuesta.headers['cross-origin-resource-policy']).toBe(
+  it('E4: sirve la imagen de una ciudad y la genérica con 200 y CORP cross-origin', async () => {
+    const ciudad = await request(app.getHttpServer())
+      .get('/predeterminadas/ciudades/cali.png')
+      .expect(200);
+    expect(ciudad.headers['content-type']).toBe('image/png');
+    expect(ciudad.headers['cross-origin-resource-policy']).toBe('cross-origin');
+
+    const generica = await request(app.getHttpServer())
+      .get('/predeterminadas/vuelo1.jpg')
+      .expect(200);
+    expect(generica.headers['content-type']).toBe('image/jpeg');
+    expect(generica.headers['cross-origin-resource-policy']).toBe(
       'cross-origin',
     );
+  });
+
+  it('E4: las URL de la ciudad y de la genérica apuntan a esas rutas', () => {
+    expect(new URL(almacenamiento.urlImagenCiudad('Cali')).pathname).toBe(
+      '/predeterminadas/ciudades/cali.png',
+    );
+    expect(new URL(almacenamiento.urlImagenGenerica()).pathname).toBe(
+      '/predeterminadas/vuelo1.jpg',
+    );
+  });
+
+  it('E4: vuelo2.jpg y vuelo3.jpg no se exponen (404)', async () => {
+    await request(app.getHttpServer())
+      .get('/predeterminadas/vuelo2.jpg')
+      .expect(404);
+    await request(app.getHttpServer())
+      .get('/predeterminadas/vuelo3.jpg')
+      .expect(404);
   });
 });

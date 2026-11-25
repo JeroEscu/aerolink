@@ -165,6 +165,14 @@ describe('VuelosApiService', () => {
     expect(await segunda).toEqual([]);
     expect(await tercera).toEqual([]);
   });
+
+  it('imagenGenerica() devuelve la URL de la imagen genérica', async () => {
+    const url = servicio.imagenGenerica();
+    controlador
+      .expectOne(`${environment.apiUrl}/ciudades/imagen-generica`)
+      .flush({ imagenUrl: 'http://localhost:3000/predeterminadas/vuelo1.jpg' });
+    expect(await url).toBe('http://localhost:3000/predeterminadas/vuelo1.jpg');
+  });
 });
 
 describe('formatos de vuelo', () => {

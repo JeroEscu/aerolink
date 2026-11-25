@@ -219,7 +219,7 @@ describe('Vuelos públicos: inicio y ficha (e2e, RF-38)', () => {
       expect(f.clases?.ECONOMICA.cupos).toBe(0);
     }, 60_000);
 
-    it('B5.4: sin imagen usa la ilustración por defecto; con imagen, la URL desde la clave', async () => {
+    it('B5.4: sin imagen usa la predeterminada del destino; con imagen, la URL desde la clave', async () => {
       const sin = await crearVuelo(ds, { salida: dentroDe(2 * DIA) });
       const con = await crearVuelo(ds, {
         salida: dentroDe(3 * DIA),
@@ -230,12 +230,45 @@ describe('Vuelos públicos: inicio y ficha (e2e, RF-38)', () => {
         (r.body as Destacado[]).map((v) => [v.codigo, v]),
       );
       expect(porCodigo.get(sin.codigo)?.imagenUrl).toMatch(
-        /\/recursos\/vuelo-por-defecto\.svg$/,
+        /\/predeterminadas\/ciudades\/bogota\.png$/,
       );
       expect(porCodigo.get(con.codigo)?.imagenUrl).toMatch(
         /\/archivos\/vuelos\/0123abcd-0123-0123-0123-0123456789ab\.png$/,
       );
       expect(JSON.stringify(r.body)).not.toContain('"imagen"');
+    });
+
+    it('E4: destacados y ficha usan la imagen de la ciudad destino, la genérica o la propia', async () => {
+      const medellin = await crearVuelo(ds, {
+        salida: dentroDe(2 * DIA),
+        destino: 'Medellín',
+      });
+      const barranquilla = await crearVuelo(ds, {
+        salida: dentroDe(3 * DIA),
+        destino: 'Barranquilla',
+      });
+      const propia = await crearVuelo(ds, {
+        salida: dentroDe(4 * DIA),
+        destino: 'Medellín',
+        imagen: CLAVE,
+      });
+      const r = await destacados().expect(200);
+      const url = new Map(
+        (r.body as Destacado[]).map((v) => [v.codigo, v.imagenUrl]),
+      );
+      expect(url.get(medellin.codigo)).toMatch(
+        /\/predeterminadas\/ciudades\/medellin\.png$/,
+      );
+      expect(url.get(barranquilla.codigo)).toMatch(
+        /\/predeterminadas\/vuelo1\.jpg$/,
+      );
+      expect(url.get(propia.codigo)).toMatch(/\/archivos\/vuelos\//);
+      const ficha = await http()
+        .get(`/api/vuelos/${medellin.codigo}`)
+        .expect(200);
+      expect((ficha.body as { imagenUrl: string }).imagenUrl).toMatch(
+        /\/predeterminadas\/ciudades\/medellin\.png$/,
+      );
     });
 
     it('B5.5: todos los roles y el visitante reciben lo mismo, sin sesión', async () => {

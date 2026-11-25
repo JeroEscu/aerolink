@@ -5,4 +5,10 @@ export class CiudadDto {
   codigoPais: string;
   zonaHoraria: string;
   habilitadaInternacional: boolean;
+  /** Imagen predeterminada de la ciudad o, si no tiene, la genérica. */
+  imagenUrl: string;
+}
+
+export class ImagenGenericaDto {
+  imagenUrl: string;
 }

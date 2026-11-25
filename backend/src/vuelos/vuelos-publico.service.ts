@@ -97,7 +97,7 @@ export class VuelosPublicoService {
         precioDesde: Number(
           conEconomica ? f.precio_economica : f.precio_primera,
         ),
-        imagenUrl: this.almacenamiento.urlImagenVuelo(f.imagen),
+        imagenUrl: this.almacenamiento.urlImagenVuelo(f.imagen, f.destino),
       };
     });
   }
@@ -155,7 +155,7 @@ export class VuelosPublicoService {
       salida: horaVuelo(new Date(f.salida), f.zona_origen, f.origen),
       llegada: horaVuelo(new Date(f.llegada), f.zona_destino, f.destino),
       duracionMinutos: f.duracion_minutos,
-      imagenUrl: this.almacenamiento.urlImagenVuelo(f.imagen),
+      imagenUrl: this.almacenamiento.urlImagenVuelo(f.imagen, f.destino),
       visible: programado && f.visible === true,
       agotado,
       promocion: programado ? f.promocion : null,

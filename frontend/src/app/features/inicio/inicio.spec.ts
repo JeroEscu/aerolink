@@ -29,7 +29,7 @@ function vuelo(parcial: Partial<VueloDestacado> & Pick<VueloDestacado, 'codigo'>
     costoDesde: 205000,
     promocion: null,
     precioDesde: 205000,
-    imagenUrl: 'http://localhost:3000/recursos/vuelo-por-defecto.svg',
+    imagenUrl: 'http://localhost:3000/predeterminadas/vuelo1.jpg',
     ...parcial,
   };
 }
@@ -41,6 +41,7 @@ const ciudades: Ciudad[] = [
     codigoPais: 'CO',
     zonaHoraria: 'America/Bogota',
     habilitadaInternacional: true,
+    imagenUrl: 'http://localhost:3000/predeterminadas/vuelo1.jpg',
   },
   {
     id: 'c-bog',
@@ -48,6 +49,7 @@ const ciudades: Ciudad[] = [
     codigoPais: 'CO',
     zonaHoraria: 'America/Bogota',
     habilitadaInternacional: true,
+    imagenUrl: 'http://localhost:3000/predeterminadas/vuelo1.jpg',
   },
 ];
 
@@ -136,9 +138,7 @@ describe('Inicio', () => {
     const tarjetas = Array.from(el().querySelectorAll('li.tarjeta'));
     expect(tarjetas[0].querySelector('s')?.textContent).toContain('$210.000');
     expect(tarjetas[0].querySelector('.promo')?.textContent).toContain('-25 %');
-    expect(tarjetas[0].querySelector('.tarjeta__precio strong')?.textContent).toContain(
-      '$157.500',
-    );
+    expect(tarjetas[0].querySelector('.tarjeta__precio strong')?.textContent).toContain('$157.500');
     expect(tarjetas[0].querySelector('.solo-lectores + .visual')).not.toBeNull();
     expect(tarjetas[1].querySelector('s')).toBeNull();
     expect(tarjetas[1].querySelector('.promo')).toBeNull();
@@ -156,11 +156,9 @@ describe('Inicio', () => {
     expect(tarjetas[1].textContent).toContain('$900.000');
   });
 
-  it('usa la URL de imagen de la API, que puede ser la ilustración por defecto', async () => {
+  it('usa la URL de imagen de la API, que puede ser la imagen predeterminada', async () => {
     await crear([vuelo({ codigo: 1 })]);
-    expect(el().querySelector('li.tarjeta img')?.getAttribute('src')).toContain(
-      'vuelo-por-defecto.svg',
-    );
+    expect(el().querySelector('li.tarjeta img')?.getAttribute('src')).toContain('vuelo1.jpg');
   });
 
   it('R7.4: sin vuelos con cupo muestra el vacío con el enlace «Ver todos los vuelos»', async () => {

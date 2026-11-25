@@ -71,6 +71,7 @@ function crear(
     guardarImagenVuelo: jest.fn(() => Promise.resolve({ clave: CLAVE_NUEVA })),
     borrarImagenVuelo: jest.fn(() => Promise.resolve()),
     urlImagenVuelo: jest.fn((c: string | null) => `url:${c ?? 'defecto'}`),
+    urlImagenCiudad: jest.fn((n: string) => `ciudad:${n}`),
   };
   const noticias = { actualizarVuelo: jest.fn(() => Promise.resolve()) };
   const servicio = new EdicionVueloService(
@@ -127,6 +128,7 @@ describe('EdicionVueloService', () => {
         version: 3,
         costoEconomica: 210000,
         imagenUrl: 'url:defecto',
+        imagenPredeterminadaUrl: 'ciudad:Bogotá',
       });
     });
 

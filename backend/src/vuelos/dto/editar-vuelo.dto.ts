@@ -26,7 +26,7 @@ export class EditarVueloDto {
   @Allow()
   costoPrimera?: string;
 
-  /** `"true"` para volver a la ilustración por defecto (P8). */
+  /** `"true"` para volver a la imagen predeterminada (P8). */
   @Allow()
   quitarImagen?: string;
 }

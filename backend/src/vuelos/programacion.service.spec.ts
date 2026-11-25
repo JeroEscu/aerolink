@@ -315,7 +315,7 @@ describe('ProgramacionService', () => {
       expect(campos(e)).toEqual(['costoPrimera']);
     });
 
-    it('crea el vuelo sin imagen y devuelve la ilustración por defecto', async () => {
+    it('crea el vuelo sin imagen y devuelve la imagen predeterminada', async () => {
       const { servicio, noticias, manager } = crear();
       const r = await servicio.programar(valido(), undefined, AHORA);
       expect(r).toMatchObject({

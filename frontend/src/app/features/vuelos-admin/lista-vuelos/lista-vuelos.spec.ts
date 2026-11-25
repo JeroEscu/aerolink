@@ -52,6 +52,8 @@ const ciudades: Ciudad[] = [
     codigoPais: 'CO',
     zonaHoraria: 'America/Bogota',
     habilitadaInternacional: true,
+
+    imagenUrl: 'http://localhost:3000/predeterminadas/vuelo1.jpg',
   },
   {
     id: 'c-per',
@@ -59,6 +61,8 @@ const ciudades: Ciudad[] = [
     codigoPais: 'CO',
     zonaHoraria: 'America/Bogota',
     habilitadaInternacional: false,
+
+    imagenUrl: 'http://localhost:3000/predeterminadas/vuelo1.jpg',
   },
 ];
 
@@ -518,11 +522,9 @@ describe('ListaVuelos', () => {
     expect(tarjetas[0].textContent).toContain('05/11/2026 · 06:50 UTC-5');
     expect(tarjetas[0].textContent).toContain('$1.290.000');
     expect(tarjetas[2].textContent).toContain('-15 %');
-    expect(Array.from(tarjetas[1].querySelectorAll('dt')).map((d) => d.textContent?.trim())).toEqual([
-      'Económica',
-      'Primera',
-      'Cupos libres',
-    ]);
+    expect(
+      Array.from(tarjetas[1].querySelectorAll('dt')).map((d) => d.textContent?.trim()),
+    ).toEqual(['Económica', 'Primera', 'Cupos libres']);
   });
 
   it('con total 0 y sin filtros invita a programar el primero', async () => {

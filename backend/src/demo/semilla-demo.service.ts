@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DataSource, EntityManager } from 'typeorm';
 import { AlmacenamientoService } from '../almacenamiento/almacenamiento.service';
+import { CARPETA_IMAGENES_SEMILLA } from '../almacenamiento/imagenes-predeterminadas';
 import { Clase } from '../common/enums/clase.enum';
 import { generarHash } from '../common/seguridad/contrasenas';
 import { esContrasenaValida } from '../common/validaciones/contrasena';
@@ -57,15 +58,6 @@ import {
 
 /** Error esperado de `seed:demo`: el script imprime su mensaje y sale con código 1. */
 export class ErrorSemillaDemo extends Error {}
-
-/** `backend/semillas/imagenes`, igual desde `src/` y desde `dist/`. */
-export const CARPETA_IMAGENES_DEMO = join(
-  __dirname,
-  '..',
-  '..',
-  'semillas',
-  'imagenes',
-);
 
 /** Tablas de datos de vuelos, de las dependientes a las de las que dependen (plan §8). */
 const TABLAS_A_BORRAR = [
@@ -256,7 +248,7 @@ export class SemillaDemoService {
     const claves = new Map<string, string>();
     for (const archivo of IMAGENES_DEMO) {
       try {
-        const buffer = await readFile(join(CARPETA_IMAGENES_DEMO, archivo));
+        const buffer = await readFile(join(CARPETA_IMAGENES_SEMILLA, archivo));
         const { clave } = await this.almacenamiento.guardarImagenVuelo({
           buffer,
           size: buffer.length,

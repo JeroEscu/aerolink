@@ -27,7 +27,7 @@ function vuelo(
     salida: hora('01/12/2026', '07:00', ida ? 'Bogotá' : 'Medellín'),
     llegada: hora('01/12/2026', '08:05', ida ? 'Medellín' : 'Bogotá'),
     duracionMinutos: 65,
-    imagenUrl: 'http://localhost:3000/recursos/vuelo-por-defecto.svg',
+    imagenUrl: 'http://localhost:3000/predeterminadas/vuelo1.jpg',
     promocion,
     clases: {
       ECONOMICA: {

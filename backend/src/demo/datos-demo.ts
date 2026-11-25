@@ -8,12 +8,11 @@ import { aInstante } from '../vuelos/dominio/hora-vuelo';
  * propio; las salidas se calculan con `salidaDemo` a partir de «ahora».
  */
 
-/** Imágenes de muestra, en `backend/semillas/imagenes/`. */
-export const IMAGENES_DEMO = [
-  'vuelo1.jpg',
-  'vuelo2.jpg',
-  'vuelo3.jpg',
-] as const;
+/**
+ * Imágenes de muestra propias, en `backend/semillas/imagenes/`. `vuelo1.jpg` es la
+ * genérica y no se sube como propia: los vuelos sin imagen usan la de su destino.
+ */
+export const IMAGENES_DEMO = ['vuelo2.jpg', 'vuelo3.jpg'] as const;
 export type ImagenDemo = (typeof IMAGENES_DEMO)[number];
 
 export interface PromocionDemo {
@@ -106,7 +105,6 @@ export const VUELOS_DEMO: readonly VueloDemo[] = [
     costoEconomica: 160_000,
     costoPrimera: 340_000,
     promociones: [],
-    imagen: 'vuelo1.jpg',
   },
   {
     numero: 2,

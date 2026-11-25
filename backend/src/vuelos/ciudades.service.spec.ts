@@ -1,4 +1,5 @@
 import { Repository } from 'typeorm';
+import { AlmacenamientoService } from '../almacenamiento/almacenamiento.service';
 import { Ciudad } from './entities/ciudad.entity';
 import { CiudadesService } from './ciudades.service';
 
@@ -15,7 +16,14 @@ const ciudad = (nombre: string, extra: Partial<Ciudad> = {}): Ciudad => ({
 
 function preparar(filas: Ciudad[]) {
   const repositorio = { find: jest.fn().mockResolvedValue(filas) };
-  return new CiudadesService(repositorio as unknown as Repository<Ciudad>);
+  const almacenamiento = {
+    urlImagenCiudad: (n: string) => `ciudad:${n}`,
+    urlImagenGenerica: () => 'generica',
+  };
+  return new CiudadesService(
+    repositorio as unknown as Repository<Ciudad>,
+    almacenamiento as unknown as AlmacenamientoService,
+  );
 }
 
 describe('CiudadesService', () => {
@@ -54,7 +62,12 @@ describe('CiudadesService', () => {
         codigoPais: 'ES',
         zonaHoraria: 'Europe/Madrid',
         habilitadaInternacional: true,
+        imagenUrl: 'ciudad:Madrid',
       },
     ]);
+  });
+
+  it('imagenGenerica da la URL de la genérica', () => {
+    expect(preparar([]).imagenGenerica()).toEqual({ imagenUrl: 'generica' });
   });
 });

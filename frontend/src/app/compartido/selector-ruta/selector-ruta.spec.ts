@@ -12,6 +12,7 @@ const ciudad = (id: string, nombre: string, codigoPais: string, hab: boolean): C
   codigoPais,
   zonaHoraria: 'America/Bogota',
   habilitadaInternacional: hab,
+  imagenUrl: 'http://localhost:3000/predeterminadas/vuelo1.jpg',
 });
 const CIUDADES: Ciudad[] = [
   ciudad('pei', 'Pereira', 'CO', true),

@@ -48,8 +48,8 @@
 
       @if (creado.imagenOmitida) {
         <app-aviso class="resultado__aviso" tipo="aviso">
-          <strong>No pudimos guardar la imagen.</strong> El vuelo se creó con la ilustración por
-          defecto. Más adelante podrás cambiarla al editar el vuelo.
+          <strong>No pudimos guardar la imagen.</strong> El vuelo se creó con la imagen
+          predeterminada. Más adelante podrás cambiarla al editar el vuelo.
         </app-aviso>
       }
       <app-aviso class="resultado__aviso" tipo="informacion">
@@ -211,14 +211,17 @@
           <app-aviso class="seccion__aviso" tipo="informacion">
             @if (nombreOrigen(); as ciudad) {
               @if (zonaOrigen(); as zona) {
-                Escribe la hora de la ciudad de origen en formato de 12 horas (AM/PM): <strong>{{ ciudad }}, {{ zona }}</strong
+                Escribe la hora de la ciudad de origen en formato de 12 horas (AM/PM):
+                <strong>{{ ciudad }}, {{ zona }}</strong
                 >.
               } @else {
-                Escribe la hora de la ciudad de origen en formato de 12 horas (AM/PM): <strong>{{ ciudad }}</strong
+                Escribe la hora de la ciudad de origen en formato de 12 horas (AM/PM):
+                <strong>{{ ciudad }}</strong
                 >.
               }
             } @else {
-              Escribe la hora de la ciudad de origen en formato de 12 horas (AM/PM). La zona se muestra al elegir el origen.
+              Escribe la hora de la ciudad de origen en formato de 12 horas (AM/PM). La zona se
+              muestra al elegir el origen.
             }
           </app-aviso>
         </section>
@@ -227,7 +230,9 @@
           <h2 class="titulo-seccion" id="seccion-costos">Costos</h2>
           <div class="par">
             <div class="campo">
-              <label class="campo__etiqueta" for="costo-economica">Costo clase económica<span class="solo-lectores">, en COP</span></label>
+              <label class="campo__etiqueta" for="costo-economica"
+                >Costo clase económica<span class="solo-lectores">, en COP</span></label
+              >
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <span matTextPrefix class="prefijo">$&nbsp;</span>
                 <input
@@ -253,7 +258,9 @@
               }
             </div>
             <div class="campo">
-              <label class="campo__etiqueta" for="costo-primera">Costo primera clase<span class="solo-lectores">, en COP</span></label>
+              <label class="campo__etiqueta" for="costo-primera"
+                >Costo primera clase<span class="solo-lectores">, en COP</span></label
+              >
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <span matTextPrefix class="prefijo">$&nbsp;</span>
                 <input
@@ -283,7 +290,12 @@
 
         <section class="seccion" aria-labelledby="seccion-imagen">
           <h2 class="titulo-seccion" id="seccion-imagen">Imagen (opcional)</h2>
-          <app-selector-imagen-vuelo [control]="formulario.controls.imagen" idCampo="imagen" />
+          <app-selector-imagen-vuelo
+            [control]="formulario.controls.imagen"
+            idCampo="imagen"
+            [urlPredeterminada]="imagenPredeterminada()"
+            [notaPredeterminada]="notaImagen()"
+          />
         </section>
       </div>
 

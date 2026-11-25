@@ -22,7 +22,7 @@ function resultado(parcial: Partial<ResultadoBusqueda> = {}): ResultadoBusqueda 
     salida: hora('31/10/2026', '14:20', 'Bogotá'),
     llegada: hora('31/10/2026', '15:10', 'Medellín'),
     duracionMinutos: 90,
-    imagenUrl: 'http://localhost:3000/recursos/vuelo-por-defecto.svg',
+    imagenUrl: 'http://localhost:3000/predeterminadas/vuelo1.jpg',
     promocion: null,
     clases: {
       ECONOMICA: { costo: 185000, precio: 185000, cupos: 61 },
@@ -63,7 +63,7 @@ describe('TarjetaResultado', () => {
     expect(t).toContain('$185.000');
     expect(t).toContain('Primera clase · 14 cupos');
     expect(t).toContain('$410.000');
-    expect(el().querySelector('img')?.getAttribute('src')).toContain('vuelo-por-defecto.svg');
+    expect(el().querySelector('img')?.getAttribute('src')).toContain('vuelo1.jpg');
   });
 
   it('B2.2: con promoción muestra el costo tachado, el porcentaje y el precio final por clase', async () => {

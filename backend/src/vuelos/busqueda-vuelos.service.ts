@@ -434,7 +434,7 @@ export class BusquedaVuelosService {
       salida: horaVuelo(new Date(f.salida), f.zona_origen, f.origen),
       llegada: horaVuelo(new Date(f.llegada), f.zona_destino, f.destino),
       duracionMinutos: f.duracion_minutos,
-      imagenUrl: this.almacenamiento.urlImagenVuelo(f.imagen),
+      imagenUrl: this.almacenamiento.urlImagenVuelo(f.imagen, f.destino),
       promocion: f.promocion,
       clases: {
         ECONOMICA: {

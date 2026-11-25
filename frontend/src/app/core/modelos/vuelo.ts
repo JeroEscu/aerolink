@@ -9,6 +9,8 @@ export interface Ciudad {
   codigoPais: string;
   zonaHoraria: string;
   habilitadaInternacional: boolean;
+  /** Imagen predeterminada de la ciudad, o la genérica si no tiene (E4). */
+  imagenUrl: string;
 }
 
 /** Hora de un vuelo ya formateada por el backend en la zona de su ciudad. */
@@ -114,7 +116,10 @@ export interface VueloEdicion {
   costoEconomica: number;
   costoPrimera: number;
   imagenUrl: string;
+  /** Solo es cierto con imagen propia: la predeterminada no cuenta. */
   tieneImagen: boolean;
+  /** La que se usa al quitar la propia: la de la ciudad de destino o la genérica (E4). */
+  imagenPredeterminadaUrl: string;
   version: number;
   modo: ModoEdicion;
 }

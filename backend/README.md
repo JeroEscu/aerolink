@@ -45,12 +45,14 @@ La semilla de root también corre al iniciar la aplicación. Si `ROOT_USUARIO`, 
 - `STORAGE_MODE=local` guarda las imágenes en `uploads/` y las sirve en `/archivos`.
 
 - Con `STORAGE_MODE=local` las fotos de perfil van en `uploads/perfiles/` y las imágenes de vuelo en `uploads/vuelos/`.
-- `/recursos` sirve en los dos modos los archivos versionados de `recursos/` (por ahora `vuelo-por-defecto.svg`, la ilustración de un vuelo sin imagen).
+- Imagen de un vuelo: la propia, si no la de su ciudad de destino y, si la ciudad no tiene, la genérica. Las de ciudad están en `semillas/imagenes/ciudades/`: el nombre del archivo es el de la ciudad en minúsculas, sin tildes y con guiones (`nueva-york.jpg`), con extensión `.jpg`, `.png` o `.webp`. La genérica es `semillas/imagenes/vuelo1.jpg`.
+- Con `STORAGE_MODE=local`, `/predeterminadas/ciudades/<archivo>` y `/predeterminadas/vuelo1.jpg` sirven esas imágenes. `vuelo2.jpg` y `vuelo3.jpg` no se sirven.
+- Con `STORAGE_MODE=supabase`, `npm run imagenes:subir` sube una vez las 20 de ciudad y la genérica al bucket `vuelos` (rutas `predeterminadas/...`, idempotente: repetirlo no duplica nada). Hace falta el bucket público y las variables de Supabase ya configuradas; repítelo si agregas imágenes. Con `STORAGE_MODE=local` se niega. Imprime solo las rutas subidas, nunca claves.
 - Con `STORAGE_MODE=supabase` hace falta, además de `SUPABASE_BUCKET_PERFILES`, la variable `SUPABASE_BUCKET_VUELOS` (bucket `vuelos`, público, creado a mano).
 
 ## Datos de demostración (`seed:demo`)
 
-`npm run seed:demo` carga 26 vuelos con fechas relativas a hoy (nacionales e internacionales, con y sin promoción, uno CANCELADO, uno REALIZADO, uno casi agotado, uno agotado, uno con primera en 0, uno con ventas en ambas clases y uno que sale en minutos), sus sillas, noticias VUELO y PROMOCION, tres imágenes de muestra y los clientes `camila.demo`, `andres.demo`, `laura.demo` y `mateo.demo` (`@example.test`), más un comprador por reserva. No envía correos. `camila.demo` queda libre para probar las búsquedas guardadas y `andres.demo` compra la reserva de la cancelación sembrada.
+`npm run seed:demo` carga 26 vuelos con fechas relativas a hoy (nacionales e internacionales, con y sin promoción, uno CANCELADO, uno REALIZADO, uno casi agotado, uno agotado, uno con primera en 0, uno con ventas en ambas clases y uno que sale en minutos), sus sillas, noticias VUELO y PROMOCION, dos imágenes propias de muestra (vuelos 8 y 24; el resto usa la de su destino) y los clientes `camila.demo`, `andres.demo`, `laura.demo` y `mateo.demo` (`@example.test`), más un comprador por reserva. No envía correos. `camila.demo` queda libre para probar las búsquedas guardadas y `andres.demo` compra la reserva de la cancelación sembrada.
 
 **Casos de Z3.** Son de dos clientes:
 
@@ -63,4 +65,4 @@ Cada tarjeta vigente recibe una RECARGA de 50.000.000; las compras PAGADAS descu
 - **Borra y recrea** todos los datos de vuelos (vuelos, sillas, promociones, noticias, reservas, carritos, tiquetes, viajeros, movimientos financieros y resoluciones), las imágenes de los vuelos del almacenamiento y los clientes `@example.test` (con sus búsquedas). También borra las **tarjetas, viajeros y carritos de todos los clientes**, no solo los de prueba (y, en Supabase, también allí). No toca administradores ni root. Los códigos de vuelo y de reserva continúan su numeración.
 - Corre contra la base y el almacenamiento a los que apunte `.env` (con `STORAGE_MODE=supabase` sube y borra imágenes del bucket `vuelos`): revisa `DB_*` antes de ejecutarlo. Se niega con `NODE_ENV=production`.
 - Es todo o nada: va en una transacción; si algo falla, la base queda como estaba.
-- Las imágenes de muestra están en `semillas/imagenes/` (no se sirven en público; el script las sube con el servicio de almacenamiento).
+- Las imágenes de muestra `vuelo2.jpg` y `vuelo3.jpg` están en `semillas/imagenes/` (no se sirven en público; el script las sube como propias con el servicio de almacenamiento).

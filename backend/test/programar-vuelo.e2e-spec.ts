@@ -296,7 +296,7 @@ describe('Programar vuelo (e2e, HU-9)', () => {
         imagenOmitida: false,
       });
       expect(v.codigo).toBeGreaterThanOrEqual(1001);
-      expect(v.imagenUrl).toMatch(/\/recursos\/vuelo-por-defecto\.svg$/);
+      expect(v.imagenUrl).toMatch(/\/predeterminadas\/ciudades\/bogota\.png$/);
       expect(v.salida.hora).toBe('10:00');
       expect(v.salida.zona).toBe('UTC-5');
       expect(Object.keys(v).sort()).toEqual(
@@ -645,7 +645,7 @@ describe('Programar vuelo (e2e, HU-9)', () => {
       }).expect(201);
       const v = r.body as RespuestaVuelo;
       expect(v.imagenOmitida).toBe(true);
-      expect(v.imagenUrl).toMatch(/\/recursos\/vuelo-por-defecto\.svg$/);
+      expect(v.imagenUrl).toMatch(/\/predeterminadas\/ciudades\/bogota\.png$/);
       const filas: { imagen: string | null }[] = await ds.query(
         `SELECT imagen FROM vuelo WHERE codigo_vuelo = $1`,
         [v.codigo],

@@ -28,7 +28,7 @@ const programado: Ficha = {
   salida: hora('05/11/2026', '06:50', 'Bogotá'),
   llegada: hora('05/11/2026', '10:25', 'Miami'),
   duracionMinutos: 215,
-  imagenUrl: 'http://localhost:3000/recursos/vuelo-por-defecto.svg',
+  imagenUrl: 'http://localhost:3000/predeterminadas/vuelo1.jpg',
   visible: true,
   agotado: false,
   promocion: null,

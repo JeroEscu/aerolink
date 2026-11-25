@@ -251,9 +251,13 @@
             <div class="par">
               <div class="campo">
                 @if (v.modo === 'DATOS') {
-                  <label class="campo__etiqueta" for="costo-economica">Costo clase económica<span class="solo-lectores">, en COP</span></label>
+                  <label class="campo__etiqueta" for="costo-economica"
+                    >Costo clase económica<span class="solo-lectores">, en COP</span></label
+                  >
                 } @else {
-                  <span class="campo__etiqueta" id="costo-economica-etiqueta">Costo clase económica<span class="solo-lectores">, en COP</span></span>
+                  <span class="campo__etiqueta" id="costo-economica-etiqueta"
+                    >Costo clase económica<span class="solo-lectores">, en COP</span></span
+                  >
                 }
                 @if (v.modo === 'DATOS') {
                   <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -290,9 +294,13 @@
               </div>
               <div class="campo">
                 @if (v.modo === 'DATOS') {
-                  <label class="campo__etiqueta" for="costo-primera">Costo primera clase<span class="solo-lectores">, en COP</span></label>
+                  <label class="campo__etiqueta" for="costo-primera"
+                    >Costo primera clase<span class="solo-lectores">, en COP</span></label
+                  >
                 } @else {
-                  <span class="campo__etiqueta" id="costo-primera-etiqueta">Costo primera clase<span class="solo-lectores">, en COP</span></span>
+                  <span class="campo__etiqueta" id="costo-primera-etiqueta"
+                    >Costo primera clase<span class="solo-lectores">, en COP</span></span
+                  >
                 }
                 @if (v.modo === 'DATOS') {
                   <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -337,6 +345,7 @@
                 [control]="formulario.controls.imagen"
                 idCampo="imagen"
                 [imagenActual]="imagenActual()"
+                [urlPredeterminada]="v.imagenPredeterminadaUrl"
                 (quitada)="alQuitarImagen($event)"
               />
             } @else {

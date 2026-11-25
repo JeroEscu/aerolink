@@ -172,6 +172,14 @@ describe('Editar vuelo (e2e, HU-10)', () => {
         version: 1,
         modo: 'DATOS',
       });
+      const cuerpo = r.body as {
+        imagenUrl: string;
+        imagenPredeterminadaUrl: string;
+      };
+      expect(cuerpo.imagenUrl).toMatch(
+        /\/predeterminadas\/ciudades\/bogota\.png$/,
+      );
+      expect(cuerpo.imagenPredeterminadaUrl).toBe(cuerpo.imagenUrl);
       expect(r.body).not.toHaveProperty('puerta');
     });
 
@@ -624,7 +632,7 @@ describe('Editar vuelo (e2e, HU-10)', () => {
         quitarImagen: 'true',
       }).expect(200);
       expect((r.body as Editado).ahora.imagenUrl).toMatch(
-        /\/recursos\/vuelo-por-defecto\.svg$/,
+        /\/predeterminadas\/ciudades\/bogota\.png$/,
       );
       expect((await fila(v.codigo)).imagen).toBeNull();
       expect(existe(clave)).toBe(false);

@@ -11,7 +11,7 @@ export class VueloProgramadoDto {
   llegada: HoraVueloDto;
   costoEconomica: number;
   costoPrimera: number;
-  /** URL de la imagen o de la ilustración por defecto. */
+  /** URL de la imagen mostrada: la propia, la de la ciudad destino o la genérica. */
   imagenUrl: string;
   /** Verdadero si se envió una imagen válida pero el almacenamiento falló (Clarificación 7). */
   imagenOmitida: boolean;

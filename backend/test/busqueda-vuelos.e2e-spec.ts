@@ -194,6 +194,21 @@ describe('Búsqueda de vuelos (e2e, HU-14)', () => {
       expect(e.imagenUrl).toContain('0123abcd-0123-0123-0123-0123456789ab.png');
     });
 
+    it('E4: sin imagen propia usa la de la ciudad destino y, si no tiene, la genérica', async () => {
+      const medellin = await crearVuelo(ds, { destino: 'Medellín' });
+      const barranquilla = await crearVuelo(ds, { destino: 'Barranquilla' });
+      const r = await buscar().expect(200);
+      const url = new Map(
+        (r.body as Pagina).elementos.map((v) => [v.codigo, v.imagenUrl]),
+      );
+      expect(url.get(medellin.codigo)).toMatch(
+        /\/predeterminadas\/ciudades\/medellin\.png$/,
+      );
+      expect(url.get(barranquilla.codigo)).toMatch(
+        /\/predeterminadas\/vuelo1\.jpg$/,
+      );
+    });
+
     it('B1.2: los criterios se combinan y solo salen los vuelos que cumplen todos', async () => {
       const pereira = await ciudadPorNombre(ds, 'Pereira');
       const bogota = await ciudadPorNombre(ds, 'Bogotá');

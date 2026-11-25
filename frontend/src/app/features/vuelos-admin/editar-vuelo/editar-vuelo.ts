@@ -11,12 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import {
-  FormControl,
-  FormGroup,
-  ReactiveFormsModule,
-  Validators,
-} from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
 import { DateAdapter, MAT_DATE_FORMATS, MAT_DATE_LOCALE } from '@angular/material/core';
 import {
@@ -176,7 +171,7 @@ export class EditarVuelo {
   protected readonly avisoRecarga = signal<string | null>(null);
   protected readonly conflicto = signal<string | null>(null);
   protected readonly desactualizado = signal(false);
-  /** El último guardado exitoso quitó la imagen (el resumen dice «ilustración por defecto»). */
+  /** El último guardado exitoso quitó la imagen (el resumen dice «imagen predeterminada»). */
   private readonly imagenQuitada = signal(false);
   protected readonly resultado = signal<VueloEditado | null>(null);
 
@@ -279,7 +274,7 @@ export class EditarVuelo {
       filas.push({
         campo: 'Imagen',
         antes: 'Imagen anterior',
-        ahora: this.imagenQuitada() ? 'Ilustración por defecto' : 'Imagen nueva',
+        ahora: this.imagenQuitada() ? 'Imagen predeterminada' : 'Imagen nueva',
       });
     }
     return filas;

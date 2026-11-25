@@ -302,7 +302,7 @@ export class ProgramacionService {
       llegada: horaVuelo(llegada, destino.zonaHoraria, destino.nombre),
       costoEconomica: economica,
       costoPrimera: primera,
-      imagenUrl: this.almacenamiento.urlImagenVuelo(clave),
+      imagenUrl: this.almacenamiento.urlImagenVuelo(clave, destino.nombre),
       imagenOmitida,
     };
   }

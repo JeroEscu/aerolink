@@ -54,8 +54,9 @@ function vueloBase(modo: ModoEdicion = 'DATOS', parcial: Partial<VueloEdicion> =
     duracionMinutos: 45,
     costoEconomica: 210000,
     costoPrimera: 480000,
-    imagenUrl: 'http://localhost/recursos/vuelo-por-defecto.svg',
+    imagenUrl: 'http://localhost/predeterminadas/vuelo1.jpg',
     tieneImagen: false,
+    imagenPredeterminadaUrl: 'http://localhost/predeterminadas/ciudades/bogota.png',
     version: 3,
     modo,
     ...parcial,
@@ -268,18 +269,46 @@ describe('EditarVuelo', () => {
     expect(document.activeElement).not.toBe(document.body);
   });
 
-  it('m5: al quitar la imagen el resumen dice «Ilustración por defecto»', async () => {
+  it('m5: al quitar la imagen el resumen dice «Imagen predeterminada»', async () => {
     await crear(vueloBase('DATOS', { tieneImagen: true }));
     editar.mockResolvedValue(
       editado({ antes: datos({ imagenUrl: 'a.jpg' }), ahora: datos({ imagenUrl: 'defecto.svg' }) }),
     );
-    boton('Quitar')?.click();
+    boton('Usar la predeterminada')?.click();
     await asentar();
     guardar()?.click();
     await asentar();
     expect(editar.mock.calls[0][1].quitarImagen).toBe(true);
-    expect(texto()).toContain('Ilustración por defecto');
+    expect(texto()).toContain('Imagen predeterminada');
     expect(texto()).not.toContain('Imagen nueva');
+  });
+
+  it('E4: sin imagen propia muestra la predeterminada del destino con solo «Cambiar imagen»', async () => {
+    await crear(vueloBase('DATOS', { tieneImagen: false }));
+    const img = el().querySelector('app-selector-imagen-vuelo img');
+    expect(img?.getAttribute('src')).toBe('http://localhost/predeterminadas/ciudades/bogota.png');
+    expect(boton('Cambiar imagen')).toBeTruthy();
+    expect(boton('Usar la predeterminada')).toBeFalsy();
+    expect(boton('Quitar')).toBeFalsy();
+  });
+
+  it('E4: con imagen propia ofrece «Usar la predeterminada» y, sin archivo, envía quitarImagen', async () => {
+    await crear(
+      vueloBase('DATOS', { tieneImagen: true, imagenUrl: 'http://localhost/vuelos/a.jpg' }),
+    );
+    expect(el().querySelector('app-selector-imagen-vuelo img')?.getAttribute('src')).toBe(
+      'http://localhost/vuelos/a.jpg',
+    );
+    boton('Usar la predeterminada')?.click();
+    await asentar();
+    expect(el().querySelector('app-selector-imagen-vuelo img')?.getAttribute('src')).toBe(
+      'http://localhost/predeterminadas/ciudades/bogota.png',
+    );
+    editar.mockResolvedValue(editado());
+    guardar()?.click();
+    await asentar();
+    expect(editar.mock.calls[0][1].quitarImagen).toBe(true);
+    expect(editar.mock.calls[0][1].imagen).toBeUndefined();
   });
 
   it('A3.1: la fecha es de solo lectura, sin «Borrar fecha», y rige el rango de hoy a hoy + 365', async () => {
@@ -417,8 +446,7 @@ describe('EditarVuelo', () => {
 
   it('VUELO_CON_VENTAS: recarga en modo CON_VENTAS con el mensaje del servidor', async () => {
     await crear(vueloBase());
-    const mensaje =
-      'Este vuelo tiene ventas o reservas vigentes: ya no se puede editar.';
+    const mensaje = 'Este vuelo tiene ventas o reservas vigentes: ya no se puede editar.';
     editar.mockRejectedValue(error(409, 'VUELO_CON_VENTAS', mensaje));
     formulario().patchValue({ costoEconomica: '220.000' });
     await asentar();

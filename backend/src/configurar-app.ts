@@ -1,11 +1,17 @@
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestExpressApplication } from '@nestjs/platform-express';
+import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
+import { join } from 'node:path';
+import { CARPETA_UPLOADS } from './almacenamiento/almacenamiento.service';
 import {
-  CARPETA_RECURSOS,
-  CARPETA_UPLOADS,
-} from './almacenamiento/almacenamiento.service';
+  CARPETA_CIUDADES,
+  CARPETA_IMAGENES_SEMILLA,
+  IMAGEN_GENERICA,
+  PREFIJO_CIUDADES,
+  rutaImagenGenerica,
+} from './almacenamiento/imagenes-predeterminadas';
 import { fabricaErroresValidacion } from './common/errores/fabrica-errores-validacion';
 
 /**
@@ -19,10 +25,23 @@ export function configurarApp(app: NestExpressApplication): void {
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.setGlobalPrefix('api');
   app.enableCors({ origin: config.get<string>('FRONTEND_URL') });
-  // Archivos versionados del backend (ilustración por defecto del vuelo): en los dos modos.
-  app.useStaticAssets(CARPETA_RECURSOS, { prefix: '/recursos' });
   if (config.get<string>('STORAGE_MODE') === 'local') {
     app.useStaticAssets(CARPETA_UPLOADS, { prefix: '/archivos' });
+    // Imágenes predeterminadas: solo las de ciudad y la genérica (vuelo2 y vuelo3 no se exponen).
+    app.useStaticAssets(CARPETA_CIUDADES, {
+      prefix: `/${PREFIJO_CIUDADES}`,
+      index: false,
+    });
+    app.use(
+      `/${rutaImagenGenerica()}`,
+      (req: Request, res: Response, siguiente: NextFunction) => {
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          siguiente();
+          return;
+        }
+        res.sendFile(join(CARPETA_IMAGENES_SEMILLA, IMAGEN_GENERICA));
+      },
+    );
   }
   app.useGlobalPipes(
     new ValidationPipe({
