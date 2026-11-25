@@ -272,6 +272,15 @@ export function textoPagaAntes(iso: string): string {
   return `Paga antes del ${textoFechaHora(iso)}`;
 }
 
+/**
+ * Aviso que viaja en el estado de la navegación hacia el detalle (`/mis-viajes/:id`) tras elegir la
+ * solución de una fuerza mayor (`avisoDetalle`): de éxito, o de aviso si ya no había nada que elegir.
+ */
+export interface AvisoDetalleReserva {
+  tipo: 'exito' | 'aviso';
+  texto: string;
+}
+
 /** Aviso de éxito que viaja en el estado de la navegación hacia `/mis-viajes`. */
 export interface AvisoMisViajes {
   titulo: string;

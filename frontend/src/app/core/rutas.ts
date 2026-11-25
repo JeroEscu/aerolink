@@ -14,6 +14,8 @@ export const rutaRecargar = (idTarjeta: string): string =>
 /** Mis viajes (pestaña Reservas) y el detalle de una reserva (HU-15). */
 export const RUTA_MIS_VIAJES = '/mis-viajes';
 export const rutaDetalleReserva = (id: string): string => `/mis-viajes/${id}`;
+/** Página para elegir la solución de una compra de un vuelo cancelado por fuerza mayor (HU-12). */
+export const rutaSolucionReserva = (id: string): string => `/mis-viajes/${id}/solucion`;
 /** Recorrido de reserva: viajeros, paso final y reserva confirmada (HU-15). */
 export const RUTA_RESERVAR_VIAJEROS = '/reservar/viajeros';
 export const RUTA_RESERVAR_CONFIRMAR = '/reservar/confirmar';

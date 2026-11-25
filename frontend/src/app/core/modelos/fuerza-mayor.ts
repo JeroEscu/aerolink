@@ -1,103 +1,8 @@
 import { MotivoFuerzaMayor } from '../vuelos/motivos-fuerza-mayor';
+import { TipoSolucion } from './reserva';
 import { ClaseVuelo, EstadoVuelo, HoraVuelo, TipoVuelo } from './vuelo';
 
-// Los tipos de la pantalla del lote (hasta `PantallaFuerzaMayor` y `ResolucionEnvio`) los usa
-// `features/vuelos-admin/fuerza-mayor/lote.ts`, que se elimina en T20 junto con ellos.
-
-/** Solución de un tiquete pagado de un vuelo cancelado por fuerza mayor (HU-12). */
-export type TipoSolucion = 'REPROGRAMAR' | 'REUBICAR' | 'REINTEGRAR';
-
-/** Acción que ofrece un vuelo candidato: misma ruta o solo origen o destino en común (V10). */
-export type AccionCandidato = 'REPROGRAMAR' | 'REUBICAR';
-
-export interface ViajeroFuerzaMayor {
-  idViajero: string;
-  nombres: string;
-  apellidos: string;
-  menor: boolean;
-  /** Años cumplidos con la fecha de Colombia */
-  edad: number;
-  /** `md5(tipo_documento|documento)`: sirve para comparar documentos sin mostrarlos (J4) */
-  claveDocumento: string;
-}
-
-export interface TiqueteFuerzaMayor {
-  idTiquete: string;
-  clase: ClaseVuelo;
-  /** Dígitos enteros (DAT-3) */
-  precioPagado: string;
-  /** Últimos 4 dígitos de la tarjeta del PAGO de la cadena; null si no se halla */
-  tarjetaUltimos4: string | null;
-  viajero: ViajeroFuerzaMayor;
-}
-
-export interface ReservaFuerzaMayor {
-  idReserva: string;
-  codigoReserva: string;
-  idCliente: string;
-  /** «Nombres Apellidos» */
-  comprador: string;
-  incluyeMenor: boolean;
-  tiquetes: TiqueteFuerzaMayor[];
-}
-
-export interface CandidatoFuerzaMayor {
-  codigo: number;
-  origen: string;
-  destino: string;
-  tipo: TipoVuelo;
-  salida: HoraVuelo;
-  accion: AccionCandidato;
-  cupos: Record<ClaseVuelo, number>;
-}
-
-/** Lo que un comprador ya tiene en un vuelo candidato (RF-20). */
-export interface OcupacionFuerzaMayor {
-  idCliente: string;
-  codigoVuelo: number;
-  tiquetesPagados: number;
-}
-
-/**
- * Documentos con un tiquete activo (RESERVADA vigente o PAGADA) en un vuelo candidato, de cualquier
- * cliente (RF-26, J4). Son claves de comparación, no documentos.
- */
-export interface DocumentosActivosFuerzaMayor {
-  codigoVuelo: number;
-  claves: string[];
-}
-
-/** `GET /api/admin/vuelos/:codigo/fuerza-mayor`. */
-export interface PantallaFuerzaMayor {
-  vuelo: {
-    codigo: number;
-    origen: string;
-    destino: string;
-    tipo: TipoVuelo;
-    salida: HoraVuelo;
-    estado: EstadoVuelo;
-    version: number;
-  };
-  conteos: {
-    tiquetesPagados: number;
-    economica: number;
-    primera: number;
-    reservasConPagados: number;
-    reservasSinPagar: number;
-  };
-  reservas: ReservaFuerzaMayor[];
-  candidatos: CandidatoFuerzaMayor[];
-  ocupacion: OcupacionFuerzaMayor[];
-  documentosActivos: DocumentosActivosFuerzaMayor[];
-}
-
-/** Una resolución del cuerpo de `POST /api/admin/vuelos/:codigo/fuerza-mayor`. */
-export interface ResolucionEnvio {
-  idTiquete: string;
-  tipo: TipoSolucion;
-  /** Obligatorio salvo en REINTEGRAR, donde no se envía */
-  codigoVueloNuevo?: number;
-}
+/* ---------- Administrador: cancelar un vuelo por fuerza mayor (HU-12, E5) ---------- */
 
 /** Cuerpo de `POST /api/admin/vuelos/:codigo/fuerza-mayor`: el administrador solo elige el motivo. */
 export interface DatosConfirmarFuerzaMayor {
@@ -126,4 +31,82 @@ export interface ResultadoFuerzaMayor {
   totalReembolsado: string;
   reservasSinPagarCanceladas: number;
   promocionesDesactivadas: number;
+}
+
+/* ---------- Comprador: elegir la solución de una reserva (HU-12, E6, E10) ---------- */
+
+/** Acción que ofrece un vuelo candidato: misma ruta o solo origen o destino en común (V10). */
+export type AccionCandidato = Exclude<TipoSolucion, 'REINTEGRAR'>;
+
+export interface ViajeroSolucion {
+  idTiquete: string;
+  nombres: string;
+  apellidos: string;
+  menor: boolean;
+  /** Años cumplidos con la fecha de Colombia */
+  edad: number;
+  clase: ClaseVuelo;
+  /** Dígitos enteros (DAT-3) */
+  precioPagado: string;
+  /** Candidatos que este viajero no puede usar (J4 o RF-20): no se ofrecen */
+  vuelosNoDisponibles: number[];
+}
+
+export interface CandidatoSolucionVuelo {
+  codigo: number;
+  origen: string;
+  destino: string;
+  tipo: TipoVuelo;
+  salida: HoraVuelo;
+  accion: AccionCandidato;
+  cupos: Record<ClaseVuelo, number>;
+}
+
+/** Tiquetes pagados del comprador en un candidato, antes de esta solución (RF-20). */
+export interface OcupacionSolucionVuelo {
+  codigoVuelo: number;
+  tiquetesPagados: number;
+}
+
+/** `GET /api/reservas/:id/solucion`. */
+export interface PaginaSolucion {
+  idReserva: string;
+  codigoReserva: string;
+  vuelo: {
+    codigo: number;
+    origen: string;
+    destino: string;
+    tipo: TipoVuelo;
+    salida: HoraVuelo;
+  };
+  /** Texto de la noticia de la cancelación; nulo si no se puede leer */
+  motivo: string | null;
+  /** ISO 8601 en UTC: salida menos 1 h o 3 h */
+  plazo: string;
+  /** Tarjeta del PAGO, a donde va el reembolso */
+  tarjeta: { tipo: 'CREDITO' | 'DEBITO'; ultimos4: string };
+  incluyeMenor: boolean;
+  viajeros: ViajeroSolucion[];
+  candidatos: CandidatoSolucionVuelo[];
+  ocupacion: OcupacionSolucionVuelo[];
+}
+
+/** Una solución del cuerpo de `POST /api/reservas/:id/solucion`. */
+export interface SolucionEnvio {
+  idTiquete: string;
+  tipo: TipoSolucion;
+  /** Obligatorio en REPROGRAMAR y REUBICAR; en REINTEGRAR no se envía */
+  codigoVueloNuevo?: number;
+}
+
+/** Respuesta 200 de `POST /api/reservas/:id/solucion`. */
+export interface ResultadoSolucion {
+  idReserva: string;
+  codigoReserva: string;
+  reprogramados: number;
+  reubicados: number;
+  reembolsados: number;
+  /** Dígitos enteros (DAT-3) */
+  totalReembolsado: string;
+  reservasNuevas: { id: string; codigoReserva: string; codigoVuelo: number }[];
 }

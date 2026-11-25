@@ -30,6 +30,14 @@ const RUTAS_SIN_SESION: string[] = [
   RUTA_RESTABLECER_CONTRASENA,
 ];
 
+/**
+ * Rutas a las que se vuelve tras entrar (lista blanca de `rutaTrasEntrar`): el resumen del viaje
+ * (`/vuelos…`) y la página para elegir la solución de una fuerza mayor (`/mis-viajes/<id>/solucion`,
+ * enlace del correo). Nada de URL externas ni de `//…`.
+ */
+const RUTA_PERMITIDA_TRAS_ENTRAR =
+  /^(?:\/vuelos(?:[/?#]|$)|\/mis-viajes\/[0-9a-f-]{36}\/solucion$)/;
+
 const CLAVES_DE_SESION = [CLAVE_ULTIMA_ACTIVIDAD, CLAVE_ULTIMA_RENOVACION, CLAVE_AVISO_INACTIVIDAD];
 
 /** Minutos de inactividad tras los cuales se cierra la sesión. */
@@ -268,14 +276,18 @@ export class SesionService {
   }
 
   /**
-   * A dónde ir tras entrar: el resumen guardado en `volverTrasEntrar` si la sesión es de un cliente y
-   * la ruta empieza por `/vuelos`; si no, la página de inicio. Siempre limpia el valor guardado.
+   * A dónde ir tras entrar: la ruta guardada en `volverTrasEntrar` si la sesión es de un cliente y
+   * está en la lista blanca (el resumen del viaje, que empieza por `/vuelos`, o la página para elegir
+   * la solución de una fuerza mayor, `/mis-viajes/:id/solucion`); si no, la página de inicio.
+   * Siempre limpia el valor guardado.
    */
   rutaTrasEntrar(): string {
     const destino = this.volverTrasEntrar();
     this.volverTrasEntrar.set(null);
-    const esVuelos = destino !== null && /^\/vuelos(?:[/?#]|$)/.test(destino);
-    return esVuelos && this.usuario()?.tipo === 'CLIENTE' && !this.pendiente()
+    return destino !== null &&
+      RUTA_PERMITIDA_TRAS_ENTRAR.test(destino) &&
+      this.usuario()?.tipo === 'CLIENTE' &&
+      !this.pendiente()
       ? destino
       : this.rutaDeInicio();
   }

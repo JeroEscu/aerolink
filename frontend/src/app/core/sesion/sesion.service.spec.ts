@@ -172,6 +172,38 @@ describe('SesionService', () => {
       expect(sesion.rutaTrasEntrar()).toBe('/administradores');
     });
 
+    const ID = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b';
+
+    it('F3.1: un cliente vuelve a la página de elegir la solución (enlace del correo)', () => {
+      const sesion = conUsuario({ tipo: 'CLIENTE' });
+      sesion.volverTrasEntrar.set(`/mis-viajes/${ID}/solucion`);
+      expect(sesion.rutaTrasEntrar()).toBe(`/mis-viajes/${ID}/solucion`);
+      expect(sesion.volverTrasEntrar()).toBeNull();
+    });
+
+    it('la página de la solución solo es para el cliente: los demás roles van a su inicio', () => {
+      const sesion = conUsuario({ tipo: 'ADMINISTRADOR' });
+      sesion.volverTrasEntrar.set(`/mis-viajes/${ID}/solucion`);
+      expect(sesion.rutaTrasEntrar()).toBe('/admin/vuelos');
+    });
+
+    it.each([
+      '/mis-viajes',
+      `/mis-viajes/${ID}`,
+      `/mis-viajes/${ID}/solucion/otra`,
+      `/mis-viajes/${ID}/solucion?x=1`,
+      `/mis-viajes/${ID}/solucion#x`,
+      '/mis-viajes/abc/solucion',
+      `/mis-viajes/${ID.toUpperCase()}/solucion`,
+      `//malo.example/mis-viajes/${ID}/solucion`,
+      `https://malo.example/mis-viajes/${ID}/solucion`,
+      `/x/mis-viajes/${ID}/solucion`,
+    ])('rechaza otras rutas de /mis-viajes y las externas (%s)', (ruta) => {
+      const sesion = conUsuario({ tipo: 'CLIENTE' });
+      sesion.volverTrasEntrar.set(ruta);
+      expect(sesion.rutaTrasEntrar()).toBe('/');
+    });
+
     it.each(['/perfil', '/vuelosx', 'https://malo.example/vuelos', '//malo.example', ''])(
       'con una ruta que no empieza por /vuelos (%s) va al inicio',
       (ruta) => {

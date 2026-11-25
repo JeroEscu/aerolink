@@ -1,0 +1,272 @@
+<section class="contenedor">
+  <a class="enlace-flecha solucion__volver" [routerLink]="rutaMisViajes">
+    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_left</mat-icon>
+    Volver a Mis viajes
+  </a>
+
+  <div class="progreso">
+    @if (cargando()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Cargando la solución de tu compra" />
+    }
+  </div>
+
+  @if (error(); as texto) {
+    <h1 class="titulo-pagina" tabindex="-1" #encabezado>Elige la solución de tu compra</h1>
+    <div class="carga-error">
+      <app-aviso tipo="error">{{ texto }}</app-aviso>
+      <button mat-flat-button type="button" (click)="cargar()">Reintentar</button>
+    </div>
+  }
+
+  @if (noEncontrada()) {
+    <h1 class="titulo-pagina" tabindex="-1" #encabezado>Compra no encontrada</h1>
+    <div class="vacio" role="status">
+      <div class="vacio__icono" aria-hidden="true">
+        <mat-icon fontSet="material-symbols-outlined">search_off</mat-icon>
+      </div>
+      <h2 class="vacio__titulo">{{ mensajeNoEncontrada() }}</h2>
+      <p class="vacio__texto">Puede que el enlace esté incompleto o que no sea de tu cuenta.</p>
+      <a mat-flat-button [routerLink]="rutaMisViajes">Ir a Mis viajes</a>
+    </div>
+  }
+
+  @if (bloqueo(); as mensaje) {
+    <h1 class="titulo-pagina" tabindex="-1" #encabezado>Elige la solución de tu compra</h1>
+    <div class="carga-error">
+      <app-aviso tipo="aviso">{{ mensaje }}</app-aviso>
+      <a mat-flat-button [routerLink]="rutaDetalle()">Ver la compra</a>
+    </div>
+  }
+
+  @if (datos(); as d) {
+    <h1 class="titulo-pagina solucion__titulo" tabindex="-1" #encabezado>
+      Elige la solución de tu compra <span class="codigo-reserva">{{ d.codigoReserva }}</span>
+    </h1>
+
+    <div class="solucion">
+      <div class="solucion__contenido">
+        <section class="vuelo" aria-labelledby="vuelo-cancelado">
+          <div class="vuelo__encabezado">
+            <h2 class="vuelo__ruta" id="vuelo-cancelado">
+              Vuelo {{ d.vuelo.codigo }} · {{ d.vuelo.origen }} → {{ d.vuelo.destino }}
+            </h2>
+            <app-insignia-vuelo estado="CANCELADO" />
+          </div>
+          <p class="vuelo__linea">
+            {{ d.vuelo.tipo === 'NACIONAL' ? 'Nacional' : 'Internacional' }} · Salía el
+            {{ salida() }}
+          </p>
+          @if (d.motivo) {
+            <p class="vuelo__linea"><strong>Motivo de la cancelación:</strong> {{ d.motivo }}</p>
+          }
+        </section>
+
+        <app-aviso tipo="aviso">
+          Tienes hasta el {{ plazo() }} (hora de Colombia). Si no eliges, reembolsaremos todo a
+          {{ tarjeta() }}.
+        </app-aviso>
+
+        @if (d.incluyeMenor) {
+          <app-aviso tipo="informacion">
+            Esta compra incluye un menor de edad: todos los viajeros llevan la
+            <strong>misma solución y el mismo vuelo</strong>.
+          </app-aviso>
+        }
+
+        @if (avisoRechazo(); as texto) {
+          <app-aviso tipo="error">{{ texto }}</app-aviso>
+        }
+
+        @for (b of bloques(); track b.clave) {
+          @let e = eleccion(b);
+          @let mensajes = erroresDe(b);
+          <section
+            class="bloque"
+            [class.bloque--error]="mensajes.length > 0"
+            [attr.aria-labelledby]="'bloque-' + b.clave"
+          >
+            <header class="bloque__cabecera">
+              <h2 class="bloque__titulo" [id]="'bloque-' + b.clave">{{ titulo(b) }}</h2>
+              @if (b.compartido) {
+                <span class="insignia-menor">
+                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                    >child_care</mat-icon
+                  >
+                  Incluye un menor
+                </span>
+              }
+            </header>
+            <p class="bloque__detalle">{{ detalle(b) }}</p>
+            @if (b.compartido) {
+              <p class="bloque__detalle">{{ nombres(b) }}</p>
+            }
+
+            <mat-radio-group
+              class="opciones"
+              [attr.aria-labelledby]="'bloque-' + b.clave"
+              [value]="e?.tipo ?? null"
+              (change)="elegirTipo(b, $event)"
+            >
+              @for (t of tipos; track t.tipo) {
+                <mat-radio-button
+                  class="opcion"
+                  [class.opcion--elegida]="e?.tipo === t.tipo"
+                  [value]="t.tipo"
+                >
+                  <span class="opcion__cuerpo">
+                    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">{{
+                      t.icono
+                    }}</mat-icon>
+                    <span class="opcion__texto">
+                      <span class="opcion__dato">{{
+                        t.tipo === 'REINTEGRAR' ? textoReembolso(b) : t.texto
+                      }}</span>
+                      @if (t.ayuda) {
+                        <span class="opcion__detalle">{{ t.ayuda }}</span>
+                      }
+                    </span>
+                  </span>
+                </mat-radio-button>
+              }
+            </mat-radio-group>
+
+            @if (e && e.tipo !== 'REINTEGRAR') {
+              @let lista = opciones(b, e.tipo);
+              <div class="vuelos">
+                <h3 class="vuelos__titulo" [id]="'vuelos-' + b.clave">
+                  Elige el vuelo nuevo
+                  <span class="vuelos__tipo"
+                    >({{ e.tipo === 'REPROGRAMAR' ? 'Reprogramar' : 'Reubicar' }})</span
+                  >
+                </h3>
+                @if (lista.length === 0) {
+                  <p class="vuelos__vacio">{{ sinVuelos(e.tipo) }}</p>
+                } @else {
+                  <mat-radio-group
+                    class="opciones"
+                    [attr.aria-labelledby]="'vuelos-' + b.clave"
+                    [value]="e.codigoVueloNuevo"
+                    (change)="elegirVuelo(b, $event)"
+                  >
+                    @for (o of lista; track o.candidato.codigo) {
+                      <mat-radio-button
+                        class="opcion"
+                        [class.opcion--elegida]="e.codigoVueloNuevo === o.candidato.codigo"
+                        [class.opcion--sin-cupo]="o.sinCupo"
+                        [value]="o.candidato.codigo"
+                        [disabled]="o.sinCupo"
+                      >
+                        <span class="opcion__cuerpo">
+                          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                            >flight</mat-icon
+                          >
+                          <span class="opcion__texto">
+                            <span class="opcion__dato"
+                              >Vuelo {{ o.candidato.codigo }} · {{ o.candidato.origen }} →
+                              {{ o.candidato.destino }}</span
+                            >
+                            <span class="opcion__detalle"
+                              >{{ o.candidato.salida.fecha }} · {{ o.candidato.salida.hora }} ·
+                              {{ o.candidato.salida.ciudad }}, {{ o.candidato.salida.zona }}</span
+                            >
+                            <span class="opcion__cupos" [class.opcion__cupos--sin]="o.sinCupo">{{
+                              o.detalle
+                            }}</span>
+                          </span>
+                        </span>
+                      </mat-radio-button>
+                    }
+                  </mat-radio-group>
+                }
+              </div>
+            }
+
+            @if (mensajes.length > 0) {
+              <div class="bloque__errores" aria-live="polite">
+                @for (m of mensajes; track m) {
+                  <p class="campo__error">
+                    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                      >error</mat-icon
+                    >
+                    <span>{{ m }}</span>
+                  </p>
+                }
+              </div>
+            }
+          </section>
+        }
+      </div>
+
+      <aside class="resumen" aria-labelledby="resumen-titulo">
+        <h2 class="titulo-seccion" id="resumen-titulo">Tu solución</h2>
+        @if (resumen(); as r) {
+          <p class="resumen__avance">
+            <strong>Elegidos {{ r.total - sinElegir() }} de {{ r.total }}</strong>
+          </p>
+          <mat-progress-bar
+            mode="determinate"
+            [value]="(100 * (r.total - sinElegir())) / r.total"
+            aria-label="Viajeros con solución elegida"
+          />
+          <dl class="resumen__filas">
+            <div>
+              <dt>Reprogramados</dt>
+              <dd>{{ r.reprogramados }}</dd>
+            </div>
+            <div>
+              <dt>Reubicados</dt>
+              <dd>{{ r.reubicados }}</dd>
+            </div>
+            <div>
+              <dt>Reembolsados</dt>
+              <dd>{{ r.reintegrados }}</dd>
+            </div>
+          </dl>
+          @if (r.cuposUsados.length > 0) {
+            <h3 class="resumen__subtitulo">Cupos en los vuelos nuevos</h3>
+            <ul class="cupos">
+              @for (c of r.cuposUsados; track c.codigo) {
+                <li>
+                  <strong>Vuelo {{ c.codigo }}</strong>
+                  @if (c.ECONOMICA > 0) {
+                    <span>{{ c.ECONOMICA }} en económica</span>
+                  }
+                  @if (c.PRIMERA > 0) {
+                    <span>{{ c.PRIMERA }} en primera</span>
+                  }
+                </li>
+              }
+            </ul>
+          }
+          @for (m of erroresCupo(); track m) {
+            <p class="campo__error resumen__error">
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+              <span>{{ m }}</span>
+            </p>
+          }
+        }
+        <div class="total">
+          <span class="total__etiqueta">Total a reembolsar</span>
+          <strong class="total__valor">{{ totalReembolso() }}</strong>
+        </div>
+        <button
+          mat-flat-button
+          type="button"
+          class="resumen__boton"
+          disabledInteractive
+          [disabled]="!puedeConfirmar()"
+          [attr.aria-describedby]="ayudaBoton() ? 'ayuda-confirmar' : null"
+          (click)="confirmar()"
+        >
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">check</mat-icon>
+          Confirmar la solución
+        </button>
+        @if (ayudaBoton(); as ayuda) {
+          <p class="resumen__faltan" id="ayuda-confirmar">{{ ayuda }}</p>
+        }
+        <p class="ayuda">Antes de enviar te pedimos una última confirmación.</p>
+      </aside>
+    </div>
+    <p class="solo-lectores" role="status">{{ anuncio() }}</p>
+  }
+</section>

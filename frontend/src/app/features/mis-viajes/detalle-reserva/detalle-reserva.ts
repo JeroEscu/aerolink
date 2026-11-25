@@ -22,6 +22,7 @@ import { mensajeDeError } from '../../../core/errores/error-api';
 import { TIPOS_DOCUMENTO } from '../../../core/formularios/validadores';
 import { datoTarjeta, pesosDeCadena } from '../../../core/modelos/billetera';
 import {
+  AvisoDetalleReserva,
   AvisoMisViajes,
   MovimientoReserva,
   Reserva,
@@ -56,6 +57,14 @@ const RUTA_COMPRAS = '/mis-viajes?pestana=compras';
 const RUTA_HISTORIAL = '/mis-viajes?pestana=historial';
 
 export const MENSAJE_RESERVA_NO_ENCONTRADA = 'No encontramos esa reserva.';
+
+/** Lee el aviso que dejó la página de la solución al llegar aquí (`state.avisoDetalle`). */
+function avisoDelEstado(estado: unknown): AvisoDetalleReserva | null {
+  const aviso = (estado as { avisoDetalle?: Partial<AvisoDetalleReserva> } | null)?.avisoDetalle;
+  return (aviso?.tipo === 'exito' || aviso?.tipo === 'aviso') && typeof aviso.texto === 'string'
+    ? { tipo: aviso.tipo, texto: aviso.texto }
+    : null;
+}
 
 /** Páginas a las que puede volver el detalle: la billetera o «Mis viajes» (lista blanca). */
 export function origenValido(valor: unknown): string | null {
@@ -116,6 +125,8 @@ export class DetalleReserva {
   );
 
   protected readonly reserva = signal<Reserva | null>(null);
+  /** Resultado de elegir la solución de la fuerza mayor (clarificación 5); se quita al recargar */
+  protected readonly aviso = signal<AvisoDetalleReserva | null>(null);
   protected readonly cargando = signal(true);
   protected readonly noEncontrada = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -158,8 +169,21 @@ export class DetalleReserva {
         volverA?: unknown;
       } | null;
       this.origen.set(origenValido(estado?.volverA));
+      this.aviso.set(this.tomarAviso());
       void this.cargar();
     });
+  }
+
+  /** Toma el aviso del estado y lo quita del historial: al recargar la página no vuelve. */
+  private tomarAviso(): AvisoDetalleReserva | null {
+    const estado = this.router.currentNavigation()?.extras.state ?? history.state;
+    const aviso = avisoDelEstado(estado);
+    if (aviso !== null && history.state?.avisoDetalle !== undefined) {
+      const resto = { ...(history.state as Record<string, unknown>) };
+      delete resto['avisoDetalle'];
+      history.replaceState(resto, '');
+    }
+    return aviso;
   }
 
   protected async cargar(): Promise<void> {

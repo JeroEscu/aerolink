@@ -87,6 +87,37 @@ describe('DetalleReserva (HU19-V5 a V7B, HU16, HU18)', () => {
     expect(panel).toContain('El precio quedó congelado cuando reservaste.');
   });
 
+  it('F3.3: tras elegir la solución muestra el aviso que trae la navegación', async () => {
+    detalle.mockReset();
+    detalle.mockResolvedValue(reserva({ etiqueta: 'PAGADA', esCompra: true }));
+    harness = await RouterTestingHarness.create();
+    await TestBed.inject(Router).navigateByUrl(`/mis-viajes/${ID}`, {
+      state: {
+        avisoDetalle: {
+          tipo: 'exito',
+          texto: 'Guardamos la solución de R000500 y te enviamos la confirmación por correo.',
+        },
+      },
+    });
+    await asentar();
+    const aviso = el().querySelector('.detalle__contenido > app-aviso')!;
+    expect(texto(aviso)).toContain(
+      'Guardamos la solución de R000500 y te enviamos la confirmación por correo.',
+    );
+    expect(aviso.classList.contains('aviso--exito')).toBe(true);
+  });
+
+  it('un aviso de otro tipo o mal formado en el estado se ignora', async () => {
+    detalle.mockReset();
+    detalle.mockResolvedValue(reserva());
+    harness = await RouterTestingHarness.create();
+    await TestBed.inject(Router).navigateByUrl(`/mis-viajes/${ID}`, {
+      state: { avisoDetalle: { tipo: 'peligro', texto: 'x' } },
+    });
+    await asentar();
+    expect(el().querySelector('.detalle__contenido > app-aviso')).toBeNull();
+  });
+
   it('C7.1: una reserva vigente tiene «Pagar» (a /pago?reservas=) y «Cancelar reserva»', async () => {
     await abrir(reserva());
     const pagar = el().querySelector<HTMLAnchorElement>('.panel a.panel__pagar')!;

@@ -50,6 +50,9 @@
     }
 
     <div class="detalle__contenido">
+      @if (aviso(); as nota) {
+        <app-aviso [tipo]="nota.tipo">{{ nota.texto }}</app-aviso>
+      }
       @if (r.etiqueta === 'PAGADA' && r.cancelacionCompra && !r.cancelacionCompra.cancelable) {
         <app-aviso tipo="aviso">
           <strong>No puedes cancelar esta compra.</strong>

@@ -1,0 +1,56 @@
+<div class="marca" aria-hidden="true">
+  <mat-icon fontSet="material-symbols-outlined">fact_check</mat-icon>
+</div>
+<h2 mat-dialog-title>¿Confirmas esta solución?</h2>
+<mat-dialog-content>
+  <app-aviso tipo="aviso" class="no-deshacer">
+    <strong>No podrás cambiarla después.</strong> La solución se aplica de inmediato.
+  </app-aviso>
+
+  <dl class="filas">
+    <div class="fila">
+      <dt>Compra</dt>
+      <dd class="codigo-reserva">{{ datos.codigoReserva }}</dd>
+    </div>
+    <div class="fila">
+      <dt>{{ viajeros() }}</dt>
+      <dd>{{ desglose() }}</dd>
+    </div>
+    @if (datos.resumen.reintegrados > 0) {
+      <div class="fila">
+        <dt>Reembolso</dt>
+        <dd>{{ total() }} a {{ datos.tarjeta }}</dd>
+      </div>
+    }
+  </dl>
+
+  @if (error(); as texto) {
+    <app-aviso tipo="error" class="error">{{ texto }}</app-aviso>
+  }
+</mat-dialog-content>
+<mat-dialog-actions>
+  <button
+    mat-stroked-button
+    type="button"
+    cdkFocusInitial
+    disabledInteractive
+    [disabled]="procesando()"
+    (click)="volver()"
+  >
+    Volver
+  </button>
+  <button
+    mat-flat-button
+    type="button"
+    [disabled]="procesando()"
+    [attr.aria-busy]="procesando()"
+    (click)="confirmar()"
+  >
+    @if (procesando()) {
+      <mat-spinner diameter="20" aria-hidden="true" />
+    } @else {
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">check</mat-icon>
+    }
+    {{ procesando() ? 'Confirmando…' : 'Confirmar' }}
+  </button>
+</mat-dialog-actions>
