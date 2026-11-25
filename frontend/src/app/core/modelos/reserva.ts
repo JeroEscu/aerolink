@@ -57,15 +57,44 @@ export interface PedidoReserva {
   viajeros: ViajeroEntrada[];
 }
 
-/** Etiqueta derivada de una reserva o compra (L4); REALIZADA y CANCELADA_AEROLINEA llegan con la 019. */
+/**
+ * Etiqueta derivada de una reserva o compra (L4); REALIZADA y CANCELADA_AEROLINEA llegan con la 019,
+ * ELIGE_SOLUCION y REEMBOLSADA_AUTOMATICAMENTE con la 020.
+ */
 export type EtiquetaReserva =
-  'RESERVADA' | 'VENCIDA' | 'CANCELADA' | 'PAGADA' | 'REALIZADA' | 'CANCELADA_AEROLINEA';
+  | 'RESERVADA'
+  | 'VENCIDA'
+  | 'CANCELADA'
+  | 'PAGADA'
+  | 'REALIZADA'
+  | 'CANCELADA_AEROLINEA'
+  | 'ELIGE_SOLUCION'
+  | 'REEMBOLSADA_AUTOMATICAMENTE';
 
 /** Etiquetas que puede traer una entrada del Historial. */
 export type EtiquetaHistorial = Extract<
   EtiquetaReserva,
-  'VENCIDA' | 'CANCELADA' | 'REALIZADA' | 'CANCELADA_AEROLINEA'
+  'VENCIDA' | 'CANCELADA' | 'REALIZADA' | 'CANCELADA_AEROLINEA' | 'REEMBOLSADA_AUTOMATICAMENTE'
 >;
+
+/** Etiquetas que puede traer una compra de la pestaña Compras. */
+export type EtiquetaCompra = Extract<EtiquetaReserva, 'PAGADA' | 'ELIGE_SOLUCION'>;
+
+/** Reserva pendiente de solución (020): hasta cuándo puede elegir el comprador. */
+export interface SolucionPendiente {
+  /** ISO 8601 */
+  plazo: string;
+  puedeElegir: boolean;
+}
+
+/** Cómo se reembolsó sin que el comprador eligiera (020); el texto lo arma el detalle. */
+export interface ReembolsoAutomatico {
+  tipo: 'EN_PROCESO' | 'VENCIDO' | 'SIN_VENTANA';
+  monto: string;
+  tarjeta: { tipo: 'CREDITO' | 'DEBITO'; ultimos4: string };
+  /** ISO 8601; nulo en `EN_PROCESO` */
+  fecha: string | null;
+}
 
 export type TipoSolucion = 'REINTEGRAR' | 'REUBICAR' | 'REPROGRAMAR';
 
@@ -168,6 +197,10 @@ export interface Reserva {
   cancelacionAerolinea: { motivo: string | null } | null;
   /** La compra de la que viene, si nació de una reubicación o reprogramación (clarificación 7) */
   origen: ReferenciaCompra | null;
+  /** Solo ELIGE_SOLUCION (020); nulo en las demás */
+  solucion: SolucionPendiente | null;
+  /** Solo REEMBOLSADA_AUTOMATICAMENTE (020); nulo en las demás */
+  reembolsoAutomatico: ReembolsoAutomatico | null;
 }
 
 export interface RespuestaReservas {
@@ -194,8 +227,12 @@ export interface CompraLista {
   clase: ClaseVuelo;
   pasajeros: number;
   total: string;
-  /** Faltan más de 1 hora para la salida (L2) */
+  /** Faltan más de 1 hora para la salida (L2); falso en ELIGE_SOLUCION */
   cancelable: boolean;
+  /** PAGADA, o ELIGE_SOLUCION si el vuelo se canceló y aún puede elegir (020) */
+  etiqueta: EtiquetaCompra;
+  /** ISO 8601: hasta cuándo puede elegir; nulo si no es ELIGE_SOLUCION */
+  plazoSolucion: string | null;
 }
 
 export interface PaginaCompras {

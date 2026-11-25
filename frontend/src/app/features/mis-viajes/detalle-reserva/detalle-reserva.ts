@@ -51,6 +51,7 @@ import {
   RUTA_MIS_VIAJES,
   RUTA_PAGO,
   rutaDetalleReserva,
+  rutaSolucionReserva,
 } from '../../../core/rutas';
 
 const RUTA_COMPRAS = '/mis-viajes?pestana=compras';
@@ -109,7 +110,7 @@ export class DetalleReserva {
   protected readonly destinoVolver = computed<UrlTree>(() => {
     const etiqueta = this.reserva()?.etiqueta;
     const porDefecto =
-      etiqueta === 'PAGADA'
+      etiqueta === 'PAGADA' || etiqueta === 'ELIGE_SOLUCION'
         ? RUTA_COMPRAS
         : etiqueta === undefined || etiqueta === 'RESERVADA'
           ? RUTA_MIS_VIAJES
@@ -153,6 +154,31 @@ export class DetalleReserva {
     return c === null || c === undefined
       ? ''
       : `Cancelaste esta compra el ${textoFecha(c.fecha)}. Reintegramos ${pesosDeCadena(c.monto)} a ${datoTarjeta(c.tarjeta)}.`;
+  });
+  protected readonly rutaSolucion = computed(() => rutaSolucionReserva(this.reserva()?.id ?? ''));
+  /** Hasta cuándo puede elegir la solución (ELIGE_SOLUCION), en hora de Colombia. */
+  protected readonly plazoSolucion = computed(() => {
+    const s = this.reserva()?.solucion;
+    return s === null || s === undefined ? '' : textoFechaHora(s.plazo);
+  });
+  /**
+   * Nota del reembolso automático (clarificaciones 1, 2 y 5 de la 020): «Estamos procesando el
+   * reembolso.», «No elegiste una solución a tiempo. Reembolsamos $X a Débito •••• 4417 el DD/MM/AAAA.»
+   * o, sin ventana, «Reembolsamos $X a Débito •••• 4417 el DD/MM/AAAA. Lamentamos los inconvenientes».
+   */
+  protected readonly notaReembolsoAutomatico = computed(() => {
+    const a = this.reserva()?.reembolsoAutomatico;
+    if (a === null || a === undefined) {
+      return '';
+    }
+    if (a.tipo === 'EN_PROCESO') {
+      return 'Estamos procesando el reembolso.';
+    }
+    const fecha = a.fecha === null ? '' : ` el ${textoFecha(a.fecha)}`;
+    const reembolso = `Reembolsamos ${pesosDeCadena(a.monto)} a ${datoTarjeta(a.tarjeta)}${fecha}.`;
+    return a.tipo === 'VENCIDO'
+      ? `No elegiste una solución a tiempo. ${reembolso}`
+      : `${reembolso} Lamentamos los inconvenientes`;
   });
   protected readonly fechaCancelada = computed(() => {
     const f = this.reserva()?.fechaCancelacion;

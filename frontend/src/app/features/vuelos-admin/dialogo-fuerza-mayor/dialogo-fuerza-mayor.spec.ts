@@ -50,8 +50,6 @@ const resultado: ResultadoFuerzaMayor = {
 const error409 = (codigo: string, mensaje: string) =>
   new HttpErrorResponse({ status: 409, error: { estadoHttp: 409, codigo, mensaje } });
 
-// Margen amplio: con la máquina cargada (varios archivos en paralelo), el diálogo tarda en pintar.
-vi.setConfig({ testTimeout: 20000 });
 const esperar = <T>(comprobar: () => T | Promise<T>): Promise<T> =>
   vi.waitFor(comprobar, { timeout: 4000, interval: 25 });
 

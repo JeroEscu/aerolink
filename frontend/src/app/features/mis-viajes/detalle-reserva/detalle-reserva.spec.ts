@@ -458,6 +458,97 @@ describe('DetalleReserva (HU19-V5 a V7B, HU16, HU18)', () => {
       });
     const botones = () => Array.from(el().querySelectorAll('.panel button'));
 
+    describe('020: fuerza mayor elegida por el cliente (F6.2 a F6.5)', () => {
+      const motivo = { motivo: 'Condiciones meteorológicas adversas' };
+      const automatico = (
+        tipo: 'EN_PROCESO' | 'VENCIDO' | 'SIN_VENTANA',
+        fecha: string | null,
+      ): Partial<Reserva> => ({
+        etiqueta: 'REEMBOLSADA_AUTOMATICAMENTE',
+        cancelacionAerolinea: motivo,
+        reembolsoAutomatico: { tipo, monto: '306000', tarjeta: TARJETA, fecha },
+        movimientos: fecha === null ? [pago] : [pago, { ...reintegro, monto: '306000' }],
+      });
+      // El aviso antepone el nombre del icono («info») al texto.
+      const nota = () => texto(el().querySelector('.panel app-aviso')!).trim().replace(/^info /, '');
+
+      it('F6.2: ELIGE_SOLUCION muestra el motivo, el plazo y «Elegir solución» hacia la página', async () => {
+        await abrir(
+          base({
+            etiqueta: 'ELIGE_SOLUCION',
+            cancelacionAerolinea: motivo,
+            // 14:41 UTC = 09:41 en Colombia
+            solucion: { plazo: '2026-11-26T14:41:00.000Z', puedeElegir: true },
+          }),
+        );
+        const titulo = texto(el().querySelector('h1')!);
+        expect(titulo).toContain('Compra R000123');
+        expect(titulo).toContain('Elige tu solución');
+        const panel = texto(el().querySelector('.panel')!);
+        expect(panel).toContain('Elige la solución antes del 26/11/2026 a las 09:41');
+        expect(panel).toContain('Motivo');
+        expect(panel).toContain('Condiciones meteorológicas adversas');
+        expect(panel).not.toContain('Cancelar compra');
+        const enlace = el().querySelector<HTMLAnchorElement>('.panel a[href$="/solucion"]')!;
+        expect(enlace.textContent).toContain('Elegir solución');
+        expect(enlace.getAttribute('href')).toBe(`/mis-viajes/${ID}/solucion`);
+        expect(el().querySelector('a.detalle__volver')?.getAttribute('href')).toBe(
+          '/mis-viajes?pestana=compras',
+        );
+      });
+
+      it('ELIGE_SOLUCION sin puedeElegir no ofrece la acción', async () => {
+        await abrir(
+          base({
+            etiqueta: 'ELIGE_SOLUCION',
+            solucion: { plazo: '2026-11-26T14:41:00.000Z', puedeElegir: false },
+          }),
+        );
+        expect(el().querySelector('.panel a[href$="/solucion"]')).toBeNull();
+      });
+
+      it('F6.3: EN_PROCESO dice «Estamos procesando el reembolso.»', async () => {
+        await abrir(base(automatico('EN_PROCESO', null)));
+        expect(texto(el().querySelector('h1')!)).toContain('Reembolsada automáticamente');
+        expect(nota()).toBe('Estamos procesando el reembolso.');
+        expect(el().querySelector('.panel a[href$="/solucion"]')).toBeNull();
+      });
+
+      it('F6.4: VENCIDO con el monto, la tarjeta y la fecha, y los movimientos', async () => {
+        await abrir(base(automatico('VENCIDO', '2026-11-25T15:00:00.000Z')));
+        expect(nota()).toBe(
+          'No elegiste una solución a tiempo. Reembolsamos $306.000 a Débito •••• 4417 el 25/11/2026.',
+        );
+        expect(texto(el().querySelector('.panel')!)).toContain('Condiciones meteorológicas');
+        expect(el().querySelectorAll('.movimiento').length).toBe(2);
+        expect(el().querySelector('a.detalle__volver')?.getAttribute('href')).toBe(
+          '/mis-viajes?pestana=historial',
+        );
+      });
+
+      it('F6.4: SIN_VENTANA con el texto exacto de la clarificación 2 (sin punto final)', async () => {
+        await abrir(base(automatico('SIN_VENTANA', '2026-11-25T15:00:00.000Z')));
+        expect(nota()).toBe(
+          'Reembolsamos $306.000 a Débito •••• 4417 el 25/11/2026. Lamentamos los inconvenientes',
+        );
+      });
+
+      it('con tarjeta de crédito dice «Crédito •••• NNNN»', async () => {
+        await abrir(
+          base({
+            ...automatico('VENCIDO', '2026-11-25T15:00:00.000Z'),
+            reembolsoAutomatico: {
+              tipo: 'VENCIDO',
+              monto: '153000',
+              tarjeta: { tipo: 'CREDITO', ultimos4: '0042' },
+              fecha: '2026-11-25T15:00:00.000Z',
+            },
+          }),
+        );
+        expect(nota()).toContain('Reembolsamos $153.000 a Crédito •••• 0042 el 25/11/2026.');
+      });
+    });
+
     it('REALIZADA: «Compra», insignia «Realizada», movimientos y sin acciones', async () => {
       await abrir(base({ etiqueta: 'REALIZADA' }));
       const titulo = texto(el().querySelector('h1')!);
