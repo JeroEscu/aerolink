@@ -15,6 +15,7 @@ import {
   crearReserva,
   crearViajero,
   crearVuelo,
+  resolverTiquetes,
 } from './utilidades/fabricas-vuelos';
 import { firmarToken } from './utilidades/firmar-token';
 import { limpiarBase } from './utilidades/limpiar-base';
@@ -496,11 +497,12 @@ describe('Reservas: Mis viajes, lista y detalle (e2e, HU-15 R5)', () => {
       const tarjeta = await crearTarjeta(ds, idCliente, 500000);
       const realizado = await crearVuelo(ds, { salida: enHoras(-5) });
       const cancelado = await crearVuelo(ds, { estado: EstadoVuelo.CANCELADO });
-      const esperadas: [number, string][] = [
-        [realizado.codigo, 'REALIZADA'],
-        [cancelado.codigo, 'CANCELADA_AEROLINEA'],
+      const esperadas: [number, string, string[]][] = [
+        [realizado.codigo, 'REALIZADA', ['PAGO']],
+        // Con la solución del comprador (020); sin ella sería pendiente de solución.
+        [cancelado.codigo, 'CANCELADA_AEROLINEA', ['PAGO', 'REINTEGRO']],
       ];
-      for (const [codigoVuelo, etiqueta] of esperadas) {
+      for (const [codigoVuelo, etiqueta, movimientos] of esperadas) {
         const c = await crearReserva(ds, {
           codigoVuelo,
           idCliente,
@@ -508,6 +510,9 @@ describe('Reservas: Mis viajes, lista y detalle (e2e, HU-15 R5)', () => {
           idTarjeta: tarjeta,
           tiquetes: [{ clase: Clase.ECONOMICA }],
         });
+        if (etiqueta === 'CANCELADA_AEROLINEA') {
+          await resolverTiquetes(ds, c.id, { tipo: 'REINTEGRAR' });
+        }
         const r = await detalleDe(c.id);
         expect(r.status).toBe(200);
         const d = r.body as DetalleCompra;
@@ -520,7 +525,7 @@ describe('Reservas: Mis viajes, lista y detalle (e2e, HU-15 R5)', () => {
           cancelacionCliente: null,
           origen: null,
         });
-        expect(d.movimientos.map((m) => m.tipo)).toEqual(['PAGO']);
+        expect(d.movimientos.map((m) => m.tipo)).toEqual(movimientos);
       }
     });
 

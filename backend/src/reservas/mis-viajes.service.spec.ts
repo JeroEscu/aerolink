@@ -610,3 +610,158 @@ describe('MisViajesService.listarHistorial (019)', () => {
     });
   });
 });
+
+describe('MisViajesService.detalle de fuerza mayor elegida por el cliente (020)', () => {
+  const vuelo = {
+    codigo_vuelo: 1001,
+    tipo: 'NACIONAL',
+    estado: 'CANCELADO',
+    salida: new Date('2026-12-01T15:00:00.000Z'),
+    llegada: new Date('2026-12-01T16:00:00.000Z'),
+    duracion_minutos: 60,
+    origen: 'Pereira',
+    zona_origen: 'America/Bogota',
+    destino: 'Bogotá',
+    zona_destino: 'America/Bogota',
+    promocion: null,
+    costo_economica: '100000',
+    costo_primera: '400000',
+    precio_economica: '100000',
+    precio_primera: '400000',
+  };
+  // El plazo de un vuelo nacional es la salida menos 1 h: 14:00 UTC.
+  const reserva = (ahora: string) => ({
+    id_reserva: 'r1',
+    codigo_reserva: 'R000001',
+    estado: 'PAGADA',
+    codigo_vuelo: 1001,
+    fecha_creacion: new Date('2026-11-19T10:00:00.000Z'),
+    fecha_vencimiento: null,
+    fecha_cancelacion: null,
+    fecha_pago: new Date('2026-11-19T10:00:00.000Z'),
+    vencida: null,
+    por_salir: false,
+    ahora: new Date(ahora),
+  });
+  const tiquete = (id: string, extra: object = {}) => ({
+    id_tiquete: id,
+    id_viajero: `v-${id}`,
+    clase: 'ECONOMICA',
+    precio: '100000',
+    porcentaje_descuento: 0,
+    nombres: 'Ana',
+    apellidos: 'Pérez',
+    tipo_documento: 'CEDULA_CIUDADANIA',
+    documento: '123456',
+    res_tipo: null,
+    res_fecha: null,
+    res_monto: null,
+    res_vuelo_nuevo: null,
+    res_automatica: null,
+    res_sin_ventana: null,
+    ...extra,
+  });
+  const reintegrado = (id: string, extra: object = {}) =>
+    tiquete(id, {
+      res_tipo: 'REINTEGRAR',
+      res_fecha: new Date('2026-12-01T14:05:00.000Z'),
+      res_monto: '100000',
+      res_automatica: true,
+      res_sin_ventana: false,
+      ...extra,
+    });
+  const noticia = [
+    {
+      contenido: 'Pereira → Bogotá\nSale el 01/12/2026\nMotivo: Huelga',
+      de_fuerza_mayor: false,
+    },
+  ];
+  const tarjeta = [{ id_tarjeta: 'k1', tipo: 'DEBITO', ultimos4: '4417' }];
+
+  function armar(ahora: string, tiquetes: object[]) {
+    return crear({
+      'FROM noticia n': noticia,
+      'JOIN tarjeta_simulada ts': tarjeta,
+      'WITH RECURSIVE': [],
+      'FROM reserva r': [reserva(ahora)],
+      'FROM tiquete t': tiquetes,
+      'FROM vuelo v': [vuelo],
+    });
+  }
+
+  it('F6.2: pendiente con plazo vigente es ELIGE_SOLUCION con plazo y motivo, sin acciones de la 019', async () => {
+    const { servicio } = armar('2026-11-30T10:00:00.000Z', [
+      tiquete('t1'),
+      tiquete('t2'),
+    ]);
+    const d = await servicio.detalle('c1', 'r1');
+    expect(d).toMatchObject({
+      etiqueta: 'ELIGE_SOLUCION',
+      solucion: { plazo: '2026-12-01T14:00:00.000Z', puedeElegir: true },
+      reembolsoAutomatico: null,
+      cancelacionAerolinea: { motivo: 'Huelga' },
+      cancelacionCompra: null,
+      puedeCancelar: false,
+    });
+  });
+
+  it('F6.5: pendiente con plazo vencido es REEMBOLSADA_AUTOMATICAMENTE EN_PROCESO, sin fecha ni elegir', async () => {
+    const { servicio } = armar('2026-12-01T14:00:00.000Z', [
+      tiquete('t1'),
+      tiquete('t2'),
+    ]);
+    const d = await servicio.detalle('c1', 'r1');
+    expect(d.etiqueta).toBe('REEMBOLSADA_AUTOMATICAMENTE');
+    expect(d.solucion).toBeNull();
+    expect(d.reembolsoAutomatico).toEqual({
+      tipo: 'EN_PROCESO',
+      monto: '200000',
+      tarjeta: { tipo: 'DEBITO', ultimos4: '4417' },
+      fecha: null,
+    });
+    expect(d.cancelacionAerolinea).toEqual({ motivo: 'Huelga' });
+  });
+
+  it('una pendiente un milisegundo antes del plazo todavía se puede elegir', async () => {
+    const { servicio } = armar('2026-12-01T13:59:59.999Z', [tiquete('t1')]);
+    expect((await servicio.detalle('c1', 'r1')).etiqueta).toBe(
+      'ELIGE_SOLUCION',
+    );
+  });
+
+  it('F6.4: reembolsada por la tarea es VENCIDO con el monto, la tarjeta y la fecha de la resolución', async () => {
+    const { servicio } = armar('2026-12-01T15:00:00.000Z', [
+      reintegrado('t1'),
+      reintegrado('t2'),
+    ]);
+    const d = await servicio.detalle('c1', 'r1');
+    expect(d.etiqueta).toBe('REEMBOLSADA_AUTOMATICAMENTE');
+    expect(d.reembolsoAutomatico).toEqual({
+      tipo: 'VENCIDO',
+      monto: '200000',
+      tarjeta: { tipo: 'DEBITO', ultimos4: '4417' },
+      fecha: '2026-12-01T14:05:00.000Z',
+    });
+  });
+
+  it('F6.4: reembolsada al cancelar sin ventana (fecha igual a la noticia) es SIN_VENTANA', async () => {
+    const { servicio } = armar('2026-12-01T15:00:00.000Z', [
+      reintegrado('t1', { res_sin_ventana: true }),
+    ]);
+    const d = await servicio.detalle('c1', 'r1');
+    expect(d.reembolsoAutomatico).toMatchObject({
+      tipo: 'SIN_VENTANA',
+      monto: '100000',
+    });
+  });
+
+  it('una reserva resuelta por el comprador sigue CANCELADA_AEROLINEA, sin nota automática', async () => {
+    const { servicio } = armar('2026-12-01T15:00:00.000Z', [
+      reintegrado('t1', { res_automatica: false }),
+    ]);
+    const d = await servicio.detalle('c1', 'r1');
+    expect(d.etiqueta).toBe('CANCELADA_AEROLINEA');
+    expect(d.solucion).toBeNull();
+    expect(d.reembolsoAutomatico).toBeNull();
+  });
+});

@@ -5,7 +5,11 @@ import { VueloListaReservaDto } from './reserva.dto';
 /** Etiquetas que puede traer una entrada del historial (L4). */
 export type EtiquetaHistorial = Extract<
   EtiquetaReserva,
-  'VENCIDA' | 'CANCELADA' | 'REALIZADA' | 'CANCELADA_AEROLINEA'
+  | 'VENCIDA'
+  | 'CANCELADA'
+  | 'REALIZADA'
+  | 'CANCELADA_AEROLINEA'
+  | 'REEMBOLSADA_AUTOMATICAMENTE'
 >;
 
 /** Una entrada de la pestaña Historial de «Mis viajes» (HU-19). */

@@ -14,6 +14,11 @@ import {
 } from '../../vuelos/dominio/estado-efectivo';
 import { hoyEnZona, horaVuelo } from '../../vuelos/dominio/hora-vuelo';
 import {
+  pendienteVencidaSql,
+  pendienteVigenteSql,
+  reembolsoAutomaticoSql,
+} from '../../vuelos/dominio/pendiente-solucion';
+import {
   HORAS_CANCELACION_COMPRA,
   HORAS_VIGENCIA_RESERVA,
 } from '../constantes-reservas';
@@ -202,9 +207,12 @@ export const mensajeCompraYaCancelada = (codigo: string): string =>
 
 /**
  * Etiqueta derivada de una reserva (L4, diccionario `Reserva.etiqueta`), sin
- * columnas nuevas. Una RESERVADA con el plazo pasado es VENCIDA (V5); una PAGADA
- * con el vuelo cancelado es CANCELADA_AEROLINEA y con el vuelo realizado (o ya
- * salido, V4) es REALIZADA. Los demás estados se devuelven tal cual.
+ * columnas nuevas. Una RESERVADA con el plazo pasado es VENCIDA (V5). Una PAGADA
+ * con el vuelo cancelado es ELIGE_SOLUCION (pendiente con plazo vigente, E6),
+ * REEMBOLSADA_AUTOMATICAMENTE (pendiente con plazo vencido que la tarea aún no
+ * procesó, o con resoluciones creadas por el sistema, E7) o CANCELADA_AEROLINEA
+ * (resuelta por el comprador, L4). Con el vuelo realizado (o ya salido, V4) es
+ * REALIZADA. Los demás estados se devuelven tal cual.
  */
 export type EtiquetaReserva =
   | 'RESERVADA'
@@ -212,7 +220,9 @@ export type EtiquetaReserva =
   | 'CANCELADA'
   | 'PAGADA'
   | 'REALIZADA'
-  | 'CANCELADA_AEROLINEA';
+  | 'CANCELADA_AEROLINEA'
+  | 'ELIGE_SOLUCION'
+  | 'REEMBOLSADA_AUTOMATICAMENTE';
 
 export function etiquetaReserva(datos: {
   estado: 'RESERVADA' | 'VENCIDA' | 'CANCELADA' | 'PAGADA';
@@ -220,13 +230,26 @@ export function etiquetaReserva(datos: {
   vencida: boolean;
   /** Estado del vuelo ya con la regla V4 aplicada (`estadoEfectivo`). */
   estadoVueloEfectivo: EstadoVuelo;
+  /** Ningún tiquete tiene resolución (solo importa con PAGADA y vuelo CANCELADO). */
+  pendiente: boolean;
+  /** `ahora >= plazo` de la solución (solo importa si `pendiente`). */
+  plazoVencido: boolean;
+  /** Algún tiquete tiene una resolución creada por el sistema (E7). */
+  automatica: boolean;
 }): EtiquetaReserva {
   if (datos.estado === 'RESERVADA' && datos.vencida) {
     return 'VENCIDA';
   }
   if (datos.estado === 'PAGADA') {
     if (datos.estadoVueloEfectivo === EstadoVuelo.CANCELADO) {
-      return 'CANCELADA_AEROLINEA';
+      if (datos.pendiente) {
+        return datos.plazoVencido
+          ? 'REEMBOLSADA_AUTOMATICAMENTE'
+          : 'ELIGE_SOLUCION';
+      }
+      return datos.automatica
+        ? 'REEMBOLSADA_AUTOMATICAMENTE'
+        : 'CANCELADA_AEROLINEA';
     }
     if (datos.estadoVueloEfectivo === EstadoVuelo.REALIZADO) {
       return 'REALIZADA';
@@ -253,6 +276,9 @@ export function etiquetaReservaSql(aliasR: string, aliasV: string): string {
   validarAlias(aliasR, aliasV);
   return `(CASE
     WHEN ${aliasR}.estado = 'RESERVADA' AND ${aliasR}.fecha_vencimiento <= now() THEN 'VENCIDA'
+    WHEN ${pendienteVigenteSql(aliasR, aliasV)} THEN 'ELIGE_SOLUCION'
+    WHEN ${pendienteVencidaSql(aliasR, aliasV)} THEN 'REEMBOLSADA_AUTOMATICAMENTE'
+    WHEN ${aliasR}.estado = 'PAGADA' AND ${aliasV}.estado = '${EstadoVuelo.CANCELADO}' AND ${reembolsoAutomaticoSql(aliasR)} THEN 'REEMBOLSADA_AUTOMATICAMENTE'
     WHEN ${aliasR}.estado = 'PAGADA' AND ${aliasV}.estado = '${EstadoVuelo.CANCELADO}' THEN 'CANCELADA_AEROLINEA'
     WHEN ${aliasR}.estado = 'PAGADA' AND NOT ${efectivamenteProgramado(aliasV)} THEN 'REALIZADA'
     ELSE ${aliasR}.estado
@@ -261,11 +287,13 @@ export function etiquetaReservaSql(aliasR: string, aliasV: string): string {
 
 /**
  * Filtro SQL de la pestaña Historial (L4): VENCIDA, CANCELADA, RESERVADA con el
- * plazo pasado (V5) y PAGADA cuyo vuelo ya no está efectivamente PROGRAMADO.
+ * plazo pasado (V5) y PAGADA cuyo vuelo ya no está efectivamente PROGRAMADO,
+ * salvo las pendientes de solución con plazo vigente, que van en Compras (020).
  */
 export function historialSql(aliasR: string, aliasV: string): string {
   validarAlias(aliasR, aliasV);
   return `(${aliasR}.estado IN ('VENCIDA', 'CANCELADA')
     OR (${aliasR}.estado = 'RESERVADA' AND ${aliasR}.fecha_vencimiento <= now())
-    OR (${aliasR}.estado = 'PAGADA' AND NOT ${efectivamenteProgramado(aliasV)}))`;
+    OR (${aliasR}.estado = 'PAGADA' AND NOT ${efectivamenteProgramado(aliasV)}
+        AND NOT ${pendienteVigenteSql(aliasR, aliasV)}))`;
 }

@@ -6,11 +6,16 @@ import { EstadoReserva } from '../src/common/enums/estado-reserva.enum';
 import { EstadoVuelo } from '../src/common/enums/estado-vuelo.enum';
 import { TipoUsuario } from '../src/common/enums/tipo-usuario.enum';
 import { CuerpoError } from '../src/common/errores/error-api';
+import { TipoVuelo } from '../src/common/enums/tipo-vuelo.enum';
 import {
   etiquetaReserva,
   etiquetaReservaSql,
 } from '../src/reservas/dominio/reglas-reserva';
 import { estadoEfectivo } from '../src/vuelos/dominio/estado-efectivo';
+import {
+  enPlazo,
+  plazoSolucion,
+} from '../src/vuelos/dominio/pendiente-solucion';
 import { crearAppE2e } from './utilidades/crear-app-e2e';
 import { crearCuenta } from './utilidades/fabricas';
 import {
@@ -18,6 +23,7 @@ import {
   crearReserva,
   crearTarjeta,
   crearVuelo,
+  resolverTiquetes,
 } from './utilidades/fabricas-vuelos';
 import { firmarToken } from './utilidades/firmar-token';
 import { limpiarBase } from './utilidades/limpiar-base';
@@ -144,6 +150,10 @@ describe('Historial (e2e, HU-19)', () => {
     const compraRealizada = await compra(realizado.codigo);
     const compraSalidaPasada = await compra(salidaPasada.codigo);
     const compraCancelacionAerolinea = await compra(cancelado.codigo);
+    // Resuelta por el comprador (020); sin resolución sería pendiente de solución.
+    await resolverTiquetes(ds, compraCancelacionAerolinea.id, {
+      tipo: 'REINTEGRAR',
+    });
     // No van al historial.
     await crearReserva(ds, {
       codigoVuelo: porSalir.codigo,
@@ -296,50 +306,144 @@ describe('Historial (e2e, HU-19)', () => {
     }
   });
 
+  describe('pendientes de solución y reembolsos automáticos (020)', () => {
+    const cancelado = (horas: number, internacional = false) =>
+      crearVuelo(ds, {
+        estado: EstadoVuelo.CANCELADO,
+        salida: enHoras(horas),
+        ...(internacional ? { origen: 'Bogotá', destino: 'Miami' } : {}),
+      });
+
+    it('F6.1: una pendiente con plazo vigente no está en Historial (está en Compras)', async () => {
+      const v = await cancelado(48);
+      await compra(v.codigo);
+      expect(await historial()).toMatchObject({ elementos: [], total: 0 });
+    });
+
+    it('F6.5: una pendiente con plazo vencido que la tarea no procesó ya está en Historial como REEMBOLSADA_AUTOMATICAMENTE (nacional e internacional)', async () => {
+      const nacional = await cancelado(0.5);
+      const internacional = await cancelado(2, true);
+      const a = await compra(nacional.codigo);
+      const b = await compra(internacional.codigo);
+      await creadaHace(a.id, 3);
+      await creadaHace(b.id, 2);
+      const p = await historial();
+      expect(p.total).toBe(2);
+      expect(p.elementos.map((e) => [e.codigo, e.etiqueta])).toEqual([
+        [b.codigo, 'REEMBOLSADA_AUTOMATICAMENTE'],
+        [a.codigo, 'REEMBOLSADA_AUTOMATICAMENTE'],
+      ]);
+    });
+
+    it('F6.4: lo que reembolsó el sistema (automatica) es REEMBOLSADA_AUTOMATICAMENTE y lo que eligió el comprador sigue CANCELADA_AEROLINEA', async () => {
+      const v = await cancelado(48);
+      const automatica = await compra(v.codigo);
+      const elegida = await compra(v.codigo);
+      await resolverTiquetes(ds, automatica.id, {
+        tipo: 'REINTEGRAR',
+        automatica: true,
+      });
+      await resolverTiquetes(ds, elegida.id, { tipo: 'REINTEGRAR' });
+      await creadaHace(automatica.id, 3);
+      await creadaHace(elegida.id, 2);
+      const p = await historial();
+      expect(p.elementos.map((e) => [e.codigo, e.etiqueta])).toEqual([
+        [elegida.codigo, 'CANCELADA_AEROLINEA'],
+        [automatica.codigo, 'REEMBOLSADA_AUTOMATICAMENTE'],
+      ]);
+    });
+  });
+
   describe('el CASE de SQL replica etiquetaReserva (plan §4)', () => {
     const { PROGRAMADO, REALIZADO, CANCELADO } = EstadoVuelo;
     const estados = ['RESERVADA', 'VENCIDA', 'CANCELADA', 'PAGADA'] as const;
-    const vuelos: [EstadoVuelo, number][] = [
-      [PROGRAMADO, 48],
-      [PROGRAMADO, -2],
-      [REALIZADO, -2],
-      [CANCELADO, 48],
+    // [estado del vuelo, horas hasta la salida, internacional]; los CANCELADO
+    // de 0,5 h (nacional) y 2 h (internacional) tienen el plazo de solución vencido.
+    const vuelos: [EstadoVuelo, number, boolean][] = [
+      [PROGRAMADO, 48, false],
+      [PROGRAMADO, -2, false],
+      [REALIZADO, -2, false],
+      [CANCELADO, 48, false],
+      [CANCELADO, 0.5, false],
+      [CANCELADO, 2, true],
     ];
     const plazos = [-1, 1];
+    const resoluciones = ['NINGUNA', 'COMPRADOR', 'AUTOMATICA'] as const;
 
-    it('da la misma etiqueta que la función en todas las combinaciones', async () => {
+    it('da la misma etiqueta que la función en todas las combinaciones, con y sin resolución', async () => {
       let casos = 0;
-      for (const estado of estados) {
-        for (const [estadoVuelo, horas] of vuelos) {
+      for (const [estadoVuelo, horas, internacional] of vuelos) {
+        const salida = enHoras(horas);
+        const v = await crearVuelo(ds, {
+          estado: estadoVuelo,
+          salida,
+          ...(internacional ? { origen: 'Bogotá', destino: 'Miami' } : {}),
+        });
+        const tipo = internacional
+          ? TipoVuelo.INTERNACIONAL
+          : TipoVuelo.NACIONAL;
+        for (const estado of estados) {
           for (const plazo of plazos) {
-            const vencimiento = enHoras(plazo);
-            const salida = enHoras(horas);
-            const filas: { etiqueta: string }[] = await ds.query(
-              `SELECT ${etiquetaReservaSql('r', 'v')} AS etiqueta
-               FROM (SELECT $1::text AS estado, $2::timestamptz AS fecha_vencimiento) r,
-                    (SELECT $3::text AS estado, $4::timestamptz AS salida) v`,
-              [estado, vencimiento, estadoVuelo, salida],
-            );
-            const esperada = etiquetaReserva({
-              estado,
-              vencida: estado === 'RESERVADA' && vencimiento <= new Date(),
-              estadoVueloEfectivo: estadoEfectivo({
-                estado: estadoVuelo,
-                salida,
-              }),
-            });
-            expect([
-              estado,
-              estadoVuelo,
-              horas,
-              plazo,
-              filas[0].etiqueta,
-            ]).toEqual([estado, estadoVuelo, horas, plazo, esperada]);
-            casos += 1;
+            for (const resolucion of resoluciones) {
+              // La resolución solo existe en una PAGADA (E6).
+              if (estado !== 'PAGADA' && resolucion !== 'NINGUNA') {
+                continue;
+              }
+              const vencimiento = enHoras(plazo);
+              const r = await crearReserva(ds, {
+                codigoVuelo: v.codigo,
+                idCliente,
+                estado: estado as EstadoReserva,
+                fechaVencimiento:
+                  estado === 'RESERVADA' ? vencimiento : undefined,
+                idTarjeta: estado === 'PAGADA' ? tarjeta : undefined,
+                tiquetes: [{ clase: Clase.ECONOMICA }],
+              });
+              if (resolucion !== 'NINGUNA') {
+                await resolverTiquetes(ds, r.id, {
+                  tipo: 'REINTEGRAR',
+                  automatica: resolucion === 'AUTOMATICA',
+                });
+              }
+              const filas: { etiqueta: string }[] = await ds.query(
+                `SELECT ${etiquetaReservaSql('r', 'v')} AS etiqueta
+                 FROM reserva r JOIN vuelo v ON v.codigo_vuelo = r.codigo_vuelo
+                 WHERE r.id_reserva = $1`,
+                [r.id],
+              );
+              const esperada = etiquetaReserva({
+                estado,
+                vencida: estado === 'RESERVADA' && vencimiento <= new Date(),
+                estadoVueloEfectivo: estadoEfectivo({
+                  estado: estadoVuelo,
+                  salida,
+                }),
+                pendiente: resolucion === 'NINGUNA',
+                plazoVencido: !enPlazo(plazoSolucion(salida, tipo), new Date()),
+                automatica: resolucion === 'AUTOMATICA',
+              });
+              expect([
+                estado,
+                estadoVuelo,
+                horas,
+                plazo,
+                resolucion,
+                filas[0].etiqueta,
+              ]).toEqual([
+                estado,
+                estadoVuelo,
+                horas,
+                plazo,
+                resolucion,
+                esperada,
+              ]);
+              casos += 1;
+            }
           }
         }
       }
-      expect(casos).toBe(32);
+      // 6 vuelos x (3 estados x 2 plazos + PAGADA: 2 plazos x 3 resoluciones)
+      expect(casos).toBe(72);
     });
   });
 });

@@ -14,6 +14,8 @@ const fila = (i: number) => ({
   pasajeros: 2,
   total: '200000',
   cancelable: true,
+  etiqueta: 'PAGADA',
+  plazo_solucion: null,
 });
 
 function crear(total: string, filas: unknown[]) {
@@ -44,7 +46,7 @@ describe('ComprasService.listar', () => {
     const [sql, parametros] = query.mock.calls[1] as [string, unknown[]];
     expect(sql).toContain(`r.estado = 'PAGADA'`);
     expect(sql).toContain(`v.estado = 'PROGRAMADO' AND v.salida > now()`);
-    expect(sql).toContain('ORDER BY r.fecha_creacion DESC, r.id_reserva DESC');
+    expect(sql).toContain('r.fecha_creacion DESC, r.id_reserva DESC');
     expect(parametros).toEqual(['c1', 20]);
   });
 
@@ -71,6 +73,52 @@ describe('ComprasService.listar', () => {
         destino: 'Bogotá',
         salida: { fecha: '01/12/2026', hora: '10:00', zona: 'UTC-5' },
       },
+    });
+  });
+});
+
+describe('ComprasService.listar con pendientes de solución (020)', () => {
+  it('F6.1: filtra PAGADA por salir o pendiente vigente y ordena las pendientes primero por plazo', async () => {
+    const { servicio, query } = crear('1', []);
+    await servicio.listar('c1');
+    const [sql] = query.mock.calls[1] as [string];
+    const [donde, orden] = sql.split('GROUP BY');
+    expect(donde).toContain("v.estado = 'PROGRAMADO' AND v.salida > now()");
+    expect(donde).toContain("v.estado = 'CANCELADO'");
+    expect(donde).toContain('now() < (v.salida -');
+    expect(orden).toContain('DESC');
+    expect(orden).toContain('ASC NULLS LAST');
+    expect(orden.indexOf('NULLS LAST')).toBeLessThan(
+      orden.indexOf('r.fecha_creacion DESC, r.id_reserva DESC'),
+    );
+    // El contador usa el mismo filtro.
+    const [contador] = query.mock.calls[0];
+    expect(contador).toContain("v.estado = 'CANCELADO'");
+  });
+
+  it('una pendiente trae la etiqueta, el plazo en ISO y no es cancelable', async () => {
+    const { servicio } = crear('1', [
+      {
+        ...fila(1),
+        cancelable: false,
+        etiqueta: 'ELIGE_SOLUCION',
+        plazo_solucion: new Date('2026-12-01T14:00:00.000Z'),
+      },
+    ]);
+    const { elementos } = await servicio.listar('c1');
+    expect(elementos[0]).toMatchObject({
+      etiqueta: 'ELIGE_SOLUCION',
+      plazoSolucion: '2026-12-01T14:00:00.000Z',
+      cancelable: false,
+    });
+  });
+
+  it('una compra normal trae etiqueta PAGADA y plazoSolucion nulo', async () => {
+    const { servicio } = crear('1', [fila(1)]);
+    const { elementos } = await servicio.listar('c1');
+    expect(elementos[0]).toMatchObject({
+      etiqueta: 'PAGADA',
+      plazoSolucion: null,
     });
   });
 });
