@@ -50,6 +50,9 @@
     }
 
     <div class="detalle__contenido">
+      @if (aviso(); as nota) {
+        <app-aviso [tipo]="nota.tipo">{{ nota.texto }}</app-aviso>
+      }
       @if (r.etiqueta === 'PAGADA' && r.cancelacionCompra && !r.cancelacionCompra.cancelable) {
         <app-aviso tipo="aviso">
           <strong>No puedes cancelar esta compra.</strong>
@@ -180,6 +183,30 @@
               <app-aviso tipo="aviso" class="panel__estado">
                 <strong>La reserva venció el {{ fechaVencida() }}.</strong> Ya no se puede pagar ni
                 cancelar.
+              </app-aviso>
+            }
+            @case ('ELIGE_SOLUCION') {
+              <app-aviso tipo="aviso" class="panel__estado">
+                <strong>Elige la solución antes del {{ plazoSolucion() }}</strong> (hora de
+                Colombia). Si no eliges, reembolsaremos todo a la tarjeta del pago.
+              </app-aviso>
+              @if (r.solucion?.puedeElegir) {
+                <a
+                  mat-flat-button
+                  class="panel__pagar"
+                  [routerLink]="rutaSolucion()"
+                  [attr.aria-label]="'Elegir solución de la compra ' + r.codigo"
+                >
+                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                    >pending_actions</mat-icon
+                  >
+                  Elegir solución
+                </a>
+              }
+            }
+            @case ('REEMBOLSADA_AUTOMATICAMENTE') {
+              <app-aviso tipo="informacion" class="panel__estado">
+                {{ notaReembolsoAutomatico() }}
               </app-aviso>
             }
             @case ('CANCELADA') {

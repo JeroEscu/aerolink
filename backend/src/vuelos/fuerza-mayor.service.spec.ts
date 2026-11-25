@@ -1,3 +1,4 @@
+import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import { EstadoVuelo } from '../common/enums/estado-vuelo.enum';
 import { TipoVuelo } from '../common/enums/tipo-vuelo.enum';
@@ -10,17 +11,48 @@ import { FuerzaMayorService } from './fuerza-mayor.service';
 
 const AHORA = new Date('2026-06-01T17:00:00Z');
 const FUTURA = new Date('2026-06-10T15:00:00Z');
+/** Sale en 30 minutos: el plazo (1 h antes, nacional) ya pasó. */
+const SIN_VENTANA = new Date('2026-06-01T17:30:00Z');
+
+const ID_RESERVA = '00000000-0000-4000-8000-000000000001';
+const ID_CLIENTE = '00000000-0000-4000-8000-0000000000c1';
+const ID_TIQUETE = '00000000-0000-4000-8000-0000000000a1';
+const ID_VIAJERO = '00000000-0000-4000-8000-0000000000b1';
+const ID_TARJETA = '00000000-0000-4000-8000-0000000000d1';
+
+function filaTiquete() {
+  return {
+    id_reserva: ID_RESERVA,
+    codigo_reserva: 'R000500',
+    id_cliente: ID_CLIENTE,
+    comprador_nombres: 'Camila',
+    comprador_apellidos: 'Ríos',
+    id_tiquete: ID_TIQUETE,
+    clase: 'ECONOMICA',
+    precio_pagado: '100000',
+    porcentaje_descuento: 0,
+    id_viajero: ID_VIAJERO,
+    clave_documento: 'clave',
+    nombres: 'Ana',
+    apellidos: 'Pérez',
+    fecha_nacimiento: '1990-01-01',
+  };
+}
 
 function crear(
   opciones: {
     vuelo?: Partial<{ estado: EstadoVuelo; salida: Date; version: number }>;
     ventas?: boolean;
     sinVuelo?: boolean;
+    /** Hay una reserva PAGADA con un tiquete sin resolución. */
+    conReserva?: boolean;
     /** Respuesta a medida de una sentencia; `undefined` sigue con las de siempre. */
     respuesta?: (sql: string) => unknown;
   } = {},
 ) {
+  const sentencias: string[] = [];
   const query = jest.fn((sql: string) => {
+    sentencias.push(sql);
     const propia = opciones.respuesta?.(sql);
     if (propia !== undefined) {
       return Promise.resolve(propia);
@@ -33,14 +65,40 @@ function crear(
           estado: EstadoVuelo.PROGRAMADO,
           salida: FUTURA,
           version: 3,
-          id_origen: 'o',
           origen: 'Bogotá',
           zona_origen: 'America/Bogota',
-          id_destino: 'd',
           destino: 'Medellín',
           ...opciones.vuelo,
         },
       ]);
+    }
+    if (sql.includes('FROM reserva r') && sql.includes('JOIN usuario u')) {
+      return Promise.resolve(opciones.conReserva ? [filaTiquete()] : []);
+    }
+    if (sql.includes('WITH RECURSIVE cadena')) {
+      return Promise.resolve([
+        {
+          id_tiquete: ID_TIQUETE,
+          id_tarjeta: ID_TARJETA,
+          tipo: 'DEBITO',
+          ultimos4: '4417',
+        },
+      ]);
+    }
+    if (sql.includes('FROM tarjeta_simulada') && sql.includes('FOR UPDATE')) {
+      return Promise.resolve([{ id_tarjeta: ID_TARJETA, saldo: '5000' }]);
+    }
+    if (sql.includes('SELECT id_reserva FROM reserva')) {
+      return Promise.resolve([{ id_reserva: ID_RESERVA }]);
+    }
+    if (sql.includes('FROM usuario')) {
+      return Promise.resolve([{ id_usuario: ID_CLIENTE, correo: 'c@x.co' }]);
+    }
+    if (sql.includes('FROM viajero')) {
+      return Promise.resolve([{ id_viajero: ID_VIAJERO, correo: 'a@x.co' }]);
+    }
+    if (sql.startsWith('UPDATE')) {
+      return Promise.resolve([[], 0]);
     }
     return Promise.resolve([]);
   });
@@ -67,27 +125,38 @@ function crear(
       ),
     ),
     tieneVentas: jest.fn(() => Promise.resolve(opciones.ventas ?? true)),
-    resumenVentas: jest.fn(() =>
-      Promise.resolve({ tiquetesPagados: 0, reservasSinPagar: 0 }),
-    ),
   };
   const noticias = {
     publicarCancelacion: jest.fn(() => Promise.resolve()),
   };
   const correo = { enviar: jest.fn() };
+  const config = {
+    getOrThrow: (k: string) =>
+      k === 'FRONTEND_URL' ? 'http://localhost:4200/' : '',
+  };
   const servicio = new FuerzaMayorService(
     dataSource as unknown as DataSource,
     disponibilidad as unknown as DisponibilidadService,
     noticias as unknown as NoticiasService,
     correo as unknown as CorreoService,
+    config as unknown as ConfigService,
   );
-  return { servicio, query, disponibilidad, noticias, correo, dataSource };
+  return {
+    servicio,
+    query,
+    sentencias,
+    disponibilidad,
+    noticias,
+    correo,
+    dataSource,
+  };
 }
 
-const dto = (extra: Partial<ConfirmarFuerzaMayorDto> = {}) => ({
+const dto = (
+  extra: Partial<ConfirmarFuerzaMayorDto> = {},
+): ConfirmarFuerzaMayorDto => ({
   version: 3,
-  motivo: 'Tormenta en la ruta',
-  resoluciones: [],
+  motivo: 'HUELGA',
   ...extra,
 });
 
@@ -99,6 +168,9 @@ async function errorDe(promesa: Promise<unknown>): Promise<ErrorApi> {
   }
   throw new Error('Se esperaba un error');
 }
+
+const indiceDe = (sentencias: string[], texto: string): number =>
+  sentencias.findIndex((s) => s.includes(texto));
 
 describe('FuerzaMayorService (orden de las comprobaciones, V7, V9)', () => {
   it('versión distinta: 409 VUELO_MODIFICADO antes de mirar nada más, sin escribir ni enviar correos', async () => {
@@ -127,201 +199,208 @@ describe('FuerzaMayorService (orden de las comprobaciones, V7, V9)', () => {
     }
   });
 
-  it('bloquea el vuelo y los vuelos nuevos juntos, sin repetir y en orden ascendente (V9)', async () => {
-    const { servicio, disponibilidad } = crear({ vuelo: { version: 9 } });
-    await errorDe(
-      servicio.confirmar(
-        1011,
-        dto({
-          resoluciones: [
-            { idTiquete: 'a', tipo: 'REPROGRAMAR', codigoVueloNuevo: 1050 },
-            { idTiquete: 'b', tipo: 'REUBICAR', codigoVueloNuevo: 1002 },
-            { idTiquete: 'c', tipo: 'REPROGRAMAR', codigoVueloNuevo: 1050 },
-            { idTiquete: 'd', tipo: 'REINTEGRAR', codigoVueloNuevo: 1900 },
-          ] as ConfirmarFuerzaMayorDto['resoluciones'],
-        }),
-        AHORA,
-      ),
-    );
+  it('bloquea solo el vuelo que se cancela (el comprador bloquea los nuevos al elegir)', async () => {
+    const { servicio, disponibilidad } = crear();
+    await servicio.confirmar(1011, dto(), AHORA);
     expect(disponibilidad.bloquearVuelos).toHaveBeenCalledTimes(1);
-    expect(disponibilidad.bloquearVuelos.mock.calls[0][1]).toEqual([
-      1002, 1011, 1050,
-    ]);
+    expect(disponibilidad.bloquearVuelos).toHaveBeenCalledWith(
+      expect.anything(),
+      [1011],
+    );
   });
 
   it('el vuelo que se cancela no existe: 404 sin comprobar nada más', async () => {
     const { servicio, disponibilidad } = crear({ sinVuelo: true });
     const e = await errorDe(servicio.confirmar(1011, dto(), AHORA));
     expect(e.estadoHttp).toBe(404);
-    expect(e.codigo).toBe('NO_ENCONTRADO');
     expect(disponibilidad.tieneVentas).not.toHaveBeenCalled();
   });
 
   it('sin ventas: 409 VUELO_SIN_VENTAS con la sugerencia, sin escribir', async () => {
-    const { servicio, query, correo } = crear({ ventas: false });
+    const { servicio, query, noticias, correo } = crear({ ventas: false });
     const e = await errorDe(servicio.confirmar(1011, dto(), AHORA));
     expect(e.codigo).toBe('VUELO_SIN_VENTAS');
-    expect(e.message).toBe(
-      'Este vuelo no tiene ventas ni reservas vigentes. Usa «Cancelar vuelo».',
-    );
-    expect(
-      query.mock.calls.some(([sql]) => /UPDATE|INSERT/.test(String(sql))),
-    ).toBe(false);
+    expect(e.message).toContain('Cancelar vuelo');
+    expect(query).not.toHaveBeenCalled();
+    expect(noticias.publicarCancelacion).not.toHaveBeenCalled();
     expect(correo.enviar).not.toHaveBeenCalled();
-  });
-
-  it('obtener: rechaza un vuelo no editable y uno sin ventas antes de cargar reservas', async () => {
-    const a = crear({ vuelo: { estado: EstadoVuelo.CANCELADO } });
-    expect((await errorDe(a.servicio.obtener(1011, AHORA))).codigo).toBe(
-      'VUELO_NO_EDITABLE',
-    );
-    const b = crear({ ventas: false });
-    expect((await errorDe(b.servicio.obtener(1011, AHORA))).codigo).toBe(
-      'VUELO_SIN_VENTAS',
-    );
-    expect(
-      b.query.mock.calls.some(([sql]) =>
-        String(sql).includes('FROM reserva r'),
-      ),
-    ).toBe(false);
-  });
-
-  it('obtener lee con una vista consistente (REPEATABLE READ)', async () => {
-    const { servicio, dataSource } = crear({ ventas: false });
-    await errorDe(servicio.obtener(1011, AHORA));
-    expect(dataSource.transaction.mock.calls[0][0]).toBe('REPEATABLE READ');
   });
 });
 
-describe('FuerzaMayorService: orden de las sentencias (X16, W6)', () => {
-  const reservaConDosTiquetes = [
-    {
-      id_reserva: 'r1',
-      codigo_reserva: 'R000001',
-      id_cliente: 'c1',
-      comprador_nombres: 'Ana',
-      comprador_apellidos: 'Pérez',
-      id_tiquete: 't1',
-      clase: 'ECONOMICA',
-      precio_pagado: '100000',
-      porcentaje_descuento: 0,
-      id_viajero: 'v1',
-      clave_documento: 'd1',
-      nombres: 'Ana',
-      apellidos: 'Pérez',
-      fecha_nacimiento: '1990-01-01',
-    },
-    {
-      id_reserva: 'r1',
-      codigo_reserva: 'R000001',
-      id_cliente: 'c1',
-      comprador_nombres: 'Ana',
-      comprador_apellidos: 'Pérez',
-      id_tiquete: 't2',
-      clase: 'ECONOMICA',
-      precio_pagado: '50000',
-      porcentaje_descuento: 0,
-      id_viajero: 'v2',
-      clave_documento: 'd2',
-      nombres: 'Luis',
-      apellidos: 'Pérez',
-      fecha_nacimiento: '1991-01-01',
-    },
-  ];
+describe('FuerzaMayorService: con ventana no guarda resoluciones (E6)', () => {
+  it('F2.3: cancela el vuelo, publica la noticia con el texto del motivo y deja las reservas pagadas pendientes', async () => {
+    const { servicio, sentencias, noticias, correo } = crear({
+      conReserva: true,
+    });
+    const r = await servicio.confirmar(1011, dto({ motivo: 'HUELGA' }), AHORA);
+    expect(r).toMatchObject({
+      codigo: 1011,
+      estado: 'CANCELADO',
+      version: 4,
+      motivo: 'Huelga o paro del personal',
+      tituloNoticia: 'Vuelo 1011 cancelado por fuerza mayor',
+      sinVentana: false,
+      compradoresAvisados: 1,
+      reservasPendientes: 1,
+      reservasReembolsadas: 0,
+      tiquetesReembolsados: 0,
+      totalReembolsado: '0',
+    });
+    expect(noticias.publicarCancelacion).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ motivo: 'Huelga o paro del personal' }),
+    );
+    expect(sentencias.some((s) => s.startsWith('INSERT'))).toBe(false);
+    expect(sentencias.some((s) => s.includes('FOR UPDATE'))).toBe(false);
+    // Aviso al comprador y informativo al viajero.
+    expect(correo.enviar).toHaveBeenCalledTimes(2);
+  });
 
-  const respuesta = (sql: string): unknown => {
-    if (sql.includes('JOIN usuario u')) return reservaConDosTiquetes;
-    if (sql.includes('WITH RECURSIVE cadena')) {
-      return [
-        { id_tiquete: 't1', id_tarjeta: 'tarjeta-b', ultimos4: '1111' },
-        { id_tiquete: 't2', id_tarjeta: 'tarjeta-a', ultimos4: '2222' },
-      ];
-    }
-    if (sql.includes('FROM tarjeta_simulada') && sql.includes('FOR UPDATE')) {
-      return [
-        { id_tarjeta: 'tarjeta-a', saldo: '1000' },
-        { id_tarjeta: 'tarjeta-b', saldo: '2000' },
-      ];
-    }
-    if (sql.includes('RETURNING')) return [[], 0];
-    return undefined;
-  };
-
-  it('E5.1: bloquea vuelos, luego tarjetas en orden de id, y solo después escribe; encadena los saldos', async () => {
-    const { servicio, query, disponibilidad } = crear({ respuesta });
-    await servicio.confirmar(
+  it('con «Otro» el motivo es el texto escrito', async () => {
+    const { servicio, noticias } = crear();
+    const r = await servicio.confirmar(
       1011,
-      dto({
-        resoluciones: [
-          { idTiquete: 't1', tipo: 'REINTEGRAR' },
-          { idTiquete: 't2', tipo: 'REINTEGRAR' },
-        ] as ConfirmarFuerzaMayorDto['resoluciones'],
-      }),
+      dto({ motivo: 'OTRO', otroMotivo: 'Cierre por la visita oficial' }),
       AHORA,
     );
-    const llamadas = query.mock.calls.map(
-      (c) => [String(c[0]), c[1]] as [string, unknown[] | undefined],
-    );
-    const ordenes = query.mock.invocationCallOrder;
-    const iBloqueo = llamadas.findIndex(
-      ([sql]) =>
-        sql.includes('FROM tarjeta_simulada') && sql.includes('FOR UPDATE'),
-    );
-    const iPrimeraEscritura = llamadas.findIndex(([sql]) =>
-      /^s*(INSERT|UPDATE)/.test(sql),
-    );
-    expect(iBloqueo).toBeGreaterThan(-1);
-    expect(iBloqueo).toBeLessThan(iPrimeraEscritura);
-    expect(llamadas[iBloqueo][0]).toMatch(/ORDER BY id_tarjeta FOR UPDATE/);
-    expect(llamadas[iBloqueo][1]).toEqual([['tarjeta-a', 'tarjeta-b']]);
-    // Los vuelos se bloquean antes que las tarjetas.
-    expect(
-      disponibilidad.bloquearVuelos.mock.invocationCallOrder[0],
-    ).toBeLessThan(ordenes[iBloqueo]);
-
-    const movimientos = llamadas.filter(([sql]) =>
-      sql.includes('INSERT INTO movimiento_financiero'),
-    );
-    expect(movimientos.map(([, p]) => p)).toEqual([
-      ['tarjeta-a', 'r1', '50000', '51000'],
-      ['tarjeta-b', 'r1', '100000', '102000'],
-    ]);
-    const saldos = llamadas.filter(([sql]) =>
-      sql.includes('UPDATE tarjeta_simulada SET saldo'),
-    );
-    expect(saldos.map(([, p]) => p)).toEqual([
-      ['tarjeta-a', '51000'],
-      ['tarjeta-b', '102000'],
-    ]);
-    // Cada UPDATE de saldo va después de los movimientos de su tarjeta.
-    expect(llamadas.indexOf(saldos[0])).toBeGreaterThan(
-      llamadas.indexOf(movimientos[0]),
+    expect(r.motivo).toBe('Cierre por la visita oficial');
+    expect(noticias.publicarCancelacion).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ motivo: 'Cierre por la visita oficial' }),
     );
   });
 
-  it('una tarjeta que ya no existe al bloquear: 409 CONFLICTO sin escribir', async () => {
-    const { servicio, query } = crear({
+  it('en el instante exacto del plazo ya no hay ventana; un milisegundo antes sí', async () => {
+    const salida = new Date('2026-06-01T18:00:00Z'); // plazo = 17:00:00Z
+    const justo = crear({ vuelo: { salida } });
+    expect(
+      (await justo.servicio.confirmar(1011, dto(), AHORA)).sinVentana,
+    ).toBe(true);
+    const antes = crear({ vuelo: { salida } });
+    expect(
+      (
+        await antes.servicio.confirmar(
+          1011,
+          dto(),
+          new Date(AHORA.getTime() - 1),
+        )
+      ).sinVentana,
+    ).toBe(false);
+  });
+
+  it('sin reservas pagadas (solo RESERVADA vigentes) no queda nada pendiente', async () => {
+    const { servicio, correo } = crear({ conReserva: false });
+    const r = await servicio.confirmar(1011, dto(), AHORA);
+    expect(r.reservasPendientes).toBe(0);
+    expect(r.compradoresAvisados).toBe(0);
+    expect(correo.enviar).not.toHaveBeenCalled();
+  });
+});
+
+describe('FuerzaMayorService: sin ventana reembolsa de inmediato (E7; X16, W6)', () => {
+  const sinVentana = { vuelo: { salida: SIN_VENTANA }, conReserva: true };
+
+  it('F2.4: bloquea vuelo, luego reservas, luego tarjetas, y solo después escribe; encadena el saldo', async () => {
+    const { servicio, sentencias, disponibilidad } = crear(sinVentana);
+    const r = await servicio.confirmar(1011, dto(), AHORA);
+
+    expect(disponibilidad.bloquearVuelos).toHaveBeenCalledTimes(1);
+    const reservas = indiceDe(sentencias, 'SELECT id_reserva FROM reserva');
+    const tarjetas = indiceDe(sentencias, 'FROM tarjeta_simulada');
+    const resoluciones = indiceDe(
+      sentencias,
+      'INSERT INTO resolucion_afectacion',
+    );
+    const movimiento = indiceDe(
+      sentencias,
+      'INSERT INTO movimiento_financiero',
+    );
+    const saldo = indiceDe(sentencias, 'UPDATE tarjeta_simulada');
+    expect(reservas).toBeGreaterThan(-1);
+    expect(tarjetas).toBeGreaterThan(reservas);
+    expect(resoluciones).toBeGreaterThan(tarjetas);
+    expect(movimiento).toBeGreaterThan(resoluciones);
+    expect(saldo).toBeGreaterThan(movimiento);
+    expect(sentencias[reservas]).toContain('ORDER BY id_reserva FOR UPDATE');
+    // El vuelo se cancela después de reembolsar, en la misma transacción.
+    expect(indiceDe(sentencias, 'UPDATE vuelo SET estado')).toBeGreaterThan(
+      saldo,
+    );
+
+    expect(r).toMatchObject({
+      sinVentana: true,
+      reservasPendientes: 0,
+      reservasReembolsadas: 1,
+      tiquetesReembolsados: 1,
+      totalReembolsado: '100000',
+    });
+  });
+
+  it('el reembolso inmediato es automático y deja el saldo en 105000', async () => {
+    const { servicio, query } = crear(sinVentana);
+    await servicio.confirmar(1011, dto(), AHORA);
+    const resolucion = query.mock.calls.find((c) =>
+      (c as unknown as string[])[0].includes('INSERT INTO resolucion'),
+    ) as unknown as [string, unknown[]];
+    expect(resolucion[1][0]).toBe('REINTEGRAR');
+    expect(resolucion[1][1]).toBe(true);
+    const movimiento = query.mock.calls.find((c) =>
+      (c as unknown as string[])[0].includes('INSERT INTO movimiento'),
+    ) as unknown as [string, unknown[]];
+    expect(movimiento[1]).toEqual([ID_TARJETA, ID_RESERVA, '100000', '105000']);
+  });
+
+  it('sin ventana no sale el aviso ni el informativo: solo el correo del reembolso', async () => {
+    const { servicio, correo } = crear(sinVentana);
+    await servicio.confirmar(1011, dto(), AHORA);
+    const asuntos = correo.enviar.mock.calls.map(
+      (c) => (c as unknown as [{ asunto: string }])[0].asunto,
+    );
+    expect(asuntos).toHaveLength(2);
+    expect(asuntos.every((a) => a.startsWith('Cancelamos el vuelo 1011'))).toBe(
+      true,
+    );
+  });
+
+  it('una tarjeta que ya no existe al bloquear: 409 CONFLICTO sin escribir ni enviar', async () => {
+    const { servicio, sentencias, correo } = crear({
+      ...sinVentana,
       respuesta: (sql) =>
         sql.includes('FROM tarjeta_simulada') && sql.includes('FOR UPDATE')
-          ? [{ id_tarjeta: 'tarjeta-a', saldo: '1000' }]
-          : respuesta(sql),
+          ? []
+          : undefined,
     });
-    const e = await errorDe(
-      servicio.confirmar(
-        1011,
-        dto({
-          resoluciones: [
-            { idTiquete: 't1', tipo: 'REINTEGRAR' },
-            { idTiquete: 't2', tipo: 'REINTEGRAR' },
-          ] as ConfirmarFuerzaMayorDto['resoluciones'],
-        }),
-        AHORA,
-      ),
-    );
+    const e = await errorDe(servicio.confirmar(1011, dto(), AHORA));
     expect(e.estadoHttp).toBe(409);
     expect(e.codigo).toBe('CONFLICTO');
-    expect(
-      query.mock.calls.some(([sql]) => /^s*(INSERT|UPDATE)/.test(String(sql))),
-    ).toBe(false);
+    expect(sentencias.some((s) => s.startsWith('INSERT'))).toBe(false);
+    expect(sentencias.some((s) => s.startsWith('UPDATE'))).toBe(false);
+    expect(correo.enviar).not.toHaveBeenCalled();
+  });
+});
+
+describe('FuerzaMayorService: correos después del COMMIT', () => {
+  it('si falla algo en la transacción no sale ningún correo', async () => {
+    const { servicio, correo } = crear({
+      respuesta: (sql) => {
+        if (sql.includes('UPDATE vuelo SET estado')) {
+          throw new Error('falló la base');
+        }
+        return undefined;
+      },
+    });
+    await expect(servicio.confirmar(1011, dto(), AHORA)).rejects.toThrow(
+      'falló la base',
+    );
+    expect(correo.enviar).not.toHaveBeenCalled();
+  });
+
+  it('un fallo al enviar no deshace la cancelación', async () => {
+    const { servicio, correo } = crear({ conReserva: true });
+    correo.enviar.mockImplementation(() => {
+      throw new Error('sin red');
+    });
+    const r = await servicio.confirmar(1011, dto(), AHORA);
+    expect(r.estado).toBe('CANCELADO');
   });
 });

@@ -112,17 +112,6 @@
   }
 }
 
-// Opciones de dos líneas del selector de vuelo nuevo (HU12): código y ruta, y debajo la salida con
-// zona y los cupos de la clase.
-.selector-vuelo {
-  min-width: min(380px, 90vw);
-}
-
-.selector-vuelo .mat-mdc-option {
-  min-height: 64px;
-  padding-block: 8px;
-}
-
 // Código de reserva (DESIGN.md §5): en 700 con el espaciado entre letras ampliado; en el detalle y
 // en las confirmaciones, con tamaño de título.
 .codigo-reserva {

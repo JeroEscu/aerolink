@@ -26,13 +26,15 @@ mat-icon {
   color: var(--aero-exito);
 }
 
-:host(.insignia--vencida) {
+:host(.insignia--vencida),
+:host(.insignia--elige_solucion) {
   background-color: var(--aero-aviso-suave);
   color: var(--aero-aviso);
 }
 
 // Cancelada: neutra (Fondo, borde Línea y texto Marino).
-:host(.insignia--cancelada) {
+:host(.insignia--cancelada),
+:host(.insignia--reembolsada_automaticamente) {
   padding: 3px 11px 3px 7px;
   border: 1px solid var(--mat-sys-outline-variant);
   background-color: var(--mat-sys-surface-container);

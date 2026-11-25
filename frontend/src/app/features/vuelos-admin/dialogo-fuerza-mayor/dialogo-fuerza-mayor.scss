@@ -54,10 +54,30 @@ h2 {
   margin: 16px 0;
 }
 
-.nota {
-  margin: 0 0 16px;
+.conteos {
+  margin: 16px 0;
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+}
+
+.campo {
+  width: 100%;
+}
+
+// Contador de «Otro»: va fuera del campo para que se vea también cuando hay un error.
+.contador {
+  margin: -16px 0 16px;
   color: var(--mat-sys-on-surface-variant);
   font-size: 14px;
+  text-align: end;
+}
+
+.contador--exceso {
+  color: var(--mat-sys-error);
+  font-weight: 700;
 }
 
 h2,
@@ -71,5 +91,10 @@ p {
     flex-direction: column-reverse;
     align-items: stretch;
     gap: 12px;
+
+    // Material separa los botones con un margen izquierdo; apilados, deben alinearse al borde.
+    .mat-mdc-button-base + .mat-mdc-button-base {
+      margin-left: 0;
+    }
   }
 }

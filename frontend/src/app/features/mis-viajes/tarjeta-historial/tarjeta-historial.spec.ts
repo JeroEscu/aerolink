@@ -39,6 +39,7 @@ describe('TarjetaHistorial (HU19-V3)', () => {
     ['CANCELADA', 'Cancelada', 'block'],
     ['REALIZADA', 'Realizada', 'check_circle'],
     ['CANCELADA_AEROLINEA', 'Cancelada por la aerolínea', 'error'],
+    ['REEMBOLSADA_AUTOMATICAMENTE', 'Reembolsada automáticamente', 'currency_exchange'],
   ])('%s lleva su icono y su texto «%s»', (etiqueta, textoInsignia, icono) => {
     const { el } = crear(historialItem({ etiqueta }));
     const insignia = el.querySelector('app-insignia-reserva')!;

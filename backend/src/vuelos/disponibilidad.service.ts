@@ -8,10 +8,18 @@ import { CODIGOS_ERROR } from '../common/errores/codigos-error';
 import { ErrorApi } from '../common/errores/error-api';
 import { CUPOS_POR_CLASE } from './constantes-vuelos';
 import { CUENTA_COMO_VENTA, cuposClaseSql } from './dominio/cupos';
+import {
+  enPlazo,
+  plazoSolucion,
+  sinResolucionSql,
+} from './dominio/pendiente-solucion';
+import { VentasVueloDto } from './dto/ventas-vuelo.dto';
 
 export const MENSAJE_VUELO_NO_ENCONTRADO = 'No encontramos ese vuelo.';
 
 export type Cupos = Record<Clase, number>;
+
+export type VentasVuelo = VentasVueloDto;
 
 /** Fila bloqueada de un vuelo, con lo que necesitan 008, 010 y 011. */
 export interface VueloBloqueado {
@@ -118,31 +126,39 @@ export class DisponibilidadService {
 
   /**
    * Conteos para el diálogo de fuerza mayor (HU11-V2): tiquetes de reservas
-   * PAGADA y reservas RESERVADA vigentes (V5).
+   * PAGADA, reservas PAGADA con tiquetes sin resolución, reservas RESERVADA
+   * vigentes (V5) y si ya no queda tiempo para elegir la solución (E7).
    * @throws ErrorApi 404 si el vuelo no existe.
    */
   async resumenVentas(
     codigo: number,
     manager: EntityManager = this.dataSource.manager,
-  ): Promise<{ tiquetesPagados: number; reservasSinPagar: number }> {
-    const existe: unknown[] = await manager.query(
-      `SELECT 1 FROM vuelo WHERE codigo_vuelo = $1`,
+    ahora: Date = new Date(),
+  ): Promise<VentasVuelo> {
+    const vuelo: { tipo: TipoVuelo; salida: Date }[] = await manager.query(
+      `SELECT tipo, salida FROM vuelo WHERE codigo_vuelo = $1`,
       [codigo],
     );
-    if (existe.length === 0) {
+    if (vuelo.length === 0) {
       throw this.noEncontrado();
     }
-    const filas: { pagados: string; sin_pagar: string }[] = await manager.query(
-      `SELECT
+    const filas: { pagados: string; sin_pagar: string; pagadas: string }[] =
+      await manager.query(
+        `SELECT
          (SELECT count(*) FROM reserva r JOIN tiquete t ON t.id_reserva = r.id_reserva
           WHERE r.codigo_vuelo = $1 AND r.estado = 'PAGADA') AS pagados,
          (SELECT count(*) FROM reserva r
-          WHERE r.codigo_vuelo = $1 AND r.estado = 'RESERVADA' AND r.fecha_vencimiento > now()) AS sin_pagar`,
-      [codigo],
-    );
+          WHERE r.codigo_vuelo = $1 AND r.estado = 'RESERVADA' AND r.fecha_vencimiento > now()) AS sin_pagar,
+         (SELECT count(*) FROM reserva r
+          WHERE r.codigo_vuelo = $1 AND r.estado = 'PAGADA' AND ${sinResolucionSql('r')}) AS pagadas`,
+        [codigo],
+      );
+    const plazo = plazoSolucion(new Date(vuelo[0].salida), vuelo[0].tipo);
     return {
       tiquetesPagados: Number(filas[0].pagados),
       reservasSinPagar: Number(filas[0].sin_pagar),
+      reservasPagadas: Number(filas[0].pagadas),
+      sinVentana: !enPlazo(plazo, ahora),
     };
   }
 

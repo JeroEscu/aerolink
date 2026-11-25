@@ -9,7 +9,8 @@ import { motivoDeContenidoCancelacion } from '../noticias/plantillas-noticia';
 import { efectivamenteProgramado } from '../vuelos/dominio/estado-efectivo';
 import { ultimos4 } from '../finanzas/dominio/reglas-billetera';
 import { horaVuelo } from '../vuelos/dominio/hora-vuelo';
-import { sumarDigitos } from '../vuelos/dominio/lote-fuerza-mayor';
+import { enPlazo, plazoSolucion } from '../vuelos/dominio/pendiente-solucion';
+import { sumarDigitos } from '../vuelos/dominio/solucion-reserva';
 import { TAMANO_PAGINA_RESERVAS } from './constantes-reservas';
 import {
   compraCancelable,
@@ -26,8 +27,10 @@ import {
   CancelacionCompraDto,
   MovimientoReservaDto,
   PaginaReservasDto,
+  ReembolsoAutomaticoDto,
   ReferenciaCompraDto,
   ReservaDto,
+  SolucionPendienteDto,
   SolucionViajeroDto,
   TipoSolucion,
 } from './dto/reserva.dto';
@@ -71,6 +74,10 @@ interface FilaTiquete {
   res_fecha: Date | null;
   res_monto: string | null;
   res_vuelo_nuevo: number | null;
+  /** La resolución la creó el sistema (E7); nulo si no hay resolución. */
+  res_automatica: boolean | null;
+  /** La fecha de la resolución es la de la noticia de cancelación: se reembolsó al cancelar, sin ventana (§5.3). */
+  res_sin_ventana: boolean | null;
   nombres: string;
   apellidos: string;
   tipo_documento: string;
@@ -116,6 +123,13 @@ function estadoVueloEfectivo(estado: EstadoVuelo, porSalir: boolean) {
 
 /** Un movimiento de la cadena, con la reserva a la que pertenece (no sale en el DTO). */
 type MovimientoDeCadena = MovimientoReservaDto & { idReserva: string };
+
+/** Etiquetas de una PAGADA con el vuelo cancelado: el detalle muestra el motivo (V9, 020). */
+const ETIQUETAS_CON_MOTIVO: string[] = [
+  'CANCELADA_AEROLINEA',
+  'ELIGE_SOLUCION',
+  'REEMBOLSADA_AUTOMATICAMENTE',
+];
 
 const iso = (d: Date) => new Date(d).toISOString();
 
@@ -176,7 +190,8 @@ export class MisViajesService {
   /**
    * Entradas del Historial (L4, HU-19): VENCIDA o RESERVADA con el plazo pasado
    * (V5), CANCELADA y PAGADA cuyo vuelo ya no está efectivamente PROGRAMADO
-   * (REALIZADA o CANCELADA_AEROLINEA), de la más reciente a la más antigua por
+   * (REALIZADA, CANCELADA_AEROLINEA o REEMBOLSADA_AUTOMATICAMENTE; sin las
+   * pendientes de solución con plazo vigente, que van en Compras), de la más reciente a la más antigua por
    * fecha de creación, de 10 en 10. Dos consultas sin N+1; una página fuera de
    * rango trae `elementos` vacío con el `total`.
    */
@@ -263,14 +278,16 @@ export class MisViajesService {
               t.porcentaje_descuento,
               ra.tipo AS res_tipo, ra.fecha AS res_fecha,
               trunc(ra.monto_reintegrado)::text AS res_monto,
-              ra.codigo_vuelo_nuevo AS res_vuelo_nuevo,
+              ra.codigo_vuelo_nuevo AS res_vuelo_nuevo, ra.automatica AS res_automatica,
+              (ra.fecha = n.fecha_publicacion) AS res_sin_ventana,
               vj.nombres, vj.apellidos, vj.tipo_documento, vj.documento
        FROM tiquete t
        JOIN viajero vj ON vj.id_viajero = t.id_viajero
        LEFT JOIN resolucion_afectacion ra ON ra.id_tiquete = t.id_tiquete
+       LEFT JOIN noticia n ON n.codigo_vuelo = $2 AND n.tipo = 'CANCELACION'
        WHERE t.id_reserva = $1
        ORDER BY vj.nombres, vj.apellidos, vj.id_viajero`,
-      [reserva.id_reserva],
+      [reserva.id_reserva, reserva.codigo_vuelo],
     );
     const codigosNuevos = [
       ...new Set(
@@ -287,10 +304,15 @@ export class MisViajesService {
     if (!vuelo || tiquetes.length === 0) {
       throw this.noEncontrada();
     }
+    const pendiente = tiquetes.every((t) => !t.res_tipo);
+    const plazo = plazoSolucion(new Date(vuelo.salida), vuelo.tipo);
     const etiqueta = etiquetaReserva({
       estado: reserva.estado,
       vencida: Boolean(reserva.vencida),
       estadoVueloEfectivo: estadoVueloEfectivo(vuelo.estado, reserva.por_salir),
+      pendiente,
+      plazoVencido: !enPlazo(plazo, new Date(reserva.ahora)),
+      automatica: tiquetes.some((t) => t.res_automatica),
     });
     const clase = tiquetes[0].clase;
     const esCompra = Boolean(reserva.fecha_pago);
@@ -364,12 +386,66 @@ export class MisViajesService {
         esCompra,
       ),
       cancelacionAerolinea,
+      solucion: this.solucionPendiente(etiqueta, plazo),
+      reembolsoAutomatico:
+        etiqueta === 'REEMBOLSADA_AUTOMATICAMENTE'
+          ? await this.reembolsoAutomatico(manager, tiquetes, pendiente)
+          : null,
       origen: reserva.id_reserva_origen
         ? {
             id: reserva.id_reserva_origen,
             codigo: reserva.codigo_origen ?? '',
           }
         : null,
+    };
+  }
+
+  /** Página de elegir la solución (020): solo con la etiqueta ELIGE_SOLUCION. */
+  private solucionPendiente(
+    etiqueta: string,
+    plazo: Date,
+  ): SolucionPendienteDto | null {
+    return etiqueta === 'ELIGE_SOLUCION'
+      ? { plazo: plazo.toISOString(), puedeElegir: true }
+      : null;
+  }
+
+  /**
+   * Nota del reembolso que hizo el sistema (E7, clarificaciones 1, 2 y 5):
+   * `EN_PROCESO` si el plazo venció y la tarea aún no lo procesó (todavía sin
+   * resoluciones), `SIN_VENTANA` si se reembolsó al cancelar el vuelo (la fecha
+   * de la resolución es la de la noticia) y `VENCIDO` si lo hizo la tarea. El
+   * monto y la tarjeta salen de la cadena del PAGO (V10).
+   */
+  private async reembolsoAutomatico(
+    manager: EntityManager,
+    tiquetes: FilaTiquete[],
+    pendiente: boolean,
+  ): Promise<ReembolsoAutomaticoDto | null> {
+    const tarjeta = await tarjetaDeCompra(
+      manager,
+      tiquetes.map((t) => t.id_tiquete),
+    );
+    if (!tarjeta) {
+      return null;
+    }
+    const automaticos = tiquetes.filter((t) => t.res_automatica);
+    const tipo = pendiente
+      ? 'EN_PROCESO'
+      : automaticos.some((t) => t.res_sin_ventana)
+        ? 'SIN_VENTANA'
+        : 'VENCIDO';
+    const reintegrados = tiquetes.filter((t) => t.res_tipo === 'REINTEGRAR');
+    return {
+      tipo,
+      monto: pendiente
+        ? sumarDigitos(tiquetes.map((t) => t.precio))
+        : sumarDigitos(reintegrados.map((t) => t.res_monto as string)),
+      tarjeta: { tipo: tarjeta.tipo, ultimos4: tarjeta.ultimos4 },
+      fecha:
+        pendiente || automaticos.length === 0
+          ? null
+          : iso(automaticos[0].res_fecha as Date),
     };
   }
 
@@ -500,7 +576,7 @@ export class MisViajesService {
     const canceladaSinPago = reserva.estado === 'CANCELADA' && !esCompra;
     if (
       estadoVuelo !== EstadoVuelo.CANCELADO ||
-      (etiqueta !== 'CANCELADA_AEROLINEA' && !canceladaSinPago)
+      (!ETIQUETAS_CON_MOTIVO.includes(etiqueta) && !canceladaSinPago)
     ) {
       return null;
     }
@@ -516,7 +592,7 @@ export class MisViajesService {
         [reserva.codigo_vuelo, reserva.id_reserva],
       );
     const noticia = filas[0];
-    if (etiqueta === 'CANCELADA_AEROLINEA') {
+    if (ETIQUETAS_CON_MOTIVO.includes(etiqueta)) {
       return {
         motivo: noticia
           ? motivoDeContenidoCancelacion(noticia.contenido)

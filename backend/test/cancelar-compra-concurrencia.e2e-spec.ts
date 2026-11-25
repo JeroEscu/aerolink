@@ -177,14 +177,7 @@ describe('Cancelar compra: concurrencia (e2e, HU-18 H1.8, PRU-7)', () => {
         'post',
         `/admin/vuelos/${v.codigo}/fuerza-mayor`,
         firmarToken(admin.id),
-        {
-          version: 1,
-          motivo: 'Cierre del aeropuerto por tormenta eléctrica',
-          resoluciones: compra.idsTiquete.map((idTiquete) => ({
-            idTiquete,
-            tipo: 'REINTEGRAR',
-          })),
-        },
+        { version: 1, motivo: 'HUELGA' },
       ),
     ]);
     for (const x of r) {
@@ -192,15 +185,30 @@ describe('Cancelar compra: concurrencia (e2e, HU-18 H1.8, PRU-7)', () => {
     }
     const [cancelacion, fuerza] = r;
     // O gana la cancelación del cliente (y la fuerza mayor ya no ve ventas) o
-    // gana la fuerza mayor (y la compra ya no es cancelable): uno solo.
+    // gana la fuerza mayor (y la compra ya no es cancelable): uno solo. La fuerza
+    // mayor con ventana no reembolsa: la reserva queda pendiente de solución, sin
+    // resoluciones ni REINTEGRO (E6).
     expect([cancelacion.status, fuerza.status].sort()).toEqual([200, 409]);
     const reintegros: { id_reserva: string }[] = await ds.query(
       `SELECT id_reserva FROM movimiento_financiero WHERE tipo = 'REINTEGRO'`,
     );
-    // Dos tiquetes: la fuerza mayor reintegra uno por tiquete (2); la cancelación, uno por la compra (1).
-    expect(reintegros).toHaveLength(cancelacion.status === 200 ? 1 : 2);
-    // Nunca se reintegra dos veces: el saldo vuelve al inicial exactamente.
-    expect(await saldoDe(tarjeta)).toBe('500000');
+    const resoluciones: unknown[] = await ds.query(
+      `SELECT 1 FROM resolucion_afectacion`,
+    );
+    expect(resoluciones).toHaveLength(0);
+    if (cancelacion.status === 200) {
+      expect(fuerza.status).toBe(409);
+      expect(reintegros).toHaveLength(1);
+      expect(await saldoDe(tarjeta)).toBe('500000');
+    } else {
+      expect(reintegros).toHaveLength(0);
+      expect(await saldoDe(tarjeta)).toBe('300000');
+      const estado: { estado: string }[] = await ds.query(
+        `SELECT estado FROM reserva WHERE id_reserva = $1`,
+        [compra.id],
+      );
+      expect(estado[0].estado).toBe('PAGADA');
+    }
     await comprobarCadena(tarjeta);
   }, 60_000);
 

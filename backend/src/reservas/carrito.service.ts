@@ -8,7 +8,7 @@ import { MENSAJE_VALIDACION } from '../common/errores/fabrica-errores-validacion
 import { CorreoService } from '../correo/correo.service';
 import { plantillaReservaConfirmada } from '../correo/plantillas/reserva-confirmada';
 import { DisponibilidadService } from '../vuelos/disponibilidad.service';
-import { sumarDigitos } from '../vuelos/dominio/lote-fuerza-mayor';
+import { sumarDigitos } from '../vuelos/dominio/solucion-reserva';
 import { siguienteCodigoReserva } from './codigo-reserva';
 import {
   cabenEnCarrito,

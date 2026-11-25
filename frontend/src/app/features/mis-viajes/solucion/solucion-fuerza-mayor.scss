@@ -1,0 +1,316 @@
+:host {
+  display: block;
+}
+
+.solucion__volver {
+  margin-bottom: 8px;
+}
+
+.solucion__titulo {
+  margin-bottom: 24px;
+}
+
+// Dos columnas (DESIGN.md §7.3): vuelo y viajeros a la izquierda y el resumen fijo a la derecha. En
+// móvil el resumen queda debajo, con el botón a todo el ancho.
+.solucion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+
+.solucion__contenido {
+  display: grid;
+  gap: 24px;
+}
+
+.vuelo,
+.bloque,
+.resumen {
+  box-sizing: border-box;
+  padding: 24px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+  background-color: var(--mat-sys-surface);
+}
+
+.vuelo__encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.vuelo__ruta {
+  margin: 0;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.vuelo__linea {
+  margin: 12px 0 0;
+}
+
+app-aviso {
+  display: flex;
+}
+
+// Un viajero (o toda la reserva con un menor).
+.bloque--error {
+  border-color: var(--mat-sys-error);
+}
+
+.bloque__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.bloque__titulo {
+  margin: 0;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.bloque__detalle {
+  margin: 4px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.insignia-menor {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px 4px 8px;
+  border-radius: var(--mat-sys-corner-full);
+  background-color: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+  font: var(--mat-sys-label-large);
+  font-weight: 700;
+
+  mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+}
+
+.opciones {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+// Tarjeta seleccionable (DESIGN.md §5): borde Acero y radio 12 px; la elegida, Cian suave con borde
+// Marino de 2 px; la que no se puede elegir, sobre Fondo y con su razón visible.
+.opcion {
+  display: block;
+  box-sizing: border-box;
+  padding: 8px 16px 8px 8px;
+  border: 1px solid var(--mat-sys-outline);
+  border-radius: var(--mat-sys-corner-medium);
+  background-color: var(--mat-sys-surface);
+}
+
+.opcion--elegida {
+  padding: 7px 15px 7px 7px;
+  border: 2px solid var(--mat-sys-primary);
+  background-color: var(--mat-sys-primary-container);
+}
+
+.opcion--sin-cupo {
+  --mat-radio-disabled-label-color: var(--mat-sys-on-surface-variant);
+  border-color: var(--mat-sys-outline-variant);
+  background-color: var(--mat-sys-surface-container);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.opcion__cuerpo {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.opcion__cuerpo mat-icon {
+  flex: none;
+  margin-top: 2px;
+}
+
+.opcion__texto {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.opcion__dato {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.opcion__detalle {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.opcion:not(.opcion--sin-cupo) .opcion__texto {
+  color: var(--mat-sys-on-surface);
+}
+
+.opcion__cupos {
+  font-weight: 700;
+}
+
+.opcion__cupos--sin {
+  color: var(--mat-sys-error);
+}
+
+// Vuelos nuevos del viajero.
+.vuelos {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+.vuelos__titulo {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.vuelos__tipo {
+  color: var(--mat-sys-on-surface-variant);
+  font-weight: 400;
+}
+
+.vuelos__vacio {
+  margin: 12px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.bloque__errores {
+  margin-top: 16px;
+}
+
+// Resumen: línea Marino de 2 px sobre el total y el total en tamaño de título (DESIGN.md §7.3).
+.resumen__avance {
+  margin: 0 0 8px;
+}
+
+.resumen__filas {
+  margin: 16px 0 0;
+
+  > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 0;
+    border-top: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  dt {
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 700;
+  }
+}
+
+.resumen__subtitulo {
+  margin: 16px 0 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.cupos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+  }
+}
+
+.resumen__error {
+  margin-top: 12px;
+}
+
+.total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 24px 0 16px;
+  padding-top: 16px;
+  border-top: 2px solid var(--mat-sys-primary);
+}
+
+.total__etiqueta {
+  font-weight: 700;
+}
+
+.total__valor {
+  font-size: 30px;
+  line-height: 1.15;
+}
+
+.resumen__boton {
+  display: flex;
+  width: 100%;
+}
+
+.resumen__faltan {
+  margin: 12px 0 0;
+  font-weight: 700;
+  text-align: center;
+}
+
+.ayuda {
+  margin: 12px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+  line-height: 1.43;
+}
+
+@media (min-width: 1024px) {
+  .solucion {
+    grid-template-columns: minmax(0, 1fr) 380px;
+  }
+
+  .resumen {
+    position: sticky;
+    top: 16px;
+  }
+}
+
+@media (max-width: 599px) {
+  .vuelo,
+  .bloque,
+  .resumen {
+    padding: 16px;
+  }
+
+  .vuelo__ruta,
+  .bloque__titulo {
+    font-size: 20px;
+  }
+
+  .total__valor {
+    font-size: 23px;
+  }
+}

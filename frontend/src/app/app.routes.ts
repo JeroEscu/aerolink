@@ -104,13 +104,6 @@ export const routes: Routes = [
       ),
   },
   {
-    path: 'admin/vuelos/:codigo/cancelar-fuerza-mayor',
-    title: 'Cancelar por fuerza mayor · Aerolink',
-    canActivate: [rolGuard('ADMINISTRADOR')],
-    loadComponent: () =>
-      import('./features/vuelos-admin/fuerza-mayor/fuerza-mayor').then((m) => m.FuerzaMayor),
-  },
-  {
     path: 'vuelos',
     title: 'Buscar vuelos · Aerolink',
     loadComponent: () =>
@@ -184,6 +177,15 @@ export const routes: Routes = [
     loadComponent: () => import('./features/mis-viajes/mis-viajes').then((m) => m.MisViajes),
   },
   {
+    path: 'mis-viajes/:id/solucion',
+    title: 'Elegir la solución · Aerolink',
+    canActivate: [rolGuard('CLIENTE')],
+    loadComponent: () =>
+      import('./features/mis-viajes/solucion/solucion-fuerza-mayor').then(
+        (m) => m.SolucionFuerzaMayor,
+      ),
+  },
+  {
     path: 'mis-viajes/:id',
     title: 'Detalle de la reserva · Aerolink',
     canActivate: [rolGuard('CLIENTE')],
@@ -201,9 +203,7 @@ export const routes: Routes = [
     title: 'Viajeros del carrito · Aerolink',
     canActivate: [rolGuard('CLIENTE')],
     loadComponent: () =>
-      import('./features/carrito/viajeros-carrito/viajeros-carrito').then(
-        (m) => m.ViajerosCarrito,
-      ),
+      import('./features/carrito/viajeros-carrito/viajeros-carrito').then((m) => m.ViajerosCarrito),
   },
   {
     path: 'carrito/confirmar',
@@ -225,9 +225,7 @@ export const routes: Routes = [
     title: 'Compra confirmada · Aerolink',
     canActivate: [rolGuard('CLIENTE')],
     loadComponent: () =>
-      import('./features/pago/compra-confirmada/compra-confirmada').then(
-        (m) => m.CompraConfirmada,
-      ),
+      import('./features/pago/compra-confirmada/compra-confirmada').then((m) => m.CompraConfirmada),
   },
   { path: '**', redirectTo: '' },
 ];

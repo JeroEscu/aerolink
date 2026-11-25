@@ -212,6 +212,32 @@ describe('MisViajes (HU-15, R5; HU-16, R6)', () => {
       expect(texto(pestana('Compras'))).toContain('Compras (12)');
     });
 
+    it('F6.1: la pendiente va con «Elige tu solución», plazo y «Elegir solución», sin «Cancelar compra»; el contador la incluye', async () => {
+      await abrir(
+        pagina([]),
+        '/mis-viajes?pestana=compras',
+        paginaCompras([
+          compraLista({
+            id: 'p1',
+            codigo: 'R000500',
+            etiqueta: 'ELIGE_SOLUCION',
+            cancelable: false,
+            plazoSolucion: '2026-11-26T14:41:00.000Z',
+          }),
+          compraLista(),
+        ]),
+      );
+      expect(texto(pestana('Compras'))).toContain('Compras (2)');
+      const [primera, segunda] = Array.from(el().querySelectorAll('app-tarjeta-compra'));
+      expect(texto(primera)).toContain('Elige tu solución');
+      expect(texto(primera)).toContain('Elige antes del 26/11/2026, 09:41');
+      expect(texto(primera)).not.toContain('Cancelar compra');
+      expect(primera.querySelector('a[href="/mis-viajes/p1/solucion"]')?.textContent).toContain(
+        'Elegir solución',
+      );
+      expect(texto(segunda)).toContain('Cancelar compra');
+    });
+
     it('con 12 compras muestra 10 y el paginador de compras', async () => {
       await abrir(
         pagina([]),
@@ -355,6 +381,20 @@ describe('MisViajes (HU-15, R5; HU-16, R6)', () => {
   });
 
   describe('Historial (HU19-V3, H2.1 a H2.3)', () => {
+    it('F6.5: una reembolsada automáticamente lleva su etiqueta', async () => {
+      await abrir(
+        pagina([]),
+        '/mis-viajes?pestana=historial',
+        paginaCompras([]),
+        paginaHistorial([
+          historialItem({ id: 'r1', codigo: 'R000600', etiqueta: 'REEMBOLSADA_AUTOMATICAMENTE' }),
+        ]),
+      );
+      const fila = el().querySelector('app-tarjeta-historial')!;
+      expect(texto(fila)).toContain('Reembolsada automáticamente');
+      expect(fila.querySelector('button')).toBeNull();
+    });
+
     const cuatro = [
       historialItem({ id: 'a', codigo: 'R000401', etiqueta: 'CANCELADA_AEROLINEA' }),
       historialItem({ id: 'b', codigo: 'R000400', etiqueta: 'VENCIDA' }),

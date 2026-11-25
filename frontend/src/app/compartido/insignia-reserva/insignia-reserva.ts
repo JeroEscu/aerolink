@@ -10,12 +10,15 @@ export const DATOS_ETIQUETA: Record<EtiquetaReserva, { texto: string; icono: str
   PAGADA: { texto: 'Pagada', icono: 'check_circle' },
   REALIZADA: { texto: 'Realizada', icono: 'check_circle' },
   CANCELADA_AEROLINEA: { texto: 'Cancelada por la aerolínea', icono: 'error' },
+  ELIGE_SOLUCION: { texto: 'Elige tu solución', icono: 'pending_actions' },
+  REEMBOLSADA_AUTOMATICAMENTE: { texto: 'Reembolsada automáticamente', icono: 'currency_exchange' },
 };
 
 /**
  * Insignia de estado del viaje (DESIGN.md §5): Reservada (reloj, Información), Pagada y Realizada
  * (verificación, Éxito), Vencida (calendario tachado, Aviso), Cancelada (círculo tachado, neutra) y
- * Cancelada por la aerolínea (exclamación, Error). Siempre con icono y texto, sin mayúsculas.
+ * Cancelada por la aerolínea (exclamación, Error), Elige tu solución (Aviso) y Reembolsada
+ * automáticamente (neutra). Siempre con icono y texto, sin mayúsculas.
  */
 @Component({
   selector: 'app-insignia-reserva',

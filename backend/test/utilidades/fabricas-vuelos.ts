@@ -3,6 +3,7 @@ import { Clase } from '../../src/common/enums/clase.enum';
 import { EstadoReserva } from '../../src/common/enums/estado-reserva.enum';
 import { EstadoVuelo } from '../../src/common/enums/estado-vuelo.enum';
 import { siguienteCodigoReserva } from '../../src/reservas/codigo-reserva';
+import { tarjetaDeTiquetesSql } from '../../src/vuelos/dominio/cadena-reserva';
 import {
   PuntoRuta,
   calcularDuracionMinutos,
@@ -408,4 +409,119 @@ export async function crearItemCarrito(
     tiquetes: [],
   });
   return id;
+}
+
+export interface OpcionesResolucion {
+  tipo: 'REINTEGRAR' | 'REPROGRAMAR' | 'REUBICAR';
+  /** La creó el sistema (E7); por defecto falso. */
+  automatica?: boolean;
+  /** `resolucion_afectacion.fecha`; por defecto, ahora. */
+  fecha?: Date;
+  /** REPROGRAMAR y REUBICAR. */
+  codigoVueloNuevo?: number;
+  /** Solo estos tiquetes de la reserva; por defecto, todos. */
+  idsTiquete?: string[];
+}
+
+/**
+ * Resuelve todos los tiquetes de una reserva, solo para preparar datos (020):
+ * inserta una resolución por tiquete y, en REINTEGRAR, un REINTEGRO por tiquete
+ * en la tarjeta del PAGO de la cadena, con su `saldo_posterior` y el saldo. En
+ * REPROGRAMAR y REUBICAR crea además la reserva nueva PAGADA en el vuelo nuevo
+ * (una por llamada, con `id_reserva_origen`, la `fecha_pago` de la de origen y
+ * un T' por tiquete con su clase, viajero, precio y porcentaje, sin PAGO), como
+ * lo deja la solución del comprador (V10, X9).
+ */
+export async function resolverTiquetes(
+  ds: DataSource,
+  idReserva: string,
+  opciones: OpcionesResolucion,
+): Promise<void> {
+  const todos: {
+    id_tiquete: string;
+    precio: string;
+    id_viajero: string;
+    clase: Clase;
+    porcentaje: number;
+  }[] = await ds.query(
+    `SELECT id_tiquete, trunc(precio_pagado)::text AS precio, id_viajero, clase,
+            porcentaje_descuento::int AS porcentaje
+     FROM tiquete WHERE id_reserva = $1 ORDER BY id_tiquete`,
+    [idReserva],
+  );
+  const tiquetes = todos.filter(
+    (t) => !opciones.idsTiquete || opciones.idsTiquete.includes(t.id_tiquete),
+  );
+  const reintegra = opciones.tipo === 'REINTEGRAR';
+  const tarjetas: { id_tiquete: string; id_tarjeta: string }[] = reintegra
+    ? await ds.query(tarjetaDeTiquetesSql(), [
+        tiquetes.map((t) => t.id_tiquete),
+      ])
+    : [];
+  for (const t of tiquetes) {
+    await ds.query(
+      `INSERT INTO resolucion_afectacion (id_tiquete, tipo, codigo_vuelo_nuevo,
+                                          monto_reintegrado, automatica, fecha)
+       VALUES ($1, $2, $3, $4, $5, COALESCE($6::timestamptz, now()))`,
+      [
+        t.id_tiquete,
+        opciones.tipo,
+        reintegra ? null : (opciones.codigoVueloNuevo ?? null),
+        reintegra ? t.precio : null,
+        opciones.automatica ?? false,
+        opciones.fecha ?? null,
+      ],
+    );
+    if (!reintegra) {
+      continue;
+    }
+    const tarjeta = tarjetas.find((x) => x.id_tiquete === t.id_tiquete);
+    if (!tarjeta) {
+      throw new Error(
+        'La reserva de prueba no tiene un PAGO con tarjeta: crea la reserva con `idTarjeta`.',
+      );
+    }
+    const saldo: { saldo: string }[] = await ds.query(
+      `SELECT trunc(saldo)::text AS saldo FROM tarjeta_simulada
+       WHERE id_tarjeta = $1 FOR UPDATE`,
+      [tarjeta.id_tarjeta],
+    );
+    const posterior = (BigInt(saldo[0].saldo) + BigInt(t.precio)).toString();
+    await ds.query(
+      `INSERT INTO movimiento_financiero (id_tarjeta, id_reserva, tipo, monto, saldo_posterior, fecha)
+       VALUES ($1, $2, 'REINTEGRO', $3, $4, COALESCE($5::timestamptz, now()))`,
+      [
+        tarjeta.id_tarjeta,
+        idReserva,
+        t.precio,
+        posterior,
+        opciones.fecha ?? null,
+      ],
+    );
+    await ds.query(
+      `UPDATE tarjeta_simulada SET saldo = $2 WHERE id_tarjeta = $1`,
+      [tarjeta.id_tarjeta, posterior],
+    );
+  }
+  if (!reintegra && tiquetes.length > 0) {
+    const nueva: { id_reserva: string }[] = await ds.query(
+      `INSERT INTO reserva (codigo_reserva, id_cliente, codigo_vuelo, id_reserva_origen,
+                            estado, fecha_pago)
+       SELECT $1::varchar, o.id_cliente, $2::int, o.id_reserva, 'PAGADA', o.fecha_pago
+       FROM reserva o WHERE o.id_reserva = $3
+       RETURNING id_reserva`,
+      [
+        await siguienteCodigoReserva(ds.manager),
+        opciones.codigoVueloNuevo ?? null,
+        idReserva,
+      ],
+    );
+    for (const t of tiquetes) {
+      await ds.query(
+        `INSERT INTO tiquete (id_reserva, id_viajero, clase, precio_pagado, porcentaje_descuento)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [nueva[0].id_reserva, t.id_viajero, t.clase, t.precio, t.porcentaje],
+      );
+    }
+  }
 }

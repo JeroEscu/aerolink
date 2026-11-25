@@ -71,3 +71,6 @@ export const DURACION_MAXIMA_HORAS = 24;
  * separado para las RESERVADA vigentes (reservar) y para las PAGADAS (comprar).
  */
 export const MAX_TIQUETES_POR_CLIENTE_Y_VUELO = 5;
+
+/** Periodo de la tarea que reembolsa las reservas con el plazo de solución vencido, en minutos (E7). */
+export const PERIODO_TAREA_REEMBOLSO_MINUTOS = 5;

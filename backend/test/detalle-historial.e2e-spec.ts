@@ -6,6 +6,7 @@ import { EstadoReserva } from '../src/common/enums/estado-reserva.enum';
 import { EstadoVuelo } from '../src/common/enums/estado-vuelo.enum';
 import { TipoUsuario } from '../src/common/enums/tipo-usuario.enum';
 import { CuerpoError } from '../src/common/errores/error-api';
+import { TareaReembolsoAutomaticoService } from '../src/vuelos/tarea-reembolso-automatico.service';
 import { crearAppE2e } from './utilidades/crear-app-e2e';
 import { crearCuenta } from './utilidades/fabricas';
 import {
@@ -64,6 +65,13 @@ interface Detalle {
   } | null;
   cancelacionAerolinea: { motivo: string | null } | null;
   origen: { id: string; codigo: string } | null;
+  solucion: { plazo: string; puedeElegir: boolean } | null;
+  reembolsoAutomatico: {
+    tipo: string;
+    monto: string;
+    tarjeta: { tipo: string; ultimos4: string };
+    fecha: string | null;
+  } | null;
 }
 
 /**
@@ -97,11 +105,11 @@ describe('Detalle de reservas y compras en el historial (e2e, HU-19)', () => {
     );
     return f[0].u;
   };
-  const cancelarVuelo = (codigo: number, resoluciones: object[]) =>
+  const cancelarVuelo = (codigo: number) =>
     http()
       .post(`/api/admin/vuelos/${codigo}/fuerza-mayor`)
       .set('Authorization', `Bearer ${tokenAdmin}`)
-      .send({ version: 1, motivo: MOTIVO, resoluciones });
+      .send({ version: 1, motivo: 'OTRO', otroMotivo: MOTIVO });
 
   beforeAll(async () => {
     app = await crearAppE2e();
@@ -263,20 +271,32 @@ describe('Detalle de reservas y compras en el historial (e2e, HU-19)', () => {
         fechaCancelacion: enHoras(-2),
         tiquetes: [{ clase: Clase.ECONOMICA }],
       });
-      const r = await cancelarVuelo(v.codigo, [
+      // El administrador solo cancela (E6); la solución de cada viajero la
+      // elige el comprador con el POST de su página (V10).
+      const r = await cancelarVuelo(v.codigo);
+      expect(r.status).toBe(200);
+      const elegir = (id: string, soluciones: unknown[]) =>
+        http()
+          .post(`/api/reservas/${id}/solucion`)
+          .set('Authorization', `Bearer ${token}`)
+          .send({ soluciones });
+      const sa = await elegir(ra.id, [
         { idTiquete: ra.idsTiquete[0], tipo: 'REINTEGRAR' },
         {
           idTiquete: ra.idsTiquete[1],
           tipo: 'REUBICAR',
           codigoVueloNuevo: n2.codigo,
         },
+      ]);
+      expect(sa.status).toBe(200);
+      const sb = await elegir(rb.id, [
         {
           idTiquete: rb.idsTiquete[0],
           tipo: 'REPROGRAMAR',
           codigoVueloNuevo: n1.codigo,
         },
       ]);
-      expect(r.status).toBe(200);
+      expect(sb.status).toBe(200);
       return { v, n1, n2, ra, rb, sinPagar, antes };
     };
 
@@ -386,6 +406,198 @@ describe('Detalle de reservas y compras en el historial (e2e, HU-19)', () => {
       });
       // Sin la noticia no se puede saber si fue V11: no se afirma.
       expect((await detalleDe(m.sinPagar.id)).cancelacionAerolinea).toBeNull();
+    });
+  });
+
+  describe('pendiente de solución y reembolso automático (020 F6.2 a F6.5)', () => {
+    /**
+     * Vuelo nacional Bogotá → Medellín que sale dentro de `horas`, con una compra
+     * de dos viajeros (uno 157250 y otro 100000) pagada con la tarjeta.
+     */
+    const preparar = async (horas: number) => {
+      const v = await crearVuelo(ds, {
+        origen: 'Bogotá',
+        destino: 'Medellín',
+        salida: enHoras(horas),
+      });
+      await crearNoticia(ds, { codigoVuelo: v.codigo });
+      const compra = await crearReserva(ds, {
+        codigoVuelo: v.codigo,
+        idCliente,
+        estado: EstadoReserva.PAGADA,
+        idTarjeta: tarjeta,
+        idsViajero: [
+          await crearViajero(ds, { nombres: 'Ana' }),
+          await crearViajero(ds, { nombres: 'Luis' }),
+        ],
+        tiquetes: [
+          { clase: Clase.ECONOMICA, precioPagado: 157250 },
+          { clase: Clase.ECONOMICA, precioPagado: 100000 },
+        ],
+      });
+      return { v, compra };
+    };
+
+    it('F6.2: la pendiente trae «Elige tu solución», el plazo (salida menos 1 h), el motivo y los viajeros sin solución', async () => {
+      const { v, compra } = await preparar(120);
+      expect((await cancelarVuelo(v.codigo)).status).toBe(200);
+      const d = await detalleDe(compra.id);
+      const filasSalida: { salida: Date }[] = await ds.query(
+        `SELECT salida FROM vuelo WHERE codigo_vuelo = $1`,
+        [v.codigo],
+      );
+      const salida = filasSalida[0].salida;
+      expect(d).toMatchObject({
+        etiqueta: 'ELIGE_SOLUCION',
+        esCompra: true,
+        puedeCancelar: false,
+        puedePagar: false,
+        cancelacionCompra: null,
+        cancelacionCliente: null,
+        reembolsoAutomatico: null,
+        cancelacionAerolinea: { motivo: MOTIVO },
+        solucion: {
+          plazo: new Date(new Date(salida).getTime() - HORA_MS).toISOString(),
+          puedeElegir: true,
+        },
+      });
+      expect(d.viajeros.every((x) => x.solucion === null)).toBe(true);
+      expect(d.movimientos.map((m) => m.tipo)).toEqual(['PAGO']);
+    });
+
+    it('F6.2: el plazo de un vuelo internacional es la salida menos 3 h', async () => {
+      const v = await crearVuelo(ds, {
+        origen: 'Bogotá',
+        destino: 'Miami',
+        salida: enHoras(120),
+      });
+      const compra = await crearReserva(ds, {
+        codigoVuelo: v.codigo,
+        idCliente,
+        estado: EstadoReserva.PAGADA,
+        idTarjeta: tarjeta,
+        tiquetes: [{ clase: Clase.ECONOMICA }],
+      });
+      expect((await cancelarVuelo(v.codigo)).status).toBe(200);
+      const d = await detalleDe(compra.id);
+      const filasSalida: { salida: Date }[] = await ds.query(
+        `SELECT salida FROM vuelo WHERE codigo_vuelo = $1`,
+        [v.codigo],
+      );
+      const salida = filasSalida[0].salida;
+      expect(d.solucion?.plazo).toBe(
+        new Date(new Date(salida).getTime() - 3 * HORA_MS).toISOString(),
+      );
+    });
+
+    it('F6.5: con el plazo vencido y la tarea sin correr es «Reembolsada automáticamente» EN_PROCESO, sin fecha ni «Elegir solución»', async () => {
+      const { v, compra } = await preparar(120);
+      expect((await cancelarVuelo(v.codigo)).status).toBe(200);
+      // El vuelo cancelado "sale" dentro de 30 min: el plazo (1 h antes) ya pasó.
+      await ds.query(
+        `UPDATE vuelo SET salida = $2::timestamptz,
+                llegada = $2::timestamptz + duracion_minutos * interval '1 minute'
+         WHERE codigo_vuelo = $1`,
+        [v.codigo, enHoras(0.5)],
+      );
+      const d = await detalleDe(compra.id);
+      expect(d).toMatchObject({
+        etiqueta: 'REEMBOLSADA_AUTOMATICAMENTE',
+        solucion: null,
+        cancelacionAerolinea: { motivo: MOTIVO },
+        reembolsoAutomatico: {
+          tipo: 'EN_PROCESO',
+          monto: '257250',
+          tarjeta: { tipo: 'DEBITO', ultimos4: await ultimos4De() },
+          fecha: null,
+        },
+      });
+      expect(d.movimientos.map((m) => m.tipo)).toEqual(['PAGO']);
+      expect(d.viajeros.every((x) => x.solucion === null)).toBe(true);
+    });
+
+    it('F6.4: reembolsada por la tarea es VENCIDO con el monto, la tarjeta, la fecha y un REINTEGRO por viajero', async () => {
+      const { v, compra } = await preparar(120);
+      expect((await cancelarVuelo(v.codigo)).status).toBe(200);
+      const plazo = (await detalleDe(compra.id)).solucion!.plazo;
+      const tarea = app.get(TareaReembolsoAutomaticoService);
+      expect(
+        await tarea.reembolsarVencidas(new Date(Date.parse(plazo) + 60_000)),
+      ).toBe(1);
+
+      const d = await detalleDe(compra.id);
+      expect(d).toMatchObject({
+        etiqueta: 'REEMBOLSADA_AUTOMATICAMENTE',
+        solucion: null,
+        cancelacionAerolinea: { motivo: MOTIVO },
+        reembolsoAutomatico: {
+          tipo: 'VENCIDO',
+          monto: '257250',
+          tarjeta: { tipo: 'DEBITO', ultimos4: await ultimos4De() },
+          fecha: expect.any(String) as string,
+        },
+      });
+      expect(d.movimientos.map((m) => [m.tipo, m.monto])).toEqual([
+        ['PAGO', '257250'],
+        ['REINTEGRO', '157250'],
+        ['REINTEGRO', '100000'],
+      ]);
+      expect(d.viajeros.map((x) => x.solucion?.tipo)).toEqual([
+        'REINTEGRAR',
+        'REINTEGRAR',
+      ]);
+    });
+
+    it('F6.4: reembolsada al cancelar sin ventana es SIN_VENTANA, con la fecha de la cancelación', async () => {
+      // Sale en 30 min: al cancelar ya pasó el plazo (nacional: 1 h antes).
+      const { v, compra } = await preparar(0.5);
+      expect((await cancelarVuelo(v.codigo)).status).toBe(200);
+      const d = await detalleDe(compra.id);
+      expect(d).toMatchObject({
+        etiqueta: 'REEMBOLSADA_AUTOMATICAMENTE',
+        solucion: null,
+        cancelacionAerolinea: { motivo: MOTIVO },
+        reembolsoAutomatico: {
+          tipo: 'SIN_VENTANA',
+          monto: '257250',
+          tarjeta: { tipo: 'DEBITO', ultimos4: await ultimos4De() },
+          fecha: expect.any(String) as string,
+        },
+      });
+      const noticia: { fecha_publicacion: Date }[] = await ds.query(
+        `SELECT fecha_publicacion FROM noticia
+         WHERE codigo_vuelo = $1 AND tipo = 'CANCELACION'`,
+        [v.codigo],
+      );
+      expect(d.reembolsoAutomatico!.fecha).toBe(
+        new Date(noticia[0].fecha_publicacion).toISOString(),
+      );
+      expect(d.movimientos.map((m) => m.tipo)).toEqual([
+        'PAGO',
+        'REINTEGRO',
+        'REINTEGRO',
+      ]);
+    });
+
+    it('la compra resuelta por el comprador no trae solución pendiente ni nota de reembolso automático', async () => {
+      const { v, compra } = await preparar(120);
+      expect((await cancelarVuelo(v.codigo)).status).toBe(200);
+      const r = await http()
+        .post(`/api/reservas/${compra.id}/solucion`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          soluciones: compra.idsTiquete.map((idTiquete) => ({
+            idTiquete,
+            tipo: 'REINTEGRAR',
+          })),
+        });
+      expect(r.status).toBe(200);
+      const d = await detalleDe(compra.id);
+      expect(d).toMatchObject({
+        etiqueta: 'CANCELADA_AEROLINEA',
+        solucion: null,
+        reembolsoAutomatico: null,
+      });
     });
   });
 

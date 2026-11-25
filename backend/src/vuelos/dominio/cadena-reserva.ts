@@ -8,7 +8,7 @@ const SALTOS_MAXIMOS = 20;
  * reserva derivada no tiene PAGO propio; la original sí.
  *
  * Único parámetro: `$1` = `uuid[]` de ids de tiquete. Devuelve una fila por
- * tiquete con `id_tiquete`, `id_tarjeta` y `ultimos4` (últimos 4 dígitos del
+ * tiquete con `id_tiquete`, `id_tarjeta`, `tipo` y `ultimos4` (últimos 4 dígitos del
  * número). Es SQL fijo, sin datos del usuario (SEG-2).
  */
 export function tarjetaDeTiquetesSql(): string {
@@ -26,7 +26,7 @@ export function tarjetaDeTiquetesSql(): string {
           SELECT 1 FROM movimiento_financiero m
           WHERE m.id_reserva = c.id_reserva AND m.tipo = 'PAGO')
     )
-    SELECT c.id_tiquete, tj.id_tarjeta, right(tj.numero, 4) AS ultimos4
+    SELECT c.id_tiquete, tj.id_tarjeta, tj.tipo, right(tj.numero, 4) AS ultimos4
     FROM cadena c
     JOIN movimiento_financiero m ON m.id_reserva = c.id_reserva AND m.tipo = 'PAGO'
     JOIN tarjeta_simulada tj ON tj.id_tarjeta = m.id_tarjeta`;

@@ -113,6 +113,33 @@ export class ReservaDto {
   cancelacionAerolinea: CancelacionAerolineaDto | null;
   /** Reserva de la que viene esta compra (V10, clarificación 7); nulo si no viene de otra. */
   origen: ReferenciaCompraDto | null;
+  /** Solo ELIGE_SOLUCION (020): hasta cuándo puede elegir; nulo en las demás. */
+  solucion: SolucionPendienteDto | null;
+  /** Solo REEMBOLSADA_AUTOMATICAMENTE (020); nulo en las demás. */
+  reembolsoAutomatico: ReembolsoAutomaticoDto | null;
+}
+
+export class SolucionPendienteDto {
+  /** ISO 8601: salida del vuelo cancelado menos 1 h (nacional) o 3 h (internacional). */
+  plazo: string;
+  /** Verdadero mientras la página de elegir la solución acepta la confirmación. */
+  puedeElegir: boolean;
+}
+
+/**
+ * Cómo se reembolsó sin que el comprador eligiera (020): `EN_PROCESO` (plazo
+ * vencido que la tarea aún no procesó), `VENCIDO` (lo reembolsó la tarea) o
+ * `SIN_VENTANA` (el vuelo se canceló con el plazo ya vencido). El frontend arma
+ * el texto con estos datos.
+ */
+export class ReembolsoAutomaticoDto {
+  tipo: 'EN_PROCESO' | 'VENCIDO' | 'SIN_VENTANA';
+  /** Dígitos enteros (DAT-3): lo reembolsado o por reembolsar. */
+  monto: string;
+  /** Tarjeta del PAGO de la cadena. */
+  tarjeta: { tipo: 'CREDITO' | 'DEBITO'; ultimos4: string };
+  /** ISO 8601: cuándo se reembolsó; nulo en `EN_PROCESO`. */
+  fecha: string | null;
 }
 
 export class CancelacionClienteDto {

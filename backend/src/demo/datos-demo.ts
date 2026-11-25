@@ -22,7 +22,7 @@ export interface PromocionDemo {
 }
 
 export interface VueloDemo {
-  /** Posición en la tabla (1 a 26); el orden de inserción fija el código. */
+  /** Posición en la tabla (1 a 28); el orden de inserción fija el código. */
   numero: number;
   origen: string;
   destino: string;
@@ -41,9 +41,10 @@ export interface VueloDemo {
   /** Reservas explícitas además de `ventas` (PAGADAS especiales o RESERVADA vigentes). */
   reservasExtra?: ReservaExtraDemo[];
   /**
-   * Cancelación por fuerza mayor ya sembrada (011): una reserva PAGADA de este
-   * vuelo cuyos tiquetes se reubicaron a otro, con su reserva derivada y la
-   * noticia CANCELACION. Solo en vuelos CANCELADO.
+   * Cancelación por fuerza mayor ya sembrada (011, 020): una reserva PAGADA de
+   * este vuelo y la noticia CANCELACION. La reserva queda resuelta por el
+   * comprador (reubicada, con su reserva derivada), pendiente de solución o
+   * reembolsada automáticamente. Solo en vuelos CANCELADO.
    */
   cancelacionSembrada?: CancelacionSembradaDemo;
   imagen?: ImagenDemo;
@@ -60,13 +61,32 @@ export interface ReservaExtraDemo {
   tiquetes: TiqueteExtraDemo[];
 }
 
-export interface CancelacionSembradaDemo {
+/**
+ * Cómo queda la reserva afectada (020): `REUBICADA` la resolvió su comprador
+ * (E6); `PENDIENTE` espera su elección, con el plazo todavía lejos (E6);
+ * `REEMBOLSADA_AUTOMATICA` se reembolsó sin ventana al cancelar (E7).
+ */
+export type CancelacionSembradaDemo = {
   /** Motivo que lleva la noticia CANCELACION. */
   motivo: string;
   /** Clases de los tiquetes de la reserva afectada. */
   tiquetes: Clase[];
-  /** Número (de la tabla) del vuelo al que se reubicaron. */
-  numeroVueloNuevo: number;
+} & (
+  | {
+      solucion: 'REUBICADA';
+      /** Número (de la tabla) del vuelo al que se reubicaron. */
+      numeroVueloNuevo: number;
+    }
+  | { solucion: 'PENDIENTE' | 'REEMBOLSADA_AUTOMATICA' }
+);
+
+/**
+ * Instante de la noticia CANCELACION sembrada: un minuto antes de «ahora». La
+ * `fecha` de las resoluciones y de los REINTEGRO automáticos es la misma, igual
+ * que en la transacción real (la 019 reconoce así el reembolso sin ventana).
+ */
+export function fechaCancelacionDemo(ahora: Date): Date {
+  return new Date(ahora.getTime() - 60_000);
 }
 
 const programado = EstadoVuelo.PROGRAMADO;
@@ -122,6 +142,7 @@ export const VUELOS_DEMO: readonly VueloDemo[] = [
     cancelacionSembrada: {
       motivo: 'Cierre del aeropuerto por tormenta eléctrica',
       tiquetes: [Clase.ECONOMICA, Clase.ECONOMICA],
+      solucion: 'REUBICADA',
       numeroVueloNuevo: 1,
     },
   },
@@ -412,6 +433,42 @@ export const VUELOS_DEMO: readonly VueloDemo[] = [
     costoPrimera: 330_000,
     promociones: [],
   },
+  {
+    // 020, E6: cancelado con el plazo para elegir todavía lejos (la salida menos
+    // 1 h): la reserva sembrada espera la solución de su comprador. El vuelo 1
+    // (misma ruta) es su candidato para reprogramar.
+    numero: 27,
+    origen: 'Pereira',
+    destino: 'Bogotá',
+    dia: 4,
+    hora: '10:30',
+    estado: EstadoVuelo.CANCELADO,
+    costoEconomica: 165_000,
+    costoPrimera: 345_000,
+    promociones: [],
+    cancelacionSembrada: {
+      motivo: 'Huelga o paro del personal',
+      tiquetes: [Clase.ECONOMICA, Clase.ECONOMICA, Clase.ECONOMICA],
+      solucion: 'PENDIENTE',
+    },
+  },
+  {
+    // 020, E7: se canceló cuando ya no había tiempo para elegir (sale en menos
+    // de 1 h), así que el reembolso fue inmediato y automático, sin ventana.
+    numero: 28,
+    origen: 'Santa Marta',
+    destino: 'Bogotá',
+    enMinutos: 30,
+    estado: EstadoVuelo.CANCELADO,
+    costoEconomica: 205_000,
+    costoPrimera: 440_000,
+    promociones: [],
+    cancelacionSembrada: {
+      motivo: 'Emergencia en la pista',
+      tiquetes: [Clase.ECONOMICA, Clase.ECONOMICA],
+      solucion: 'REEMBOLSADA_AUTOMATICA',
+    },
+  },
 ];
 
 /** Nombres de las ciudades que usa la tabla (se buscan por nombre en la base). */
@@ -485,6 +542,11 @@ export interface ReservaDemo {
   /** Reserva de origen cuyos tiquetes se reubicaron: todos van al mismo vuelo. */
   reubicadaAVuelo?: number;
   /**
+   * Reserva reembolsada sola al cancelar el vuelo sin ventana (020, E7):
+   * resolución REINTEGRAR automática y un REINTEGRO por tiquete.
+   */
+  reembolsadaAutomatica?: boolean;
+  /**
    * RESERVADA o VENCIDA: minutos desde su creación (por defecto, 60). El
    * vencimiento sale de J6: 24 h desde la creación o el cierre de ventas, lo
    * que ocurra primero.
@@ -507,9 +569,10 @@ export const documentoDemo = (n: number): string =>
  * Reparte las ventas y las reservas de cada vuelo (011): un comprador por
  * reserva (RF-20: nadie pasa de 5 tiquetes en un vuelo), un viajero por tiquete
  * (B2) y ningún menor sin un adulto en su reserva (RF-27). Los documentos y
- * compradores se numeran en el orden de la lista. La cancelación sembrada
- * agrega la reserva de origen (comprador `CLIENTE_COMPRADOR_DEMO`) y su reserva
- * derivada en el vuelo nuevo, con los mismos viajeros. Al final van las reservas
+ * compradores se numeran en el orden de la lista. Cada cancelación sembrada
+ * agrega la reserva afectada (comprador `CLIENTE_COMPRADOR_DEMO`): la reubicada
+ * lleva además su reserva derivada en el vuelo nuevo, con los mismos viajeros;
+ * la pendiente y la reembolsada automática no tienen derivada. Al final van las reservas
  * de `laura.demo` (Z3).
  */
 export function reservasDemo(
@@ -571,16 +634,21 @@ export function reservasDemo(
         estado: 'PAGADA',
         comprador: CLIENTE_COMPRADOR_DEMO,
         tiquetes: tiquetesDe(c.tiquetes.map((clase) => ({ clase }))),
-        reubicadaAVuelo: c.numeroVueloNuevo,
       };
+      if (c.solucion === 'REEMBOLSADA_AUTOMATICA') {
+        origen.reembolsadaAutomatica = true;
+      }
       reservas.push(origen);
-      reservas.push({
-        numeroVuelo: c.numeroVueloNuevo,
-        estado: 'PAGADA',
-        comprador: CLIENTE_COMPRADOR_DEMO,
-        tiquetes: origen.tiquetes.map((t) => ({ ...t })),
-        indiceOrigen: reservas.length - 1,
-      });
+      if (c.solucion === 'REUBICADA') {
+        origen.reubicadaAVuelo = c.numeroVueloNuevo;
+        reservas.push({
+          numeroVuelo: c.numeroVueloNuevo,
+          estado: 'PAGADA',
+          comprador: CLIENTE_COMPRADOR_DEMO,
+          tiquetes: origen.tiquetes.map((t) => ({ ...t })),
+          indiceOrigen: reservas.length - 1,
+        });
+      }
     }
   }
 

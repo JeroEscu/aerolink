@@ -20,33 +20,35 @@ describe('FuerzaMayorApiService', () => {
 
   afterEach(() => controlador.verify());
 
-  it('obtener() pide la pantalla del vuelo', async () => {
-    const promesa = servicio.obtener('1005');
-    const peticion = controlador.expectOne(URL);
-    expect(peticion.request.method).toBe('GET');
-    peticion.flush({ vuelo: { codigo: 1005 } });
-    expect(await promesa).toEqual({ vuelo: { codigo: 1005 } });
-  });
-
-  it('confirmar() hace POST con version, motivo y resoluciones', async () => {
-    const datos = {
-      version: 2,
-      motivo: 'Cierre del aeropuerto',
-      resoluciones: [
-        { idTiquete: 't1', tipo: 'REPROGRAMAR' as const, codigoVueloNuevo: 1020 },
-        { idTiquete: 't2', tipo: 'REINTEGRAR' as const },
-      ],
-    };
-    const promesa = servicio.confirmar(1005, datos);
+  it('confirmar() hace POST solo con version y motivo', async () => {
+    const promesa = servicio.confirmar(1005, { version: 2, motivo: 'HUELGA' });
     const peticion = controlador.expectOne(URL);
     expect(peticion.request.method).toBe('POST');
-    expect(peticion.request.body).toEqual(datos);
+    expect(peticion.request.body).toEqual({ version: 2, motivo: 'HUELGA' });
+    peticion.flush({ codigo: 1005, estado: 'CANCELADO', compradoresAvisados: 2 });
+    const resultado = await promesa;
+    expect(resultado.estado).toBe('CANCELADO');
+    expect(resultado.compradoresAvisados).toBe(2);
+  });
+
+  it('confirmar() con «Otro» envía otroMotivo', async () => {
+    const promesa = servicio.confirmar(1005, {
+      version: 2,
+      motivo: 'OTRO',
+      otroMotivo: 'Cierre por la visita oficial',
+    });
+    const peticion = controlador.expectOne(URL);
+    expect(peticion.request.body).toEqual({
+      version: 2,
+      motivo: 'OTRO',
+      otroMotivo: 'Cierre por la visita oficial',
+    });
     peticion.flush({ codigo: 1005, estado: 'CANCELADO' });
-    expect((await promesa).estado).toBe('CANCELADO');
+    await promesa;
   });
 
   it('propaga el error de HTTP', async () => {
-    const promesa = servicio.obtener('abc');
+    const promesa = servicio.confirmar('abc', { version: 1, motivo: 'HUELGA' });
     controlador
       .expectOne(`${environment.apiUrl}/admin/vuelos/abc/fuerza-mayor`)
       .flush({ codigo: 'NO_ENCONTRADO' }, { status: 404, statusText: 'Not Found' });

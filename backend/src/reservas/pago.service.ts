@@ -15,7 +15,7 @@ import { ultimos4 } from '../finanzas/dominio/reglas-billetera';
 import { encadenarSaldos } from '../finanzas/dominio/saldos';
 import { DisponibilidadService } from '../vuelos/disponibilidad.service';
 import { fechaHoraColombia } from '../vuelos/dominio/hora-vuelo';
-import { sumarDigitos } from '../vuelos/dominio/lote-fuerza-mayor';
+import { sumarDigitos } from '../vuelos/dominio/solucion-reserva';
 import { siguienteCodigoReserva } from './codigo-reserva';
 import { mensajeLimiteComprados } from './dominio/reglas-carrito';
 import {

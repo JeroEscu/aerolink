@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { CompraCancelada } from '../modelos/compra';
+import { PaginaSolucion, ResultadoSolucion, SolucionEnvio } from '../modelos/fuerza-mayor';
 import {
   Cotizacion,
   PaginaCompras,
@@ -72,6 +73,24 @@ export class ReservasApiService {
   cancelarCompra(id: string): Promise<CompraCancelada> {
     return firstValueFrom(
       this.http.post<CompraCancelada>(`${environment.apiUrl}/compras/${id}/cancelacion`, null),
+    );
+  }
+
+  /**
+   * Datos para elegir la solución de una compra de un vuelo cancelado por fuerza mayor (HU-12).
+   * 409 `SOLUCION_NO_DISPONIBLE` si ya tiene solución o no aplica; 409 `PLAZO_VENCIDO` si pasó el plazo.
+   */
+  obtenerSolucion(id: string): Promise<PaginaSolucion> {
+    return firstValueFrom(this.http.get<PaginaSolucion>(`${this.base}/${id}/solucion`));
+  }
+
+  /**
+   * Confirma la solución de todos los viajeros (sin cambio posterior). 400 `VALIDACION` (con
+   * `errores`), 409 `CUPO_INSUFICIENTE` (con `errores`), `PLAZO_VENCIDO` o `SOLUCION_NO_DISPONIBLE`.
+   */
+  confirmarSolucion(id: string, soluciones: SolucionEnvio[]): Promise<ResultadoSolucion> {
+    return firstValueFrom(
+      this.http.post<ResultadoSolucion>(`${this.base}/${id}/solucion`, { soluciones }),
     );
   }
 }

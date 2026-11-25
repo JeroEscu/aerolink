@@ -1,5 +1,7 @@
+import { DateTime } from 'luxon';
 import { Clase } from '../../common/enums/clase.enum';
 import { TipoResolucion } from '../../common/enums/tipo-resolucion.enum';
+import { TipoTarjeta } from '../../common/enums/tipo-tarjeta.enum';
 import { formatearPesos } from '../../noticias/plantillas-noticia';
 import { plantillaBase } from './base';
 
@@ -40,12 +42,21 @@ export interface DatosCorreoComprador {
   tiquetes: SolucionTiquete[];
   /** Últimos 4 dígitos de la tarjeta del reintegro; solo si algún tiquete se reintegra. */
   tarjetaUltimos4?: string;
+  /** Reembolso del sistema por plazo vencido (E7): antepone el aviso de que no se eligió a tiempo. */
+  automatico?: boolean;
 }
 
 export interface DatosCorreoViajero {
   vuelo: DatosVueloCancelado;
   tiquete: SolucionTiquete;
+  /** Reembolso del sistema por plazo vencido (E7). */
+  automatico?: boolean;
 }
+
+export const AVISO_AUTOMATICO_COMPRADOR =
+  'No se eligió una solución a tiempo, así que reembolsamos tu compra.';
+export const AVISO_AUTOMATICO_VIAJERO =
+  'No se eligió una solución a tiempo, así que reembolsamos tu tiquete.';
 
 export interface DatosCorreoReservaSinPago {
   vuelo: DatosVueloCancelado;
@@ -93,6 +104,7 @@ export function plantillaFuerzaMayorComprador(datos: DatosCorreoComprador) {
   const titulo = `Cancelamos el vuelo ${datos.vuelo.codigoVuelo} por fuerza mayor`;
   const parrafos = [
     ...encabezado(datos.vuelo),
+    ...(datos.automatico ? [AVISO_AUTOMATICO_COMPRADOR] : []),
     `Esto cambia tu reserva ${datos.codigoReserva}:`,
     ...datos.tiquetes.map(lineaTiquete),
   ];
@@ -113,6 +125,7 @@ export function plantillaFuerzaMayorViajero(datos: DatosCorreoViajero) {
   const titulo = `Cancelamos el vuelo ${datos.vuelo.codigoVuelo} por fuerza mayor`;
   const parrafos = [
     ...encabezado(datos.vuelo),
+    ...(datos.automatico ? [AVISO_AUTOMATICO_VIAJERO] : []),
     'Esto cambia tu tiquete:',
     lineaTiquete(datos.tiquete),
     'Lamentamos el inconveniente.',
@@ -132,6 +145,105 @@ export function plantillaFuerzaMayorReservaSinPago(
     ...encabezado(datos.vuelo),
     `Tu reserva ${datos.codigoReserva}, que aún no estaba pagada, quedó cancelada.`,
     'Lamentamos el inconveniente.',
+  ];
+  return { asunto: titulo, html: plantillaBase({ titulo, parrafos }) };
+}
+
+/* ---------- Fuerza mayor elegida por el cliente (feature 020, E8) ---------- */
+
+const NOMBRE_TARJETA: Record<TipoTarjeta, string> = {
+  [TipoTarjeta.CREDITO]: 'Crédito',
+  [TipoTarjeta.DEBITO]: 'Débito',
+};
+
+/** «DD/MM/AAAA a las HH:MM», en la hora de Colombia (E8). */
+export function textoPlazoColombia(plazo: Date): string {
+  const fecha = DateTime.fromJSDate(plazo, { zone: 'America/Bogota' });
+  return `${fecha.toFormat('dd/MM/yyyy')} a las ${fecha.toFormat('HH:mm')}`;
+}
+
+export interface DatosAvisoSolucion {
+  vuelo: DatosVueloCancelado;
+  codigoReserva: string;
+  viajeros: { viajero: string; clase: Clase }[];
+  plazo: Date;
+  /** Enlace a `/mis-viajes/<id>/solucion`. */
+  enlace: string;
+}
+
+/**
+ * Correo 1 (E8): al comprador de cada reserva pendiente. Vuelo cancelado, motivo,
+ * viajeros con su clase, plazo en hora de Colombia y el enlace a la página donde
+ * elige la solución.
+ */
+export function plantillaFuerzaMayorAvisoSolucion(datos: DatosAvisoSolucion) {
+  const titulo = `Tu vuelo ${datos.vuelo.codigoVuelo} fue cancelado: elige qué hacemos con tu compra ${datos.codigoReserva}`;
+  const parrafos = [
+    ...encabezado(datos.vuelo),
+    `Viajeros de tu compra ${datos.codigoReserva}:`,
+    ...datos.viajeros.map((v) => `${v.viajero} (${NOMBRE_CLASE[v.clase]})`),
+    `Tienes hasta el ${textoPlazoColombia(datos.plazo)} (hora de Colombia) para elegir la solución de cada viajero.`,
+    'Si no eliges antes del plazo, reembolsaremos todo a la tarjeta del pago.',
+  ];
+  return {
+    asunto: titulo,
+    html: plantillaBase({
+      titulo,
+      parrafos,
+      enlace: { texto: 'Elegir la solución', url: datos.enlace },
+    }),
+  };
+}
+
+/**
+ * Correo 2 (E8): al viajero que no es el comprador. Informativo, sin enlace, sin
+ * plazo y sin el nombre del comprador.
+ */
+export function plantillaFuerzaMayorInformativoViajero(datos: {
+  vuelo: DatosVueloCancelado;
+}) {
+  const titulo = `Tu vuelo ${datos.vuelo.codigoVuelo} fue cancelado`;
+  const parrafos = [
+    ...encabezado(datos.vuelo),
+    'Quien hizo la compra elegirá la solución; te avisaremos por correo.',
+  ];
+  return { asunto: titulo, html: plantillaBase({ titulo, parrafos }) };
+}
+
+export interface DatosReembolsoInmediatoComprador {
+  vuelo: DatosVueloCancelado;
+  codigoReserva: string;
+  /** Dígitos enteros (DAT-3): suma de los tiquetes reembolsados. */
+  monto: string;
+  tarjeta: { tipo: TipoTarjeta; ultimos4: string };
+}
+
+/**
+ * Correo 3, versión sin ventana (E7, E8): al comprador cuando el vuelo se
+ * cancela cuando ya no queda tiempo para elegir y se reembolsa de inmediato.
+ */
+export function plantillaFuerzaMayorReembolsoInmediatoComprador(
+  datos: DatosReembolsoInmediatoComprador,
+) {
+  const titulo = `Cancelamos el vuelo ${datos.vuelo.codigoVuelo} y reembolsamos tu compra ${datos.codigoReserva}`;
+  const parrafos = [
+    ...encabezado(datos.vuelo),
+    `Reembolsamos ${formatearPesos(datos.monto)} a ${NOMBRE_TARJETA[datos.tarjeta.tipo]} •••• ${datos.tarjeta.ultimos4}. Lamentamos los inconvenientes`,
+  ];
+  return { asunto: titulo, html: plantillaBase({ titulo, parrafos }) };
+}
+
+/**
+ * Correo 3, versión sin ventana (E8): al viajero que no es el comprador. Sin
+ * monto ni tarjeta.
+ */
+export function plantillaFuerzaMayorReembolsoInmediatoViajero(datos: {
+  vuelo: DatosVueloCancelado;
+}) {
+  const titulo = `Cancelamos el vuelo ${datos.vuelo.codigoVuelo} y reembolsamos tu tiquete`;
+  const parrafos = [
+    ...encabezado(datos.vuelo),
+    'Reembolsamos tu tiquete. Lamentamos los inconvenientes',
   ];
   return { asunto: titulo, html: plantillaBase({ titulo, parrafos }) };
 }

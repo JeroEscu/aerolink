@@ -120,4 +120,25 @@ describe('ReservasApiService', () => {
     });
     expect((await promesa).reintegro.monto).toBe('306000');
   });
+
+  it('obtenerSolucion() hace GET /reservas/:id/solucion', async () => {
+    const promesa = servicio.obtenerSolucion('abc-123');
+    const peticion = http.expectOne(`${base}/abc-123/solucion`);
+    expect(peticion.request.method).toBe('GET');
+    peticion.flush({ idReserva: 'abc-123', codigoReserva: 'R000500', viajeros: [] });
+    expect((await promesa).codigoReserva).toBe('R000500');
+  });
+
+  it('confirmarSolucion() hace POST /reservas/:id/solucion con la lista de soluciones', async () => {
+    const soluciones = [
+      { idTiquete: 't1', tipo: 'REPROGRAMAR' as const, codigoVueloNuevo: 1021 },
+      { idTiquete: 't2', tipo: 'REINTEGRAR' as const },
+    ];
+    const promesa = servicio.confirmarSolucion('abc-123', soluciones);
+    const peticion = http.expectOne(`${base}/abc-123/solucion`);
+    expect(peticion.request.method).toBe('POST');
+    expect(peticion.request.body).toEqual({ soluciones });
+    peticion.flush({ idReserva: 'abc-123', codigoReserva: 'R000500', totalReembolsado: '180000' });
+    expect((await promesa).totalReembolsado).toBe('180000');
+  });
 });

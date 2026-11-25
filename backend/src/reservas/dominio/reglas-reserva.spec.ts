@@ -21,6 +21,11 @@ import {
   vencimientoReserva,
   venceHoy,
 } from './reglas-reserva';
+import {
+  pendienteVencidaSql,
+  pendienteVigenteSql,
+  reembolsoAutomaticoSql,
+} from '../../vuelos/dominio/pendiente-solucion';
 
 const HORA = 3_600_000;
 const AHORA = new Date('2026-11-20T15:00:00.000Z');
@@ -401,34 +406,154 @@ describe('mensajes de compra no cancelable', () => {
   });
 });
 
-describe('etiquetaReserva (L4, V4, V5)', () => {
+describe('etiquetaReserva (L4, V4, V5, E6, E7)', () => {
   const { PROGRAMADO, REALIZADO, CANCELADO } = EstadoVuelo;
+  // [descripción, estado, vencida, vuelo efectivo, pendiente, plazoVencido, automatica, esperada]
   it.each([
-    ['RESERVADA vigente', 'RESERVADA', false, PROGRAMADO, 'RESERVADA'],
-    ['RESERVADA con el plazo pasado', 'RESERVADA', true, PROGRAMADO, 'VENCIDA'],
-    ['VENCIDA guardada', 'VENCIDA', false, PROGRAMADO, 'VENCIDA'],
-    ['CANCELADA', 'CANCELADA', false, PROGRAMADO, 'CANCELADA'],
+    [
+      'RESERVADA vigente',
+      'RESERVADA',
+      false,
+      PROGRAMADO,
+      false,
+      false,
+      false,
+      'RESERVADA',
+    ],
+    [
+      'RESERVADA con el plazo pasado',
+      'RESERVADA',
+      true,
+      PROGRAMADO,
+      false,
+      false,
+      false,
+      'VENCIDA',
+    ],
+    [
+      'VENCIDA guardada',
+      'VENCIDA',
+      false,
+      PROGRAMADO,
+      false,
+      false,
+      false,
+      'VENCIDA',
+    ],
+    [
+      'CANCELADA',
+      'CANCELADA',
+      false,
+      PROGRAMADO,
+      false,
+      false,
+      false,
+      'CANCELADA',
+    ],
     [
       'CANCELADA de un vuelo cancelado',
       'CANCELADA',
       false,
       CANCELADO,
+      true,
+      false,
+      false,
       'CANCELADA',
     ],
-    ['PAGADA de un vuelo por salir', 'PAGADA', false, PROGRAMADO, 'PAGADA'],
-    ['PAGADA de un vuelo REALIZADO', 'PAGADA', false, REALIZADO, 'REALIZADA'],
     [
-      'PAGADA de un vuelo CANCELADO',
+      'PAGADA de un vuelo por salir',
+      'PAGADA',
+      false,
+      PROGRAMADO,
+      false,
+      false,
+      false,
+      'PAGADA',
+    ],
+    [
+      'PAGADA de un vuelo REALIZADO',
+      'PAGADA',
+      false,
+      REALIZADO,
+      false,
+      false,
+      false,
+      'REALIZADA',
+    ],
+    [
+      'PAGADA de un vuelo CANCELADO resuelta por el comprador',
       'PAGADA',
       false,
       CANCELADO,
+      false,
+      false,
+      false,
       'CANCELADA_AEROLINEA',
     ],
-  ] as const)('%s', (_d, estado, vencida, vueloEfectivo, esperada) => {
-    expect(
-      etiquetaReserva({ estado, vencida, estadoVueloEfectivo: vueloEfectivo }),
-    ).toBe(esperada);
-  });
+    [
+      'PAGADA de un vuelo CANCELADO pendiente con plazo vigente',
+      'PAGADA',
+      false,
+      CANCELADO,
+      true,
+      false,
+      false,
+      'ELIGE_SOLUCION',
+    ],
+    [
+      'PAGADA de un vuelo CANCELADO pendiente con plazo vencido',
+      'PAGADA',
+      false,
+      CANCELADO,
+      true,
+      true,
+      false,
+      'REEMBOLSADA_AUTOMATICAMENTE',
+    ],
+    [
+      'PAGADA de un vuelo CANCELADO con resolución automática',
+      'PAGADA',
+      false,
+      CANCELADO,
+      false,
+      true,
+      true,
+      'REEMBOLSADA_AUTOMATICAMENTE',
+    ],
+    [
+      'pendiente de un vuelo por salir (no aplica)',
+      'PAGADA',
+      false,
+      PROGRAMADO,
+      true,
+      false,
+      false,
+      'PAGADA',
+    ],
+  ] as const)(
+    '%s',
+    (
+      _d,
+      estado,
+      vencida,
+      vueloEfectivo,
+      pendiente,
+      plazoVencido,
+      automatica,
+      esperada,
+    ) => {
+      expect(
+        etiquetaReserva({
+          estado,
+          vencida,
+          estadoVueloEfectivo: vueloEfectivo,
+          pendiente,
+          plazoVencido,
+          automatica,
+        }),
+      ).toBe(esperada);
+    },
+  );
 });
 
 describe('etiquetaReservaSql e historialSql', () => {
@@ -438,6 +563,15 @@ describe('etiquetaReservaSql e historialSql', () => {
       "r.estado = 'RESERVADA' AND r.fecha_vencimiento <= now() THEN 'VENCIDA'",
     );
     expect(sql).toContain(
+      `${pendienteVigenteSql('r', 'v')} THEN 'ELIGE_SOLUCION'`,
+    );
+    expect(sql).toContain(
+      `${pendienteVencidaSql('r', 'v')} THEN 'REEMBOLSADA_AUTOMATICAMENTE'`,
+    );
+    expect(sql).toContain(
+      `r.estado = 'PAGADA' AND v.estado = 'CANCELADO' AND ${reembolsoAutomaticoSql('r')} THEN 'REEMBOLSADA_AUTOMATICAMENTE'`,
+    );
+    expect(sql).toContain(
       "r.estado = 'PAGADA' AND v.estado = 'CANCELADO' THEN 'CANCELADA_AEROLINEA'",
     );
     expect(sql).toContain(
@@ -445,7 +579,16 @@ describe('etiquetaReservaSql e historialSql', () => {
     );
     expect(sql).toContain('ELSE r.estado');
   });
-  it('el filtro del historial deja fuera lo vigente y lo que está por salir', () => {
+  it('el orden de las ramas pone la pendiente antes que CANCELADA_AEROLINEA', () => {
+    const sql = etiquetaReservaSql('r', 'v');
+    const vigente = sql.indexOf("THEN 'ELIGE_SOLUCION'");
+    const vencida = sql.indexOf("THEN 'REEMBOLSADA_AUTOMATICAMENTE'");
+    const aerolinea = sql.indexOf("THEN 'CANCELADA_AEROLINEA'");
+    expect(vigente).toBeGreaterThan(-1);
+    expect(vigente).toBeLessThan(vencida);
+    expect(vencida).toBeLessThan(aerolinea);
+  });
+  it('el filtro del historial deja fuera lo vigente, lo que está por salir y las pendientes con plazo vigente', () => {
     const sql = historialSql('r', 'v');
     expect(sql).toContain("r.estado IN ('VENCIDA', 'CANCELADA')");
     expect(sql).toContain(
@@ -454,6 +597,8 @@ describe('etiquetaReservaSql e historialSql', () => {
     expect(sql).toContain(
       "r.estado = 'PAGADA' AND NOT (v.estado = 'PROGRAMADO' AND v.salida > now())",
     );
+    expect(sql).toContain(`AND NOT ${pendienteVigenteSql('r', 'v')}`);
+    expect(sql).not.toContain(pendienteVencidaSql('r', 'v'));
   });
   it('rechazan un alias que no es un identificador', () => {
     expect(() => etiquetaReservaSql('r; DROP', 'v')).toThrow();

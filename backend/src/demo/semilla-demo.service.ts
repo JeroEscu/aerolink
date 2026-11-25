@@ -34,6 +34,7 @@ import {
 import { formatearCodigoReserva } from '../reservas/codigo-reserva';
 import {
   CIUDADES_DEMO,
+  CLIENTE_COMPRADOR_DEMO,
   CLIENTES_DEMO,
   ClienteDemo,
   DOMINIO_DEMO,
@@ -47,6 +48,7 @@ import {
   VUELOS_DEMO,
   VueloDemo,
   compradoresDemo,
+  fechaCancelacionDemo,
   fechaNacimientoDemo,
   reservasDemo,
   salidaDemo,
@@ -123,7 +125,9 @@ interface ClienteSembrado {
 /**
  * `seed:demo` (BD-5, T5): borra y recrea los datos de vuelos y los clientes
  * `@example.test` con vuelos, ventas, reservas sin pagar, una cancelación por
- * fuerza mayor ya hecha, promociones y noticias de muestra (un cliente por reserva).
+ * fuerza mayor ya resuelta por su comprador, otra pendiente de solución y otra
+ * reembolsada automáticamente (020), promociones y noticias de muestra (un cliente
+ * por reserva).
  * Inserta directo con SQL parametrizado: no usa `NoticiasService` ni
  * `CorreoService`, así que no envía correos. Solo a mano; se niega con
  * `NODE_ENV=production`.
@@ -188,6 +192,7 @@ export class SemillaDemoService {
       `Datos de demostración listos: ${vuelos.length} vuelos, ${reservas.length} reservas y ${CLIENTES_DEMO.length + compradores.length} clientes de prueba.`,
       `Clientes: ${CLIENTES_DEMO.map((c) => c.usuario).join(', ')}, y un comprador por reserva (${compradores[0]?.usuario ?? ''}…) (contraseña: la de DEMO_CONTRASENA).`,
       `Z3: ${LAURA.usuario} (reservas, compras, carrito, tarjeta vencida) y mateo.demo (menor de edad).`,
+      `Fuerza mayor: ${CLIENTE_COMPRADOR_DEMO} tiene una compra con solución elegida, una pendiente de elegir y una reembolsada automáticamente.`,
     ].join('\n');
   }
 
@@ -500,7 +505,7 @@ export class SemillaDemoService {
               salidaHora,
               d.cancelacionSembrada.motivo,
             ),
-            new Date(datos.ahora.getTime() - 60_000),
+            fechaCancelacionDemo(datos.ahora),
             codigo,
           ],
         );
@@ -533,9 +538,11 @@ export class SemillaDemoService {
    * tipo OTRO), tiquetes con el precio final y el porcentaje del momento, los
    * carritos con sus ítems (sin tiquetes) y un movimiento PAGO por reserva PAGADA
    * original, en orden cronológico por tarjeta, con `saldo_posterior` encadenado
-   * y el saldo final de cada tarjeta (W2, W6). La cancelación sembrada agrega la
+   * y el saldo final de cada tarjeta (W2, W6). Cada cancelación sembrada agrega la
    * reserva derivada con `id_reserva_origen`, sin PAGO propio y con la
-   * `fecha_pago` de su origen, y las resoluciones REUBICAR de la de origen.
+   * `fecha_pago` de su origen, y las resoluciones REUBICAR de la de origen (las
+   * eligió el comprador). La reserva pendiente no lleva resoluciones y la
+   * reembolsada automáticamente, REINTEGRAR automáticas con sus REINTEGRO (020).
    * Fechas: J6 para las RESERVADA y las VENCIDA; las PAGADA se crean y se pagan
    * a la vez, un día antes de ahora o dos días antes de la salida (lo primero).
    */
@@ -775,6 +782,66 @@ export class SemillaDemoService {
         [idReserva.get(i), codigos.get(reservas[i].reubicadaAVuelo!)],
       );
     }
+
+    // Reservas reembolsadas solas al cancelar el vuelo sin ventana (020, E7).
+    for (const i of posiciones.filter(
+      (x) => reservas[x].reembolsadaAutomatica,
+    )) {
+      await this.reembolsarSinVentana(
+        m,
+        idReserva.get(i)!,
+        clientes.get(reservas[i].comprador)!.idTarjeta!,
+        ahora,
+      );
+    }
+  }
+
+  /**
+   * Reembolso automático de una reserva sin ventana (020, E7), como lo deja
+   * `aplicarReembolsos`: una resolución REINTEGRAR `automatica` por tiquete y un
+   * REINTEGRO por tiquete con su `saldo_posterior` encadenado desde el saldo de
+   * la tarjeta del PAGO, que vuelve a subir. La `fecha` de ambos es la de la
+   * noticia CANCELACION (`fechaCancelacionDemo`): así el detalle lo reconoce
+   * como sin ventana (`SIN_VENTANA`) y no como vencido por la tarea.
+   */
+  private async reembolsarSinVentana(
+    m: EntityManager,
+    idReserva: string,
+    idTarjeta: string,
+    ahora: Date,
+  ): Promise<void> {
+    const fecha = fechaCancelacionDemo(ahora);
+    const tiquetes: { id_tiquete: string; monto: string }[] = await m.query(
+      `SELECT id_tiquete, trunc(precio_pagado)::text AS monto
+       FROM tiquete WHERE id_reserva = $1 ORDER BY id_tiquete`,
+      [idReserva],
+    );
+    await m.query(
+      `INSERT INTO resolucion_afectacion (id_tiquete, tipo, monto_reintegrado, automatica, fecha)
+       SELECT u.id_tiquete, 'REINTEGRAR', u.monto, true, $3::timestamptz
+       FROM unnest($1::uuid[], $2::numeric[]) AS u(id_tiquete, monto)`,
+      [tiquetes.map((t) => t.id_tiquete), tiquetes.map((t) => t.monto), fecha],
+    );
+    const tarjeta: { saldo: string }[] = await m.query(
+      `SELECT trunc(saldo)::text AS saldo FROM tarjeta_simulada WHERE id_tarjeta = $1`,
+      [idTarjeta],
+    );
+    const posteriores = encadenarSaldos(
+      tarjeta[0].saldo,
+      tiquetes.map((t) => t.monto),
+    );
+    // De uno en uno, para que `numero` siga el orden del encadenamiento.
+    for (const [i, t] of tiquetes.entries()) {
+      await m.query(
+        `INSERT INTO movimiento_financiero (id_tarjeta, id_reserva, tipo, monto, saldo_posterior, fecha)
+         VALUES ($1, $2, 'REINTEGRO', $3, $4, $5)`,
+        [idTarjeta, idReserva, t.monto, posteriores[i], fecha],
+      );
+    }
+    await m.query(
+      `UPDATE tarjeta_simulada SET saldo = $2 WHERE id_tarjeta = $1`,
+      [idTarjeta, posteriores[posteriores.length - 1]],
+    );
   }
 
   /**

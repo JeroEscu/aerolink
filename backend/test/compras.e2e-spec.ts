@@ -11,7 +11,9 @@ import { crearCuenta } from './utilidades/fabricas';
 import {
   crearItemCarrito,
   crearReserva,
+  crearTarjeta,
   crearVuelo,
+  resolverTiquetes,
 } from './utilidades/fabricas-vuelos';
 import { firmarToken } from './utilidades/firmar-token';
 import { limpiarBase } from './utilidades/limpiar-base';
@@ -34,6 +36,8 @@ interface Pagina {
     pasajeros: number;
     total: string;
     cancelable: boolean;
+    etiqueta: string;
+    plazoSolucion: string | null;
   }[];
   total: number;
   pagina: number;
@@ -117,7 +121,15 @@ describe('Compras: lista de «Mis viajes» (e2e, HU-17 C7)', () => {
     const realizado = await crearVuelo(ds, { salida: enHoras(-3) });
     await compra({ codigoVuelo: realizado.codigo });
     const cancelado = await crearVuelo(ds, { estado: EstadoVuelo.CANCELADO });
-    await compra({ codigoVuelo: cancelado.codigo });
+    // Con la solución elegida por el comprador (020); sin ella sería pendiente.
+    const resuelta = await crearReserva(ds, {
+      codigoVuelo: cancelado.codigo,
+      idCliente,
+      estado: EstadoReserva.PAGADA,
+      idTarjeta: await crearTarjeta(ds, idCliente, 1_000_000),
+      tiquetes: [{ clase: Clase.ECONOMICA }],
+    });
+    await resolverTiquetes(ds, resuelta.id, { tipo: 'REINTEGRAR' });
 
     const r = await get('/api/compras');
     expect(r.status).toBe(200);
@@ -132,6 +144,120 @@ describe('Compras: lista de «Mis viajes» (e2e, HU-17 C7)', () => {
       vuelo: { codigo: vueloId, origen: 'Pereira', destino: 'Bogotá' },
     });
     expect(p.elementos[0].vuelo.salida.zona).toBe('UTC-5');
+    expect(p.elementos.map((e) => [e.etiqueta, e.plazoSolucion])).toEqual([
+      ['PAGADA', null],
+      ['PAGADA', null],
+    ]);
+  });
+
+  describe('reservas pendientes de solución (020 F6.1)', () => {
+    /** Vuelo cancelado que sale dentro de `horas`; el plazo es la salida menos 1 h (nacional) o 3 h (internacional). */
+    const vueloCancelado = (horas: number, internacional = false) =>
+      crearVuelo(ds, {
+        estado: EstadoVuelo.CANCELADO,
+        salida: enHoras(horas),
+        ...(internacional ? { origen: 'Bogotá', destino: 'Miami' } : {}),
+      });
+
+    it('F6.1: la pendiente vigente va primero, con su etiqueta y plazo, sin poder cancelarse, y el contador la incluye', async () => {
+      const cancelado = await vueloCancelado(48);
+      const normalReciente = await compra({ creada: enHoras(-1) });
+      const normalAntigua = await compra({ creada: enHoras(-5) });
+      const pendiente = await compra({
+        codigoVuelo: cancelado.codigo,
+        creada: enHoras(-20),
+      });
+
+      const p = (await get('/api/compras')).body as Pagina;
+      expect(p.total).toBe(3);
+      expect(p.elementos.map((e) => e.id)).toEqual([
+        pendiente.id,
+        normalReciente.id,
+        normalAntigua.id,
+      ]);
+      expect(p.elementos[0]).toMatchObject({
+        codigo: pendiente.codigo,
+        etiqueta: 'ELIGE_SOLUCION',
+        cancelable: false,
+        vuelo: { codigo: cancelado.codigo },
+      });
+      const plazo = new Date(p.elementos[0].plazoSolucion as string);
+      const filasSalida: { salida: Date }[] = await ds.query(
+        `SELECT salida FROM vuelo WHERE codigo_vuelo = $1`,
+        [cancelado.codigo],
+      );
+      const salida = filasSalida[0].salida;
+      expect(plazo.getTime()).toBe(new Date(salida).getTime() - HORA_MS);
+      expect(p.elementos[1]).toMatchObject({
+        etiqueta: 'PAGADA',
+        plazoSolucion: null,
+        cancelable: true,
+      });
+    });
+
+    it('F6.1: las pendientes van por plazo más cercano (internacional: salida menos 3 h) y luego las demás por fecha de creación', async () => {
+      // Plazos: internacional a 6 h => en 3 h; nacional a 5 h => en 4 h; nacional a 30 h => en 29 h.
+      const lejano = await vueloCancelado(30);
+      const cercano = await vueloCancelado(6, true);
+      const medio = await vueloCancelado(5);
+      const pLejano = await compra({
+        codigoVuelo: lejano.codigo,
+        creada: enHoras(-1),
+      });
+      const pCercano = await compra({
+        codigoVuelo: cercano.codigo,
+        creada: enHoras(-30),
+      });
+      const pMedio = await compra({
+        codigoVuelo: medio.codigo,
+        creada: enHoras(-10),
+      });
+      const normal = await compra({ creada: enHoras(-2) });
+
+      const p = (await get('/api/compras')).body as Pagina;
+      expect(p.elementos.map((e) => e.id)).toEqual([
+        pCercano.id,
+        pMedio.id,
+        pLejano.id,
+        normal.id,
+      ]);
+    });
+
+    it('F6.1: una pendiente va primero también con más de una página', async () => {
+      const cancelado = await vueloCancelado(48);
+      for (let i = 0; i < 11; i++) {
+        await compra({ creada: enHoras(-i - 1) });
+      }
+      const pendiente = await compra({
+        codigoVuelo: cancelado.codigo,
+        creada: enHoras(-100),
+      });
+      const p1 = (await get('/api/compras?pagina=1')).body as Pagina;
+      const p2 = (await get('/api/compras?pagina=2')).body as Pagina;
+      expect(p1.total).toBe(12);
+      expect(p1.elementos[0].id).toBe(pendiente.id);
+      expect(p1.elementos).toHaveLength(10);
+      expect(p2.elementos).toHaveLength(2);
+    });
+
+    it('F6.5: con el plazo vencido (aunque la tarea no haya corrido) ya no está en Compras', async () => {
+      const vencida = await vueloCancelado(0.5);
+      const vencidaInternacional = await vueloCancelado(2, true);
+      await compra({ codigoVuelo: vencida.codigo });
+      await compra({ codigoVuelo: vencidaInternacional.codigo });
+      const normal = await compra();
+      const p = (await get('/api/compras')).body as Pagina;
+      expect(p.total).toBe(1);
+      expect(p.elementos.map((e) => e.id)).toEqual([normal.id]);
+    });
+
+    it('una pendiente de otro cliente no aparece', async () => {
+      const cancelado = await vueloCancelado(48);
+      const otro = await crearCuenta(ds);
+      await compra({ codigoVuelo: cancelado.codigo, cliente: otro.id });
+      const p = (await get('/api/compras')).body as Pagina;
+      expect(p.total).toBe(0);
+    });
   });
 
   it('C7.2: 12 compras se reparten en dos páginas de 10 y 2; una página fuera de rango trae lista vacía', async () => {

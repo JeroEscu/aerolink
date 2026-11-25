@@ -4,6 +4,7 @@ import {
   CIUDADES_DEMO,
   CLIENTES_DEMO,
   CLIENTE_COMPRADOR_DEMO,
+  fechaCancelacionDemo,
   DOMINIO_DEMO,
   IMAGENES_DEMO,
   LAURA,
@@ -28,9 +29,9 @@ const EXTRANJERAS = [
 ];
 
 describe('datos de seed:demo', () => {
-  it('son 26 vuelos numerados de 1 a 26 en orden', () => {
+  it('son 28 vuelos numerados de 1 a 28 en orden', () => {
     expect(VUELOS_DEMO.map((v) => v.numero)).toEqual(
-      Array.from({ length: 26 }, (_, i) => i + 1),
+      Array.from({ length: 28 }, (_, i) => i + 1),
     );
   });
 
@@ -93,8 +94,8 @@ describe('datos de seed:demo', () => {
     expect(vuelo(25).ventas).toEqual({ economica: 125, primera: 25 });
   });
 
-  it('los 6 últimos visibles (20 a 25) son vuelos programados con salida futura; el inicio muestra 19 a 24 porque el 25 queda agotado (O6); el 26 sale en minutos', () => {
-    const ultimos = VUELOS_DEMO.slice(-7, -1);
+  it('los 6 últimos visibles (20 a 25) son vuelos programados con salida futura; el inicio muestra 19 a 24 porque el 25 queda agotado (O6); el 26 sale en minutos y el 27 y el 28 están cancelados (020)', () => {
+    const ultimos = VUELOS_DEMO.slice(-9, -3);
     expect(ultimos.map((v) => v.numero)).toEqual([20, 21, 22, 23, 24, 25]);
     for (const v of ultimos) {
       expect(v.estado).toBe(EstadoVuelo.PROGRAMADO);
@@ -241,6 +242,80 @@ describe('datos de seed:demo', () => {
       // Vuelo 4: CANCELADO, con ruta que comparte origen con el 1.
       expect(vuelo(4).origen).toBe(vuelo(1).origen);
       expect(vuelo(4).destino).not.toBe(vuelo(1).destino);
+      // La eligió el comprador: no es un reembolso automático.
+      expect(reservas[origen].reembolsadaAutomatica).toBeUndefined();
+    });
+
+    it('020: el vuelo 27 está cancelado con una reserva pendiente de solución y el plazo en días', () => {
+      const v = vuelo(27);
+      expect(v.estado).toBe(EstadoVuelo.CANCELADO);
+      expect(v.cancelacionSembrada?.solucion).toBe('PENDIENTE');
+      expect(v.dia).toBeGreaterThanOrEqual(2);
+      const pendientes = reservas.filter((r) => r.numeroVuelo === 27);
+      expect(pendientes).toHaveLength(1);
+      expect(pendientes[0]).toMatchObject({
+        estado: 'PAGADA',
+        comprador: CLIENTE_COMPRADOR_DEMO,
+      });
+      expect(pendientes[0].tiquetes).toHaveLength(3);
+      // Ni reubicada, ni derivada, ni reembolsada: espera la elección.
+      expect(pendientes[0].reubicadaAVuelo).toBeUndefined();
+      expect(pendientes[0].reembolsadaAutomatica).toBeUndefined();
+      expect(
+        reservas.some(
+          (r) => r.indiceOrigen !== undefined && r.numeroVuelo === 27,
+        ),
+      ).toBe(false);
+      // El vuelo 1 (misma ruta, programado) es su candidato para reprogramar.
+      expect([v.origen, v.destino]).toEqual([
+        vuelo(1).origen,
+        vuelo(1).destino,
+      ]);
+      expect(vuelo(1).estado).toBe(EstadoVuelo.PROGRAMADO);
+    });
+
+    it('020: el vuelo 28 sale en menos de 1 h y su reserva se reembolsó sola, sin ventana', () => {
+      const v = vuelo(28);
+      expect(v.estado).toBe(EstadoVuelo.CANCELADO);
+      expect(v.cancelacionSembrada?.solucion).toBe('REEMBOLSADA_AUTOMATICA');
+      // Nacional: el plazo es la salida menos 1 h, y ya pasó al cancelar.
+      expect(v.enMinutos).toBeLessThan(60);
+      expect(EXTRANJERAS).not.toContain(v.origen);
+      expect(EXTRANJERAS).not.toContain(v.destino);
+      const reembolsadas = reservas.filter((r) => r.reembolsadaAutomatica);
+      expect(reembolsadas).toHaveLength(1);
+      expect(reembolsadas[0]).toMatchObject({
+        numeroVuelo: 28,
+        estado: 'PAGADA',
+        comprador: CLIENTE_COMPRADOR_DEMO,
+      });
+      expect(reembolsadas[0].tiquetes).toHaveLength(2);
+    });
+
+    it('020: cada cancelación sembrada tiene motivo y solo los vuelos CANCELADO la traen', () => {
+      for (const v of VUELOS_DEMO) {
+        if (v.cancelacionSembrada) {
+          expect(v.estado).toBe(EstadoVuelo.CANCELADO);
+          expect(v.cancelacionSembrada.motivo.length).toBeGreaterThan(0);
+        }
+      }
+      expect(
+        VUELOS_DEMO.filter((v) => v.cancelacionSembrada).map((v) => [
+          v.numero,
+          v.cancelacionSembrada!.solucion,
+        ]),
+      ).toEqual([
+        [4, 'REUBICADA'],
+        [27, 'PENDIENTE'],
+        [28, 'REEMBOLSADA_AUTOMATICA'],
+      ]);
+    });
+
+    it('020: la fecha de la cancelación sembrada es un minuto antes de ahora (la misma para la noticia y los reembolsos)', () => {
+      const ahora = new Date('2026-11-24T15:00:00Z');
+      expect(fechaCancelacionDemo(ahora).toISOString()).toBe(
+        '2026-11-24T14:59:00.000Z',
+      );
     });
 
     it('candidatos de T5 para el vuelo 24: 19 y 20 para reprogramar, 6 y 23 para reubicar', () => {

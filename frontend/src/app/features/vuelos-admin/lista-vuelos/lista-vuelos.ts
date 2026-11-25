@@ -55,7 +55,9 @@ import {
 import {
   DatosDialogoFuerzaMayor,
   DialogoFuerzaMayor,
+  ResultadoDialogoFuerzaMayor,
 } from '../dialogo-fuerza-mayor/dialogo-fuerza-mayor';
+import { ResultadoFuerzaMayor } from '../../../core/modelos/fuerza-mayor';
 import { PaginadorNumerado } from '../../../compartido/paginador-numerado/paginador-numerado';
 import { mensajeDeError } from '../../../core/errores/error-api';
 import { AdaptadorFecha, FORMATOS_FECHA } from '../../../core/formularios/adaptador-fecha';
@@ -79,7 +81,6 @@ import {
   RUTA_VUELOS_ADMIN,
   rutaEditarVuelo,
   rutaFichaVuelo,
-  rutaFuerzaMayorVuelo,
   rutaPromocionesVuelo,
 } from '../../../core/rutas';
 import { VuelosApiService } from '../../../core/vuelos/vuelos-api.service';
@@ -150,6 +151,37 @@ export function parametrosDeLista(f: FiltrosVuelos, pagina: number): Record<stri
   if (f.fechaHasta) salida['hasta'] = f.fechaHasta;
   if (pagina > 1) salida['pagina'] = String(pagina);
   return salida;
+}
+
+const plural = (n: number, singular: string, plural: string): string =>
+  `${n} ${n === 1 ? singular : plural}`;
+
+/**
+ * Aviso de resultado de la cancelación por fuerza mayor (spec F2.1, clarificación 3): con ventana,
+ * a cuántos compradores se avisó para que elijan; sin ventana, cuántas compras se reembolsaron. En
+ * ambos casos, las reservas sin pagar canceladas. Va después del título en negrita.
+ */
+export function textoResultadoFuerzaMayor(r: ResultadoFuerzaMayor): string {
+  const frases: string[] = [];
+  if (r.sinVentana) {
+    if (r.reservasReembolsadas > 0) {
+      frases.push(`reembolsamos ${plural(r.reservasReembolsadas, 'compra', 'compras')}`);
+    }
+  } else if (r.compradoresAvisados > 0) {
+    frases.push(
+      `avisamos a ${plural(r.compradoresAvisados, 'comprador', 'compradores')} para que elijan la solución`,
+    );
+  }
+  if (r.reservasSinPagarCanceladas > 0) {
+    frases.push(
+      `cancelamos ${plural(r.reservasSinPagarCanceladas, 'reserva sin pagar', 'reservas sin pagar')}`,
+    );
+  }
+  if (frases.length === 0) {
+    return '';
+  }
+  const texto = frases.join(' y ');
+  return `${texto[0].toUpperCase()}${texto.slice(1)}.`;
 }
 
 /** `AAAA-MM-DD` pasa a `dd/mm/aaaa`. */
@@ -258,6 +290,8 @@ export class ListaVuelos {
   /** Resultado de la última cancelación (HU11-V3) y la fila que se resalta. */
   protected readonly cancelado = signal<VueloCancelado | null>(null);
   protected readonly resaltado = signal<number | null>(null);
+  /** Resultado de la última cancelación por fuerza mayor (HU-12). */
+  protected readonly canceladoFuerzaMayor = signal<ResultadoFuerzaMayor | null>(null);
 
   /** Menos de 1024 px: tarjetas en vez de tabla (desde 1024 px la tabla cabe incluso en el peor caso). */
   protected readonly movil = toSignal(
@@ -463,10 +497,12 @@ export class ListaVuelos {
         }
         if (resultado === 'recargar') {
           this.cancelado.set(null);
+          this.canceladoFuerzaMayor.set(null);
           this.resaltado.set(null);
           void this.cargar();
           return;
         }
+        this.canceladoFuerzaMayor.set(null);
         this.cancelado.set(resultado);
         this.resaltado.set(resultado.codigo);
         void this.cargar().then(() =>
@@ -477,20 +513,45 @@ export class ListaVuelos {
       });
   }
 
-  /** `HU11-V2`: muestra los conteos; «Cancelar por fuerza mayor» lleva a la pantalla de resoluciones. */
+  /**
+   * `HU11-V2`: un solo diálogo con los conteos y el motivo. Al cancelar, la lista muestra el aviso
+   * de resultado y se recarga (sin navegar); si quedó desactualizada, solo se recarga.
+   */
   protected cancelarPorFuerzaMayor(fila: FilaVuelo): void {
     this.dialogo
-      .open<DialogoFuerzaMayor, DatosDialogoFuerzaMayor, number>(DialogoFuerzaMayor, {
-        data: { fila },
-        width: '560px',
-        maxWidth: '95vw',
-      })
+      .open<DialogoFuerzaMayor, DatosDialogoFuerzaMayor, ResultadoDialogoFuerzaMayor>(
+        DialogoFuerzaMayor,
+        { data: { fila }, width: '560px', maxWidth: '95vw', restoreFocus: false },
+      )
       .afterClosed()
-      .subscribe((codigo) => {
-        if (typeof codigo === 'number') {
-          void this.router.navigate([rutaFuerzaMayorVuelo(codigo)]);
+      .subscribe((resultado) => {
+        if (resultado === undefined) {
+          // El menú que abrió el diálogo ya no existe: el foco vuelve al botón de la fila.
+          this.anfitrion.nativeElement
+            .querySelector<HTMLElement>(`[aria-label="Acciones del vuelo ${fila.codigo}"]`)
+            ?.focus();
+          return;
         }
+        if (resultado === 'recargar') {
+          this.cancelado.set(null);
+          this.canceladoFuerzaMayor.set(null);
+          this.resaltado.set(null);
+          void this.cargar();
+          return;
+        }
+        this.cancelado.set(null);
+        this.canceladoFuerzaMayor.set(resultado);
+        this.resaltado.set(resultado.codigo);
+        void this.cargar().then(() =>
+          afterNextRender(() => this.avisoResultado()?.nativeElement.focus(), {
+            injector: this.injector,
+          }),
+        );
       });
+  }
+
+  protected textoFuerzaMayor(r: ResultadoFuerzaMayor): string {
+    return textoResultadoFuerzaMayor(r);
   }
 
   /** `HU13-V1`: abre el diálogo; al crear, lleva a la página de promociones con el resultado. */

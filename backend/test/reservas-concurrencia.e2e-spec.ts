@@ -173,7 +173,7 @@ describe('Reservas: concurrencia (e2e, PRU-7, BD-6)', () => {
       const dueno = await cliente();
       const comprador = await cliente();
       const tarjeta = await crearTarjeta(ds, comprador.id, 1_000_000);
-      const pagada = await crearReserva(ds, {
+      await crearReserva(ds, {
         codigoVuelo: vuelo.codigo,
         idCliente: comprador.id,
         estado: EstadoReserva.PAGADA,
@@ -197,14 +197,7 @@ describe('Reservas: concurrencia (e2e, PRU-7, BD-6)', () => {
           request(app.getHttpServer())
             .post(`/api/admin/vuelos/${vuelo.codigo}/fuerza-mayor`)
             .set('Authorization', `Bearer ${tokenRonda}`)
-            .send({
-              version: 1,
-              motivo: 'Cierre del aeropuerto por tormenta eléctrica',
-              resoluciones: pagada.idsTiquete.map((idTiquete) => ({
-                idTiquete,
-                tipo: 'REINTEGRAR',
-              })),
-            })
+            .send({ version: 1, motivo: 'HUELGA' })
             .then((x) => x),
       ]);
       const [cancelacion, fuerzaMayor] = r;

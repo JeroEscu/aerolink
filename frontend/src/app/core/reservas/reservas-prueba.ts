@@ -60,6 +60,8 @@ export function reserva(parcial: Partial<Reserva> = {}): Reserva {
     cancelacionCliente: null,
     cancelacionAerolinea: null,
     origen: null,
+    solucion: null,
+    reembolsoAutomatico: null,
     ...parcial,
   };
 }
@@ -92,6 +94,8 @@ export function compraLista(parcial: Partial<CompraLista> = {}): CompraLista {
     pasajeros: 2,
     total: '306000',
     cancelable: true,
+    etiqueta: 'PAGADA',
+    plazoSolucion: null,
     ...parcial,
   };
 }

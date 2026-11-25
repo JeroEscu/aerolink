@@ -5,11 +5,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
+import { ResultadoFuerzaMayor } from '../../../core/modelos/fuerza-mayor';
 import { PromocionesVuelo } from '../../../core/modelos/promocion';
 import { Ciudad, FilaVuelo, FILTROS_VACIOS, PaginaVuelos } from '../../../core/modelos/vuelo';
 import { PromocionesApiService } from '../../../core/vuelos/promociones-api.service';
 import { VuelosApiService } from '../../../core/vuelos/vuelos-api.service';
-import { ListaVuelos, MENSAJE_FECHAS } from './lista-vuelos';
+import { FuerzaMayorApiService } from '../../../core/vuelos/fuerza-mayor-api.service';
+import { ListaVuelos, MENSAJE_FECHAS, textoResultadoFuerzaMayor } from './lista-vuelos';
 
 const hora = (fecha: string, h: string, zona = 'UTC-5') => ({
   instante: '2026-11-05T10:00:00.000Z',
@@ -73,6 +75,7 @@ describe('ListaVuelos', () => {
   const listar = vi.fn();
   const cancelar = vi.fn();
   const ventas = vi.fn();
+  const confirmarFm = vi.fn();
   const obtenerPromociones = vi.fn();
   const crearPromocion = vi.fn();
 
@@ -92,6 +95,7 @@ describe('ListaVuelos', () => {
     listar.mockReset();
     cancelar.mockReset();
     ventas.mockReset();
+    confirmarFm.mockReset();
     listar.mockResolvedValue(inicial);
     TestBed.configureTestingModule({
       providers: [
@@ -102,6 +106,7 @@ describe('ListaVuelos', () => {
           provide: VuelosApiService,
           useValue: { listar, cancelar, ventas, ciudades: () => Promise.resolve(ciudades) },
         },
+        { provide: FuerzaMayorApiService, useValue: { confirmar: confirmarFm } },
         {
           provide: PromocionesApiService,
           useValue: { obtener: obtenerPromociones, crear: crearPromocion },
@@ -294,41 +299,152 @@ describe('ListaVuelos', () => {
     expect(q('.resultado')).toBeNull();
   });
 
-  it('B4.1: «Cancelar por fuerza mayor» abre el diálogo con los conteos y sin aviso de iteración', async () => {
+  const ventasFm = {
+    tiquetesPagados: 175,
+    reservasSinPagar: 6,
+    reservasPagadas: 40,
+    sinVentana: false,
+  };
+  const resultadoFm: ResultadoFuerzaMayor = {
+    codigo: 1005,
+    estado: 'CANCELADO',
+    version: 3,
+    motivo: 'Huelga o paro del personal',
+    tituloNoticia: 'Vuelo 1005 cancelado por fuerza mayor',
+    sinVentana: false,
+    compradoresAvisados: 2,
+    reservasPendientes: 2,
+    reservasReembolsadas: 0,
+    tiquetesReembolsados: 0,
+    totalReembolsado: '0',
+    reservasSinPagarCanceladas: 1,
+    promocionesDesactivadas: 0,
+  };
+
+  async function elegirMotivoYCancelar(nombre: string) {
+    document.querySelector<HTMLElement>('mat-dialog-container .mat-mdc-select-trigger')?.click();
+    await vi.waitFor(() => expect(document.querySelectorAll('mat-option').length).toBe(8), {
+      timeout: 4000,
+    });
+    Array.from(document.querySelectorAll<HTMLElement>('mat-option'))
+      .find((o) => o.textContent?.includes(nombre))
+      ?.click();
+    await vi.waitFor(() => expect(enDialogo('Cancelar el vuelo')?.disabled).toBe(false), {
+      timeout: 4000,
+    });
+    enDialogo('Cancelar el vuelo')?.click();
+  }
+
+  it('B4.1: «Cancelar por fuerza mayor» abre un solo diálogo con los conteos y el motivo', async () => {
     await crear(false, pagina([fila({ codigo: 1005, tieneVentas: true })]));
-    ventas.mockResolvedValue({ tiquetesPagados: 175, reservasSinPagar: 6 });
+    ventas.mockResolvedValue(ventasFm);
     await opcionesDelMenu(1005);
     await clicEnOpcion('Cancelar por fuerza mayor');
     expect(ventas).toHaveBeenCalledWith(1005);
     await vi.waitFor(() => expect(textoDialogo()).toContain('175 tiquetes pagados'));
-    expect(textoDialogo()).not.toContain('siguiente iteración');
-    expect(enDialogo('Cancelar por fuerza mayor')?.disabled).toBe(false);
+    expect(textoDialogo()).toContain('Cancelar el vuelo 1005 por fuerza mayor');
+    expect(textoDialogo()).toContain('Motivo');
+    expect(enDialogo('Cancelar el vuelo')?.disabled).toBe(true);
   });
 
-  it('B4.2: «Cancelar por fuerza mayor» del diálogo lleva a la pantalla de resoluciones', async () => {
-    await crear(false, pagina([fila({ codigo: 1005, tieneVentas: true })]));
-    ventas.mockResolvedValue({ tiquetesPagados: 175, reservasSinPagar: 6 });
+  it('F2.1: al cancelar con un motivo, muestra el aviso de resultado, recarga y no navega', async () => {
+    const f = fila({ codigo: 1005, tieneVentas: true, version: 2 });
+    await crear(false, pagina([f]));
+    ventas.mockResolvedValue(ventasFm);
+    confirmarFm.mockResolvedValue(resultadoFm);
     const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    listar.mockResolvedValue(pagina([{ ...f, estado: 'CANCELADO', version: 3 }]));
     await opcionesDelMenu(1005);
     await clicEnOpcion('Cancelar por fuerza mayor');
     await vi.waitFor(() => expect(textoDialogo()).toContain('175 tiquetes pagados'));
-    enDialogo('Cancelar por fuerza mayor')?.click();
+    await elegirMotivoYCancelar('Huelga');
     await vi.waitFor(() =>
-      expect(navegar).toHaveBeenCalledWith(['/admin/vuelos/1005/cancelar-fuerza-mayor']),
+      expect(confirmarFm).toHaveBeenCalledWith(1005, { version: 2, motivo: 'HUELGA' }),
     );
+    await new Promise((r) => setTimeout(r, 400));
+    await asentar();
+    expect(document.querySelector('mat-dialog-container')).toBeNull();
+    expect(q('.resultado app-aviso')?.textContent?.replace(/\s+/g, ' ')).toContain(
+      'Vuelo 1005 cancelado por fuerza mayor. Avisamos a 2 compradores para que elijan la solución y cancelamos 1 reserva sin pagar.',
+    );
+    expect(q('tr.fila--activa')).not.toBeNull();
+    expect(listar).toHaveBeenCalledTimes(2);
+    expect(navegar).not.toHaveBeenCalled();
   });
 
-  it('B4.2: «Volver a la lista» no navega ni cambia nada', async () => {
+  it('«Volver» no cancela, no navega ni cambia la lista', async () => {
     await crear(false, pagina([fila({ codigo: 1005, tieneVentas: true })]));
-    ventas.mockResolvedValue({ tiquetesPagados: 175, reservasSinPagar: 6 });
+    ventas.mockResolvedValue(ventasFm);
     const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     await opcionesDelMenu(1005);
     await clicEnOpcion('Cancelar por fuerza mayor');
     await vi.waitFor(() => expect(textoDialogo()).toContain('175 tiquetes pagados'));
-    enDialogo('Volver a la lista')?.click();
+    enDialogo('Volver')?.click();
     await new Promise((r) => setTimeout(r, 500));
+    expect(confirmarFm).not.toHaveBeenCalled();
     expect(navegar).not.toHaveBeenCalled();
+    expect(q('.resultado')).toBeNull();
+    expect(listar).toHaveBeenCalledTimes(1);
     expect(document.querySelector('mat-dialog-container')).toBeNull();
+  });
+
+  it('409 VUELO_MODIFICADO: «Recargar lista» recarga la lista sin aviso de éxito', async () => {
+    await crear(false, pagina([fila({ codigo: 1005, tieneVentas: true })]));
+    ventas.mockResolvedValue(ventasFm);
+    confirmarFm.mockRejectedValue(
+      new HttpErrorResponse({
+        status: 409,
+        error: { estadoHttp: 409, codigo: 'VUELO_MODIFICADO', mensaje: 'El vuelo cambió, recarga' },
+      }),
+    );
+    await opcionesDelMenu(1005);
+    await clicEnOpcion('Cancelar por fuerza mayor');
+    await vi.waitFor(() => expect(textoDialogo()).toContain('175 tiquetes pagados'));
+    await elegirMotivoYCancelar('Huelga');
+    await vi.waitFor(() => expect(textoDialogo()).toContain('El vuelo cambió, recarga.'));
+    enDialogo('Recargar lista')?.click();
+    await new Promise((r) => setTimeout(r, 400));
+    await asentar();
+    expect(listar).toHaveBeenCalledTimes(2);
+    expect(q('.resultado')).toBeNull();
+  });
+
+  describe('textoResultadoFuerzaMayor', () => {
+    const base = { ...resultadoFm };
+    it('con ventana: compradores avisados y reservas sin pagar', () => {
+      expect(textoResultadoFuerzaMayor(base)).toBe(
+        'Avisamos a 2 compradores para que elijan la solución y cancelamos 1 reserva sin pagar.',
+      );
+    });
+    it('singular y sin reservas sin pagar', () => {
+      expect(
+        textoResultadoFuerzaMayor({
+          ...base,
+          compradoresAvisados: 1,
+          reservasSinPagarCanceladas: 0,
+        }),
+      ).toBe('Avisamos a 1 comprador para que elijan la solución.');
+    });
+    it('solo reservas sin pagar', () => {
+      expect(
+        textoResultadoFuerzaMayor({
+          ...base,
+          compradoresAvisados: 0,
+          reservasSinPagarCanceladas: 3,
+        }),
+      ).toBe('Cancelamos 3 reservas sin pagar.');
+    });
+    it('sin ventana: compras reembolsadas y reservas sin pagar', () => {
+      expect(
+        textoResultadoFuerzaMayor({
+          ...base,
+          sinVentana: true,
+          reservasPendientes: 0,
+          reservasReembolsadas: 2,
+          reservasSinPagarCanceladas: 1,
+        }),
+      ).toBe('Reembolsamos 2 compras y cancelamos 1 reserva sin pagar.');
+    });
   });
 
   it('CANCELADO: solo «Ver detalle»', async () => {
