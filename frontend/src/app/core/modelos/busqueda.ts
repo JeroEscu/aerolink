@@ -43,6 +43,7 @@ export interface CriteriosBusqueda {
   horaDesde: string;
   horaHasta: string;
   /** Pesos enteros */
+  precioMinimo: number | null;
   precioMaximo: number | null;
   clase: ClaseVuelo | null;
   tipo: TipoVuelo | null;
@@ -63,6 +64,7 @@ export const CRITERIOS_VACIOS: CriteriosBusqueda = {
   fechaHasta: '',
   horaDesde: '',
   horaHasta: '',
+  precioMinimo: null,
   precioMaximo: null,
   clase: null,
   tipo: null,
@@ -107,6 +109,7 @@ export interface EstadoModoViaje {
 export interface FiltrosAplicados {
   horaDesde: string;
   horaHasta: string;
+  precioMinimo: number | null;
   precioMaximo: number | null;
   clase: ClaseVuelo | null;
   tipo: TipoVuelo | null;
@@ -118,6 +121,7 @@ export interface FiltrosAplicados {
 export interface FiltrosRegreso {
   horaDesde: string;
   horaHasta: string;
+  precioMinimo: number | null;
   precioMaximo: number | null;
   clase: ClaseVuelo | null;
   duracionMaxima: number | null;
@@ -126,6 +130,7 @@ export interface FiltrosRegreso {
 export const FILTROS_REGRESO_VACIOS: FiltrosRegreso = {
   horaDesde: '',
   horaHasta: '',
+  precioMinimo: null,
   precioMaximo: null,
   clase: null,
   duracionMaxima: null,

@@ -36,6 +36,7 @@ describe('BusquedaApiService', () => {
       {
         ...CRITERIOS_VACIOS,
         origen: '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b',
+        precioMinimo: 100000,
         precioMaximo: 500000,
         clase: 'PRIMERA',
         pasajeros: 3,
@@ -46,6 +47,7 @@ describe('BusquedaApiService', () => {
     const peticion = controlador.expectOne((r) => r.url === URL);
     const p = peticion.request.params;
     expect(p.get('origen')).toBe('3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b');
+    expect(p.get('precioMinimo')).toBe('100000');
     expect(p.get('precioMaximo')).toBe('500000');
     expect(p.get('clase')).toBe('PRIMERA');
     expect(p.get('pasajeros')).toBe('3');

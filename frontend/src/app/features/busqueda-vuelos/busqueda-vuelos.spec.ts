@@ -239,7 +239,7 @@ describe('BusquedaVuelos', () => {
     it('«Aplicar» muestra el valor con «×», vuelve a la página 1 y lo refleja en la URL', async () => {
       await abrir('/vuelos?pagina=3');
       expect(buscar).toHaveBeenLastCalledWith(CRITERIOS_VACIOS, 'SALIDA', 3);
-      await aplicarEnCaja('Precio', '#filtro-precio', '500000');
+      await aplicarEnCaja('Precio', '#filtro-precio-maximo', '500000');
       expect(consulta()).toEqual({ precioMaximo: '500000' });
       expect(buscar).toHaveBeenLastCalledWith(
         { ...CRITERIOS_VACIOS, precioMaximo: 500000 },
@@ -248,6 +248,38 @@ describe('BusquedaVuelos', () => {
       );
       expect(texto(caja('Precio'))).toContain('Precio: hasta $500.000');
       expect(caja('Precio').querySelector('.filtro__quitar')).not.toBeNull();
+    });
+
+    it('el rango de precios se aplica, se resume y se refleja en la URL', async () => {
+      await abrir('/vuelos');
+      await aplicarEnCaja('Precio', '#filtro-precio-minimo', '100000');
+      expect(consulta()).toEqual({ precioMinimo: '100000' });
+      expect(texto(caja('Precio'))).toContain('Precio: desde $100.000');
+      await aplicarEnCaja('Precio', '#filtro-precio-maximo', '500000');
+      expect(consulta()).toEqual({ precioMinimo: '100000', precioMaximo: '500000' });
+      expect(buscar).toHaveBeenLastCalledWith(
+        { ...CRITERIOS_VACIOS, precioMinimo: 100000, precioMaximo: 500000 },
+        'SALIDA',
+        1,
+      );
+      expect(texto(caja('Precio'))).toContain('Precio: $100.000 a $500.000');
+    });
+
+    it('con el mínimo mayor que el máximo muestra el error y no cambia la búsqueda', async () => {
+      await abrir('/vuelos?precioMaximo=100000');
+      const llamadas = buscar.mock.calls.length;
+      await aplicarEnCaja('Precio', '#filtro-precio-minimo', '200000');
+      expect(document.body.textContent).toContain(
+        'El precio mínimo no puede ser mayor que el máximo.',
+      );
+      expect(consulta()).toEqual({ precioMaximo: '100000' });
+      expect(buscar.mock.calls.length).toBe(llamadas);
+    });
+
+    it('el estado vacío invita a ampliar el rango de precios', async () => {
+      buscar.mockResolvedValue(pagina([]));
+      await abrir('/vuelos?precioMinimo=100000');
+      expect(texto()).toContain('amplía el rango de precios');
     });
 
     it('«×» quita el filtro y busca otra vez', async () => {
@@ -292,7 +324,7 @@ describe('BusquedaVuelos', () => {
     it('C2: «Limpiar filtros» del estado vacío quita solo los filtros; conserva ruta, fechas, pasajeros y orden, y vuelve a la página 1', async () => {
       buscar.mockResolvedValue(pagina([]));
       await abrir(
-        `/vuelos?origen=${ID_BOG}&destino=${ID_MED}&fechaDesde=${F3.iso}&fechaHasta=${F4.iso}&precioMaximo=1000&clase=PRIMERA&tipo=NACIONAL&horaDesde=06:00&duracionMaxima=3&codigo=1009&pasajeros=3&orden=PRECIO_ASC&pagina=3`,
+        `/vuelos?origen=${ID_BOG}&destino=${ID_MED}&fechaDesde=${F3.iso}&fechaHasta=${F4.iso}&precioMinimo=500&precioMaximo=1000&clase=PRIMERA&tipo=NACIONAL&horaDesde=06:00&duracionMaxima=3&codigo=1009&pasajeros=3&orden=PRECIO_ASC&pagina=3`,
       );
       expect(texto()).toContain('No encontramos vuelos con estos filtros');
       expect(texto(el().querySelector('.resultados__conteo')!)).toBe('0 vuelos encontrados');
@@ -326,7 +358,7 @@ describe('BusquedaVuelos', () => {
 
     it('C2: «Limpiar filtros» del panel de filtros hace lo mismo', async () => {
       await abrir(
-        `/vuelos?origen=${ID_BOG}&fechaDesde=${F3.iso}&precioMaximo=1000&codigo=1009&pasajeros=2&pagina=2`,
+        `/vuelos?origen=${ID_BOG}&fechaDesde=${F3.iso}&precioMinimo=500&precioMaximo=1000&codigo=1009&pasajeros=2&pagina=2`,
       );
       el().querySelector<HTMLButtonElement>('.filtros__limpiar')!.click();
       await asentar();
@@ -357,6 +389,7 @@ describe('BusquedaVuelos', () => {
           fechaHasta: F4.iso,
           horaDesde: '06:00',
           horaHasta: '12:00',
+          precioMinimo: null,
           precioMaximo: 500000,
           clase: 'PRIMERA',
           tipo: 'NACIONAL',

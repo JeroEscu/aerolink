@@ -79,6 +79,7 @@ export function estadoDeUrl(params: ParametrosUrl): EstadoUrl {
       fechaHasta,
       horaDesde,
       horaHasta,
+      precioMinimo: enteroEntre(params.get('precioMinimo'), 1, 99_999_999),
       precioMaximo: enteroEntre(params.get('precioMaximo'), 1, 99_999_999),
       clase: enumValido(params.get('clase'), CLASES),
       tipo: enumValido(params.get('tipo'), TIPOS),
@@ -106,7 +107,7 @@ export function parametrosDeCriterios(c: CriteriosBusqueda): Record<string, stri
       salida[clave] = c[clave];
     }
   }
-  for (const clave of ['precioMaximo', 'duracionMaxima', 'codigo'] as const) {
+  for (const clave of ['precioMinimo', 'precioMaximo', 'duracionMaxima', 'codigo'] as const) {
     const valor = c[clave];
     if (valor !== null) {
       salida[clave] = String(valor);

@@ -20,6 +20,17 @@ function enteroODefecto(texto: string): number | null {
   return ENTERO.test(texto.trim()) ? Number(texto.trim()) : null;
 }
 
+/** Resumen de la caja «Precio»: «desde $X», «hasta $Y» o «$X a $Y». */
+function textoPrecio(minimo: number | null, maximo: number | null): string | null {
+  if (minimo !== null && maximo !== null) {
+    return `Precio: ${formatoPesos(minimo)} a ${formatoPesos(maximo)}`;
+  }
+  if (minimo !== null) {
+    return `Precio: desde ${formatoPesos(minimo)}`;
+  }
+  return maximo === null ? null : `Precio: hasta ${formatoPesos(maximo)}`;
+}
+
 /**
  * «Filtrar por» de la búsqueda (`HU14-V2`, `HU14-V4`): las cajas de hora, precio, clase, duración y,
  * si `conTipo`, tipo de vuelo y, si `conCodigo`, código del vuelo, y «Limpiar filtros». Cada caja tiene su borrador;
@@ -58,7 +69,8 @@ export class FiltrosBusqueda {
   protected readonly filtros = new FormGroup({
     horaDesde: new FormControl('', { nonNullable: true }),
     horaHasta: new FormControl('', { nonNullable: true }),
-    precio: new FormControl('', { nonNullable: true }),
+    precioMinimo: new FormControl('', { nonNullable: true }),
+    precioMaximo: new FormControl('', { nonNullable: true }),
     clase: new FormControl('', { nonNullable: true }),
     tipo: new FormControl('', { nonNullable: true }),
     duracion: new FormControl('', { nonNullable: true }),
@@ -77,7 +89,7 @@ export class FiltrosBusqueda {
     }
     return {
       hora,
-      precio: c.precioMaximo === null ? null : `Precio: hasta ${formatoPesos(c.precioMaximo)}`,
+      precio: textoPrecio(c.precioMinimo, c.precioMaximo),
       clase: c.clase === null ? null : `Clase: ${c.clase === 'PRIMERA' ? 'Primera' : 'Económica'}`,
       tipo:
         c.tipo === null ? null : `Tipo: ${c.tipo === 'NACIONAL' ? 'Nacional' : 'Internacional'}`,
@@ -105,7 +117,8 @@ export class FiltrosBusqueda {
         f.horaHasta.setValue(c.horaHasta);
         break;
       case 'precio':
-        f.precio.setValue(c.precioMaximo === null ? '' : String(c.precioMaximo));
+        f.precioMinimo.setValue(c.precioMinimo === null ? '' : String(c.precioMinimo));
+        f.precioMaximo.setValue(c.precioMaximo === null ? '' : String(c.precioMaximo));
         break;
       case 'clase':
         f.clase.setValue(c.clase ?? '');
@@ -137,7 +150,8 @@ export class FiltrosBusqueda {
     return {
       horaDesde: f.horaDesde,
       horaHasta: f.horaHasta,
-      precioMaximo: enteroODefecto(f.precio),
+      precioMinimo: enteroODefecto(f.precioMinimo),
+      precioMaximo: enteroODefecto(f.precioMaximo),
       clase: f.clase === 'ECONOMICA' || f.clase === 'PRIMERA' ? f.clase : null,
       tipo: this.conTipo() && (f.tipo === 'NACIONAL' || f.tipo === 'INTERNACIONAL') ? f.tipo : null,
       duracionMaxima: enteroODefecto(f.duracion),
@@ -163,13 +177,32 @@ export class FiltrosBusqueda {
       : null;
   };
 
-  protected readonly validarPrecio = (): string | null =>
-    this.validarEntero(
-      this.filtros.controls.precio.value,
+  protected readonly validarPrecio = (): string | null => {
+    const { precioMinimo, precioMaximo } = this.filtros.getRawValue();
+    const errorMinimo = this.validarEntero(
+      precioMinimo,
+      1,
+      99_999_999,
+      'Escribe el precio mínimo como un número entero de 1 a 99.999.999.',
+    );
+    if (errorMinimo !== null) {
+      return errorMinimo;
+    }
+    const errorMaximo = this.validarEntero(
+      precioMaximo,
       1,
       99_999_999,
       'Escribe el precio máximo como un número entero de 1 a 99.999.999.',
     );
+    if (errorMaximo !== null) {
+      return errorMaximo;
+    }
+    const minimo = enteroODefecto(precioMinimo);
+    const maximo = enteroODefecto(precioMaximo);
+    return minimo !== null && maximo !== null && minimo > maximo
+      ? 'El precio mínimo no puede ser mayor que el máximo.'
+      : null;
+  };
 
   protected readonly validarDuracion = (): string | null =>
     this.validarEntero(

@@ -73,6 +73,15 @@ export class BuscarVuelosDto {
   @Cumple(esHoraHHmm, MENSAJE_HORA)
   horaHasta?: string;
 
+  /** Pesos enteros (M1); límite inclusivo, mismo precio final que `precioMaximo` (E3). */
+  @IsOptional()
+  @Transform(aNumero)
+  @Cumple(
+    entreEnteros(1, 99_999_999),
+    'El precio mínimo debe ser un número entero de 1 a 99.999.999.',
+  )
+  precioMinimo?: number;
+
   /** Pesos enteros (M1). */
   @IsOptional()
   @Transform(aNumero)

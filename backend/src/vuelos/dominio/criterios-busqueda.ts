@@ -42,6 +42,7 @@ export function criteriosParaGuardar(
         ['fechaHasta', dto.fechaHasta],
         ['horaDesde', dto.horaDesde],
         ['horaHasta', dto.horaHasta],
+        ['precioMinimo', dto.precioMinimo],
         ['precioMaximo', dto.precioMaximo],
         ['clase', dto.clase],
         ['tipo', dto.tipo],

@@ -31,6 +31,7 @@ describe('BuscarVuelosDto', () => {
       fechaHasta: '2026-12-31',
       horaDesde: '00:00',
       horaHasta: '23:59',
+      precioMinimo: '1',
       precioMaximo: '99999999',
       clase: 'PRIMERA',
       tipo: 'INTERNACIONAL',
@@ -42,6 +43,7 @@ describe('BuscarVuelosDto', () => {
       tamano: '50',
     });
     expect(mensajes).toEqual({});
+    expect(dto.precioMinimo).toBe(1);
     expect(dto.precioMaximo).toBe(99999999);
     expect(dto.pasajeros).toBe(5);
     expect(dto.tamano).toBe(50);
@@ -66,6 +68,21 @@ describe('BuscarVuelosDto', () => {
       'duracionMaxima',
       '25',
       'La duración máxima debe ser un número entero de horas, de 1 a 24.',
+    ],
+    [
+      'precioMinimo',
+      '0',
+      'El precio mínimo debe ser un número entero de 1 a 99.999.999.',
+    ],
+    [
+      'precioMinimo',
+      '100000000',
+      'El precio mínimo debe ser un número entero de 1 a 99.999.999.',
+    ],
+    [
+      'precioMinimo',
+      '1500.5',
+      'El precio mínimo debe ser un número entero de 1 a 99.999.999.',
     ],
     [
       'precioMaximo',

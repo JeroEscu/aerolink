@@ -155,6 +155,43 @@ describe('Búsqueda de ida y vuelta (e2e, HU-14 ampliada, U12)', () => {
       expect(codigos(r)).toEqual([regreso.codigo]);
     });
 
+    it('E3: regresoDe acepta precioMinimo y precioMaximo (inclusivos)', async () => {
+      const ida = await crearVuelo(ds, {
+        origen: 'Bogotá',
+        destino: 'Medellín',
+        salida: enColombia(dia, '07:00'),
+      });
+      const barato = await crearVuelo(ds, {
+        origen: 'Medellín',
+        destino: 'Bogotá',
+        salida: enColombia(dia, '17:00'),
+        costoEconomica: 150000,
+        costoPrimera: 400000,
+      });
+      const caro = await crearVuelo(ds, {
+        origen: 'Medellín',
+        destino: 'Bogotá',
+        salida: enColombia(dia, '19:00'),
+        costoEconomica: 300000,
+        costoPrimera: 600000,
+      });
+      const con = (extra: Record<string, number>) =>
+        buscar({ regresoDe: ida.codigo, ...extra }).then((r) => codigos(r));
+      expect(await con({ precioMinimo: 150000 })).toEqual([
+        barato.codigo,
+        caro.codigo,
+      ]);
+      expect(await con({ precioMinimo: 150001 })).toEqual([caro.codigo]);
+      expect(await con({ precioMinimo: 150000, precioMaximo: 150000 })).toEqual(
+        [barato.codigo],
+      );
+      await buscar({
+        regresoDe: ida.codigo,
+        precioMinimo: 300001,
+        precioMaximo: 300000,
+      }).expect(400);
+    });
+
     it('B1.2: un código inexistente responde 400 VALIDACION en regresoDe, no 500', async () => {
       const r = await buscar({ regresoDe: 999999 }).expect(400);
       const cuerpo = r.body as CuerpoError;
@@ -384,6 +421,7 @@ describe('Búsqueda de ida y vuelta (e2e, HU-14 ampliada, U12)', () => {
       await conToken(token, {
         ...formulario,
         horaDesde: '06:00',
+        precioMinimo: 100000,
         precioMaximo: 900000,
         clase: 'ECONOMICA',
       }).expect(200);

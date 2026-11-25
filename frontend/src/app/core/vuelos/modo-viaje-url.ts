@@ -123,8 +123,8 @@ export function parametrosModoViaje(e: EstadoModoViaje): Record<string, string> 
 
 /** Los filtros de la lista de ida (hora, precio, clase y duración), para copiarlos al regreso. */
 export function filtrosDeLista(c: CriteriosBusqueda): FiltrosRegreso {
-  const { horaDesde, horaHasta, precioMaximo, clase, duracionMaxima } = c;
-  return { horaDesde, horaHasta, precioMaximo, clase, duracionMaxima };
+  const { horaDesde, horaHasta, precioMinimo, precioMaximo, clase, duracionMaxima } = c;
+  return { horaDesde, horaHasta, precioMinimo, precioMaximo, clase, duracionMaxima };
 }
 
 /** Criterios sin los filtros (ni el código): ruta y pasajeros tal como estén. */

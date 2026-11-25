@@ -263,6 +263,7 @@ describe('Dos flujos de búsqueda (e2e, HU-14, U15)', () => {
       await conToken(token, {
         ...formulario,
         horaDesde: '06:00',
+        precioMinimo: 100000,
         precioMaximo: 900000,
         clase: 'ECONOMICA',
         duracionMaxima: 5,
@@ -365,6 +366,7 @@ describe('Dos flujos de búsqueda (e2e, HU-14, U15)', () => {
         { fechaHasta: dia },
         { horaDesde: '06:00' },
         { horaHasta: '12:00' },
+        { precioMinimo: 100000 },
         { precioMaximo: 900000 },
         { clase: 'ECONOMICA' },
         { tipo: 'NACIONAL' },

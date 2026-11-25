@@ -501,6 +501,7 @@ describe('BusquedaVuelosService', () => {
       ['fechaHasta', { fechaHasta: '2026-12-10' }],
       ['horaDesde', { horaDesde: '06:00' }],
       ['horaHasta', { horaHasta: '12:00' }],
+      ['precioMinimo', { precioMinimo: 100000 }],
       ['precioMaximo', { precioMaximo: 500000 }],
       ['clase', { clase: Clase.PRIMERA }],
       ['tipo', { tipo: TipoVuelo.NACIONAL }],
@@ -609,6 +610,44 @@ describe('BusquedaVuelosService', () => {
       expect(sql).toContain('cupos_primera >= $1::int');
       expect(sql).not.toMatch(/cupos_economica >= \$/);
       expect(sql).toContain('precio_primera <= $2::numeric');
+    });
+
+    it('el precio mínimo compara el precio final de la clase pedida o de económica', async () => {
+      const { servicio, query } = preparar();
+      await servicio.buscar(
+        dto({
+          clase: Clase.PRIMERA,
+          precioMinimo: 300000,
+          precioMaximo: 500000,
+        }),
+      );
+      const [sql, parametros] = query.mock.calls[0] as [string, unknown[]];
+      expect(sql).toContain('precio_primera >= $2::numeric');
+      expect(sql).toContain('precio_primera <= $3::numeric');
+      expect(parametros.slice(0, 3)).toEqual([1, 300000, 500000]);
+      const otro = preparar();
+      await otro.servicio.buscar(dto({ precioMinimo: 90000 }));
+      expect((otro.query.mock.calls[0] as [string])[0]).toContain(
+        'precio_economica >= $2::numeric',
+      );
+    });
+
+    it('con el mínimo mayor que el máximo responde 400 en precioMinimo; iguales, no', async () => {
+      const { servicio } = preparar();
+      await expect(
+        servicio.buscar(dto({ precioMinimo: 200001, precioMaximo: 200000 })),
+      ).rejects.toMatchObject({
+        estadoHttp: 400,
+        errores: [
+          {
+            campo: 'precioMinimo',
+            mensaje: 'El precio mínimo no puede ser mayor que el máximo.',
+          },
+        ],
+      });
+      await expect(
+        servicio.buscar(dto({ precioMinimo: 200000, precioMaximo: 200000 })),
+      ).resolves.toBeDefined();
     });
 
     it('sin clase compara el precio final de económica', async () => {
