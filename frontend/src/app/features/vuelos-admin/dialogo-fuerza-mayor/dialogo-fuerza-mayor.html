@@ -1,7 +1,7 @@
 <div class="marca" aria-hidden="true">
   <mat-icon fontSet="material-symbols-outlined">warning</mat-icon>
 </div>
-<h2 mat-dialog-title>Cancelar por fuerza mayor el vuelo {{ fila.codigo }}</h2>
+<h2 mat-dialog-title>Cancelar el vuelo {{ fila.codigo }} por fuerza mayor</h2>
 <mat-dialog-content>
   <div class="resumen">
     <p class="resumen__ruta">{{ fila.origen }} → {{ fila.destino }}</p>
@@ -13,32 +13,95 @@
   @if (cargando()) {
     <mat-progress-bar mode="indeterminate" aria-label="Consultando las ventas del vuelo" />
   } @else if (error(); as texto) {
-    <app-aviso class="bloque" tipo="error">{{ texto }} No se pudieron consultar las ventas.</app-aviso>
+    <app-aviso class="bloque" tipo="error"
+      >{{ texto }} No se pudieron consultar las ventas.</app-aviso
+    >
     <button mat-stroked-button type="button" (click)="cargar()">Reintentar</button>
   } @else if (ventas(); as v) {
-    <app-aviso class="bloque" tipo="aviso">
-      Este vuelo tiene ventas: <strong>{{ tiquetes(v.tiquetesPagados) }}</strong> y
+    <p class="conteos">
+      Este vuelo tiene <strong>{{ tiquetes(v.tiquetesPagados) }}</strong> en
+      <strong>{{ compras(v.reservasPagadas) }}</strong> y
       <strong>{{ reservas(v.reservasSinPagar) }}</strong
-      >. No se puede cancelar sin más: solo se cancela por fuerza mayor.
-    </app-aviso>
-    <p>
-      En la siguiente pantalla escribirás el motivo y decidirás qué pasa con cada tiquete:
-      reprogramar, reubicar o reintegrar.
+      >.
     </p>
-    <p class="nota">El vuelo no se cancela hasta que confirmes allá.</p>
+    <form class="formulario" [formGroup]="formulario" (ngSubmit)="confirmar()" novalidate>
+      <mat-form-field class="campo" appearance="outline">
+        <mat-label>Motivo</mat-label>
+        <mat-select formControlName="motivo" required>
+          @for (m of motivos; track m.codigo) {
+            <mat-option [value]="m.codigo">{{ m.texto }}</mat-option>
+          }
+        </mat-select>
+        @if (formulario.controls.motivo.hasError('required')) {
+          <mat-error>{{ mensajeMotivo }}</mat-error>
+        }
+      </mat-form-field>
+      @if (esOtro()) {
+        <mat-form-field class="campo" appearance="outline">
+          <mat-label>Escribe el motivo</mat-label>
+          <textarea
+            matInput
+            formControlName="otroMotivo"
+            rows="3"
+            required
+            aria-describedby="contador-otro"
+          ></textarea>
+          @if (formulario.controls.otroMotivo.hasError('largo')) {
+            <mat-error>{{ mensajeOtro }}</mat-error>
+          }
+        </mat-form-field>
+        <p class="contador" id="contador-otro" [class.contador--exceso]="largoOtro() > maximo">
+          {{ largoOtro() }}/{{ maximo }}
+        </p>
+      }
+    </form>
+    <app-aviso class="bloque" tipo="aviso">
+      @if (v.sinVentana) {
+        <strong>No se puede deshacer.</strong> Ya no queda tiempo para elegir: reembolsaremos todos
+        los tiquetes pagados de inmediato.
+      } @else {
+        <strong>No se puede deshacer.</strong> Los compradores elegirán la solución hasta
+        {{ horasPlazo }} h antes de la salida.
+      }
+    </app-aviso>
+  }
+  @if (errorEnvio(); as texto) {
+    <app-aviso class="bloque" tipo="error">
+      @if (desactualizado()) {
+        <strong>{{ texto }}</strong> Otra persona modificó este vuelo. No se canceló.
+      } @else {
+        {{ texto }}
+      }
+    </app-aviso>
   }
 </mat-dialog-content>
 <mat-dialog-actions>
-  <button mat-stroked-button type="button" mat-dialog-close cdkFocusInitial>
-    Volver a la lista
-  </button>
   <button
-    mat-flat-button
+    mat-stroked-button
     type="button"
-    class="accion-destructiva"
-    [disabled]="ventas() === null"
-    [mat-dialog-close]="fila.codigo"
+    cdkFocusInitial
+    [disabled]="enviando()"
+    (click)="volver()"
   >
-    Cancelar por fuerza mayor
+    Volver
   </button>
+  @if (desactualizado()) {
+    <button mat-flat-button type="button" (click)="recargar()">Recargar lista</button>
+  } @else if (!debeRecargar()) {
+    <button
+      mat-flat-button
+      type="button"
+      class="accion-destructiva"
+      [disabled]="!puedeConfirmar()"
+      [attr.aria-busy]="enviando()"
+      (click)="confirmar()"
+    >
+      @if (enviando()) {
+        <mat-spinner diameter="20" aria-hidden="true" />
+        Cancelando…
+      } @else {
+        Cancelar el vuelo
+      }
+    </button>
+  }
 </mat-dialog-actions>

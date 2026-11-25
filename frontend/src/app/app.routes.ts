@@ -104,13 +104,6 @@ export const routes: Routes = [
       ),
   },
   {
-    path: 'admin/vuelos/:codigo/cancelar-fuerza-mayor',
-    title: 'Cancelar por fuerza mayor · Aerolink',
-    canActivate: [rolGuard('ADMINISTRADOR')],
-    loadComponent: () =>
-      import('./features/vuelos-admin/fuerza-mayor/fuerza-mayor').then((m) => m.FuerzaMayor),
-  },
-  {
     path: 'vuelos',
     title: 'Buscar vuelos · Aerolink',
     loadComponent: () =>

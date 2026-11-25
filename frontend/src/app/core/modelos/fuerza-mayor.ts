@@ -1,4 +1,8 @@
+import { MotivoFuerzaMayor } from '../vuelos/motivos-fuerza-mayor';
 import { ClaseVuelo, EstadoVuelo, HoraVuelo, TipoVuelo } from './vuelo';
+
+// Los tipos de la pantalla del lote (hasta `PantallaFuerzaMayor` y `ResolucionEnvio`) los usa
+// `features/vuelos-admin/fuerza-mayor/lote.ts`, que se elimina en T20 junto con ellos.
 
 /** Solución de un tiquete pagado de un vuelo cancelado por fuerza mayor (HU-12). */
 export type TipoSolucion = 'REPROGRAMAR' | 'REUBICAR' | 'REINTEGRAR';
@@ -95,10 +99,12 @@ export interface ResolucionEnvio {
   codigoVueloNuevo?: number;
 }
 
+/** Cuerpo de `POST /api/admin/vuelos/:codigo/fuerza-mayor`: el administrador solo elige el motivo. */
 export interface DatosConfirmarFuerzaMayor {
   version: number;
-  motivo: string;
-  resoluciones: ResolucionEnvio[];
+  motivo: MotivoFuerzaMayor;
+  /** Solo con `OTRO` (de 10 a 300 caracteres); con otro motivo no se envía */
+  otroMotivo?: string;
 }
 
 /** Respuesta 200 de `POST /api/admin/vuelos/:codigo/fuerza-mayor`. */
@@ -106,15 +112,18 @@ export interface ResultadoFuerzaMayor {
   codigo: number;
   estado: EstadoVuelo;
   version: number;
+  /** Texto del motivo: el de la lista o el escrito con «Otro» */
   motivo: string;
   tituloNoticia: string;
-  reprogramados: number;
-  reubicados: number;
-  reintegrados: number;
+  /** Ya no había tiempo para elegir: se reembolsó de inmediato (E7) */
+  sinVentana: boolean;
+  /** Compradores avisados (con ventana) o reembolsados (sin ventana) */
+  compradoresAvisados: number;
+  reservasPendientes: number;
+  reservasReembolsadas: number;
+  tiquetesReembolsados: number;
   /** Dígitos enteros (DAT-3) */
-  totalReintegrado: string;
-  cuposUsados: { codigo: number; ECONOMICA: number; PRIMERA: number }[];
-  reservasNuevas: number;
+  totalReembolsado: string;
   reservasSinPagarCanceladas: number;
   promocionesDesactivadas: number;
 }

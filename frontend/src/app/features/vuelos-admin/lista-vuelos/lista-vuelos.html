@@ -24,6 +24,15 @@
     </div>
   }
 
+  @if (canceladoFuerzaMayor(); as f) {
+    <div class="resultado" tabindex="-1" #resultado>
+      <app-aviso tipo="exito">
+        <strong>Vuelo {{ f.codigo }} cancelado por fuerza mayor.</strong>
+        {{ textoFuerzaMayor(f) }}
+      </app-aviso>
+    </div>
+  }
+
   <h2 class="solo-lectores" tabindex="-1" #listado>Lista de vuelos</h2>
 
   <div class="barra">

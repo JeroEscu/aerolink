@@ -1,10 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialog } from '@angular/material/dialog';
+import { MatDialog } from '@angular/material/dialog';
 import { vi } from 'vitest';
-import { FilaVuelo } from '../../../core/modelos/vuelo';
+import { ResultadoFuerzaMayor } from '../../../core/modelos/fuerza-mayor';
+import { FilaVuelo, VentasVuelo } from '../../../core/modelos/vuelo';
+import { FuerzaMayorApiService } from '../../../core/vuelos/fuerza-mayor-api.service';
 import { VuelosApiService } from '../../../core/vuelos/vuelos-api.service';
-import { DialogoFuerzaMayor } from './dialogo-fuerza-mayor';
+import { DialogoFuerzaMayor, ResultadoDialogoFuerzaMayor } from './dialogo-fuerza-mayor';
 
 const fila: FilaVuelo = {
   codigo: 1005,
@@ -22,117 +24,314 @@ const fila: FilaVuelo = {
   version: 2,
 };
 
+const ventasConVentana: VentasVuelo = {
+  tiquetesPagados: 175,
+  reservasSinPagar: 6,
+  reservasPagadas: 40,
+  sinVentana: false,
+};
+
+const resultado: ResultadoFuerzaMayor = {
+  codigo: 1005,
+  estado: 'CANCELADO',
+  version: 3,
+  motivo: 'Huelga o paro del personal',
+  tituloNoticia: 'Vuelo 1005 cancelado por fuerza mayor',
+  sinVentana: false,
+  compradoresAvisados: 2,
+  reservasPendientes: 2,
+  reservasReembolsadas: 0,
+  tiquetesReembolsados: 0,
+  totalReembolsado: '0',
+  reservasSinPagarCanceladas: 1,
+  promocionesDesactivadas: 0,
+};
+
+const error409 = (codigo: string, mensaje: string) =>
+  new HttpErrorResponse({ status: 409, error: { estadoHttp: 409, codigo, mensaje } });
+
+// Margen amplio: con la máquina cargada (varios archivos en paralelo), el diálogo tarda en pintar.
+vi.setConfig({ testTimeout: 20000 });
+const esperar = <T>(comprobar: () => T | Promise<T>): Promise<T> =>
+  vi.waitFor(comprobar, { timeout: 4000, interval: 25 });
+
 describe('DialogoFuerzaMayor', () => {
   const ventas = vi.fn();
+  const confirmar = vi.fn();
 
-  function crear() {
+  // El último: los diálogos de pruebas anteriores pueden seguir cerrándose.
+  const contenedor = () => Array.from(document.querySelectorAll('mat-dialog-container')).at(-1);
+  const texto = () => (contenedor()?.textContent ?? '').replace(/\s+/g, ' ');
+  const boton = (t: string) =>
+    Array.from(contenedor()?.querySelectorAll<HTMLButtonElement>('button') ?? []).find((b) =>
+      b.textContent?.includes(t),
+    );
+
+  async function abrir(datos: FilaVuelo = fila, esperarCarga = true) {
     TestBed.configureTestingModule({
       providers: [
-        { provide: MAT_DIALOG_DATA, useValue: { fila } },
         { provide: VuelosApiService, useValue: { ventas } },
+        { provide: FuerzaMayorApiService, useValue: { confirmar } },
       ],
     });
-    const fixture = TestBed.createComponent(DialogoFuerzaMayor);
-    const el = fixture.nativeElement as HTMLElement;
-    const asentar = async () => {
-      await new Promise((r) => setTimeout(r, 0));
-      await fixture.whenStable();
-      fixture.detectChanges();
-    };
-    const texto = () => (el.textContent ?? '').replace(/\s+/g, ' ');
-    const boton = (t: string) =>
-      Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes(t));
-    fixture.detectChanges();
-    return { el, asentar, texto, boton };
+    const ref = TestBed.inject(MatDialog).open<
+      DialogoFuerzaMayor,
+      unknown,
+      ResultadoDialogoFuerzaMayor
+    >(DialogoFuerzaMayor, { data: { fila: datos } });
+    const cerrado = vi.fn();
+    ref.afterClosed().subscribe(cerrado);
+    await esperar(() => expect(document.querySelector('mat-dialog-container')).not.toBeNull());
+    if (esperarCarga) {
+      await esperar(() => {
+        expect(contenedor()?.querySelector('h2')?.textContent).toContain('por fuerza mayor');
+        expect(contenedor()?.querySelector('mat-progress-bar')).toBeNull();
+      });
+    }
+    return { ref, cerrado };
   }
 
-  beforeEach(() => ventas.mockReset());
+  async function elegirMotivo(nombre: string) {
+    contenedor()?.querySelector<HTMLElement>('.mat-mdc-select-trigger')?.click();
+    await esperar(() => expect(document.querySelectorAll('mat-option').length).toBe(8));
+    Array.from(document.querySelectorAll<HTMLElement>('mat-option'))
+      .find((o) => o.textContent?.includes(nombre))
+      ?.click();
+    await esperar(() =>
+      expect(contenedor()?.querySelector('.mat-mdc-select-value-text')?.textContent).toContain(
+        nombre,
+      ),
+    );
+  }
 
-  it('B4.1: muestra los conteos, con «Cancelar por fuerza mayor» activo y sin el aviso de iteración', async () => {
-    ventas.mockResolvedValue({ tiquetesPagados: 175, reservasSinPagar: 6 });
-    const { asentar, texto, boton } = crear();
-    expect(boton('Cancelar por fuerza mayor')?.disabled).toBe(true);
-    await asentar();
+  async function escribir(valor: string) {
+    const campo = contenedor()?.querySelector<HTMLTextAreaElement>('textarea');
+    campo!.value = valor;
+    campo!.dispatchEvent(new Event('input'));
+    await esperar(() => expect(texto()).toContain(`${valor.trim().length}/300`));
+  }
+
+  afterEach(() => TestBed.inject(MatDialog).closeAll());
+
+  beforeEach(() => {
+    ventas.mockReset();
+    confirmar.mockReset();
+  });
+
+  it('F2.1: muestra los conteos y «Cancelar el vuelo» no se habilita sin motivo', async () => {
+    ventas.mockResolvedValue(ventasConVentana);
+    await abrir();
     expect(ventas).toHaveBeenCalledWith(1005);
-    expect(texto()).toContain('Cancelar por fuerza mayor el vuelo 1005');
+    expect(texto()).toContain('Cancelar el vuelo 1005 por fuerza mayor');
     expect(texto()).toContain('175 tiquetes pagados');
+    expect(texto()).toContain('40 compras afectadas');
     expect(texto()).toContain('6 reservas sin pagar');
-    expect(texto()).not.toContain('siguiente iteración');
-    expect(boton('Cancelar por fuerza mayor')?.disabled).toBe(false);
-    expect(boton('Volver a la lista')?.disabled).toBe(false);
+    expect(boton('Cancelar el vuelo')?.disabled).toBe(true);
+    expect(boton('Volver')?.disabled).toBe(false);
+    expect(contenedor()?.querySelector('textarea')).toBeNull();
   });
 
-  describe('al cerrar', () => {
-    async function abrir() {
-      TestBed.configureTestingModule({
-        providers: [{ provide: VuelosApiService, useValue: { ventas } }],
-      });
-      const ref = TestBed.inject(MatDialog).open<DialogoFuerzaMayor, unknown, number>(
-        DialogoFuerzaMayor,
-        { data: { fila } },
-      );
-      const cerrado = vi.fn();
-      ref.afterClosed().subscribe(cerrado);
-      await new Promise((r) => setTimeout(r, 50));
-      const boton = (t: string) =>
-        Array.from(document.querySelectorAll<HTMLButtonElement>('mat-dialog-container button')).find(
-          (b) => b.textContent?.includes(t),
-        );
-      return { boton, cerrado };
-    }
+  it('el selector ofrece los 8 motivos de E5, en orden', async () => {
+    ventas.mockResolvedValue(ventasConVentana);
+    await abrir();
+    contenedor()?.querySelector<HTMLElement>('.mat-mdc-select-trigger')?.click();
+    await esperar(() => expect(document.querySelectorAll('mat-option').length).toBe(8));
+    const opciones = Array.from(document.querySelectorAll('mat-option')).map((o) =>
+      o.textContent?.trim(),
+    );
+    expect(opciones).toEqual([
+      'Condiciones meteorológicas adversas',
+      'Falla técnica o mantenimiento no programado',
+      'Cierre del aeropuerto o del espacio aéreo',
+      'Orden de una autoridad aeronáutica',
+      'Huelga o paro del personal',
+      'Emergencia de seguridad',
+      'Desastre natural',
+      'Otro',
+    ]);
+  });
 
-    it('B4.2: «Cancelar por fuerza mayor» devuelve el código del vuelo', async () => {
-      ventas.mockResolvedValue({ tiquetesPagados: 3, reservasSinPagar: 0 });
-      const { boton, cerrado } = await abrir();
-      boton('Cancelar por fuerza mayor')?.click();
-      await vi.waitFor(() => expect(cerrado).toHaveBeenCalled());
-      expect(cerrado).toHaveBeenCalledWith(1005);
+  it('con ventana, el aviso dice que no se deshace y que se elige hasta 1 h antes (nacional)', async () => {
+    ventas.mockResolvedValue(ventasConVentana);
+    await abrir();
+    expect(texto()).toContain(
+      'No se puede deshacer. Los compradores elegirán la solución hasta 1 h antes de la salida.',
+    );
+  });
+
+  it('en un internacional el plazo es de 3 h', async () => {
+    ventas.mockResolvedValue(ventasConVentana);
+    await abrir({ ...fila, tipo: 'INTERNACIONAL' });
+    expect(texto()).toContain('hasta 3 h antes de la salida');
+  });
+
+  it('F2.1: sin ventana avisa del reembolso inmediato', async () => {
+    ventas.mockResolvedValue({ ...ventasConVentana, sinVentana: true });
+    await abrir();
+    expect(texto()).toContain(
+      'No se puede deshacer. Ya no queda tiempo para elegir: reembolsaremos todos los tiquetes pagados de inmediato.',
+    );
+    expect(texto()).not.toContain('Los compradores elegirán');
+  });
+
+  it('un motivo de la lista habilita el botón y confirma con la versión de la fila', async () => {
+    ventas.mockResolvedValue(ventasConVentana);
+    confirmar.mockResolvedValue(resultado);
+    const { cerrado } = await abrir();
+    await elegirMotivo('Huelga');
+    expect(boton('Cancelar el vuelo')?.disabled).toBe(false);
+    boton('Cancelar el vuelo')?.click();
+    await esperar(() => expect(cerrado).toHaveBeenCalledWith(resultado));
+    expect(confirmar).toHaveBeenCalledWith(1005, { version: 2, motivo: 'HUELGA' });
+  });
+
+  it('F2.2: «Otro» pide un texto de 10 a 300 caracteres, con contador y error en el campo', async () => {
+    ventas.mockResolvedValue(ventasConVentana);
+    await abrir();
+    await elegirMotivo('Otro');
+    expect(contenedor()?.querySelector('textarea')).not.toBeNull();
+    expect(texto()).toContain('0/300');
+    expect(boton('Cancelar el vuelo')?.disabled).toBe(true);
+
+    await escribir('  corto   ');
+    expect(texto()).toContain('5/300');
+    expect(boton('Cancelar el vuelo')?.disabled).toBe(true);
+    contenedor()?.querySelector('textarea')?.dispatchEvent(new Event('blur'));
+    await esperar(() => expect(texto()).toContain('Escribe el motivo, de 10 a 300 caracteres.'));
+
+    await escribir('x'.repeat(301));
+    expect(texto()).toContain('301/300');
+    expect(boton('Cancelar el vuelo')?.disabled).toBe(true);
+
+    await escribir('Cierre por la visita oficial');
+    expect(boton('Cancelar el vuelo')?.disabled).toBe(false);
+  });
+
+  it('«Otro» envía el texto recortado en otroMotivo', async () => {
+    ventas.mockResolvedValue(ventasConVentana);
+    confirmar.mockResolvedValue(resultado);
+    const { cerrado } = await abrir();
+    await elegirMotivo('Otro');
+    await escribir('  Cierre por la visita oficial  ');
+    boton('Cancelar el vuelo')?.click();
+    await esperar(() => expect(cerrado).toHaveBeenCalled());
+    expect(confirmar).toHaveBeenCalledWith(1005, {
+      version: 2,
+      motivo: 'OTRO',
+      otroMotivo: 'Cierre por la visita oficial',
     });
-
-    it('B4.2: «Volver a la lista» no devuelve nada', async () => {
-      ventas.mockResolvedValue({ tiquetesPagados: 3, reservasSinPagar: 0 });
-      const { boton, cerrado } = await abrir();
-      boton('Volver a la lista')?.click();
-      await vi.waitFor(() => expect(cerrado).toHaveBeenCalled());
-      expect(typeof cerrado.mock.calls[0][0]).not.toBe('number');
-    });
-
-    it('con error al consultar las ventas, la acción sigue inactiva', async () => {
-      ventas.mockRejectedValueOnce(
-        new HttpErrorResponse({ status: 0, error: new ProgressEvent('error') }),
-      );
-      const { boton } = await abrir();
-      expect(boton('Cancelar por fuerza mayor')?.disabled).toBe(true);
-    });
   });
 
-  it('singular en los conteos de uno', async () => {
-    ventas.mockResolvedValue({ tiquetesPagados: 1, reservasSinPagar: 1 });
-    const { asentar, texto } = crear();
-    await asentar();
-    expect(texto()).toContain('1 tiquete pagado');
-    expect(texto()).toContain('1 reserva sin pagar');
+  it('al cambiar de «Otro» a otro motivo no se envía el texto escrito', async () => {
+    ventas.mockResolvedValue(ventasConVentana);
+    confirmar.mockResolvedValue(resultado);
+    const { cerrado } = await abrir();
+    await elegirMotivo('Otro');
+    await escribir('Cierre por la visita oficial');
+    await elegirMotivo('Desastre');
+    expect(contenedor()?.querySelector('textarea')).toBeNull();
+    boton('Cancelar el vuelo')?.click();
+    await esperar(() => expect(cerrado).toHaveBeenCalled());
+    expect(confirmar).toHaveBeenCalledWith(1005, { version: 2, motivo: 'DESASTRE_NATURAL' });
   });
 
-  it('mientras carga muestra progreso', () => {
-    let resolver: (v: { tiquetesPagados: number; reservasSinPagar: number }) => void = () =>
-      undefined;
-    ventas.mockReturnValue(new Promise((r) => (resolver = r)));
-    const { el } = crear();
-    expect(el.querySelector('mat-progress-bar')).not.toBeNull();
-    resolver({ tiquetesPagados: 0, reservasSinPagar: 0 });
+  it('mientras procesa muestra «Cancelando…», bloquea «Volver» y no se cierra con Escape', async () => {
+    ventas.mockResolvedValue(ventasConVentana);
+    let terminar: (v: typeof resultado) => void = () => undefined;
+    confirmar.mockReturnValue(new Promise((r) => (terminar = r)));
+    const { ref, cerrado } = await abrir();
+    await elegirMotivo('Huelga');
+    boton('Cancelar el vuelo')?.click();
+    await esperar(() => expect(texto()).toContain('Cancelando…'));
+    expect(boton('Volver')?.disabled).toBe(true);
+    expect(ref.disableClose).toBe(true);
+    expect(cerrado).not.toHaveBeenCalled();
+    terminar(resultado);
+    await esperar(() => expect(cerrado).toHaveBeenCalledWith(resultado));
   });
 
-  it('error de red: mensaje y reintentar', async () => {
+  it('409 VUELO_MODIFICADO: «El vuelo cambió, recarga.» y «Recargar lista» cierra con recargar', async () => {
+    ventas.mockResolvedValue(ventasConVentana);
+    confirmar.mockRejectedValue(error409('VUELO_MODIFICADO', 'El vuelo cambió, recarga'));
+    const { cerrado } = await abrir();
+    await elegirMotivo('Huelga');
+    boton('Cancelar el vuelo')?.click();
+    await esperar(() => expect(texto()).toContain('El vuelo cambió, recarga.'));
+    expect(boton('Cancelar el vuelo')).toBeUndefined();
+    boton('Recargar lista')?.click();
+    await esperar(() => expect(cerrado).toHaveBeenCalledWith('recargar'));
+  });
+
+  it('409 VUELO_SIN_VENTAS: muestra el mensaje del servidor y «Volver» recarga la lista', async () => {
+    ventas.mockResolvedValue(ventasConVentana);
+    confirmar.mockRejectedValue(
+      error409('VUELO_SIN_VENTAS', 'Este vuelo no tiene ventas. Usa «Cancelar vuelo».'),
+    );
+    const { cerrado } = await abrir();
+    await elegirMotivo('Huelga');
+    boton('Cancelar el vuelo')?.click();
+    await esperar(() =>
+      expect(texto()).toContain('Este vuelo no tiene ventas. Usa «Cancelar vuelo».'),
+    );
+    boton('Volver')?.click();
+    await esperar(() => expect(cerrado).toHaveBeenCalledWith('recargar'));
+  });
+
+  it('error de red al confirmar: mensaje y se puede reintentar', async () => {
+    ventas.mockResolvedValue(ventasConVentana);
+    confirmar.mockRejectedValueOnce(
+      new HttpErrorResponse({ status: 0, error: new ProgressEvent('error') }),
+    );
+    confirmar.mockResolvedValue(resultado);
+    const { cerrado } = await abrir();
+    await elegirMotivo('Huelga');
+    boton('Cancelar el vuelo')?.click();
+    await esperar(() => expect(texto()).toContain('No hay conexión con el servidor.'));
+    await esperar(() => expect(boton('Cancelar el vuelo')?.disabled).toBe(false));
+    boton('Cancelar el vuelo')?.click();
+    await esperar(() => expect(cerrado).toHaveBeenCalledWith(resultado));
+    expect(confirmar).toHaveBeenCalledTimes(2);
+  });
+
+  it('«Volver» no devuelve nada ni cancela', async () => {
+    ventas.mockResolvedValue(ventasConVentana);
+    const { cerrado } = await abrir();
+    boton('Volver')?.click();
+    await esperar(() => expect(cerrado).toHaveBeenCalled());
+    expect(cerrado.mock.calls[0][0]).toBeUndefined();
+    expect(confirmar).not.toHaveBeenCalled();
+  });
+
+  it('con error al consultar las ventas, la acción sigue inactiva y se puede reintentar', async () => {
     ventas.mockRejectedValueOnce(
       new HttpErrorResponse({ status: 0, error: new ProgressEvent('error') }),
     );
-    const { asentar, texto, boton } = crear();
-    await asentar();
-    expect(texto()).toContain('No se pudieron consultar las ventas');
-    ventas.mockResolvedValue({ tiquetesPagados: 2, reservasSinPagar: 0 });
+    await abrir();
+    await esperar(() => expect(texto()).toContain('No se pudieron consultar las ventas'));
+    expect(boton('Cancelar el vuelo')?.disabled).toBe(true);
+    ventas.mockResolvedValue({ ...ventasConVentana, tiquetesPagados: 2 });
     boton('Reintentar')?.click();
-    await asentar();
-    expect(texto()).toContain('2 tiquetes pagados');
+    await esperar(() => expect(texto()).toContain('2 tiquetes pagados'));
+  });
+
+  it('singular en los conteos de uno', async () => {
+    ventas.mockResolvedValue({
+      tiquetesPagados: 1,
+      reservasSinPagar: 1,
+      reservasPagadas: 1,
+      sinVentana: false,
+    });
+    await abrir();
+    expect(texto()).toContain('1 tiquete pagado');
+    expect(texto()).toContain('1 compra afectada');
+    expect(texto()).toContain('1 reserva sin pagar');
+  });
+
+  it('mientras carga muestra progreso', async () => {
+    let resolver: (v: VentasVuelo) => void = () => undefined;
+    ventas.mockReturnValue(new Promise((r) => (resolver = r)));
+    await abrir(fila, false);
+    await esperar(() => expect(contenedor()?.querySelector('mat-progress-bar')).not.toBeNull());
+    resolver(ventasConVentana);
   });
 });

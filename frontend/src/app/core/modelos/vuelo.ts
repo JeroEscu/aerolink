@@ -257,4 +257,8 @@ export interface VueloCancelado {
 export interface VentasVuelo {
   tiquetesPagados: number;
   reservasSinPagar: number;
+  /** Reservas pagadas con tiquetes sin solución: las que quedarían pendientes de elegir (E6) */
+  reservasPagadas: number;
+  /** Ya no hay tiempo para elegir (`ahora >= plazo`): se reembolsaría de inmediato (E7) */
+  sinVentana: boolean;
 }

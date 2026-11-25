@@ -122,8 +122,14 @@ describe('VuelosApiService', () => {
     const ventas = servicio.ventas(1005);
     const consulta = controlador.expectOne(`${URL}/1005/ventas`);
     expect(consulta.request.method).toBe('GET');
-    consulta.flush({ tiquetesPagados: 175, reservasSinPagar: 6 });
-    expect(await ventas).toEqual({ tiquetesPagados: 175, reservasSinPagar: 6 });
+    const cuerpo = {
+      tiquetesPagados: 175,
+      reservasSinPagar: 6,
+      reservasPagadas: 40,
+      sinVentana: false,
+    };
+    consulta.flush(cuerpo);
+    expect(await ventas).toEqual(cuerpo);
   });
 
   it('listar() envía la página y los filtros elegidos', async () => {
