@@ -15,6 +15,7 @@ import { EstadoVuelo } from '../src/common/enums/estado-vuelo.enum';
 import { TipoUsuario } from '../src/common/enums/tipo-usuario.enum';
 import { CuerpoError } from '../src/common/errores/error-api';
 import { CorreoService } from '../src/correo/correo.service';
+import { DisponibilidadService } from '../src/vuelos/disponibilidad.service';
 import { crearAppE2e } from './utilidades/crear-app-e2e';
 import { crearCuenta } from './utilidades/fabricas';
 import {
@@ -49,7 +50,6 @@ interface Datos {
   llegada: { instante: string; hora: string };
   costoEconomica: number;
   costoPrimera: number;
-  puerta: string | null;
   imagenUrl: string;
 }
 interface Editado {
@@ -67,7 +67,6 @@ interface Edicion {
   hora: string;
   version: number;
   modo: string;
-  puerta: string | null;
   tieneImagen: boolean;
   costoEconomica: number;
 }
@@ -169,14 +168,14 @@ describe('Editar vuelo (e2e, HU-10)', () => {
         fecha: fechaEn(10),
         hora: '10:00',
         duracionMinutos: 45,
-        puerta: null,
         tieneImagen: false,
         version: 1,
         modo: 'DATOS',
       });
+      expect(r.body).not.toHaveProperty('puerta');
     });
 
-    it('B1.4/B1.5: modo PUERTA con ventas vigentes y LECTURA si no es PROGRAMADO o la salida pasó', async () => {
+    it('B1.4/B1.5: modo CON_VENTAS con ventas vigentes y LECTURA si no es PROGRAMADO o la salida pasó', async () => {
       const conVentas = await crearVuelo(ds, { salida: salidaEn(10) });
       await crearReserva(ds, {
         codigoVuelo: conVentas.codigo,
@@ -185,7 +184,7 @@ describe('Editar vuelo (e2e, HU-10)', () => {
         tiquetes: [{ clase: Clase.ECONOMICA }],
       });
       expect(((await obtener(conVentas.codigo)).body as Edicion).modo).toBe(
-        'PUERTA',
+        'CON_VENTAS',
       );
       const cancelado = await crearVuelo(ds, {
         salida: salidaEn(11),
@@ -259,7 +258,6 @@ describe('Editar vuelo (e2e, HU-10)', () => {
           hora: '11:30',
           costoEconomica: '220000',
           costoPrimera: '500000',
-          puerta: ' a3 ',
         },
         { buffer: PNG, nombre: 'nueva.png' },
       ).expect(200);
@@ -270,8 +268,7 @@ describe('Editar vuelo (e2e, HU-10)', () => {
         duracionMinutos: 45,
         imagenOmitida: false,
       });
-      expect(cuerpo.antes.puerta).toBeNull();
-      expect(cuerpo.ahora.puerta).toBe('A3');
+      expect(cuerpo.ahora).not.toHaveProperty('puerta');
       expect(cuerpo.ahora.salida.hora).toBe('11:30');
       expect(cuerpo.ahora.llegada.hora).toBe('12:15');
       expect(cuerpo.antes.costoEconomica).toBe(100000);
@@ -280,7 +277,6 @@ describe('Editar vuelo (e2e, HU-10)', () => {
       const bd = await fila(v.codigo);
       expect(bd).toMatchObject({
         version: 2,
-        puerta_embarque: 'A3',
         duracion_minutos: 45,
       });
       expect(Number(bd.costo_economica)).toBe(220000);
@@ -367,8 +363,10 @@ describe('Editar vuelo (e2e, HU-10)', () => {
         hora: cerca.toFormat('HH:mm'),
       }).expect(400);
       expect(camposError(r)).toEqual(['fecha', 'hora']);
-      // Solo la puerta: la salida (a 4 h) no se revalida.
-      await editar(v.codigo, { version: '1', puerta: 'C1' }).expect(200);
+      // Solo la primera clase: la salida (a 4 h) no se revalida.
+      await editar(v.codigo, { version: '1', costoPrimera: '250000' }).expect(
+        200,
+      );
     });
 
     it('B1.3: todos los errores de campo a la vez y no cambia nada', async () => {
@@ -381,7 +379,6 @@ describe('Editar vuelo (e2e, HU-10)', () => {
           fecha: fechaEn(12),
           costoEconomica: '0',
           costoPrimera: '10.5',
-          puerta: 'B 12-A',
         },
         { buffer: GIF, nombre: 'a.gif' },
       ).expect(400);
@@ -390,7 +387,6 @@ describe('Editar vuelo (e2e, HU-10)', () => {
         'costoPrimera',
         'hora',
         'imagen',
-        'puerta',
       ]);
       expect((r.body as CuerpoError).codigo).toBe('VALIDACION');
       const mayor = await editar(v.codigo, {
@@ -407,7 +403,7 @@ describe('Editar vuelo (e2e, HU-10)', () => {
       expect(await fila(v.codigo)).toEqual(antes);
     });
 
-    it('HU10-V6: la anticipación se informa junto con costos y puerta en un solo 400', async () => {
+    it('HU10-V6: la anticipación se informa junto con los costos en un solo 400', async () => {
       const v = await crearVuelo(ds, { salida: salidaEn(10) });
       const cerca = DateTime.now().setZone(ZONA).plus({ hours: 1 });
       const r = await editar(v.codigo, {
@@ -416,18 +412,12 @@ describe('Editar vuelo (e2e, HU-10)', () => {
         hora: cerca.toFormat('HH:mm'),
         costoEconomica: '300000',
         costoPrimera: '200000',
-        puerta: 'B 12-A',
       }).expect(400);
-      expect(camposError(r)).toEqual([
-        'costoPrimera',
-        'fecha',
-        'hora',
-        'puerta',
-      ]);
+      expect(camposError(r)).toEqual(['costoPrimera', 'fecha', 'hora']);
       expect((await fila(v.codigo)).version).toBe(1);
     });
 
-    it('B1.4: con ventas vigentes solo se acepta la puerta; sin venta efectiva se edita normal', async () => {
+    it('B1.4 y E2: con ventas vigentes cualquier cambio da 409 VUELO_CON_VENTAS con el texto nuevo y la versión no cambia; sin venta efectiva se edita normal', async () => {
       const v = await crearVuelo(ds, { salida: salidaEn(10) });
       const cliente = await crearCliente(ds);
       await crearReserva(ds, {
@@ -437,31 +427,36 @@ describe('Editar vuelo (e2e, HU-10)', () => {
         fechaVencimiento: new Date(Date.now() + 24 * HORA_MS),
         tiquetes: [{ clase: Clase.PRIMERA }],
       });
-      for (const campos of [
-        { costoEconomica: '110000' },
-        { fecha: fechaEn(12), hora: '10:00' },
-        { quitarImagen: 'true', puerta: 'A1' },
-      ]) {
-        const imagenVieja = campos.quitarImagen ? await imagenGuardada() : null;
-        if (imagenVieja) {
+      const intentos: [Record<string, string>, boolean][] = [
+        [{ costoEconomica: '110000' }, false],
+        [{ costoPrimera: '250000' }, false],
+        [{ fecha: fechaEn(12), hora: '10:00' }, false],
+        [{}, true],
+        [{ quitarImagen: 'true' }, false],
+      ];
+      for (const [campos, conArchivo] of intentos) {
+        if (campos.quitarImagen) {
           await ds.query(
             `UPDATE vuelo SET imagen = $1 WHERE codigo_vuelo = $2`,
-            [imagenVieja, v.codigo],
+            [await imagenGuardada(), v.codigo],
           );
         }
-        const r = await editar(v.codigo, { version: '1', ...campos }).expect(
-          409,
-        );
+        const r = await editar(
+          v.codigo,
+          { version: '1', ...campos },
+          conArchivo ? { buffer: PNG, nombre: 'a.png' } : undefined,
+        ).expect(409);
         expect((r.body as CuerpoError).codigo).toBe('VUELO_CON_VENTAS');
         expect((r.body as CuerpoError).mensaje).toBe(
-          'Este vuelo tiene ventas o reservas vigentes: solo puedes cambiar la puerta de embarque.',
+          'Este vuelo tiene ventas o reservas vigentes: ya no se puede editar.',
         );
+        expect((await fila(v.codigo)).version).toBe(1);
       }
-      const ok = await editar(v.codigo, { version: '1', puerta: 'b2' }).expect(
+      // Un cuerpo sin cambios no es una edición.
+      await editar(v.codigo, { version: '1', costoEconomica: '100000' }).expect(
         200,
       );
-      expect((ok.body as Editado).ahora.puerta).toBe('B2');
-      expect((await fila(v.codigo)).version).toBe(2);
+      expect((await fila(v.codigo)).version).toBe(1);
 
       // Reservas que no cuentan: se edita como sin ventas (V5).
       const libre = await crearVuelo(ds, { salida: salidaEn(11) });
@@ -485,7 +480,7 @@ describe('Editar vuelo (e2e, HU-10)', () => {
       }).expect(200);
     });
 
-    it('B1.5 y V4: REALIZADO, CANCELADO y PROGRAMADO con salida pasada dan 409 VUELO_NO_EDITABLE (datos y puerta) sin cambiar la versión', async () => {
+    it('B1.5 y V4: REALIZADO, CANCELADO y PROGRAMADO con salida pasada dan 409 VUELO_NO_EDITABLE sin cambiar la versión', async () => {
       const realizado = await crearVuelo(ds, {
         salida: salidaEn(10),
         estado: EstadoVuelo.REALIZADO,
@@ -498,7 +493,10 @@ describe('Editar vuelo (e2e, HU-10)', () => {
         salida: new Date(Date.now() - HORA_MS),
       });
       for (const { codigo } of [realizado, cancelado, pasado]) {
-        for (const campos of [{ costoEconomica: '120000' }, { puerta: 'A1' }]) {
+        for (const campos of [
+          { costoEconomica: '120000' },
+          { costoPrimera: '250000' },
+        ]) {
           const r = await editar(codigo, { version: '1', ...campos }).expect(
             409,
           );
@@ -510,7 +508,9 @@ describe('Editar vuelo (e2e, HU-10)', () => {
 
     it('B1.6: la segunda escritura con la misma versión da VUELO_MODIFICADO, en secuencia y en paralelo', async () => {
       const v = await crearVuelo(ds, { salida: salidaEn(10) });
-      await editar(v.codigo, { version: '1', puerta: 'A1' }).expect(200);
+      await editar(v.codigo, { version: '1', costoPrimera: '250000' }).expect(
+        200,
+      );
       const r = await editar(v.codigo, {
         version: '1',
         costoEconomica: '130000',
@@ -518,15 +518,16 @@ describe('Editar vuelo (e2e, HU-10)', () => {
       expect((r.body as CuerpoError).codigo).toBe('VUELO_MODIFICADO');
       const solo = await editar(v.codigo, {
         version: '1',
-        puerta: 'A2',
+        costoPrimera: '260000',
       }).expect(409);
       expect((solo.body as CuerpoError).codigo).toBe('VUELO_MODIFICADO');
       const bd = await fila(v.codigo);
-      expect(bd).toMatchObject({ version: 2, puerta_embarque: 'A1' });
+      expect(bd.version).toBe(2);
+      expect(Number(bd.costo_primera)).toBe(250000);
 
       const w = await crearVuelo(ds, { salida: salidaEn(11) });
       const [a, b] = await Promise.all([
-        editar(w.codigo, { version: '1', puerta: 'X1' }),
+        editar(w.codigo, { version: '1', costoPrimera: '300000' }),
         editar(w.codigo, { version: '1', costoEconomica: '140000' }),
       ]);
       expect([a.status, b.status].sort()).toEqual([200, 409]);
@@ -535,7 +536,10 @@ describe('Editar vuelo (e2e, HU-10)', () => {
 
     it('B1.6: una versión ausente o inválida da 400 en version', async () => {
       const v = await crearVuelo(ds, { salida: salidaEn(10) });
-      for (const campos of [{ puerta: 'A1' }, { version: '0', puerta: 'A1' }]) {
+      for (const campos of [
+        { costoEconomica: '110000' },
+        { version: '0', costoEconomica: '110000' },
+      ]) {
         const r = await editar(v.codigo, campos).expect(400);
         expect(camposError(r)).toEqual(['version']);
       }
@@ -550,23 +554,59 @@ describe('Editar vuelo (e2e, HU-10)', () => {
         { idDestino: '11111111-1111-1111-1111-111111111111' },
         { estado: 'CANCELADO' },
       ]) {
-        await editar(v.codigo, { version: '1', puerta: 'A1', ...extra }).expect(
-          400,
-        );
+        await editar(v.codigo, {
+          version: '1',
+          costoEconomica: '110000',
+          ...extra,
+        }).expect(400);
       }
       expect(await fila(v.codigo)).toEqual(antes);
     });
 
-    it('B1.8: la puerta en minúsculas se guarda en mayúsculas y vacía queda en NULL', async () => {
+    it('E2: el campo eliminado en el cuerpo da 400 y no cambia nada', async () => {
       const v = await crearVuelo(ds, { salida: salidaEn(10) });
-      await editar(v.codigo, { version: '1', puerta: 'gate7' }).expect(200);
-      expect((await fila(v.codigo)).puerta_embarque).toBe('GATE7');
-      const r = await editar(v.codigo, { version: '2', puerta: '  ' }).expect(
-        200,
-      );
-      expect((r.body as Editado).ahora.puerta).toBeNull();
+      const antes = await fila(v.codigo);
+      const r = await editar(v.codigo, {
+        version: '1',
+        // campo eliminado por E2: debe dar 400
+        puerta: 'A3',
+      }).expect(400);
+      expect((r.body as CuerpoError).codigo).toBe('VALIDACION');
+      expect(await fila(v.codigo)).toEqual(antes);
+    });
+
+    it('E2: una venta entre la lectura y el guardado da 409 VUELO_CON_VENTAS y borra la imagen ya subida', async () => {
+      const v = await crearVuelo(ds, { salida: salidaEn(10) });
+      await crearReserva(ds, {
+        codigoVuelo: v.codigo,
+        idCliente: await crearCliente(ds),
+        estado: EstadoReserva.PAGADA,
+        tiquetes: [{ clase: Clase.ECONOMICA }],
+      });
+      // La lectura previa «no ve» la venta; la transacción sí.
+      jest
+        .spyOn(app.get(DisponibilidadService), 'tieneVentas')
+        .mockResolvedValueOnce(false);
+      let clave = '';
+      const original = almacenamiento.guardarImagenVuelo.bind(almacenamiento);
+      jest
+        .spyOn(almacenamiento, 'guardarImagenVuelo')
+        .mockImplementation(async (archivo) => {
+          const guardada = await original(archivo);
+          clave = guardada.clave;
+          return guardada;
+        });
+      const r = await editar(
+        v.codigo,
+        { version: '1', costoEconomica: '110000' },
+        { buffer: PNG, nombre: 'a.png' },
+      ).expect(409);
+      expect((r.body as CuerpoError).codigo).toBe('VUELO_CON_VENTAS');
+      expect(clave).not.toBe('');
+      expect(existe(clave)).toBe(false);
       const bd = await fila(v.codigo);
-      expect(bd).toMatchObject({ puerta_embarque: null, version: 3 });
+      expect(bd.version).toBe(1);
+      expect(Number(bd.costo_economica)).toBe(100000);
     });
 
     it('B1.8: quitar la imagen deja NULL y borra el archivo; no se puede quitar y subir a la vez', async () => {
@@ -597,15 +637,13 @@ describe('Editar vuelo (e2e, HU-10)', () => {
         .mockRejectedValue(new Error('red'));
       const r = await editar(
         v.codigo,
-        { version: '1', puerta: 'D4' },
+        { version: '1', costoPrimera: '250000' },
         { buffer: PNG, nombre: 'a.png' },
       ).expect(200);
       expect((r.body as Editado).imagenOmitida).toBe(true);
-      expect(await fila(v.codigo)).toMatchObject({
-        imagen: null,
-        puerta_embarque: 'D4',
-        version: 2,
-      });
+      const bd = await fila(v.codigo);
+      expect(bd).toMatchObject({ imagen: null, version: 2 });
+      expect(Number(bd.costo_primera)).toBe(250000);
       // Si era el único cambio no se escribe nada.
       const solo = await editar(
         v.codigo,
@@ -647,7 +685,6 @@ describe('Editar vuelo (e2e, HU-10)', () => {
         hora: '10:00',
         costoEconomica: '100000',
         costoPrimera: '200000',
-        puerta: '',
       }).expect(200);
       const cuerpo = r.body as Editado;
       expect(cuerpo.version).toBe(1);
@@ -655,7 +692,7 @@ describe('Editar vuelo (e2e, HU-10)', () => {
       expect(await fila(v.codigo)).toEqual(antes);
     });
 
-    it('cambiar solo la puerta o solo la primera clase no toca la noticia', async () => {
+    it('cambiar solo la primera clase no toca la noticia', async () => {
       const v = await crearVuelo(ds, { salida: salidaEn(10) });
       await crearNoticia(ds, {
         codigoVuelo: v.codigo,
@@ -663,7 +700,6 @@ describe('Editar vuelo (e2e, HU-10)', () => {
       });
       await editar(v.codigo, {
         version: '1',
-        puerta: 'A1',
         costoPrimera: '250000',
       }).expect(200);
       const n: { contenido: string }[] = await ds.query(
@@ -678,12 +714,12 @@ describe('Editar vuelo (e2e, HU-10)', () => {
       const r = await http()
         .patch(`/api/admin/vuelos/${v.codigo}`)
         .set('Authorization', `Bearer ${tokenAdmin}`)
-        .send({ version: 1, puerta: 'A1' })
+        .send({ version: 1, costoEconomica: 110000 })
         .expect(415);
       expect((r.body as CuerpoError).codigo).toBe(
         'TIPO_CONTENIDO_NO_SOPORTADO',
       );
-      expect((await fila(v.codigo)).puerta_embarque).toBeNull();
+      expect((await fila(v.codigo)).version).toBe(1);
     });
 
     it('una imagen de más de 5 MB da 413', async () => {

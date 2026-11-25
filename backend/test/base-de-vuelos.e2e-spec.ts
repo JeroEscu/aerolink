@@ -64,7 +64,6 @@ describe('Base de vuelos: esquema, restricciones y semilla (e2e)', () => {
     costoPrimera?: number | string;
     estado?: string;
     imagen?: string | null;
-    puerta?: string | null;
     version?: number;
   }
 
@@ -74,10 +73,10 @@ describe('Base de vuelos: esquema, restricciones y semilla (e2e)', () => {
     const filas: { codigo_vuelo: number }[] = await ds.query(
       `INSERT INTO vuelo (id_ciudad_origen, id_ciudad_destino, tipo, salida,
                           duracion_minutos, llegada, costo_economica, costo_primera,
-                          estado, imagen, puerta_embarque, version)
+                          estado, imagen, version)
        VALUES ($1, $2, $3, $4::timestamptz, $5::int,
                COALESCE($6::timestamptz, $4::timestamptz + $5::int * interval '1 minute'),
-               $7, $8, COALESCE($9, 'PROGRAMADO'), $10, $11, COALESCE($12, 1))
+               $7, $8, COALESCE($9, 'PROGRAMADO'), $10, COALESCE($11, 1))
        RETURNING codigo_vuelo`,
       [
         await idCiudad(d.origen ?? 'Pereira'),
@@ -90,7 +89,6 @@ describe('Base de vuelos: esquema, restricciones y semilla (e2e)', () => {
         d.costoPrimera ?? 200000,
         d.estado ?? null,
         d.imagen ?? null,
-        d.puerta ?? null,
         d.version ?? null,
       ],
     );
@@ -248,8 +246,6 @@ describe('Base de vuelos: esquema, restricciones y semilla (e2e)', () => {
         ],
         ['estado fuera de lo permitido', { estado: 'ATRASADO' }],
         ['tipo fuera de lo permitido', { tipo: 'REGIONAL' }],
-        ['puerta con símbolos', { puerta: 'A-1' }],
-        ['puerta vacía', { puerta: '' }],
         ['duración 0', { duracion: 0 }],
         ['versión 0', { version: 0 }],
         [
@@ -267,15 +263,8 @@ describe('Base de vuelos: esquema, restricciones y semilla (e2e)', () => {
         ).rejects.toMatchObject(CHECK);
       });
 
-      it('rechaza una puerta de más de 10 caracteres', async () => {
-        await expect(
-          insertarVuelo({ puerta: 'ABCDEFGHIJK' }),
-        ).rejects.toMatchObject({ code: '22001' });
-      });
-
-      it('acepta puerta alfanumérica, imagen válida y el costo máximo', async () => {
+      it('acepta imagen válida y el costo máximo', async () => {
         await insertarVuelo({
-          puerta: 'A12',
           imagen: 'vuelos/123e4567-e89b-12d3-a456-426614174000.webp',
           costoEconomica: 99999999,
           costoPrimera: 99999999,

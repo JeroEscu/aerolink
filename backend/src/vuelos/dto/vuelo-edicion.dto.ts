@@ -19,11 +19,10 @@ export class VueloEdicionDto {
   duracionMinutos: number;
   costoEconomica: number;
   costoPrimera: number;
-  puerta: string | null;
   /** URL de la imagen o de la ilustración por defecto. */
   imagenUrl: string;
   tieneImagen: boolean;
   version: number;
-  /** `DATOS`, `PUERTA` o `LECTURA`. */
+  /** `DATOS`, `CON_VENTAS` o `LECTURA`. */
   modo: string;
 }

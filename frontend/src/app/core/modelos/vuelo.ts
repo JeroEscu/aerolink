@@ -81,20 +81,18 @@ export interface FilaVuelo {
   estado: EstadoVuelo;
   costoEconomica: number;
   costoPrimera: number;
-  /** null: «Por asignar» (PROGRAMADO) o «—» */
-  puerta: string | null;
   /** null si el vuelo no está PROGRAMADO */
   cupos: { PRIMERA: number; ECONOMICA: number } | null;
   /** Porcentaje de la promoción activa, o null */
   promocion: number | null;
-  /** Hay tiquetes de reservas pagadas o reservas vigentes (V5): solo se puede cambiar la puerta */
+  /** Hay tiquetes de reservas pagadas o reservas vigentes (V5): ya no se puede editar */
   tieneVentas: boolean;
   /** Para el bloqueo optimista de la edición y la cancelación */
   version: number;
 }
 
 /** Qué se puede hacer en la pantalla de edición (`GET /api/admin/vuelos/:codigo`). */
-export type ModoEdicion = 'DATOS' | 'PUERTA' | 'LECTURA';
+export type ModoEdicion = 'DATOS' | 'CON_VENTAS' | 'LECTURA';
 
 /** `GET /api/admin/vuelos/:codigo`: datos de la pantalla de edición (HU-10). */
 export interface VueloEdicion {
@@ -115,7 +113,6 @@ export interface VueloEdicion {
   duracionMinutos: number;
   costoEconomica: number;
   costoPrimera: number;
-  puerta: string | null;
   imagenUrl: string;
   tieneImagen: boolean;
   version: number;
@@ -128,7 +125,6 @@ export interface DatosEditados {
   llegada: HoraVuelo;
   costoEconomica: number;
   costoPrimera: number;
-  puerta: string | null;
   imagenUrl: string;
 }
 
@@ -155,8 +151,6 @@ export interface DatosEditarVuelo {
   /** Solo dígitos */
   costoEconomica?: string;
   costoPrimera?: string;
-  /** Ya normalizada; vacía = sin puerta */
-  puerta?: string;
   quitarImagen?: boolean;
   imagen?: File | null;
 }

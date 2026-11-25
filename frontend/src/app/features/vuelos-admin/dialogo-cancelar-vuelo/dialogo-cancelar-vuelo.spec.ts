@@ -15,7 +15,6 @@ const fila: FilaVuelo = {
   estado: 'PROGRAMADO',
   costoEconomica: 210000,
   costoPrimera: 480000,
-  puerta: null,
   cupos: { PRIMERA: 25, ECONOMICA: 125 },
   promocion: null,
   tieneVentas: false,

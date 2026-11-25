@@ -26,10 +26,6 @@ export class EditarVueloDto {
   @Allow()
   costoPrimera?: string;
 
-  /** Se pasa a mayúsculas; vacía = sin puerta. */
-  @Allow()
-  puerta?: string;
-
   /** `"true"` para volver a la ilustración por defecto (P8). */
   @Allow()
   quitarImagen?: string;

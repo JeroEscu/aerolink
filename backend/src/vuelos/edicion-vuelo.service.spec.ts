@@ -25,7 +25,6 @@ const fila = (extra: Record<string, unknown> = {}) => ({
   costo_economica: '210000.00',
   costo_primera: '480000.00',
   imagen: null,
-  puerta_embarque: null,
   version: 3,
   id_origen: 'o',
   origen: 'Pereira',
@@ -125,17 +124,16 @@ describe('EdicionVueloService', () => {
         hora: '10:00',
         modo: 'DATOS',
         tieneImagen: false,
-        puerta: null,
         version: 3,
         costoEconomica: 210000,
         imagenUrl: 'url:defecto',
       });
     });
 
-    it('con ventas el modo es PUERTA; con salida pasada, LECTURA y sin consultar ventas', async () => {
+    it('con ventas el modo es CON_VENTAS; con salida pasada, LECTURA y sin consultar ventas', async () => {
       const conVentas = crear({ ventas: true });
       expect((await conVentas.servicio.obtener(1011, AHORA)).modo).toBe(
-        'PUERTA',
+        'CON_VENTAS',
       );
       const pasado = crear({
         fila: { salida: new Date('2026-05-01T15:00:00Z') },
@@ -173,7 +171,12 @@ describe('EdicionVueloService', () => {
       ]) {
         const { servicio } = crear({ fila: extra, ventas: true });
         const e = await errorDe(
-          servicio.editar(1011, dto({ puerta: 'A3' }), undefined, AHORA),
+          servicio.editar(
+            1011,
+            dto({ costoEconomica: '300000' }),
+            undefined,
+            AHORA,
+          ),
         );
         expect(e.codigo).toBe('VUELO_NO_EDITABLE');
       }
@@ -194,18 +197,59 @@ describe('EdicionVueloService', () => {
       expect(dataSource.transaction).not.toHaveBeenCalled();
     });
 
-    it('con ventas, la puerta sí se puede cambiar y no consulta ventas', async () => {
-      const { servicio, consultas, disponibilidad } = crear({ ventas: true });
+    it('con ventas, cualquier cambio (costos o imagen) es VUELO_CON_VENTAS con el texto nuevo y no escribe', async () => {
+      for (const [cuerpo, imagen] of [
+        [{ costoEconomica: '220000' }, undefined],
+        [{ costoPrimera: '500000' }, undefined],
+        [{ fecha: '2026-06-12', hora: '11:00' }, undefined],
+        [{}, IMAGEN],
+        [{ quitarImagen: 'true' }, undefined],
+      ] as const) {
+        const { servicio, dataSource, almacenamiento } = crear({
+          ventas: true,
+          fila: { imagen: CLAVE_VIEJA },
+        });
+        const e = await errorDe(
+          servicio.editar(1011, dto({ ...cuerpo }), imagen, AHORA),
+        );
+        expect(e.estadoHttp).toBe(409);
+        expect(e.codigo).toBe('VUELO_CON_VENTAS');
+        expect(e.message).toBe(
+          'Este vuelo tiene ventas o reservas vigentes: ya no se puede editar.',
+        );
+        expect(dataSource.transaction).not.toHaveBeenCalled();
+        expect(almacenamiento.guardarImagenVuelo).not.toHaveBeenCalled();
+      }
+    });
+
+    it('con ventas, un cuerpo sin cambios responde 200 sin escribir', async () => {
+      const { servicio, dataSource } = crear({ ventas: true });
       const r = await servicio.editar(
         1011,
-        dto({ puerta: 'b4' }),
+        dto({ costoEconomica: '210000' }),
         undefined,
         AHORA,
       );
-      expect(r.version).toBe(4);
-      expect(r.ahora.puerta).toBe('B4');
-      expect(update(consultas)?.[0]).toContain('puerta_embarque = $1');
-      expect(disponibilidad.tieneVentas).not.toHaveBeenCalled();
+      expect(r.version).toBe(3);
+      expect(dataSource.transaction).not.toHaveBeenCalled();
+    });
+
+    it('una venta entre la lectura previa y el bloqueo da VUELO_CON_VENTAS dentro de la transacción', async () => {
+      const { servicio, disponibilidad, almacenamiento } = crear();
+      disponibilidad.tieneVentas
+        .mockResolvedValueOnce(false)
+        .mockResolvedValueOnce(true);
+      const e = await errorDe(
+        servicio.editar(
+          1011,
+          dto({ costoEconomica: '220000' }),
+          undefined,
+          AHORA,
+        ),
+      );
+      expect(e.codigo).toBe('VUELO_CON_VENTAS');
+      expect(disponibilidad.tieneVentas).toHaveBeenCalledTimes(2);
+      expect(almacenamiento.guardarImagenVuelo).not.toHaveBeenCalled();
     });
 
     it('la anticipación del tipo del vuelo se valida sobre la salida nueva', async () => {
@@ -229,7 +273,7 @@ describe('EdicionVueloService', () => {
       // 13:00 Bogotá = la misma salida, a 1 h de AHORA.
       const r = await servicio.editar(
         1011,
-        dto({ fecha: '2026-06-01', hora: '13:00', puerta: 'A1' }),
+        dto({ fecha: '2026-06-01', hora: '13:00', costoPrimera: '500000' }),
         undefined,
         AHORA,
       );
@@ -271,7 +315,6 @@ describe('EdicionVueloService', () => {
             fecha: '2026-06-12',
             costoEconomica: '0',
             costoPrimera: '1.5',
-            puerta: 'B 12-A',
           }),
           IMAGEN,
           AHORA,
@@ -282,7 +325,6 @@ describe('EdicionVueloService', () => {
         'costoPrimera',
         'hora',
         'imagen',
-        'puerta',
         'version',
       ]);
       expect(dataSource.transaction).not.toHaveBeenCalled();
@@ -308,21 +350,6 @@ describe('EdicionVueloService', () => {
       );
       expect(campos(e)).toEqual(['imagen']);
     });
-
-    it('la puerta vacía queda en NULL', async () => {
-      const { servicio, consultas } = crear({
-        fila: { puerta_embarque: 'A3' },
-      });
-      const r = await servicio.editar(
-        1011,
-        dto({ puerta: '  ' }),
-        undefined,
-        AHORA,
-      );
-      expect(r.ahora.puerta).toBeNull();
-      expect(r.antes.puerta).toBe('A3');
-      expect(update(consultas)?.[1]).toEqual([null, 1011]);
-    });
   });
 
   describe('sin cambios', () => {
@@ -335,7 +362,6 @@ describe('EdicionVueloService', () => {
           hora: '10:00',
           costoEconomica: '210000',
           costoPrimera: '480000',
-          puerta: '',
         }),
         undefined,
         AHORA,
@@ -348,7 +374,7 @@ describe('EdicionVueloService', () => {
   });
 
   describe('noticia', () => {
-    it('se actualiza si cambian la salida o el costo económico, no si cambian la puerta o la primera', async () => {
+    it('se actualiza si cambian la salida o el costo económico, no si cambia la primera', async () => {
       const salida = crear();
       await salida.servicio.editar(
         1011,
@@ -370,7 +396,7 @@ describe('EdicionVueloService', () => {
       const otros = crear();
       await otros.servicio.editar(
         1011,
-        dto({ puerta: 'A3', costoPrimera: '500000' }),
+        dto({ costoPrimera: '500000' }),
         undefined,
         AHORA,
       );
@@ -450,12 +476,12 @@ describe('EdicionVueloService', () => {
       almacenamiento.guardarImagenVuelo.mockRejectedValue(new Error('red'));
       const r = await servicio.editar(
         1011,
-        dto({ puerta: 'A3' }),
+        dto({ costoPrimera: '500000' }),
         IMAGEN,
         AHORA,
       );
       expect(r).toMatchObject({ imagenOmitida: true, version: 4 });
-      expect(r.ahora.puerta).toBe('A3');
+      expect(r.ahora.costoPrimera).toBe(500000);
       expect(r.ahora.imagenUrl).toBe('url:defecto');
     });
 

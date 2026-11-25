@@ -17,8 +17,6 @@ export class FilaVueloDto {
   estado: string;
   costoEconomica: number;
   costoPrimera: number;
-  /** Puerta o `null` si no tiene. */
-  puerta: string | null;
   /** `null` si el vuelo no está PROGRAMADO. */
   cupos: CuposDto | null;
   /** Mayor porcentaje de las promociones activas, o `null`. */

@@ -283,7 +283,7 @@ describe('Programar vuelo (e2e, HU-9)', () => {
   });
 
   describe('POST /api/admin/vuelos', () => {
-    it('B1.1: programa Pereira -> Bogotá sin imagen: PROGRAMADO, NACIONAL, 45 min, sin puerta ni imagen', async () => {
+    it('B1.1: programa Pereira -> Bogotá sin imagen: PROGRAMADO, NACIONAL, 45 min, sin imagen', async () => {
       const r = await programar(await cuerpoValido()).expect(201);
       const v = r.body as RespuestaVuelo;
       expect(v).toMatchObject({
@@ -322,7 +322,6 @@ describe('Programar vuelo (e2e, HU-9)', () => {
         estado: 'PROGRAMADO',
         tipo: 'NACIONAL',
         imagen: null,
-        puerta_embarque: null,
         version: 1,
         duracion_minutos: 45,
       });

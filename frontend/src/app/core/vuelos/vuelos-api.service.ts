@@ -77,7 +77,7 @@ export class VuelosApiService {
   editar(codigo: string, datos: DatosEditarVuelo): Promise<VueloEditado> {
     const cuerpo = new FormData();
     cuerpo.append('version', String(datos.version));
-    for (const clave of ['fecha', 'hora', 'costoEconomica', 'costoPrimera', 'puerta'] as const) {
+    for (const clave of ['fecha', 'hora', 'costoEconomica', 'costoPrimera'] as const) {
       const valor = datos[clave];
       if (valor !== undefined) {
         cuerpo.append(clave, valor);

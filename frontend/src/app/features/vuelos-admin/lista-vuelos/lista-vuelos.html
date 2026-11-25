@@ -287,16 +287,6 @@
                       }
                     </dd>
                   </div>
-                  <div>
-                    <dt>Puerta</dt>
-                    <dd>
-                      @if (puerta(f); as p) {
-                        <span [class.tenue]="p === 'Por asignar'">{{ p }}</span>
-                      } @else {
-                        <span aria-label="Sin puerta">—</span>
-                      }
-                    </dd>
-                  </div>
                 </dl>
                 @if (f.promocion !== null) {
                   <a
@@ -349,16 +339,6 @@
                 <td mat-cell *matCellDef="let f">
                   <span class="principal">Econ. {{ pesos(f.costoEconomica) }}</span>
                   <span class="secundario">Prim. {{ pesos(f.costoPrimera) }}</span>
-                </td>
-              </ng-container>
-              <ng-container matColumnDef="puerta">
-                <th mat-header-cell *matHeaderCellDef scope="col">Puerta</th>
-                <td mat-cell *matCellDef="let f">
-                  @if (puerta(f); as p) {
-                    <span [class.tenue]="p === 'Por asignar'">{{ p }}</span>
-                  } @else {
-                    <span aria-label="Sin puerta">—</span>
-                  }
                 </td>
               </ng-container>
               <ng-container matColumnDef="cupos">
@@ -449,12 +429,6 @@
         <a mat-menu-item [routerLink]="editar(fila.codigo)">
           <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">edit</mat-icon>
           <span>Editar vuelo</span>
-        </a>
-      }
-      @if (fila.estado === 'PROGRAMADO') {
-        <a mat-menu-item [routerLink]="editar(fila.codigo)" [queryParams]="{ foco: 'puerta' }">
-          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">meeting_room</mat-icon>
-          <span>Asignar puerta</span>
         </a>
       }
       @if (fila.estado === 'PROGRAMADO') {

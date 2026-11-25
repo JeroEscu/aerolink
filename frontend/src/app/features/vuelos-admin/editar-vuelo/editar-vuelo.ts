@@ -12,11 +12,9 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
-  AbstractControl,
   FormControl,
   FormGroup,
   ReactiveFormsModule,
-  ValidationErrors,
   Validators,
 } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
@@ -65,24 +63,9 @@ import {
   primeraNoMenorQueEconomica,
 } from '../programar-vuelo/validadores-vuelo';
 
-type Campo = 'fecha' | 'hora' | 'costoEconomica' | 'costoPrimera' | 'puerta' | 'imagen';
+type Campo = 'fecha' | 'hora' | 'costoEconomica' | 'costoPrimera' | 'imagen';
 
-const ENVIABLES_CON_ERROR: Campo[] = ['costoEconomica', 'costoPrimera', 'puerta'];
-
-export const MENSAJE_PUERTA =
-  'La puerta debe tener de 1 a 10 caracteres, solo letras y números (sin espacios ni símbolos).';
-
-/** Recorta los extremos y pasa a mayúsculas; vacía significa «sin puerta». */
-export function normalizarPuerta(texto: string): string {
-  return texto.trim().toUpperCase();
-}
-
-const puertaValida = (control: AbstractControl): ValidationErrors | null => {
-  const valor = normalizarPuerta(typeof control.value === 'string' ? control.value : '');
-  return valor === '' || /^[A-Z0-9]{1,10}$/.test(valor)
-    ? null
-    : { puerta: { mensaje: MENSAJE_PUERTA } };
-};
+const ENVIABLES_CON_ERROR: Campo[] = ['costoEconomica', 'costoPrimera'];
 
 interface FilaCambio {
   campo: string;
@@ -91,9 +74,8 @@ interface FilaCambio {
 }
 
 /**
- * Editar vuelo y puerta de embarque (HU-10, CU-11). Según `modo` del servidor: DATOS (sin ventas),
- * PUERTA (con ventas) o LECTURA (REALIZADO o CANCELADO). «Asignar puerta» abre esta misma pantalla
- * con `?foco=puerta`. El backend valida siempre; aquí solo se da respuesta inmediata.
+ * Editar vuelo (HU-10, CU-11). Según `modo` del servidor: DATOS (sin ventas) o solo lectura
+ * (CON_VENTAS, REALIZADO o CANCELADO). El backend valida siempre; aquí solo se da respuesta inmediata.
  */
 @Component({
   selector: 'app-editar-vuelo',
@@ -140,7 +122,6 @@ export class EditarVuelo {
   /** Primer y último día elegibles: hoy en Colombia y 365 días más (U13). */
   protected readonly rango = rangoFechasVuelo();
   private readonly codigo = this.ruta.snapshot.paramMap.get('codigo') ?? '';
-  private readonly pedirFocoPuerta = this.ruta.snapshot.queryParamMap.get('foco') === 'puerta';
 
   private readonly delCalculo = new ErroresServidor();
   private readonly delEnvio = new ErroresServidor();
@@ -172,10 +153,6 @@ export class EditarVuelo {
         primeraNoMenorQueEconomica,
         this.delEnvio.validador('costoPrimera'),
       ],
-    }),
-    puerta: new FormControl('', {
-      nonNullable: true,
-      validators: [puertaValida, this.delEnvio.validador('puerta')],
     }),
     imagen: new FormControl<File | null>(null, {
       validators: [this.delEnvio.validador('imagen')],
@@ -220,22 +197,17 @@ export class EditarVuelo {
     return n === 1 ? 'Revisa el campo marcado' : `Revisa los ${n} campos marcados`;
   });
 
-  /** Hay algo distinto de lo guardado (puerta ya normalizada). */
+  /** Hay algo distinto de lo guardado. */
   protected readonly hayCambios = computed(() => {
     this.version();
     const v = this.vuelo();
-    if (v === null || v.modo === 'LECTURA') {
+    if (v === null || v.modo !== 'DATOS') {
       return false;
     }
     const f = this.formulario.getRawValue();
-    const puerta = normalizarPuerta(f.puerta) !== (v.puerta ?? '');
-    if (v.modo === 'PUERTA') {
-      return puerta;
-    }
     const dia =
       f.fecha instanceof Date && !Number.isNaN(f.fecha.getTime()) ? fechaAIso(f.fecha) : '';
     return (
-      puerta ||
       dia !== v.fecha ||
       f.hora !== v.hora ||
       digitosDeCosto(f.costoEconomica) !== String(v.costoEconomica) ||
@@ -301,13 +273,6 @@ export class EditarVuelo {
         campo: 'Primera clase',
         antes: formatoPesos(antes.costoPrimera),
         ahora: formatoPesos(ahora.costoPrimera),
-      });
-    }
-    if (antes.puerta !== ahora.puerta) {
-      filas.push({
-        campo: 'Puerta',
-        antes: antes.puerta ?? 'Por asignar',
-        ahora: ahora.puerta ?? 'Por asignar',
       });
     }
     if (antes.imagenUrl !== ahora.imagenUrl) {
@@ -430,9 +395,6 @@ export class EditarVuelo {
       const vuelo = await this.api.obtenerParaEditar(this.codigo);
       this.aplicar(vuelo);
       this.avisoRecarga.set(aviso);
-      if (aviso === null && this.pedirFocoPuerta && vuelo.modo !== 'LECTURA') {
-        this.enfocarPuerta();
-      }
     } catch (err) {
       if (err instanceof HttpErrorResponse && err.status === 404) {
         this.noEncontrado.set(true);
@@ -463,7 +425,6 @@ export class EditarVuelo {
       hora: vuelo.hora,
       costoEconomica: conMiles(String(vuelo.costoEconomica)),
       costoPrimera: conMiles(String(vuelo.costoPrimera)),
-      puerta: vuelo.puerta ?? '',
       imagen: null,
     });
   }
@@ -485,11 +446,6 @@ export class EditarVuelo {
   protected formatearCosto(control: FormControl<string>, evento: Event): void {
     const entrada = evento.target as HTMLInputElement;
     control.setValue(conMiles(digitosDeCosto(entrada.value).slice(0, 9)));
-  }
-
-  protected puertaEnMayusculas(evento: Event): void {
-    const entrada = evento.target as HTMLInputElement;
-    this.formulario.controls.puerta.setValue(entrada.value.toUpperCase());
   }
 
   protected alQuitarImagen(quitada: boolean): void {
@@ -529,20 +485,20 @@ export class EditarVuelo {
     const f = this.formulario.getRawValue();
     if (this.formulario.invalid) {
       // Se envía igual solo si todos los errores pendientes son de campos que el servidor también
-      // valida y devuelve (costos y puerta): así la pantalla muestra a la vez los que el navegador
+      // valida y devuelve (los costos): así la pantalla muestra a la vez los que el navegador
       // no valida (anticipación de la salida), HU10-V6. Con cualquier otro error (imagen
       // rechazada, fecha u hora sin escribir) no se envía: se guardaría el resto sin aviso.
       const pendientes = (Object.keys(this.formulario.controls) as Campo[]).filter(
         (campo) => this.formulario.controls[campo].invalid,
       );
-      const soloCostosYPuerta = pendientes.every((c) => ENVIABLES_CON_ERROR.includes(c));
-      if (v.modo !== 'DATOS' || !soloCostosYPuerta || !(f.fecha instanceof Date) || f.hora === '') {
+      const soloCostos = pendientes.every((c) => ENVIABLES_CON_ERROR.includes(c));
+      if (v.modo !== 'DATOS' || !soloCostos || !(f.fecha instanceof Date) || f.hora === '') {
         this.enfocarError();
         return;
       }
     }
 
-    const datos: DatosEditarVuelo = { version: v.version, puerta: normalizarPuerta(f.puerta) };
+    const datos: DatosEditarVuelo = { version: v.version };
     if (v.modo === 'DATOS' && f.fecha instanceof Date) {
       datos.fecha = fechaAIso(f.fecha);
       datos.hora = f.hora;
@@ -641,13 +597,6 @@ export class EditarVuelo {
           enfocarPrimerInvalido(raiz);
         }
       },
-      { injector: this.injector },
-    );
-  }
-
-  private enfocarPuerta(): void {
-    afterNextRender(
-      () => this.anfitrion.nativeElement.querySelector<HTMLElement>('#puerta')?.focus(),
       { injector: this.injector },
     );
   }

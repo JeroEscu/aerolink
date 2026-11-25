@@ -5,16 +5,14 @@ export interface DatosEditables {
   salida: Date;
   costoEconomica: number;
   costoPrimera: number;
-  puerta: string | null;
   imagen: string | null;
 }
 
-/** Lo pedido; `undefined` = no se envió. La puerta ya viene normalizada. */
+/** Lo pedido; `undefined` = no se envió. */
 export interface PedidoEdicion {
   salida?: Date;
   costoEconomica?: number;
   costoPrimera?: number;
-  puerta?: string | null;
   imagenNueva: boolean;
   quitarImagen: boolean;
 }
@@ -23,11 +21,8 @@ export interface CambiosEdicion {
   salida: boolean;
   costoEconomica: boolean;
   costoPrimera: boolean;
-  puerta: boolean;
   imagen: boolean;
-  /** Cambia salida, costos o imagen: requiere vuelo sin ventas (V5). */
-  datos: boolean;
-  /** Algo cambia. */
+  /** Algo cambia; con ventas no se permite ningún cambio (V5). */
   alguno: boolean;
 }
 
@@ -45,22 +40,18 @@ export function cambiosDeEdicion(
   const costoPrimera =
     pedido.costoPrimera !== undefined &&
     pedido.costoPrimera !== actual.costoPrimera;
-  const puerta = pedido.puerta !== undefined && pedido.puerta !== actual.puerta;
   const imagen =
     pedido.imagenNueva || (pedido.quitarImagen && actual.imagen !== null);
-  const datos = salida || costoEconomica || costoPrimera || imagen;
   return {
     salida,
     costoEconomica,
     costoPrimera,
-    puerta,
     imagen,
-    datos,
-    alguno: datos || puerta,
+    alguno: salida || costoEconomica || costoPrimera || imagen,
   };
 }
 
-export type ModoEdicion = 'DATOS' | 'PUERTA' | 'LECTURA';
+export type ModoEdicion = 'DATOS' | 'CON_VENTAS' | 'LECTURA';
 
 /** Qué se puede editar según el estado efectivo (V4) y las ventas (V5). */
 export function modoEdicion(
@@ -70,5 +61,5 @@ export function modoEdicion(
   if (estadoEfectivo !== EstadoVuelo.PROGRAMADO) {
     return 'LECTURA';
   }
-  return conVentas ? 'PUERTA' : 'DATOS';
+  return conVentas ? 'CON_VENTAS' : 'DATOS';
 }

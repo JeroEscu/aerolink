@@ -6,7 +6,6 @@ export class DatosEdicionDto {
   llegada: HoraVueloDto;
   costoEconomica: number;
   costoPrimera: number;
-  puerta: string | null;
   imagenUrl: string;
 }
 
