@@ -1,0 +1,146 @@
+@if (esHoja) {
+  <span class="mapa__asa" aria-hidden="true"></span>
+}
+<h2 class="mapa__titulo" tabindex="-1">Cambiar silla</h2>
+
+@if (fase() === 'listo') {
+  <p class="mapa__ayuda">Elige otra silla de tu clase. Tu silla actual es la {{ actual() }}.</p>
+}
+
+@if (aviso(); as a) {
+  <app-aviso class="mapa__aviso" [tipo]="a.tipo" [icono]="a.icono">
+    <strong>{{ a.titulo }}</strong>
+    <br />
+    {{ a.texto }}
+  </app-aviso>
+}
+
+@switch (fase()) {
+  @case ('cargando') {
+    <p class="mapa__cargando" role="status">
+      <mat-spinner diameter="24" aria-hidden="true" />
+      Cargando el mapa…
+    </p>
+  }
+  @case ('listo') {
+    <p class="mapa__insignias">
+      <span class="mapa__etiqueta">{{ datos.vuelo }}</span>
+      <span class="mapa__clase">{{ clase() }}</span>
+      <span class="mapa__pasajero">
+        Pasajero: <strong>{{ datos.viajero.nombre }}</strong>
+      </span>
+    </p>
+
+    <div
+      class="mapa__caja"
+      role="group"
+      aria-label="Plano de sillas. Muévete con las flechas del teclado."
+      #caja
+      (keydown)="alTeclear($event)"
+    >
+      @for (fila of filas(); track fila.fila) {
+        <div class="fila" role="group" [attr.aria-label]="'Fila ' + fila.fila">
+          <span class="fila__numero" aria-hidden="true">{{ fila.fila }}</span>
+          @for (e of fila.elementos; track $index) {
+            @if (e.tipo === 'SILLA') {
+              <button
+                type="button"
+                class="silla"
+                [class]="'silla silla--' + e.estado.toLowerCase().replace('_', '-')"
+                [attr.data-silla]="e.etiqueta"
+                [attr.aria-label]="e.nombre"
+                [attr.aria-disabled]="e.seleccionable ? null : 'true'"
+                [tabindex]="foco() === e.etiqueta ? 0 : -1"
+                (focus)="foco.set(e.etiqueta)"
+                (click)="elegir(e)"
+              >
+                @switch (e.estado) {
+                  @case ('TUYA') {
+                    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                      >check</mat-icon
+                    >
+                  }
+                  @case ('OCUPADA') {
+                    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                      >close</mat-icon
+                    >
+                  }
+                  @case ('DISPONIBLE') {
+                    <span aria-hidden="true">{{ e.letra }}</span>
+                  }
+                }
+              </button>
+            } @else {
+              <span
+                class="fila__espacio"
+                [class.fila__espacio--pasillo]="e.tipo === 'PASILLO'"
+                aria-hidden="true"
+              ></span>
+            }
+          }
+        </div>
+      }
+    </div>
+
+    <ul class="leyenda" aria-label="Leyenda del mapa">
+      <li>
+        <span class="silla silla--disponible silla--muestra" aria-hidden="true"></span>
+        Disponible
+      </li>
+      <li>
+        <span class="silla silla--ocupada silla--muestra" aria-hidden="true">
+          <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
+        </span>
+        Ocupada por otro pasajero
+      </li>
+      <li>
+        <span class="silla silla--tuya silla--muestra" aria-hidden="true">
+          <mat-icon fontSet="material-symbols-outlined">check</mat-icon>
+        </span>
+        Tu silla
+      </li>
+      <li>
+        <span class="silla silla--no-disponible silla--muestra" aria-hidden="true"></span>
+        No disponible (otra clase)
+      </li>
+    </ul>
+
+    <div class="mapa__acciones">
+      <button mat-stroked-button type="button" [disabled]="guardando()" (click)="cancelar()">
+        Cancelar
+      </button>
+      <button
+        mat-flat-button
+        type="button"
+        disabledInteractive
+        [disabled]="!hayCambio() || guardando()"
+        [attr.aria-busy]="guardando()"
+        (click)="confirmar()"
+      >
+        @if (guardando()) {
+          <mat-spinner diameter="20" aria-hidden="true" />
+        } @else {
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">check_circle</mat-icon>
+        }
+        {{ guardando() ? 'Cambiando…' : 'Confirmar silla' }}
+      </button>
+    </div>
+  }
+  @case ('no-puede') {
+    <div class="mapa__acciones mapa__acciones--sola">
+      <button mat-stroked-button type="button" (click)="volver()">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">arrow_back</mat-icon>
+        Volver
+      </button>
+    </div>
+  }
+  @case ('falla') {
+    <div class="mapa__acciones">
+      <button mat-stroked-button type="button" (click)="cancelar()">Cancelar</button>
+      <button mat-flat-button type="button" (click)="cargar()">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">refresh</mat-icon>
+        Reintentar
+      </button>
+    </div>
+  }
+}
