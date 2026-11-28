@@ -1,4 +1,4 @@
-import { validarEntorno } from './validar-entorno';
+import { proxiesDeConfianza, validarEntorno } from './validar-entorno';
 
 function entornoBase(): Record<string, string> {
   return {
@@ -134,6 +134,51 @@ describe('validarEntorno', () => {
         BREVO_SENDER_NAME: 'Aerolink',
       }),
     ).not.toThrow();
+  });
+
+  describe('TRUST_PROXY (opcional)', () => {
+    it.each([undefined, '', '  ', '0', '1', '2', '10'])(
+      'acepta %j',
+      (valor) => {
+        const entorno: Record<string, string> = entornoBase();
+        if (valor !== undefined) {
+          entorno.TRUST_PROXY = valor;
+        }
+        expect(() => validarEntorno(entorno)).not.toThrow();
+      },
+    );
+
+    it.each(['-1', '11', '1.5', 'dos', '01', '1e1', '100'])(
+      'rechaza %j y nombra la variable',
+      (valor) => {
+        expect(() =>
+          validarEntorno({ ...entornoBase(), TRUST_PROXY: valor }),
+        ).toThrow('TRUST_PROXY');
+      },
+    );
+
+    it('no incluye el valor inválido en el mensaje', () => {
+      expect(() =>
+        validarEntorno({ ...entornoBase(), TRUST_PROXY: 'valor-secreto' }),
+      ).toThrow(/^(?!.*valor-secreto)/);
+    });
+  });
+
+  describe('proxiesDeConfianza', () => {
+    it.each([
+      [undefined, 0],
+      [null, 0],
+      ['', 0],
+      ['0', 0],
+      ['1', 1],
+      [' 3 ', 3],
+      ['10', 10],
+      ['11', null],
+      ['x', null],
+      ['-1', null],
+    ])('%j → %j', (valor, esperado) => {
+      expect(proxiesDeConfianza(valor)).toBe(esperado);
+    });
   });
 
   it('no incluye valores de variables en los mensajes', () => {
