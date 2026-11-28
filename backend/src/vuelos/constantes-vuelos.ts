@@ -74,3 +74,6 @@ export const MAX_TIQUETES_POR_CLIENTE_Y_VUELO = 5;
 
 /** Periodo de la tarea que reembolsa las reservas con el plazo de solución vencido, en minutos (E7). */
 export const PERIODO_TAREA_REEMBOLSO_MINUTOS = 5;
+
+/** Días que un aviso de cancelación (noticia CANCELACION) se lista desde su publicación (NT2, RV2, DB6). */
+export const NOTICIA_AVISO_DIAS = 30;

@@ -1,3 +1,4 @@
+import { TipoNoticia } from '../common/enums/tipo-noticia.enum';
 import { HoraVuelo } from '../vuelos/dominio/hora-vuelo';
 
 /** Pesos con separador de miles a la colombiana, a partir de dígitos (DAT-3: sin decimales flotantes). */
@@ -78,4 +79,25 @@ export function motivoDeContenidoCancelacion(contenido: string): string | null {
   }
   const motivo = contenido.slice(i + SEPARADOR_MOTIVO.length);
   return motivo.length > 0 ? motivo : null;
+}
+
+/**
+ * Título que ve el público (HU25-V1, D1): se arma al leer, sin tocar el título
+ * guardado. «Nuevo vuelo Origen → Destino», «Promoción Origen → Destino» o el
+ * de la cancelación por fuerza mayor.
+ */
+export function tituloVisibleNoticia(
+  tipo: TipoNoticia,
+  origen: string,
+  destino: string,
+  codigoVuelo: number,
+): string {
+  switch (tipo) {
+    case TipoNoticia.VUELO:
+      return `Nuevo vuelo ${origen} → ${destino}`;
+    case TipoNoticia.PROMOCION:
+      return `Promoción ${origen} → ${destino}`;
+    case TipoNoticia.CANCELACION:
+      return tituloNoticiaCancelacion(codigoVuelo);
+  }
 }

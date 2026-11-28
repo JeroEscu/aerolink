@@ -71,9 +71,15 @@ interface PaginaNoticias {
   elementos: {
     tipo: string;
     titulo: string;
-    contenido: string;
     codigoVuelo: number;
-    porcentaje: number | null;
+    origen: string;
+    destino: string;
+    salida: { fecha: string; hora: string; ciudad: string };
+    precio: {
+      costo: string;
+      precioFinal: string;
+      porcentaje: number | null;
+    } | null;
   }[];
 }
 
@@ -193,12 +199,18 @@ describe('Promociones (e2e, HU-13)', () => {
       const pagina = await noticias();
       expect(pagina.elementos[0]).toMatchObject({
         tipo: 'PROMOCION',
-        titulo: 'Pereira → Bogotá',
+        titulo: 'Promoción Pereira → Bogotá',
         codigoVuelo: v.codigo,
-        porcentaje: 25,
-        contenido: `25 % de descuento en las dos clases\nVuelo ${v.codigo} · Sale el ${c.salida.fecha} a las ${c.salida.hora} · Pereira, UTC-5`,
+        origen: 'Pereira',
+        destino: 'Bogotá',
+        salida: {
+          fecha: c.salida.fecha,
+          hora: c.salida.hora,
+          ciudad: 'Pereira',
+        },
+        precio: { costo: '210000', precioFinal: '157500', porcentaje: 25 },
       });
-      expect(pagina.elementos[0].contenido).not.toContain('$');
+      expect(pagina.elementos[0]).not.toHaveProperty('contenido');
 
       await correo.esperarPendientes();
       const enviados = correo.correosEnMemoria();
@@ -438,9 +450,9 @@ describe('Promociones (e2e, HU-13)', () => {
         [mayor.id],
       );
       expect(fila[0].activa).toBe(false);
-      expect((await noticias()).elementos.map((n) => n.porcentaje)).toEqual([
-        10,
-      ]);
+      expect(
+        (await noticias()).elementos.map((n) => n.precio?.porcentaje),
+      ).toEqual([10]);
       expect(await contar('noticia')).toBe(2);
       expect(await version(v.codigo)).toBe(versionAntes);
       await correo.esperarPendientes();

@@ -1,9 +1,20 @@
 <section class="contenedor">
   <h1 class="titulo-pagina">Noticias</h1>
   <p class="subtitulo-pagina">
-    Nuevos vuelos, promociones y cancelaciones por fuerza mayor, de la más reciente a la más
-    antigua.
+    Nuevos vuelos, promociones y avisos de Aerolink, de la más reciente a la más antigua.
   </p>
+
+  <mat-button-toggle-group
+    class="selector-pildora filtro"
+    aria-label="Filtrar las noticias por tipo"
+    hideSingleSelectionIndicator
+    [value]="valorFiltro()"
+    (change)="cambiarFiltro($event.value)"
+  >
+    @for (o of opciones; track o.valor) {
+      <mat-button-toggle [value]="o.valor">{{ o.texto }}</mat-button-toggle>
+    }
+  </mat-button-toggle-group>
 
   <h2 class="solo-lectores" tabindex="-1" #lista>Lista de noticias</h2>
   <p class="rango" role="status">{{ rango() }}</p>
@@ -24,55 +35,29 @@
   @if (datos(); as d) {
     @if (d.total === 0) {
       <div class="vacio" role="status">
-        <div class="vacio__icono" aria-hidden="true">
-          <mat-icon fontSet="material-symbols-outlined">notifications</mat-icon>
-        </div>
-        <h2 class="vacio__titulo">Aún no hay noticias</h2>
-        <p class="vacio__texto">Aquí aparecerán los nuevos vuelos y las promociones.</p>
+        @if (vacio(); as v) {
+          <div class="vacio__icono" aria-hidden="true">
+            <mat-icon fontSet="material-symbols-outlined">{{ v.icono }}</mat-icon>
+          </div>
+          <h2 class="vacio__titulo">{{ v.titulo }}</h2>
+          <p class="vacio__texto">{{ v.texto }}</p>
+          <button mat-stroked-button type="button" (click)="verTodas()">
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">arrow_back</mat-icon>
+            Ver todas
+          </button>
+        } @else {
+          <div class="vacio__icono" aria-hidden="true">
+            <mat-icon fontSet="material-symbols-outlined">notifications</mat-icon>
+          </div>
+          <h2 class="vacio__titulo">Aún no hay noticias</h2>
+          <p class="vacio__texto">Aquí aparecerán los nuevos vuelos y las promociones.</p>
+        }
       </div>
     } @else {
       <ul class="noticias" [class.noticias--cargando]="cargando()">
         @for (n of d.elementos; track n.id) {
-          <li class="noticia">
-            <app-imagen-vuelo
-              class="noticia__imagen"
-              [url]="n.imagenUrl"
-              [alt]="'Imagen del vuelo ' + n.codigoVuelo"
-            />
-            <div class="noticia__cuerpo">
-              <p class="noticia__cabecera">
-                <span class="tipo tipo--{{ n.tipo.toLowerCase() }}">
-                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">{{
-                    tipo(n).icono
-                  }}</mat-icon>
-                  {{ tipo(n).texto }}
-                </span>
-                <span class="noticia__fecha">Publicada el {{ publicada(n) }}</span>
-              </p>
-              @if (n.tipo === 'PROMOCION' && n.porcentaje !== null) {
-                <p class="noticia__descuento">
-                  <span class="promo">
-                    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">sell</mat-icon>
-                    <span class="solo-lectores">Descuento de </span>-{{ n.porcentaje }} %
-                  </span>
-                </p>
-              }
-              <h2 class="noticia__titulo">{{ n.titulo }}</h2>
-              @for (linea of lineas(n); track $index) {
-                <p
-                  class="noticia__linea"
-                  [class.noticia__linea--final]="n.tipo === 'VUELO' && $last && $count > 1"
-                >
-                  {{ linea }}
-                </p>
-              }
-            </div>
-            <a class="enlace-flecha noticia__ver" [routerLink]="ficha(n)" [state]="estadoFicha()">
-              Ver vuelo<span class="solo-lectores"> {{ n.codigoVuelo }}</span>
-              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
-                >chevron_right</mat-icon
-              >
-            </a>
+          <li>
+            <app-tarjeta-noticia [noticia]="n" [estadoFicha]="estadoFicha()" />
           </li>
         }
       </ul>

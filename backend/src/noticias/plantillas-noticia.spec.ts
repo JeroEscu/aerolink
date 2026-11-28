@@ -1,3 +1,4 @@
+import { TipoNoticia } from '../common/enums/tipo-noticia.enum';
 import { HoraVuelo } from '../vuelos/dominio/hora-vuelo';
 import {
   contenidoNoticiaCancelacion,
@@ -9,6 +10,7 @@ import {
   tituloNoticiaCancelacion,
   tituloNoticiaPromocion,
   tituloNoticiaVuelo,
+  tituloVisibleNoticia,
 } from './plantillas-noticia';
 
 const SALIDA: HoraVuelo = {
@@ -120,5 +122,17 @@ describe('motivoDeContenidoCancelacion (019, plan §3.1)', () => {
     expect(
       motivoDeContenidoCancelacion('Cali → Cartagena\nSale\nMotivo: '),
     ).toBeNull();
+  });
+});
+
+describe('tituloVisibleNoticia (023, D1)', () => {
+  it.each([
+    [TipoNoticia.VUELO, 'Nuevo vuelo Pereira → Cartagena'],
+    [TipoNoticia.PROMOCION, 'Promoción Pereira → Cartagena'],
+    [TipoNoticia.CANCELACION, 'Vuelo 1040 cancelado por fuerza mayor'],
+  ])('%s', (tipo, esperado) => {
+    expect(tituloVisibleNoticia(tipo, 'Pereira', 'Cartagena', 1040)).toBe(
+      esperado,
+    );
   });
 });
