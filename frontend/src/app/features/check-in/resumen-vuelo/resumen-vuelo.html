@@ -1,0 +1,34 @@
+<article class="vuelo" [attr.aria-label]="'Vuelo ' + resumen().vuelo.codigo">
+  <p class="vuelo__insignias">
+    <span class="vuelo__etiqueta">Vuelo {{ resumen().vuelo.codigo }}</span>
+    <app-insignia-tipo-vuelo [tipo]="resumen().vuelo.tipo" />
+    <span class="vuelo__clase">{{ clase() }}</span>
+  </p>
+  <h2 class="vuelo__ruta">{{ resumen().vuelo.origen }} → {{ resumen().vuelo.destino }}</h2>
+  <div class="vuelo__horas">
+    <div>
+      <p class="vuelo__dato-etiqueta">Salida · {{ resumen().vuelo.salida.fecha }}</p>
+      <p class="vuelo__dato">
+        {{ resumen().vuelo.salida.hora }} · {{ resumen().vuelo.salida.ciudad }},
+        {{ resumen().vuelo.salida.zona }}
+      </p>
+    </div>
+    <p class="vuelo__duracion">
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">schedule</mat-icon>
+      <span class="solo-lectores">Duración </span>{{ duracion() }}
+    </p>
+    <div>
+      <p class="vuelo__dato-etiqueta">Llegada · {{ resumen().vuelo.llegada.fecha }}</p>
+      <p class="vuelo__dato">
+        {{ resumen().vuelo.llegada.hora }} · {{ resumen().vuelo.llegada.ciudad }},
+        {{ resumen().vuelo.llegada.zona }}
+      </p>
+    </div>
+  </div>
+  <div class="vuelo__reserva">
+    <p class="vuelo__dato-etiqueta">Código de reserva</p>
+    <p class="codigo-reserva codigo-reserva--grande vuelo__codigo">
+      {{ resumen().reserva.codigo }}
+    </p>
+  </div>
+</article>

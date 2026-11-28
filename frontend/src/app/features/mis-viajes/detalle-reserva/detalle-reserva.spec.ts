@@ -5,6 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
+import { CheckInApiService } from '../../../core/check-in/check-in-api.service';
 import { ReservasApiService } from '../../../core/reservas/reservas-api.service';
 import { reserva } from '../../../core/reservas/reservas-prueba';
 import { Reserva } from '../../../core/modelos/reserva';
@@ -16,6 +17,7 @@ describe('DetalleReserva (HU19-V5 a V7B, HU16, HU18)', () => {
   const detalle = vi.fn();
   const cancelar = vi.fn();
   const cancelarCompra = vi.fn();
+  const descargarPasabordoComprador = vi.fn();
   let harness: RouterTestingHarness;
 
   const el = () => harness.fixture.nativeElement as HTMLElement;
@@ -48,7 +50,59 @@ describe('DetalleReserva (HU19-V5 a V7B, HU16, HU18)', () => {
           { path: 'mis-viajes', component: DetalleReserva },
         ]),
         { provide: ReservasApiService, useValue: { detalle, cancelar, cancelarCompra } },
+        { provide: CheckInApiService, useValue: { descargarPasabordoComprador } },
       ],
+    });
+  });
+
+  describe('check-in por viajero (HU23-V14)', () => {
+    const conCheckin = () => {
+      const r = reserva({ etiqueta: 'PAGADA', esCompra: true, fechaVencimiento: null });
+      r.viajeros[0].checkin = 'CONFIRMADO';
+      r.viajeros[0].silla = '14C';
+      r.viajeros[1].checkin = 'PENDIENTE';
+      return r;
+    };
+
+    it('muestra silla, «Check-in hecho» y «Descargar pasabordo» o «Check-in pendiente» sin descarga', async () => {
+      await abrir(conCheckin());
+      const [camila, julian] = Array.from(el().querySelectorAll('.viajero')).map((v) => texto(v));
+      expect(camila).toContain('Check-in hecho');
+      expect(camila).toContain('14C');
+      expect(camila).toContain('Descargar pasabordo');
+      // Aquí sí se muestran tipo y número de documento, como en el detalle del sprint 3.
+      expect(camila).toContain('Cédula de ciudadanía · 1088254763');
+      expect(julian).toContain('Check-in pendiente');
+      expect(julian).not.toContain('Descargar pasabordo');
+    });
+
+    it('«Descargar pasabordo» pide el PDF con la compra y el tiquete del viajero', async () => {
+      descargarPasabordoComprador.mockReset();
+      descargarPasabordoComprador.mockResolvedValue(new Blob(['%PDF']));
+      URL.createObjectURL = vi.fn(() => 'blob:x');
+      URL.revokeObjectURL = vi.fn();
+      const clic = vi
+        .spyOn(HTMLAnchorElement.prototype, 'click')
+        .mockImplementation(() => undefined);
+      await abrir(conCheckin());
+      const boton = el().querySelector<HTMLButtonElement>('app-boton-pasabordo button')!;
+      expect(boton.getAttribute('aria-label')).toBe('Descargar pasabordo de Camila Restrepo Gil');
+      boton.click();
+      await vi.waitFor(() => expect(clic).toHaveBeenCalled());
+      expect(descargarPasabordoComprador).toHaveBeenCalledWith(
+        '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b',
+        't1',
+      );
+      expect((clic.mock.contexts[0] as HTMLAnchorElement).download).toBe(
+        'pasabordo-R000123-14C.pdf',
+      );
+      vi.restoreAllMocks();
+    });
+
+    it('si la compra no está vigente (checkin nulo) no muestra nada del check-in', async () => {
+      await abrir(reserva());
+      expect(texto()).not.toContain('Check-in');
+      expect(el().querySelector('app-estado-checkin-viajero')).toBeNull();
     });
   });
 
@@ -223,6 +277,7 @@ describe('DetalleReserva (HU19-V5 a V7B, HU16, HU18)', () => {
           cancelable: true,
           motivoNoCancelable: null,
           reintegroPrevisto: { monto: '306000', tarjeta: { tipo: 'DEBITO', ultimos4: '4417' } },
+          conCheckin: false,
         },
       });
     const MOTIVO =
@@ -238,6 +293,7 @@ describe('DetalleReserva (HU19-V5 a V7B, HU16, HU18)', () => {
           cancelable: false,
           motivoNoCancelable: MOTIVO,
           reintegroPrevisto: null,
+          conCheckin: false,
         },
       });
     const enDialogo = () => document.querySelector('.cdk-overlay-container')!;
@@ -470,7 +526,10 @@ describe('DetalleReserva (HU19-V5 a V7B, HU16, HU18)', () => {
         movimientos: fecha === null ? [pago] : [pago, { ...reintegro, monto: '306000' }],
       });
       // El aviso antepone el nombre del icono («info») al texto.
-      const nota = () => texto(el().querySelector('.panel app-aviso')!).trim().replace(/^info /, '');
+      const nota = () =>
+        texto(el().querySelector('.panel app-aviso')!)
+          .trim()
+          .replace(/^info /, '');
 
       it('F6.2: ELIGE_SOLUCION muestra el motivo, el plazo y «Elegir solución» hacia la página', async () => {
         await abrir(

@@ -19,7 +19,13 @@
         <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">schedule</mat-icon>
         Elige antes del {{ plazo() }}
       </p>
-    } @else if (!compra().cancelable) {
+    } @else if (aperturaCheckin()) {
+      <p class="tarjeta__motivo">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">schedule</mat-icon>
+        {{ aperturaCheckin() }}
+      </p>
+    }
+    @if (!pendiente() && !compra().cancelable) {
       <p class="tarjeta__motivo">
         <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">info</mat-icon>
         No se puede cancelar: el vuelo sale en menos de 1 hora.
@@ -34,13 +40,37 @@
     </p>
     <div class="tarjeta__acciones">
       <ng-content select="[acciones]" />
+      @if (checkinDisponible()) {
+        <a
+          mat-flat-button
+          [routerLink]="rutaCheckIn()"
+          [attr.aria-label]="'Check-in online de la compra ' + compra().codigo"
+        >
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+            >airplane_ticket</mat-icon
+          >
+          Check-in online
+        </a>
+      } @else if (checkinCompleto()) {
+        <button
+          mat-flat-button
+          type="button"
+          [attr.aria-label]="'Descargar pasabordos de la compra ' + compra().codigo"
+          (click)="pasabordos.emit()"
+        >
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">download</mat-icon>
+          Descargar pasabordo
+        </button>
+      }
       @if (pendiente()) {
         <a
           mat-flat-button
           [routerLink]="rutaSolucion()"
           [attr.aria-label]="'Elegir solución de la compra ' + compra().codigo"
         >
-          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">pending_actions</mat-icon>
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+            >pending_actions</mat-icon
+          >
           Elegir solución
         </a>
       } @else if (compra().cancelable) {

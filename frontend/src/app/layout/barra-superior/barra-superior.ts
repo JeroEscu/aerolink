@@ -8,6 +8,7 @@ import { filter, map } from 'rxjs';
 import { Avatar } from '../../compartido/avatar/avatar';
 import {
   RUTA_CARRITO,
+  RUTA_CHECK_IN,
   RUTA_CUENTA,
   RUTA_INICIO,
   RUTA_INICIAR_SESION,
@@ -43,6 +44,7 @@ export class BarraSuperior {
   protected readonly rutaIniciarSesion = RUTA_INICIAR_SESION;
   protected readonly rutaRegistro = RUTA_REGISTRO;
   protected readonly rutaCarrito = RUTA_CARRITO;
+  protected readonly rutaCheckIn = RUTA_CHECK_IN;
 
   /** Opciones del rol para escritorio (el perfil es el chip de la derecha). */
   protected readonly opciones = computed(() =>

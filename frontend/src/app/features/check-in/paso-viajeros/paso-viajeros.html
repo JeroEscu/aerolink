@@ -1,0 +1,115 @@
+<section aria-labelledby="titulo-viajeros">
+  <h2 class="titulo-seccion" id="titulo-viajeros">Viajeros</h2>
+
+  <form novalidate (submit)="iniciar($event)">
+    <ul class="viajeros" #lista>
+      @for (f of filas; track f.viajero.idTiquete) {
+        @switch (f.viajero.estado) {
+          @case ('ELEGIBLE') {
+            <li class="viajero" [class.viajero--marcado]="estaMarcado(f)">
+              <div class="viajero__cabecera">
+                <mat-checkbox
+                  class="viajero__casilla"
+                  [formControl]="f.grupo!.controls.marcado"
+                  [aria-describedby]="erroresBloque()[f.viajero.idTiquete] ? idErrorBloque(f) : ''"
+                >
+                  <span class="viajero__nombre">{{ f.viajero.nombre }}</span>
+                </mat-checkbox>
+                @if (f.esTu) {
+                  <span class="viajero__tu">Tú</span>
+                }
+              </div>
+
+              @if (estaMarcado(f)) {
+                <div class="viajero__bloque">
+                  @if (erroresBloque()[f.viajero.idTiquete]; as texto) {
+                    <p class="campo__error viajero__error" [id]="idErrorBloque(f)">
+                      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                        >error</mat-icon
+                      >
+                      <span>{{ texto }}</span>
+                    </p>
+                  }
+                  <div class="viajero__campos">
+                    <app-campo-texto
+                      [idCampo]="idDocumento(f)"
+                      etiqueta="Número de documento"
+                      placeholder="Ej. 1088254763"
+                      sinCorreccion
+                      [maxlength]="30"
+                      [descritoPor]="erroresBloque()[f.viajero.idTiquete] ? idErrorBloque(f) : null"
+                      [control]="f.grupo!.controls.documento"
+                    />
+                    <app-campo-texto
+                      [idCampo]="idCorreo(f)"
+                      etiqueta="Correo para recibir el pasabordo"
+                      tipo="email"
+                      autocompletado="email"
+                      placeholder="nombre@correo.com"
+                      sinCorreccion
+                      [maxlength]="254"
+                      [control]="f.grupo!.controls.correo"
+                    />
+                  </div>
+                </div>
+              }
+            </li>
+          }
+          @case ('HECHO') {
+            <li class="viajero viajero--fila">
+              <span class="viajero__nombre viajero__nombre--fila">{{ f.viajero.nombre }}</span>
+              <app-estado-checkin-viajero
+                estado="HECHO"
+                [silla]="f.viajero.silla"
+                [descarga]="f.descarga"
+                [nombreArchivo]="f.nombreArchivo"
+                [nombreViajero]="f.viajero.nombre"
+              />
+            </li>
+          }
+          @default {
+            <li class="viajero viajero--bloqueado">
+              <mat-checkbox
+                class="viajero__casilla"
+                disabled
+                [aria-describedby]="'motivo-' + f.viajero.idTiquete"
+              >
+                <span class="viajero__nombre">{{ f.viajero.nombre }}</span>
+              </mat-checkbox>
+              <p class="viajero__motivo" [id]="'motivo-' + f.viajero.idTiquete">
+                <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">info</mat-icon>
+                <span>{{ f.viajero.motivo }}</span>
+              </p>
+            </li>
+          }
+        }
+      }
+    </ul>
+
+    @if (hayElegibles) {
+      <p class="paso__ayuda">
+        Marca uno, varios o todos los viajeros. Si uno falla, no se confirma ninguno.
+      </p>
+      <button
+        mat-flat-button
+        type="submit"
+        class="paso__accion"
+        [disabled]="!hayMarcados() || enviando()"
+        [attr.aria-busy]="enviando()"
+        [attr.aria-describedby]="hayMarcados() ? null : 'ayuda-iniciar'"
+      >
+        @if (enviando()) {
+          <mat-spinner diameter="20" aria-hidden="true" />
+        } @else {
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+            >airplane_ticket</mat-icon
+          >
+        }
+        {{ enviando() ? 'Verificando los datos…' : 'Iniciar check-in' }}
+      </button>
+      @if (!hayMarcados()) {
+        <p class="paso__ayuda" id="ayuda-iniciar">Marca al menos un viajero para iniciar.</p>
+      }
+    }
+  </form>
+</section>

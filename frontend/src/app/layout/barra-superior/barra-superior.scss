@@ -66,7 +66,8 @@
   line-height: 1;
 }
 
-// El icono del carrito de móvil: solo se ve bajo 600 px.
+// Los iconos de «Check-in» y del carrito en móvil: solo se ven bajo 600 px.
+.barra__icono,
 .barra__carrito {
   position: relative;
   display: none;
@@ -78,6 +79,7 @@
   color: var(--mat-sys-primary);
 }
 
+.barra__icono--activo,
 .barra__carrito--activo {
   background-color: var(--mat-sys-primary-container);
 }
@@ -180,6 +182,7 @@
 }
 
 @media (max-width: 599px) {
+  .barra__icono,
   .barra__carrito {
     display: inline-flex;
   }

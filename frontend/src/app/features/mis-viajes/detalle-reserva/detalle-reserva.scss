@@ -108,6 +108,7 @@
 
 .viajero {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 16px;
   padding: 16px 24px;
@@ -130,9 +131,8 @@
 }
 
 .viajero__datos {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
+  display: grid;
+  flex: 1 1 140px;
 }
 
 // Solución de fuerza mayor del viajero (clarificación 1): una línea bajo su documento.

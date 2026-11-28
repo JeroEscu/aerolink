@@ -1,0 +1,104 @@
+:host {
+  display: block;
+}
+
+.vuelo {
+  box-sizing: border-box;
+  padding: 24px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+  background-color: var(--mat-sys-surface);
+}
+
+.vuelo p {
+  margin: 0;
+}
+
+.vuelo__insignias {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.vuelo__etiqueta,
+.vuelo__clase {
+  padding: 4px 16px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-full);
+  background-color: var(--mat-sys-surface-container);
+  font: var(--mat-sys-label-large);
+  font-weight: 700;
+}
+
+.vuelo__clase {
+  border-color: transparent;
+  background-color: var(--mat-sys-primary-container);
+}
+
+.vuelo__ruta {
+  margin: 16px 0;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.vuelo__horas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 12px 24px;
+}
+
+.vuelo__dato-etiqueta,
+.vuelo__duracion {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.vuelo__dato-etiqueta {
+  font-size: 14px;
+  line-height: 1.43;
+}
+
+.vuelo__dato {
+  font-weight: 700;
+}
+
+.vuelo__duracion {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+}
+
+// El código de reserva va en una caja sobre Fondo, con el espaciado ampliado (DESIGN.md §5).
+.vuelo__reserva {
+  margin-top: 24px;
+  padding: 12px 24px 16px;
+  border-radius: var(--mat-sys-corner-medium);
+  background-color: var(--mat-sys-surface-container);
+}
+
+.vuelo__codigo {
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 600px) {
+  .vuelo__horas {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 599px) {
+  .vuelo {
+    padding: 16px;
+  }
+
+  .vuelo__ruta {
+    font-size: 23px;
+  }
+
+  .vuelo__reserva {
+    padding: 12px 16px;
+  }
+}

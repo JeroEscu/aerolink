@@ -26,7 +26,7 @@ import {
   ReservaLista,
 } from '../../core/modelos/reserva';
 import { ReservasApiService } from '../../core/reservas/reservas-api.service';
-import { RUTA_BUSCAR_VUELOS, RUTA_PAGO } from '../../core/rutas';
+import { RUTA_BUSCAR_VUELOS, RUTA_CHECK_IN, RUTA_PAGO } from '../../core/rutas';
 import {
   DialogoCancelarReserva,
   ResultadoCancelacion,
@@ -36,6 +36,7 @@ import {
   DialogoCancelarCompra,
   ResultadoCancelarCompra,
 } from './dialogo-cancelar-compra/dialogo-cancelar-compra';
+import { DialogoPasabordos } from './dialogo-pasabordos/dialogo-pasabordos';
 import { DialogoReservaVencida } from './dialogo-reserva-vencida/dialogo-reserva-vencida';
 import { TarjetaCompra } from './tarjeta-compra/tarjeta-compra';
 import { TarjetaHistorial } from './tarjeta-historial/tarjeta-historial';
@@ -71,7 +72,9 @@ function avisoDelEstado(estado: unknown): AvisoMisViajes | null {
  * Mis viajes (`HU19-V1`, `HU19-V2`, `HU19-V3`): tres pestañas en píldora con su contador. Reservas lista
  * las vigentes, Compras las pagadas de vuelos por salir (con «Cancelar compra», `HU18-V1`) e Historial
  * todo lo demás con su etiqueta, sin acciones. Cada una, de la más reciente a la más antigua y de 10 en
- * 10 (`?pestana=` y `?pagina=` en la URL). Se piden las tres listas: la activa en su página y las otras
+ * 10 (`?pestana=` y `?pagina=` en la URL). Un anuncio fijo bajo el título lleva al check-in rápido
+ * (`HU23-V12`); cada compra trae sus botones de check-in y el diálogo de pasabordos (`HU23-V13`).
+ * Se piden las tres listas: la activa en su página y las otras
  * en la 1, solo para los contadores. «Cancelar» abre la confirmación (`HU16-V1`); si la reserva venció
  * con la pantalla abierta, el diálogo `HU16-V3` («Ver historial») lleva a la pestaña Historial.
  */
@@ -103,6 +106,7 @@ export class MisViajes {
 
   protected readonly rutaBuscar = RUTA_BUSCAR_VUELOS;
   protected readonly rutaPago = RUTA_PAGO;
+  protected readonly rutaCheckIn = RUTA_CHECK_IN;
 
   protected readonly pagina = signal(1);
   protected readonly pestana = signal<Pestana>('RESERVAS');
@@ -249,6 +253,11 @@ export class MisViajes {
     }
     await this.cargar();
     this.titulo()?.nativeElement.focus({ preventScroll: true });
+  }
+
+  /** `HU23-V13`: los pasabordos de una compra con el check-in completo, uno por viajero. */
+  protected verPasabordos(compra: CompraLista): void {
+    this.dialogo.open(DialogoPasabordos, { data: compra, autoFocus: 'dialog' });
   }
 
   /** Toma el aviso del estado y lo quita del historial: al recargar la página no vuelve. */

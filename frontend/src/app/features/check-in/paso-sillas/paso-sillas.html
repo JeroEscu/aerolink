@@ -1,0 +1,58 @@
+<section aria-labelledby="titulo-sillas">
+  <h2 class="titulo-seccion" id="titulo-sillas">Viajeros</h2>
+
+  <ul class="viajeros">
+    @for (v of viajeros(); track v.idTiquete) {
+      <li class="viajero">
+        <span class="viajero__nombre">{{ v.nombre }}</span>
+        @if (v.silla) {
+          <app-chip-silla [silla]="v.silla" />
+        }
+        @if (conCambio()) {
+          <button
+            mat-stroked-button
+            type="button"
+            disabledInteractive
+            [disabled]="v.cambioSillaUsado || bloqueado() || confirmando()"
+            [attr.aria-label]="'Cambiar silla de ' + v.nombre"
+            [attr.aria-describedby]="v.cambioSillaUsado ? 'cambio-usado-' + v.idTiquete : null"
+            (click)="cambiar.emit(v)"
+          >
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">event_seat</mat-icon>
+            Cambiar silla
+          </button>
+          @if (v.cambioSillaUsado) {
+            <p class="viajero__motivo" [id]="'cambio-usado-' + v.idTiquete">
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">info</mat-icon>
+              <span>{{ motivoCambioUsado }}</span>
+            </p>
+          }
+        }
+      </li>
+    }
+  </ul>
+
+  <p class="paso__ayuda">
+    @if (conCambio()) {
+      Tu silla queda apartada. Puedes cambiarla una sola vez antes de confirmar.
+    } @else {
+      Tu silla queda apartada hasta que confirmes el check-in.
+    }
+  </p>
+
+  <button
+    mat-flat-button
+    type="button"
+    class="paso__accion"
+    [disabled]="confirmando() || bloqueado()"
+    [attr.aria-busy]="confirmando()"
+    (click)="confirmar()"
+  >
+    @if (confirmando()) {
+      <mat-spinner diameter="20" aria-hidden="true" />
+    } @else {
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">check_circle</mat-icon>
+    }
+    {{ confirmando() ? 'Confirmando…' : 'Confirmar check-in' }}
+  </button>
+</section>

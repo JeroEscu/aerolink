@@ -27,18 +27,24 @@ export function reserva(parcial: Partial<Reserva> = {}): Reserva {
     clase: 'ECONOMICA',
     viajeros: [
       {
+        idTiquete: 't1',
         nombres: 'Camila',
         apellidos: 'Restrepo Gil',
         tipoDocumento: 'CEDULA_CIUDADANIA',
         documento: '1088254763',
         solucion: null,
+        silla: null,
+        checkin: null,
       },
       {
+        idTiquete: 't2',
         nombres: 'Julián David',
         apellidos: 'Restrepo Gil',
         tipoDocumento: 'PASAPORTE',
         documento: 'PE084512',
         solucion: null,
+        silla: null,
+        checkin: null,
       },
     ],
     precioTiquete: '153000',
@@ -96,6 +102,7 @@ export function compraLista(parcial: Partial<CompraLista> = {}): CompraLista {
     cancelable: true,
     etiqueta: 'PAGADA',
     plazoSolucion: null,
+    checkin: { estado: 'NO_APLICA', apertura: null, conCheckin: false, pasabordos: [] },
     ...parcial,
   };
 }

@@ -44,6 +44,11 @@
         </div>
       </dl>
 
+      @if (vista()?.conCheckin) {
+        <app-aviso tipo="aviso" icono="info" class="nota">
+          Ya hiciste check-in; tu pasabordo quedará anulado
+        </app-aviso>
+      }
       <app-aviso tipo="aviso" class="nota">
         No se puede deshacer. El reintegro llega a esa tarjeta aunque esté vencida.
       </app-aviso>

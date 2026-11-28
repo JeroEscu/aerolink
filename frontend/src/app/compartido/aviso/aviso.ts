@@ -23,7 +23,9 @@ const ICONOS: Record<TipoAviso, string> = {
 })
 export class Aviso {
   readonly tipo = input<TipoAviso>('informacion');
+  /** Símbolo propio (p. ej. `event_busy`); si no se da, el del tipo. */
+  readonly icono = input<string | null>(null);
 
-  protected readonly icono = computed(() => ICONOS[this.tipo()]);
+  protected readonly simbolo = computed(() => this.icono() ?? ICONOS[this.tipo()]);
   protected readonly rol = computed(() => (this.tipo() === 'error' ? 'alert' : 'status'));
 }

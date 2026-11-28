@@ -4,6 +4,7 @@ import {
   RUTA_BILLETERA,
   RUTA_BUSCAR_VUELOS,
   RUTA_CARRITO,
+  RUTA_CHECK_IN,
   RUTA_CUENTA,
   RUTA_MIS_VIAJES,
   RUTA_NOTICIAS,
@@ -62,6 +63,15 @@ const NOTICIAS: OpcionMenu = {
   ruta: RUTA_NOTICIAS,
   icono: 'notifications',
 };
+/** Visitante: va también en la barra inferior (`AP4-V1`). */
+const CHECK_IN: OpcionMenu = {
+  etiqueta: 'Check-in',
+  etiquetaMovil: 'Check-in',
+  ruta: RUTA_CHECK_IN,
+  icono: 'airplane_ticket',
+};
+/** Cliente: en móvil sale de la barra inferior y va arriba, junto al carrito (`AP4-V1`). */
+const CHECK_IN_CLIENTE: OpcionMenu = { ...CHECK_IN, soloBarraSuperior: true };
 const MIS_VIAJES: OpcionMenu = {
   etiqueta: 'Mis viajes',
   etiquetaMovil: 'Viajes',
@@ -105,7 +115,7 @@ export function opcionesDeMenu(rol: TipoUsuario | null, pendiente: boolean): Opc
   }
   switch (rol) {
     case 'CLIENTE':
-      return [BUSCAR, NOTICIAS, MIS_VIAJES, BILLETERA, CARRITO, PERFIL];
+      return [BUSCAR, NOTICIAS, CHECK_IN_CLIENTE, MIS_VIAJES, BILLETERA, CARRITO, PERFIL];
     case 'ADMINISTRADOR':
       return [
         { etiqueta: 'Vuelos', etiquetaMovil: 'Vuelos', ruta: RUTA_VUELOS_ADMIN, icono: 'flight' },
@@ -131,6 +141,6 @@ export function opcionesDeMenu(rol: TipoUsuario | null, pendiente: boolean): Opc
         },
       ];
     default:
-      return [BUSCAR, NOTICIAS];
+      return [BUSCAR, NOTICIAS, CHECK_IN];
   }
 }

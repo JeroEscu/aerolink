@@ -1,0 +1,46 @@
+:host {
+  display: grid;
+  gap: 24px;
+}
+
+.confirmado__aviso {
+  display: flex;
+}
+
+.viajeros {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.viajero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  box-sizing: border-box;
+  padding: 16px 24px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+  background-color: var(--mat-sys-surface);
+}
+
+.viajero__nombre {
+  flex: 1 1 200px;
+  font-size: 19px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.confirmado__nota {
+  margin: 16px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+@media (max-width: 599px) {
+  .viajero {
+    padding: 16px;
+  }
+}

@@ -11,6 +11,7 @@ import {
   PaginaHistorial,
   PaginaReservas,
 } from '../../core/modelos/reserva';
+import { CheckInApiService } from '../../core/check-in/check-in-api.service';
 import { ReservasApiService } from '../../core/reservas/reservas-api.service';
 import {
   compraLista,
@@ -103,6 +104,7 @@ describe('MisViajes (HU-15, R5; HU-16, R6)', () => {
           provide: ReservasApiService,
           useValue: { listar, listarCompras, listarHistorial, cancelar, cancelarCompra, detalle },
         },
+        { provide: CheckInApiService, useValue: {} },
       ],
     });
   });
@@ -298,6 +300,7 @@ describe('MisViajes (HU-15, R5; HU-16, R6)', () => {
           cancelable: true,
           motivoNoCancelable: null,
           reintegroPrevisto: { monto: '306000', tarjeta: { tipo: 'DEBITO', ultimos4: '4417' } },
+          conCheckin: false,
         },
         ...parcial,
       });
@@ -377,6 +380,104 @@ describe('MisViajes (HU-15, R5; HU-16, R6)', () => {
       await asentar();
       expect(texto(el().querySelector('.aviso--error')!)).toContain(mensaje);
       expect(listarCompras).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('check-in (HU23-V12, V13)', () => {
+    const conCheckin = (checkin: CompraLista['checkin'], parcial: Partial<CompraLista> = {}) =>
+      compraLista({ checkin, ...parcial });
+
+    it('V12: el anuncio fijo lleva al check-in rápido, también fuera de Compras', async () => {
+      await abrir(pagina([reservaLista()]));
+      const anuncio = el().querySelector('.anuncio')!;
+      expect(texto(anuncio)).toContain('¿Quieres hacer el check-in de otro vuelo?');
+      expect(texto(anuncio)).toContain('Haz tu check-in online de manera rápida aquí');
+      const enlace = anuncio.querySelector<HTMLAnchorElement>('a')!;
+      expect(texto(enlace)).toContain('Check-in online');
+      expect(enlace.getAttribute('href')).toBe('/check-in');
+    });
+
+    it('V12: cada compra muestra «Check-in online», la fecha de apertura o «Descargar pasabordo» según su estado', async () => {
+      const apertura = {
+        instante: 'x',
+        fecha: '06/12/2026',
+        hora: '19:40',
+        ciudad: 'Cali',
+        zona: 'UTC-5',
+      };
+      await abrir(
+        pagina([]),
+        '/mis-viajes?pestana=compras',
+        paginaCompras([
+          conCheckin(
+            { estado: 'DISPONIBLE', apertura: null, conCheckin: false, pasabordos: [] },
+            { id: 'a', codigo: 'R000123' },
+          ),
+          conCheckin(
+            { estado: 'NO_HABILITADO', apertura, conCheckin: false, pasabordos: [] },
+            { id: 'b', codigo: 'R000131' },
+          ),
+          conCheckin(
+            {
+              estado: 'COMPLETO',
+              apertura: null,
+              conCheckin: true,
+              pasabordos: [{ idTiquete: 't1', nombre: 'Camila Restrepo Gil', silla: '9A' }],
+            },
+            { id: 'c', codigo: 'R000118' },
+          ),
+        ]),
+      );
+      const [a, b, c] = Array.from(el().querySelectorAll('app-tarjeta-compra'));
+      expect(a.querySelector('a[href="/mis-viajes/a/check-in"]')?.textContent).toContain(
+        'Check-in online',
+      );
+      expect(texto(b)).toContain(
+        'El check-in abre el 06/12/2026 a las 19:40 (hora de Cali, UTC-5).',
+      );
+      expect(b.querySelector('a[href$="/check-in"]')).toBeNull();
+      expect(texto(c)).toContain('Descargar pasabordo');
+    });
+
+    it('V13: «Descargar pasabordo» abre el diálogo con un botón por viajero y su silla', async () => {
+      await abrir(
+        pagina([]),
+        '/mis-viajes?pestana=compras',
+        paginaCompras([
+          conCheckin(
+            {
+              estado: 'COMPLETO',
+              apertura: null,
+              conCheckin: true,
+              pasabordos: [
+                { idTiquete: 't1', nombre: 'Camila Restrepo Gil', silla: '9A' },
+                { idTiquete: 't2', nombre: 'Laura Gómez Ríos', silla: '9B' },
+              ],
+            },
+            { id: 'c', codigo: 'R000118' },
+          ),
+        ]),
+      );
+      const boton = Array.from(
+        el().querySelectorAll<HTMLButtonElement>('app-tarjeta-compra button'),
+      ).find((b) => b.textContent?.includes('Descargar pasabordo'))!;
+      expect(boton.getAttribute('aria-label')).toBe('Descargar pasabordos de la compra R000118');
+      boton.click();
+      await vi.waitFor(() =>
+        expect(
+          document.querySelectorAll('app-dialogo-pasabordos app-boton-pasabordo'),
+        ).toHaveLength(2),
+      );
+      const dialogo = texto(document.querySelector('app-dialogo-pasabordos')!);
+      expect(dialogo).toContain('Pasabordos de la compra R000118');
+      expect(dialogo).toContain('Camila Restrepo Gil');
+      expect(dialogo).toContain('9A');
+      expect(dialogo).toContain('Laura Gómez Ríos');
+      expect(dialogo).toContain('9B');
+      expect(document.querySelectorAll('app-dialogo-pasabordos app-boton-pasabordo')).toHaveLength(
+        2,
+      );
+      TestBed.inject(MatDialog).closeAll();
     });
   });
 

@@ -1,0 +1,135 @@
+:host {
+  display: block;
+}
+
+.viajeros {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Tarjeta de un viajero: borde Línea y radio de 12 px (DESIGN.md §7.4).
+.viajero {
+  box-sizing: border-box;
+  padding: 12px 24px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+  background-color: var(--mat-sys-surface);
+}
+
+.viajero__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.viajero__casilla {
+  min-width: 0;
+}
+
+.viajero__nombre {
+  font-size: 19px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+// Chip «Tú»: el viajero es el cliente de la sesión.
+.viajero__tu {
+  padding: 2px 12px;
+  border-radius: var(--mat-sys-corner-full);
+  background-color: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+  font: var(--mat-sys-label-large);
+  font-weight: 700;
+}
+
+// Bloque que se despliega al marcar: línea de Línea, y dos campos con la etiqueta fija encima.
+.viajero__bloque {
+  margin-top: 8px;
+  padding: 16px 0 12px;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+.viajero__campos {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.viajero__error {
+  margin: 0 0 16px;
+}
+
+// El viajero que ya hizo el check-in: nombre, insignia, silla y descarga en una fila.
+.viajero--fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 16px 24px;
+}
+
+.viajero__nombre--fila {
+  flex: 1 1 200px;
+}
+
+// El que no puede hacer el check-in: sobre Fondo, con su motivo visible.
+.viajero--bloqueado {
+  background-color: var(--mat-sys-surface-container);
+}
+
+.viajero__motivo {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 8px 44px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.viajero__motivo mat-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+}
+
+.paso__ayuda {
+  margin: 16px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 16px;
+}
+
+.paso__accion {
+  width: 100%;
+  min-height: 52px;
+  margin-top: 16px;
+}
+
+mat-spinner {
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
+@media (min-width: 600px) {
+  .viajero__campos {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 599px) {
+  .viajero {
+    padding: 12px 16px;
+  }
+
+  .viajero--fila {
+    padding: 16px;
+  }
+
+  .viajero__motivo {
+    margin-left: 0;
+  }
+}

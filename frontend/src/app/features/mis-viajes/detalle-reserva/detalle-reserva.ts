@@ -35,7 +35,10 @@ import {
   ViajeroReserva,
 } from '../../../core/modelos/reserva';
 import { formatoDuracion } from '../../../core/modelos/vuelo';
+import { CheckInApiService } from '../../../core/check-in/check-in-api.service';
+import { nombrePasabordo } from '../../../core/check-in/descargar-archivo';
 import { ReservasApiService } from '../../../core/reservas/reservas-api.service';
+import { EstadoCheckinViajero } from '../../check-in/estado-checkin-viajero/estado-checkin-viajero';
 import {
   DialogoCancelarReserva,
   ResultadoCancelacion,
@@ -88,12 +91,22 @@ const NOMBRE_DOCUMENTO = new Map<string, string>(TIPOS_DOCUMENTO.map((t) => [t.v
  */
 @Component({
   selector: 'app-detalle-reserva',
-  imports: [MatAnchor, MatButton, MatIcon, MatProgressBar, RouterLink, Aviso, InsigniaReserva],
+  imports: [
+    MatAnchor,
+    MatButton,
+    MatIcon,
+    MatProgressBar,
+    RouterLink,
+    Aviso,
+    EstadoCheckinViajero,
+    InsigniaReserva,
+  ],
   templateUrl: './detalle-reserva.html',
   styleUrl: './detalle-reserva.scss',
 })
 export class DetalleReserva {
   private readonly api = inject(ReservasApiService);
+  private readonly checkIn = inject(CheckInApiService);
   private readonly ruta = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly dialogo = inject(MatDialog);
@@ -131,6 +144,21 @@ export class DetalleReserva {
   protected readonly cargando = signal(true);
   protected readonly noEncontrada = signal(false);
   protected readonly error = signal<string | null>(null);
+
+  /** «Descargar pasabordo» de cada viajero con el check-in confirmado (HU23-V14), con su sesión. */
+  protected readonly pasabordos = computed(() => {
+    const r = this.reserva();
+    const mapa = new Map<string, { descarga: () => Promise<Blob>; nombreArchivo: string }>();
+    for (const v of r?.viajeros ?? []) {
+      if (r !== null && v.checkin === 'CONFIRMADO') {
+        mapa.set(v.idTiquete, {
+          descarga: () => this.checkIn.descargarPasabordoComprador(r.id, v.idTiquete),
+          nombreArchivo: nombrePasabordo(r.codigo, v.silla),
+        });
+      }
+    }
+    return mapa;
+  });
 
   protected readonly clase = computed(() => {
     const r = this.reserva();

@@ -1,0 +1,22 @@
+<button
+  mat-stroked-button
+  type="button"
+  [disabled]="descargando()"
+  [attr.aria-busy]="descargando()"
+  [attr.aria-label]="'Descargar pasabordo de ' + nombreViajero()"
+  [attr.aria-describedby]="error() !== null ? idError : null"
+  (click)="descargar()"
+>
+  @if (descargando()) {
+    <mat-spinner diameter="20" aria-hidden="true" />
+  } @else {
+    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">download</mat-icon>
+  }
+  {{ descargando() ? 'Descargando…' : 'Descargar pasabordo' }}
+</button>
+@if (error(); as texto) {
+  <p class="error" role="alert" [id]="idError">
+    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+    <span>{{ texto }}</span>
+  </p>
+}
