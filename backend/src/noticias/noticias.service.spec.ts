@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DataSource, EntityManager } from 'typeorm';
 import { AlmacenamientoService } from '../almacenamiento/almacenamiento.service';
+import { TipoNoticia } from '../common/enums/tipo-noticia.enum';
 import { CorreoService } from '../correo/correo.service';
 import {
   DatosNoticiaCancelacion,
@@ -224,66 +225,150 @@ describe('NoticiasService', () => {
     await expect(servicio.notificarVueloNuevo(DATOS)).resolves.toBeUndefined();
   });
 
-  it('listar: pagina de 10, hora de Colombia, imagen del vuelo y SQL de vigencia (B7)', async () => {
-    const query = jest
-      .fn()
-      .mockResolvedValueOnce([{ n: '12' }])
-      .mockResolvedValueOnce([
-        {
-          id_noticia: 'id-1',
-          tipo: 'VUELO',
-          titulo: 'A → B',
-          contenido: 'x\ny',
-          fecha_publicacion: new Date('2026-11-21T04:45:00Z'),
-          codigo_vuelo: 1001,
-          imagen: null,
-          porcentaje_descuento: null,
-        },
-        {
-          id_noticia: 'id-2',
-          tipo: 'PROMOCION',
-          titulo: 'C → D',
-          contenido: 'z',
-          fecha_publicacion: new Date('2026-11-21T04:45:00Z'),
-          codigo_vuelo: 1002,
-          imagen: null,
-          porcentaje_descuento: 25,
-        },
-      ]);
-    const { servicio } = crear(query);
-    const r = await servicio.listar(2);
-    expect(r).toEqual({
-      elementos: [
-        {
-          id: 'id-1',
-          tipo: 'VUELO',
-          titulo: 'A → B',
-          contenido: 'x\ny',
-          fechaPublicacion: '20/11/2026 23:45',
-          codigoVuelo: 1001,
-          imagenUrl: 'url:defecto',
-          porcentaje: null,
-        },
-        {
-          id: 'id-2',
-          tipo: 'PROMOCION',
-          titulo: 'C → D',
-          contenido: 'z',
-          fechaPublicacion: '20/11/2026 23:45',
-          codigoVuelo: 1002,
-          imagenUrl: 'url:defecto',
-          porcentaje: 25,
-        },
-      ],
-      total: 12,
-      pagina: 2,
-      tamano: 10,
+  describe('listar (023)', () => {
+    const base = {
+      fecha_publicacion: new Date('2026-11-21T04:45:00Z'),
+      tipo_vuelo: 'NACIONAL',
+      salida: new Date('2026-12-01T15:30:00Z'),
+      imagen: null,
+      origen: 'Pereira',
+      zona_origen: 'America/Bogota',
+      destino: 'Cartagena',
+      costo: '200000',
+      promocion: null,
+      precio_economica: '200000',
+    };
+
+    it('arma título, ruta, salida con zona, imagen y precio sin promoción; sin motivo en VUELO', async () => {
+      const query = jest
+        .fn()
+        .mockResolvedValueOnce([{ n: '12' }])
+        .mockResolvedValueOnce([
+          {
+            ...base,
+            id_noticia: 'id-1',
+            tipo: 'VUELO',
+            contenido: 'Sale\nDesde $200.000',
+            codigo_vuelo: 1001,
+          },
+        ]);
+      const { servicio } = crear(query);
+      const r = await servicio.listar(2);
+      expect(r).toEqual({
+        elementos: [
+          {
+            id: 'id-1',
+            tipo: 'VUELO',
+            titulo: 'Nuevo vuelo Pereira → Cartagena',
+            codigoVuelo: 1001,
+            tipoVuelo: 'NACIONAL',
+            origen: 'Pereira',
+            destino: 'Cartagena',
+            salida: {
+              instante: '2026-12-01T15:30:00.000Z',
+              fecha: '01/12/2026',
+              hora: '10:30',
+              ciudad: 'Pereira',
+              zona: 'UTC-5',
+            },
+            fechaPublicacion: '20/11/2026 23:45',
+            imagenUrl: 'url:defecto',
+            precio: {
+              costo: '200000',
+              precioFinal: '200000',
+              porcentaje: null,
+            },
+            motivo: null,
+          },
+        ],
+        total: 12,
+        pagina: 2,
+        tamano: 10,
+      });
     });
-    const [sql, parametros] = query.mock.calls[1] as [string, unknown[]];
-    expect(sql).toContain('ORDER BY n.fecha_publicacion DESC');
-    expect(sql).toContain("n.tipo = 'CANCELACION'");
-    expect(sql).toContain('p.activa');
-    expect(sql).toContain('pr.porcentaje_descuento');
-    expect(parametros).toEqual([10]);
+
+    it('PROMOCION lleva el precio con la mejor promoción vigente', async () => {
+      const query = jest
+        .fn()
+        .mockResolvedValueOnce([{ n: '1' }])
+        .mockResolvedValueOnce([
+          {
+            ...base,
+            id_noticia: 'id-2',
+            tipo: 'PROMOCION',
+            contenido: 'x',
+            codigo_vuelo: 1002,
+            promocion: 20,
+            precio_economica: '160000',
+          },
+        ]);
+      const { servicio } = crear(query);
+      const [n] = (await servicio.listar(1)).elementos;
+      expect(n.titulo).toBe('Promoción Pereira → Cartagena');
+      expect(n.precio).toEqual({
+        costo: '200000',
+        precioFinal: '160000',
+        porcentaje: 20,
+      });
+      expect(n.motivo).toBeNull();
+    });
+
+    it.each([
+      ['con motivo', 'Pereira → Cartagena\nSale\nMotivo: Tormenta', 'Tormenta'],
+      ['sin motivo', 'Pereira → Cartagena\nSale', null],
+    ])('CANCELACION %s: sin precio', async (_d, contenido, motivo) => {
+      const query = jest
+        .fn()
+        .mockResolvedValueOnce([{ n: '1' }])
+        .mockResolvedValueOnce([
+          {
+            ...base,
+            id_noticia: 'id-3',
+            tipo: 'CANCELACION',
+            contenido,
+            codigo_vuelo: 1040,
+          },
+        ]);
+      const { servicio } = crear(query);
+      const [n] = (await servicio.listar(1)).elementos;
+      expect(n.titulo).toBe('Vuelo 1040 cancelado por fuerza mayor');
+      expect(n.precio).toBeNull();
+      expect(n.motivo).toBe(motivo);
+    });
+
+    it('consulta parametrizada: tipo, horas de vigencia, límite y desplazamiento', async () => {
+      const query = jest
+        .fn()
+        .mockResolvedValueOnce([{ n: '0' }])
+        .mockResolvedValueOnce([]);
+      const { servicio } = crear(query);
+      await servicio.listar(3, TipoNoticia.PROMOCION);
+      const [sqlConteo, parConteo] = query.mock.calls[0] as [string, unknown[]];
+      const [sql, parametros] = query.mock.calls[1] as [string, unknown[]];
+      expect(parConteo).toEqual(['PROMOCION', 720]);
+      expect(parametros).toEqual(['PROMOCION', 720, 10, 20]);
+      for (const s of [sqlConteo, sql]) {
+        expect(s).toContain("interval '1 hour'");
+        expect(s).toContain('$1::varchar IS NULL OR n.tipo = $1::varchar');
+      }
+      expect(sql).toContain('ORDER BY n.fecha_publicacion DESC');
+      expect(sql).toContain('AS precio_economica');
+      expect(sql).toContain('p.activa');
+    });
+
+    it('sin tipo, el filtro llega como null', async () => {
+      const query = jest
+        .fn()
+        .mockResolvedValueOnce([{ n: '0' }])
+        .mockResolvedValueOnce([]);
+      const { servicio } = crear(query);
+      await servicio.listar(1);
+      expect((query.mock.calls[1] as [string, unknown[]])[1]).toEqual([
+        null,
+        720,
+        10,
+        0,
+      ]);
+    });
   });
 });

@@ -1,8 +1,9 @@
 import { Transform } from 'class-transformer';
 import { IsOptional } from 'class-validator';
+import { TipoNoticia } from '../../common/enums/tipo-noticia.enum';
 import { Cumple } from '../../common/validaciones/cumple';
 
-/** Consulta de GET /api/noticias: solo la página. */
+/** Consulta de GET /api/noticias: la página y el tipo (NT1). */
 export class ListarNoticiasDto {
   /** Los parámetros de la URL llegan como texto: se convierten antes de validar. */
   @IsOptional()
@@ -18,4 +19,14 @@ export class ListarNoticiasDto {
     'La página debe ser un número entero de 1 en adelante.',
   )
   pagina?: number;
+
+  /** Sin `tipo` se listan todas. */
+  @IsOptional()
+  @Cumple(
+    (valor) =>
+      typeof valor === 'string' &&
+      (Object.values(TipoNoticia) as string[]).includes(valor),
+    'El tipo de noticia debe ser VUELO, PROMOCION o CANCELACION.',
+  )
+  tipo?: TipoNoticia;
 }

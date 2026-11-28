@@ -4,21 +4,30 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { AlmacenamientoService } from '../almacenamiento/almacenamiento.service';
 import { TipoNoticia } from '../common/enums/tipo-noticia.enum';
+import { TipoVuelo } from '../common/enums/tipo-vuelo.enum';
 import { CorreoService } from '../correo/correo.service';
 import { plantillaNoticia } from '../correo/plantillas/noticia';
 import { plantillaNoticiaPromocion } from '../correo/plantillas/noticia-promocion';
 import { efectivamenteProgramado } from '../vuelos/dominio/estado-efectivo';
-import { fechaHoraColombia, HoraVuelo } from '../vuelos/dominio/hora-vuelo';
+import { NOTICIA_AVISO_DIAS } from '../vuelos/constantes-vuelos';
+import {
+  fechaHoraColombia,
+  HoraVuelo,
+  horaVuelo,
+} from '../vuelos/dominio/hora-vuelo';
+import { precioVueloSql } from '../vuelos/dominio/precio';
 import { PaginaNoticiasDto } from './dto/pagina-noticias.dto';
 import {
   contenidoNoticiaCancelacion,
   contenidoNoticiaPromocion,
   contenidoNoticiaVuelo,
   formatearPesos,
+  motivoDeContenidoCancelacion,
   textoSalida,
   tituloNoticiaCancelacion,
   tituloNoticiaPromocion,
   tituloNoticiaVuelo,
+  tituloVisibleNoticia,
 } from './plantillas-noticia';
 
 export const TAMANO_PAGINA_NOTICIAS = 10;
@@ -224,52 +233,90 @@ export class NoticiasService {
   }
 
   /**
-   * Noticias vigentes, de la más reciente a la más antigua (P6, V4). VUELO: el
-   * vuelo sigue efectivamente PROGRAMADO (sin el corte de U2). PROMOCION: la
-   * promoción sigue activa y el vuelo efectivamente PROGRAMADO. CANCELACION: siempre.
+   * Noticias vigentes, de la más reciente a la más antigua (P6, V4, NT2). VUELO:
+   * el vuelo sigue efectivamente PROGRAMADO (sin el corte de U2). PROMOCION: la
+   * promoción sigue activa y el vuelo efectivamente PROGRAMADO. CANCELACION:
+   * publicada hace menos de `NOTICIA_AVISO_DIAS` días, en instantes exactos.
+   * `tipo` filtra; el precio sale de `precioVueloSql` (P1, P3). Todo valor
+   * variable viaja como parámetro (SEG-2).
    */
-  async listar(pagina: number): Promise<PaginaNoticiasDto> {
+  async listar(pagina: number, tipo?: TipoNoticia): Promise<PaginaNoticiasDto> {
     const vigente = `(
-      n.tipo = '${TipoNoticia.CANCELACION}'
+      (n.tipo = '${TipoNoticia.CANCELACION}'
+        AND n.fecha_publicacion > now() - $2::int * interval '1 hour')
       OR (n.tipo = '${TipoNoticia.VUELO}' AND ${efectivamenteProgramado('v')})
       OR (n.tipo = '${TipoNoticia.PROMOCION}' AND ${efectivamenteProgramado('v')}
           AND EXISTS (SELECT 1 FROM promocion p WHERE p.id_promocion = n.id_promocion AND p.activa))
-    )`;
+    ) AND ($1::varchar IS NULL OR n.tipo = $1::varchar)`;
     const desde = `FROM noticia n JOIN vuelo v ON v.codigo_vuelo = n.codigo_vuelo
+       JOIN ciudad o ON o.id_ciudad = v.id_ciudad_origen
        JOIN ciudad d ON d.id_ciudad = v.id_ciudad_destino
-       LEFT JOIN promocion pr ON pr.id_promocion = n.id_promocion WHERE ${vigente}`;
+       WHERE ${vigente}`;
+    const filtros = [tipo ?? null, NOTICIA_AVISO_DIAS * 24];
     const conteo: { n: string }[] = await this.dataSource.query(
       `SELECT count(*) AS n ${desde}`,
+      filtros,
     );
     const filas: {
       id_noticia: string;
-      tipo: string;
-      titulo: string;
+      tipo: TipoNoticia;
       contenido: string;
       fecha_publicacion: Date;
       codigo_vuelo: number;
+      tipo_vuelo: TipoVuelo;
+      salida: Date;
       imagen: string | null;
+      origen: string;
+      zona_origen: string;
       destino: string;
-      porcentaje_descuento: number | null;
+      costo: string;
+      promocion: number | null;
+      precio_economica: string;
     }[] = await this.dataSource.query(
-      `SELECT n.id_noticia, n.tipo, n.titulo, n.contenido, n.fecha_publicacion,
-              n.codigo_vuelo, v.imagen, d.nombre AS destino, pr.porcentaje_descuento
+      `SELECT n.id_noticia, n.tipo, n.contenido, n.fecha_publicacion,
+              n.codigo_vuelo, v.tipo AS tipo_vuelo, v.salida, v.imagen,
+              o.nombre AS origen, o.zona_horaria AS zona_origen,
+              d.nombre AS destino,
+              v.costo_economica::bigint::text AS costo,
+              ${precioVueloSql('v')}
        ${desde}
        ORDER BY n.fecha_publicacion DESC, n.id_noticia
-       LIMIT ${TAMANO_PAGINA_NOTICIAS} OFFSET $1`,
-      [(pagina - 1) * TAMANO_PAGINA_NOTICIAS],
+       LIMIT $3 OFFSET $4`,
+      [
+        ...filtros,
+        TAMANO_PAGINA_NOTICIAS,
+        (pagina - 1) * TAMANO_PAGINA_NOTICIAS,
+      ],
     );
     return {
-      elementos: filas.map((f) => ({
-        id: f.id_noticia,
-        tipo: f.tipo,
-        titulo: f.titulo,
-        contenido: f.contenido,
-        fechaPublicacion: fechaHoraColombia(new Date(f.fecha_publicacion)),
-        codigoVuelo: f.codigo_vuelo,
-        imagenUrl: this.almacenamiento.urlImagenVuelo(f.imagen, f.destino),
-        porcentaje: f.porcentaje_descuento,
-      })),
+      elementos: filas.map((f) => {
+        const aviso = f.tipo === TipoNoticia.CANCELACION;
+        return {
+          id: f.id_noticia,
+          tipo: f.tipo,
+          titulo: tituloVisibleNoticia(
+            f.tipo,
+            f.origen,
+            f.destino,
+            f.codigo_vuelo,
+          ),
+          codigoVuelo: f.codigo_vuelo,
+          tipoVuelo: f.tipo_vuelo,
+          origen: f.origen,
+          destino: f.destino,
+          salida: horaVuelo(new Date(f.salida), f.zona_origen, f.origen),
+          fechaPublicacion: fechaHoraColombia(new Date(f.fecha_publicacion)),
+          imagenUrl: this.almacenamiento.urlImagenVuelo(f.imagen, f.destino),
+          precio: aviso
+            ? null
+            : {
+                costo: f.costo,
+                precioFinal: f.precio_economica,
+                porcentaje: f.promocion,
+              },
+          motivo: aviso ? motivoDeContenidoCancelacion(f.contenido) : null,
+        };
+      }),
       total: Number(conteo[0].n),
       pagina,
       tamano: TAMANO_PAGINA_NOTICIAS,

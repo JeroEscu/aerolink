@@ -1,32 +1,43 @@
 import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
+import { MatButtonToggle, MatButtonToggleGroup } from '@angular/material/button-toggle';
 import { MatIcon } from '@angular/material/icon';
 import { MatProgressBar } from '@angular/material/progress-bar';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Aviso } from '../../compartido/aviso/aviso';
-import { ImagenVuelo } from '../../compartido/imagen-vuelo/imagen-vuelo';
 import { PaginadorNumerado } from '../../compartido/paginador-numerado/paginador-numerado';
 import { mensajeDeError } from '../../core/errores/error-api';
-import { Noticia, PaginaNoticias, TipoNoticia } from '../../core/modelos/noticia';
-import { RUTA_NOTICIAS, rutaFichaVuelo } from '../../core/rutas';
+import { PaginaNoticias } from '../../core/modelos/noticia';
 import { NoticiasApiService } from '../../core/noticias/noticias-api.service';
-
-const TIPOS: Record<TipoNoticia, { texto: string; icono: string }> = {
-  VUELO: { texto: 'Nuevo vuelo', icono: 'flight' },
-  PROMOCION: { texto: 'Promoción', icono: 'sell' },
-  CANCELACION: { texto: 'Vuelo cancelado', icono: 'block' },
-};
+import { RUTA_NOTICIAS } from '../../core/rutas';
+import {
+  filtroDeUrl,
+  FiltroNoticias,
+  OPCIONES_FILTRO,
+  tipoDeFiltro,
+  vacioDeFiltro,
+} from './filtro-noticias';
+import { TarjetaNoticia } from './tarjeta-noticia/tarjeta-noticia';
 
 /**
- * Noticias públicas (AP-V3, CU-28): lista de solo lectura, de la más reciente a la más antigua,
- * 10 por página. La vigencia la decide el backend. La hora de la salida ya viene con su zona
- * dentro del texto; la publicación está en hora de Colombia. La página va en la URL (`?pagina=N`):
- * Atrás, recargar y el enlace de volver de la ficha la conservan; un valor no válido es la 1.
+ * Noticias públicas (HU-25, CU-28): filtro por tipo, contador, lista de tarjetas de solo lectura
+ * de la más reciente a la más antigua, 10 por página. La vigencia la decide el backend. El filtro
+ * y la página van en la URL (`?tipo=vuelos|promociones|avisos&pagina=N`): Atrás, recargar y el
+ * enlace de volver de la ficha los conservan; un valor no válido es Todas o la página 1 (U14).
  */
 @Component({
   selector: 'app-noticias',
-  imports: [RouterLink, MatButton, MatIcon, MatProgressBar, Aviso, ImagenVuelo, PaginadorNumerado],
+  imports: [
+    MatButton,
+    MatButtonToggleGroup,
+    MatButtonToggle,
+    MatIcon,
+    MatProgressBar,
+    Aviso,
+    PaginadorNumerado,
+    TarjetaNoticia,
+  ],
   templateUrl: './noticias.html',
   styleUrl: './noticias.scss',
 })
@@ -36,10 +47,18 @@ export class Noticias {
   private readonly ruta = inject(ActivatedRoute);
   private readonly lista = viewChild<ElementRef<HTMLElement>>('lista');
 
+  protected readonly opciones = OPCIONES_FILTRO;
   protected readonly datos = signal<PaginaNoticias | null>(null);
   protected readonly pagina = signal(1);
+  protected readonly filtro = signal<FiltroNoticias | null>(null);
   protected readonly cargando = signal(true);
   protected readonly error = signal<string | null>(null);
+
+  protected readonly valorFiltro = computed(() => this.filtro() ?? 'todas');
+  protected readonly vacio = computed(() => {
+    const f = this.filtro();
+    return f === null ? null : vacioDeFiltro(f);
+  });
 
   protected readonly rango = computed(() => {
     const d = this.datos();
@@ -48,14 +67,17 @@ export class Noticias {
     }
     const inicio = (d.pagina - 1) * d.tamano + 1;
     const fin = Math.min(d.pagina * d.tamano, d.total);
-    return `Mostrando ${inicio}–${fin} de ${d.total} ${d.total === 1 ? 'noticia' : 'noticias'}`;
+    return `Mostrando ${inicio}–${fin} de ${d.total} · más recientes primero`;
   });
 
-  /** Estado de la navegación hacia la ficha: la URL de esta página (U14). */
+  /** Estado de la navegación hacia la ficha: la URL de esta página con filtro y página (U14). */
   protected readonly estadoFicha = computed(() => ({
     volverA: this.router.serializeUrl(
       this.router.createUrlTree([RUTA_NOTICIAS], {
-        queryParams: this.pagina() > 1 ? { pagina: this.pagina() } : {},
+        queryParams: {
+          ...(this.filtro() !== null ? { tipo: this.filtro() } : {}),
+          ...(this.pagina() > 1 ? { pagina: this.pagina() } : {}),
+        },
       }),
     ),
   }));
@@ -68,6 +90,7 @@ export class Noticias {
       const valor = params.get('pagina');
       const numero = valor !== null && /^\d{1,7}$/.test(valor) ? Number(valor) : 1;
       this.pagina.set(numero >= 1 ? numero : 1);
+      this.filtro.set(filtroDeUrl(params.get('tipo')));
       void this.cargar();
     });
   }
@@ -77,7 +100,7 @@ export class Noticias {
     this.cargando.set(true);
     this.error.set(null);
     try {
-      const datos = await this.api.listar(this.pagina());
+      const datos = await this.api.listar(this.pagina(), tipoDeFiltro(this.filtro()));
       if (solicitud === this.solicitud) {
         this.datos.set(datos);
       }
@@ -101,27 +124,25 @@ export class Noticias {
     void this.router.navigate([], {
       relativeTo: this.ruta,
       queryParams: { pagina: pagina > 1 ? pagina : null },
+      queryParamsHandling: 'merge',
     });
   }
 
-  protected tipo(n: Noticia): { texto: string; icono: string } {
-    return TIPOS[n.tipo];
+  /** Cambiar el filtro vuelve a la página 1 y lleva el foco a la lista. */
+  protected cambiarFiltro(valor: FiltroNoticias | 'todas'): void {
+    const nuevo = valor === 'todas' ? null : valor;
+    if (nuevo === this.filtro()) {
+      return;
+    }
+    this.enfocarAlCargar = true;
+    void this.router.navigate([], {
+      relativeTo: this.ruta,
+      queryParams: { tipo: nuevo, pagina: null },
+      queryParamsHandling: 'merge',
+    });
   }
 
-  /** `dd/MM/aaaa HH:mm` pasa a «dd/MM/aaaa · HH:mm». */
-  protected publicada(n: Noticia): string {
-    return n.fechaPublicacion.replace(' ', ' · ');
-  }
-
-  /** El contenido llega con saltos de línea: una línea por párrafo. */
-  protected lineas(n: Noticia): string[] {
-    return n.contenido
-      .split('\n')
-      .map((l) => l.trim())
-      .filter((l) => l !== '');
-  }
-
-  protected ficha(n: Noticia): string {
-    return rutaFichaVuelo(n.codigoVuelo);
+  protected verTodas(): void {
+    this.cambiarFiltro('todas');
   }
 }

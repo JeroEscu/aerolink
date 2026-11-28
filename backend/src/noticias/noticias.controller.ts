@@ -12,6 +12,6 @@ export class NoticiasController {
 
   @Get()
   listar(@Query() consulta: ListarNoticiasDto): Promise<PaginaNoticiasDto> {
-    return this.servicio.listar(consulta.pagina ?? 1);
+    return this.servicio.listar(consulta.pagina ?? 1, consulta.tipo);
   }
 }

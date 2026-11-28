@@ -1,0 +1,166 @@
+:host {
+  display: block;
+}
+
+// Escritorio: imagen, cuerpo y, a la derecha, precio y acción.
+.tarjeta {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 16px 24px;
+  padding: 16px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+}
+
+.tarjeta__imagen {
+  align-self: start;
+}
+
+// Aviso de cancelación: la imagen en gris.
+.tarjeta__imagen--gris {
+  filter: grayscale(1);
+}
+
+.tarjeta__insignias {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+
+.tarjeta__titulo {
+  margin: 0 0 4px;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.tarjeta__ruta {
+  margin: 0 0 4px;
+  font-weight: 700;
+}
+
+.tarjeta__detalle {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+}
+
+.tarjeta__lado {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.precio {
+  text-align: right;
+}
+
+.precio__etiqueta {
+  margin: 0 0 4px;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+}
+
+.precio__valor {
+  font-size: 23px;
+  line-height: 1.25;
+}
+
+.tarjeta__ver {
+  margin-top: auto;
+}
+
+// Insignia de tipo con icono y texto (VUELO Información, PROMOCION Éxito, CANCELACION Error).
+.tipo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px 4px 8px;
+  border-radius: var(--mat-sys-corner-full);
+  font: var(--mat-sys-label-large);
+  font-weight: 700;
+  white-space: nowrap;
+
+  mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+}
+
+.tipo--vuelo {
+  background-color: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+.tipo--promocion {
+  background-color: var(--aero-exito-suave);
+  color: var(--aero-exito);
+}
+
+.tipo--cancelacion {
+  background-color: var(--mat-sys-error-container);
+  color: var(--mat-sys-error);
+}
+
+// «Vuelo N» y Nacional o Internacional: insignias neutras.
+.neutra {
+  padding: 4px 12px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-full);
+  background-color: var(--mat-sys-surface-container);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-label-large);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+// Caja del motivo de una cancelación, sobre Fondo.
+.motivo {
+  margin-top: 12px;
+  padding: 12px 16px;
+  border-radius: var(--mat-sys-corner-medium);
+  background-color: var(--mat-sys-surface-container);
+}
+
+.motivo__etiqueta {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+}
+
+.motivo__texto {
+  margin: 0;
+  font-weight: 700;
+}
+
+// Móvil: columna con la imagen arriba, el precio y la acción debajo.
+@media (max-width: 599px) {
+  .tarjeta {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tarjeta__imagen {
+    width: 100%;
+  }
+
+  .tarjeta__titulo {
+    font-size: 20px;
+  }
+
+  .tarjeta__lado {
+    align-items: flex-start;
+  }
+
+  .precio {
+    text-align: left;
+  }
+
+  .tarjeta__ver {
+    margin-top: 0;
+  }
+}

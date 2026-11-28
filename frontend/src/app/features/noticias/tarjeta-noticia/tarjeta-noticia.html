@@ -1,0 +1,61 @@
+<article class="tarjeta">
+  <app-imagen-vuelo
+    class="tarjeta__imagen"
+    [class.tarjeta__imagen--gris]="esAviso()"
+    [url]="noticia().imagenUrl"
+    [alt]="'Imagen del vuelo ' + noticia().codigoVuelo"
+  />
+
+  <div class="tarjeta__cuerpo">
+    <p class="tarjeta__insignias">
+      <span class="tipo tipo--{{ noticia().tipo.toLowerCase() }}">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">{{
+          tipo().icono
+        }}</mat-icon>
+        {{ tipo().texto }}
+      </span>
+      <span class="neutra">Vuelo {{ noticia().codigoVuelo }}</span>
+      <span class="neutra">{{ noticia().tipoVuelo === 'NACIONAL' ? 'Nacional' : 'Internacional' }}</span>
+    </p>
+    <h2 class="tarjeta__titulo">{{ noticia().titulo }}</h2>
+    <p class="tarjeta__ruta">{{ noticia().origen }} → {{ noticia().destino }}</p>
+    <p class="tarjeta__detalle">{{ detalle() }}</p>
+
+    @if (esAviso()) {
+      @if (noticia().motivo; as motivo) {
+        <div class="motivo">
+          <span class="motivo__etiqueta">Motivo</span>
+          <p class="motivo__texto">{{ motivo }}</p>
+        </div>
+      }
+    }
+  </div>
+
+  <div class="tarjeta__lado">
+    @if (noticia().precio) {
+      <div class="precio">
+        <p class="precio__etiqueta">
+          {{ porcentaje() === null ? 'Desde' : 'Precio con promoción' }} · Económica
+        </p>
+        <app-precio-promocion
+          class="precio__valor"
+          [costo]="costo()"
+          [precio]="precioFinal()"
+          [porcentaje]="porcentaje()"
+        />
+      </div>
+    }
+    <a
+      mat-stroked-button
+      class="tarjeta__ver"
+      [routerLink]="ficha()"
+      [state]="estadoFicha()"
+      [attr.aria-label]="'Ver vuelo ' + noticia().codigoVuelo"
+    >
+      Ver vuelo
+      <mat-icon fontSet="material-symbols-outlined" iconPositionEnd aria-hidden="true"
+        >arrow_forward</mat-icon
+      >
+    </a>
+  </div>
+</article>

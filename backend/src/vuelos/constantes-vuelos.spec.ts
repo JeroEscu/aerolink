@@ -7,6 +7,7 @@ import {
   CUPOS_POR_CLASE,
   HORIZONTE_MAXIMO_DIAS,
   MINUTOS_DESPEGUE_ATERRIZAJE,
+  NOTICIA_AVISO_DIAS,
   PERIODO_TAREA_REALIZADO_MINUTOS,
   RADIO_TIERRA_KM,
   REDONDEO_DURACION_MINUTOS,
@@ -56,5 +57,9 @@ describe('constantes de vuelos', () => {
     expect(VISIBILIDAD_HORAS).toEqual({ NACIONAL: 1, INTERNACIONAL: 3 });
     expect(PERIODO_TAREA_REALIZADO_MINUTOS).toBe(5);
     expect(APERTURA_CHECKIN_HORAS).toBe(24);
+  });
+
+  it('vigencia de los avisos de cancelación (NT2, DB6)', () => {
+    expect(NOTICIA_AVISO_DIAS).toBe(30);
   });
 });
