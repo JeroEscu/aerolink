@@ -42,6 +42,16 @@ describe('plantillaCompraCancelada (L3, CFG-4)', () => {
     expect(c.html).not.toContain('$ 1');
   });
 
+  it('CK11: con check-in anulado agrega «Tu pasabordo quedó anulado.»; sin él, no', () => {
+    expect(
+      plantillaCompraCancelada({ ...datos, pasabordoAnulado: true }).html,
+    ).toContain('Tu pasabordo quedó anulado.');
+    expect(plantillaCompraCancelada(datos).html).not.toContain('pasabordo');
+    expect(
+      plantillaCompraCancelada({ ...datos, pasabordoAnulado: false }).html,
+    ).not.toContain('pasabordo');
+  });
+
   it('escapa el HTML de los nombres', () => {
     const c = plantillaCompraCancelada({
       ...datos,

@@ -1,6 +1,9 @@
 import { HoraVuelo } from '../../vuelos/dominio/hora-vuelo';
 import { plantillaBase } from './base';
 
+/** Línea de los correos de una cancelación cuando había check-in confirmado (CK11, RV17). */
+export const LINEA_PASABORDO_ANULADO = 'Tu pasabordo quedó anulado.';
+
 export interface DatosCorreoPasabordo {
   /** Nombre completo del pasajero. */
   pasajero: string;

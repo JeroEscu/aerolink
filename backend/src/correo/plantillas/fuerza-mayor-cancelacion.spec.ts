@@ -120,3 +120,60 @@ describe('correo 3 sin ventana: reembolso inmediato (E7, E8)', () => {
     expect(html).not.toContain('••••');
   });
 });
+
+describe('CK11: línea «Tu pasabordo quedó anulado.» en los correos de la cancelación', () => {
+  const LINEA = 'Tu pasabordo quedó anulado.';
+  const aviso = {
+    vuelo: VUELO,
+    codigoReserva: 'R000500',
+    viajeros: [{ viajero: 'Ana Pérez', clase: Clase.ECONOMICA }],
+    plazo: new Date('2026-11-27T18:00:00Z'),
+    enlace: 'http://localhost:4200/mis-viajes/abc/solucion',
+  };
+  const reembolso = {
+    vuelo: VUELO,
+    codigoReserva: 'R000500',
+    monto: '157250',
+    tarjeta: { tipo: TipoTarjeta.DEBITO, ultimos4: '4417' },
+  };
+
+  it('el aviso y el informativo la llevan solo si hubo check-in anulado', () => {
+    expect(
+      plantillaFuerzaMayorAvisoSolucion({ ...aviso, pasabordoAnulado: true })
+        .html,
+    ).toContain(LINEA);
+    expect(plantillaFuerzaMayorAvisoSolucion(aviso).html).not.toContain(
+      'pasabordo',
+    );
+    expect(
+      plantillaFuerzaMayorInformativoViajero({
+        vuelo: VUELO,
+        pasabordoAnulado: true,
+      }).html,
+    ).toContain(LINEA);
+    expect(
+      plantillaFuerzaMayorInformativoViajero({ vuelo: VUELO }).html,
+    ).not.toContain('pasabordo');
+  });
+
+  it('los del reembolso inmediato (comprador y viajero) la llevan solo si hubo check-in anulado', () => {
+    expect(
+      plantillaFuerzaMayorReembolsoInmediatoComprador({
+        ...reembolso,
+        pasabordoAnulado: true,
+      }).html,
+    ).toContain(LINEA);
+    expect(
+      plantillaFuerzaMayorReembolsoInmediatoComprador(reembolso).html,
+    ).not.toContain('pasabordo');
+    expect(
+      plantillaFuerzaMayorReembolsoInmediatoViajero({
+        vuelo: VUELO,
+        pasabordoAnulado: true,
+      }).html,
+    ).toContain(LINEA);
+    expect(
+      plantillaFuerzaMayorReembolsoInmediatoViajero({ vuelo: VUELO }).html,
+    ).not.toContain('pasabordo');
+  });
+});

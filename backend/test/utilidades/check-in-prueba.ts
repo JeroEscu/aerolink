@@ -8,7 +8,12 @@ import {
   ULTIMA_SILLA_PRIMERA,
 } from '../../src/vuelos/constantes-vuelos';
 import { crearCuenta, CuentaCreada } from './fabricas';
-import { crearReserva, crearViajero, crearVuelo } from './fabricas-vuelos';
+import {
+  crearReserva,
+  crearTarjeta,
+  crearViajero,
+  crearVuelo,
+} from './fabricas-vuelos';
 
 /** Utilidades de las pruebas del check-in (HU-23 y HU-24). */
 
@@ -64,6 +69,11 @@ export interface OpcionesEscenario {
   cuenta?: CuentaCreada;
   /** Número de silla (1 a 250) ya ocupada por viajero, en el mismo orden; `null` = sin silla. */
   sillas?: (number | null)[];
+  /**
+   * Registra el PAGO de la compra con una tarjeta nueva del comprador (100.000 por
+   * tiquete), para poder cancelarla y reintegrar.
+   */
+  conPago?: boolean;
 }
 
 export interface Escenario {
@@ -76,6 +86,8 @@ export interface Escenario {
   viajeros: ViajeroDePrueba[];
   /** En el orden de `viajeros`. */
   idsTiquete: string[];
+  /** Solo con `conPago`. */
+  idTarjeta?: string;
 }
 
 /**
@@ -126,6 +138,9 @@ export async function crearEscenario(
     idsSilla.push(filas[0].id_silla);
   }
   const estadoReserva = opciones.estadoReserva ?? EstadoReserva.PAGADA;
+  const idTarjeta = opciones.conPago
+    ? await crearTarjeta(ds, cuenta.id, 1_000_000)
+    : undefined;
   const reserva = await crearReserva(ds, {
     codigoVuelo: vuelo.codigo,
     idCliente: cuenta.id,
@@ -134,6 +149,7 @@ export async function crearEscenario(
       estadoReserva === EstadoReserva.RESERVADA ? enHoras(10) : undefined,
     tiquetes: viajeros.map((_, i) => ({ clase, idSilla: idsSilla[i] })),
     idsViajero,
+    idTarjeta,
   });
   return {
     cuenta,
@@ -144,6 +160,7 @@ export async function crearEscenario(
     codigoReserva: reserva.codigo,
     viajeros,
     idsTiquete: reserva.idsTiquete,
+    idTarjeta,
   };
 }
 
@@ -237,4 +254,41 @@ export async function hacerCheckin(
     );
   }
   return numeros;
+}
+
+/**
+ * Otra compra PAGADA de un solo viajero (económica, sin silla) en el vuelo de `e`,
+ * de un comprador nuevo cuyo documento es el del viajero. Para las pruebas que
+ * necesitan varias compras en el mismo vuelo.
+ */
+export async function agregarCompra(
+  ds: DataSource,
+  e: Pick<Escenario, 'codigoVuelo' | 'tipoVuelo' | 'salida'>,
+  viajero: ViajeroDePrueba,
+): Promise<Escenario> {
+  const cuenta = await crearCuenta(ds, { dni: viajero.documento });
+  const idViajero = await crearViajero(ds, {
+    tipoDocumento: 'CEDULA_CIUDADANIA',
+    documento: viajero.documento,
+    nombres: viajero.nombres,
+    apellidos: viajero.apellidos,
+    idCliente: cuenta.id,
+  });
+  const reserva = await crearReserva(ds, {
+    codigoVuelo: e.codigoVuelo,
+    idCliente: cuenta.id,
+    estado: EstadoReserva.PAGADA,
+    tiquetes: [{ clase: Clase.ECONOMICA }],
+    idsViajero: [idViajero],
+  });
+  return {
+    cuenta,
+    codigoVuelo: e.codigoVuelo,
+    tipoVuelo: e.tipoVuelo,
+    salida: e.salida,
+    idReserva: reserva.id,
+    codigoReserva: reserva.codigo,
+    viajeros: [viajero],
+    idsTiquete: reserva.idsTiquete,
+  };
 }

@@ -1,6 +1,7 @@
 import { formatoPesos } from '../../finanzas/dominio/formato-pesos';
 import { HoraVuelo } from '../../vuelos/dominio/hora-vuelo';
 import { plantillaBase } from './base';
+import { LINEA_PASABORDO_ANULADO } from './pasabordo';
 
 export interface DatosCompraCancelada {
   codigo: string;
@@ -18,6 +19,8 @@ export interface DatosCompraCancelada {
     monto: string;
     tarjeta: { tipo: 'CREDITO' | 'DEBITO'; ultimos4: string };
   };
+  /** Había un check-in confirmado que la cancelación anuló (CK11): agrega la línea. */
+  pasabordoAnulado?: boolean;
 }
 
 const NOMBRE_TARJETA = { CREDITO: 'Crédito', DEBITO: 'Débito' } as const;
@@ -36,6 +39,9 @@ export function plantillaCompraCancelada(datos: DatosCompraCancelada) {
     `Sale el ${s.fecha} a las ${s.hora} · ${s.ciudad}, ${s.zona}`,
     `Pasajeros: ${datos.pasajeros.join(', ')}`,
   ];
+  if (datos.pasabordoAnulado) {
+    parrafos.push(LINEA_PASABORDO_ANULADO);
+  }
   if (datos.reintegro) {
     const { monto, tarjeta } = datos.reintegro;
     parrafos.push(
