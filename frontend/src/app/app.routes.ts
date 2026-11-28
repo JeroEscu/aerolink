@@ -105,6 +105,20 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'admin/mensajes',
+    title: 'Mensajes · Aerolink',
+    canActivate: [rolGuard('ADMINISTRADOR')],
+    loadComponent: () =>
+      import('./features/mensajes-admin/bandeja-mensajes').then((m) => m.BandejaMensajes),
+  },
+  {
+    path: 'admin/mensajes/:id',
+    title: 'Mensaje · Aerolink',
+    canActivate: [rolGuard('ADMINISTRADOR')],
+    loadComponent: () =>
+      import('./features/mensajes-admin/mensaje-abierto').then((m) => m.MensajeAbiertoPagina),
+  },
+  {
     path: 'vuelos',
     title: 'Buscar vuelos · Aerolink',
     loadComponent: () =>

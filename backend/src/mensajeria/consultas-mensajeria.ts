@@ -59,3 +59,21 @@ export function aMensajeMuro(
           },
   };
 }
+
+/** Un mensaje original con su respuesta (misma forma que una fila del muro) y el dueño. */
+export async function leerMensajeMuro(
+  manager: Pick<EntityManager, 'query'>,
+  idMensaje: string,
+): Promise<FilaMuro | null> {
+  const filas: FilaMuro[] = await manager.query(
+    `SELECT m.id_mensaje, m.contenido, m.fecha_hora, m.estado,
+            r.id_mensaje AS id_respuesta, r.contenido AS contenido_respuesta,
+            r.fecha_hora AS fecha_respuesta, u.nombres, u.apellidos
+     FROM mensaje m
+     LEFT JOIN mensaje r ON r.id_mensaje_original = m.id_mensaje
+     LEFT JOIN usuario u ON u.id_usuario = r.id_administrador
+     WHERE m.id_mensaje = $1 AND m.id_mensaje_original IS NULL`,
+    [idMensaje],
+  );
+  return filas[0] ?? null;
+}

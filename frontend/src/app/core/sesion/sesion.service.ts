@@ -6,6 +6,7 @@ import { environment } from '../../../environments/environment';
 import { RespuestaCompletarRegistro, RespuestaRegistro, RespuestaSesion } from '../modelos/sesion';
 import { UsuarioActual } from '../modelos/usuario';
 import { ContadorMensajesService } from '../mensajes/contador-mensajes.service';
+import { ContadorPendientesService } from '../mensajes/contador-pendientes.service';
 import { PanelMensajesService } from '../mensajes/panel-mensajes.service';
 import {
   RUTA_ADMINISTRADORES,
@@ -106,6 +107,7 @@ export class SesionService {
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly contadorMensajes = inject(ContadorMensajesService);
+  private readonly contadorPendientes = inject(ContadorPendientesService);
   private readonly panelMensajes = inject(PanelMensajesService);
 
   readonly token = signal<string | null>(leerToken());
@@ -303,6 +305,7 @@ export class SesionService {
     this.usuario.set(null);
     // El siguiente usuario no ve el panel ni las respuestas del anterior.
     this.contadorMensajes.reiniciar();
+    this.contadorPendientes.reiniciar();
     this.panelMensajes.cerrar();
   }
 

@@ -1,0 +1,119 @@
+:host {
+  display: block;
+}
+
+.titulo-pagina {
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+
+.usuario {
+  margin: 0 0 24px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+app-aviso {
+  margin-bottom: 24px;
+}
+
+// El muro del cliente es el contexto: caja sobre Fondo con su línea de ayuda.
+.muro {
+  display: flex;
+  margin-bottom: 32px;
+  padding: 24px;
+  flex-direction: column;
+  gap: 16px;
+  border-radius: var(--mat-sys-corner-medium);
+  background-color: var(--mat-sys-surface-container);
+}
+
+.muro__linea {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+  line-height: 1.43;
+  text-align: center;
+}
+
+.respuesta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  app-aviso {
+    margin-bottom: 8px;
+  }
+}
+
+.respuesta .campo__etiqueta {
+  margin-bottom: 0;
+  font-size: 16px;
+}
+
+.respuesta__linea {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 14px;
+  line-height: 1.43;
+}
+
+.respuesta__ayuda,
+.respuesta__contador {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.respuesta__contador {
+  flex: none;
+}
+
+.respuesta__error {
+  display: flex;
+  margin: 0;
+  align-items: flex-start;
+  gap: 4px;
+  color: var(--mat-sys-error);
+  font-weight: 700;
+
+  .mat-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+    font-size: 18px;
+  }
+}
+
+.respuesta__contador--error {
+  color: var(--mat-sys-error);
+  font-weight: 700;
+}
+
+.respuesta__enviar,
+.volver {
+  align-self: flex-start;
+}
+
+.volver {
+  margin-top: 8px;
+}
+
+mat-spinner {
+  display: inline-block;
+  margin-right: 8px;
+}
+
+textarea {
+  resize: none;
+}
+
+@media (max-width: 599px) {
+  .muro {
+    padding: 16px;
+  }
+
+  .respuesta__enviar {
+    align-self: stretch;
+  }
+}

@@ -22,3 +22,15 @@ export function errorDeMensaje(texto: string): string | null {
   }
   return largo > MENSAJE_MAX_CARACTERES ? MENSAJE_ERROR_LARGO : null;
 }
+
+export const RESPUESTA_ERROR_VACIA = 'Escribe una respuesta antes de enviar.';
+export const RESPUESTA_ERROR_LARGA = 'La respuesta no puede pasar de 1000 caracteres.';
+
+/** Como `errorDeMensaje`, con los textos de la respuesta del administrador (`HU29-V6`). */
+export function errorDeRespuesta(texto: string): string | null {
+  const error = errorDeMensaje(texto);
+  if (error === null) {
+    return null;
+  }
+  return error === MENSAJE_ERROR_VACIO ? RESPUESTA_ERROR_VACIA : RESPUESTA_ERROR_LARGA;
+}

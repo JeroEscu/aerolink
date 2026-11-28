@@ -31,3 +31,37 @@ export interface Muro {
 export interface CantidadMensajes {
   cantidad: number;
 }
+
+/** Cliente dueño de un mensaje, como lo ve el administrador. */
+export interface ClienteMensaje {
+  /** Nombres y apellidos */
+  nombre: string;
+  usuario: string;
+}
+
+/** Fila de la bandeja del administrador (`GET /api/admin/mensajes`). */
+export interface FilaBandeja {
+  id: string;
+  cliente: ClienteMensaje;
+  /** ISO 8601 */
+  fechaHora: string;
+  /** Inicio del texto (hasta unos 120 caracteres): los puntos suspensivos los pone el frontend */
+  extracto: string;
+  estado: EstadoMensaje;
+  /** null si está PENDIENTE */
+  respondidoPor: string | null;
+}
+
+export interface PaginaBandeja {
+  elementos: FilaBandeja[];
+  total: number;
+  pagina: number;
+  tamano: number;
+}
+
+/** `GET /api/admin/mensajes/:id`: el mensaje y el muro completo de su cliente. */
+export interface MensajeAbierto {
+  mensaje: MensajeMuro;
+  cliente: ClienteMensaje;
+  muro: MensajeMuro[];
+}

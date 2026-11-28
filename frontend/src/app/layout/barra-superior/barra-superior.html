@@ -12,11 +12,11 @@
             routerLinkActive="barra__enlace--activo"
             [class.barra__enlace--afin]="esAfin(opcion)"
             ariaCurrentWhenActive="page"
-            [attr.aria-label]="opcion.conContador ? nombreCarrito() : null"
+            [attr.aria-label]="nombreContador(opcion)"
           >
             {{ opcion.etiqueta }}
-            @if (opcion.conContador && carrito.cantidad() > 0) {
-              <span class="barra__contador" aria-hidden="true">{{ carrito.cantidad() }}</span>
+            @if (cantidad(opcion) > 0) {
+              <span class="barra__contador" aria-hidden="true">{{ cantidad(opcion) }}</span>
             }
           </a>
         }

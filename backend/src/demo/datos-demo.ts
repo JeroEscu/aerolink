@@ -994,3 +994,49 @@ export const LUGAR_DEMO = {
   departamento: '66',
   municipio: '66001',
 } as const;
+
+/**
+ * Administrador de demostración (024, D2): responde los mensajes de `camila.demo`.
+ * `seed:demo` lo crea solo si no existe y no lo borra al repetir la semilla.
+ */
+export const ADMIN_DEMO = {
+  usuario: 'admin.demo',
+  correo: `admin.demo${DOMINIO_DEMO}`,
+  nombres: 'Daniela',
+  apellidos: 'Administradora Demo',
+  tipoDocumento: 'CEDULA_CIUDADANIA',
+  dni: '1000000900',
+  fechaNacimiento: '1985-03-15',
+  genero: 'FEMENINO',
+} as const;
+
+/** Un mensaje del muro de `camila.demo`; `respuesta` es la del administrador, ya vista. */
+export interface MensajeDemo {
+  contenido: string;
+  /** Horas atrás en que lo escribió el cliente. */
+  haceHoras: number;
+  respuesta?: { contenido: string; haceHoras: number; vistaHaceHoras: number };
+}
+
+/** Dueña del muro de demostración. */
+export const CLIENTE_MENSAJES_DEMO = 'camila.demo';
+
+/** Un mensaje respondido de hace 2 días (con su respuesta vista) y uno PENDIENTE de hace 3 horas (CL3). */
+export const MENSAJES_DEMO: readonly MensajeDemo[] = [
+  {
+    contenido:
+      'Hola, quiero saber si puedo cambiar la silla de mi vuelo a Cartagena por una de ventana.',
+    haceHoras: 48,
+    respuesta: {
+      contenido:
+        'Hola Camila, claro que sí. Desde el check-in puedes cambiar la silla por otra disponible, hasta 1 hora antes de la salida.',
+      haceHoras: 47,
+      vistaHaceHoras: 46,
+    },
+  },
+  {
+    contenido:
+      'Buenas tardes, ¿hasta cuándo puedo cancelar una reserva que todavía no he pagado?',
+    haceHoras: 3,
+  },
+];

@@ -166,4 +166,77 @@ describe('SemillaDemoService', () => {
     expect(aviso).toHaveBeenCalledTimes(1);
     aviso.mockRestore();
   });
+
+  describe('024: mensajes de demostración', () => {
+    it('borra los mensajes de los clientes de prueba antes que a los clientes', async () => {
+      const t = preparar();
+      const sentencias: { texto: string; parametros: unknown[] }[] = [];
+      const m = {
+        query: jest.fn((sql: string, parametros: unknown[] = []) => {
+          sentencias.push({
+            texto: sql.replace(/\s+/g, ' ').trim(),
+            parametros,
+          });
+          return Promise.resolve([]);
+        }),
+      };
+      await (
+        t.servicio as unknown as {
+          borrarClientesDemo: (m: unknown) => Promise<void>;
+        }
+      ).borrarClientesDemo(m);
+      const textos = sentencias.map((s) => s.texto);
+      const iMensaje = textos.findIndex((x) =>
+        x.startsWith('DELETE FROM mensaje'),
+      );
+      const iCliente = textos.findIndex((x) =>
+        x.startsWith('DELETE FROM cliente'),
+      );
+      expect(iMensaje).toBe(0);
+      expect(iMensaje).toBeLessThan(iCliente);
+      expect(sentencias[iMensaje].parametros).toEqual(['@example.test']);
+      expect(textos[iMensaje]).toContain("tipo = 'CLIENTE'");
+    });
+
+    it('admin.demo se crea solo si no existe y el existente se reutiliza', async () => {
+      const t = preparar();
+      const consultas: string[] = [];
+      const crear = (existentes: { id_usuario: string; tipo: string }[]) => ({
+        query: jest.fn((sql: string) => {
+          consultas.push(sql.replace(/\s+/g, ' ').trim());
+          return Promise.resolve(
+            sql.includes('SELECT id_usuario, tipo')
+              ? existentes
+              : [{ id_usuario: 'nuevo' }],
+          );
+        }),
+      });
+      const administradorDemo = (m: unknown) =>
+        (
+          t.servicio as unknown as {
+            administradorDemo: (m: unknown, h: string) => Promise<string>;
+          }
+        ).administradorDemo(m, 'hash');
+
+      expect(
+        await administradorDemo(
+          crear([{ id_usuario: 'viejo', tipo: 'ADMINISTRADOR' }]),
+        ),
+      ).toBe('viejo');
+      expect(consultas.some((c) => c.startsWith('INSERT INTO usuario'))).toBe(
+        false,
+      );
+
+      expect(await administradorDemo(crear([]))).toBe('nuevo');
+      const insercion = consultas.find((c) =>
+        c.startsWith('INSERT INTO usuario'),
+      )!;
+      expect(insercion).toContain("'ADMINISTRADOR'");
+      expect(insercion).toContain("'ACTIVO'");
+
+      await expect(
+        administradorDemo(crear([{ id_usuario: 'x', tipo: 'CLIENTE' }])),
+      ).rejects.toBeInstanceOf(ErrorSemillaDemo);
+    });
+  });
 });

@@ -1,5 +1,8 @@
 import {
   errorDeMensaje,
+  errorDeRespuesta,
+  RESPUESTA_ERROR_LARGA,
+  RESPUESTA_ERROR_VACIA,
   longitudMensaje,
   MENSAJE_ERROR_LARGO,
   MENSAJE_ERROR_VACIO,
@@ -22,5 +25,11 @@ describe('reglas de longitud del mensaje', () => {
   it('cuenta puntos de código, no unidades UTF-16', () => {
     expect('😀😀'.length).toBe(4);
     expect(longitudMensaje('😀😀')).toBe(2);
+  });
+
+  it('errorDeRespuesta usa los textos de la respuesta del administrador', () => {
+    expect(errorDeRespuesta('  ')).toBe(RESPUESTA_ERROR_VACIA);
+    expect(errorDeRespuesta('a'.repeat(1001))).toBe(RESPUESTA_ERROR_LARGA);
+    expect(errorDeRespuesta('a'.repeat(1000))).toBeNull();
   });
 });

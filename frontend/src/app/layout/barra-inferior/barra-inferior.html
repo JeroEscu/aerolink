@@ -7,10 +7,16 @@
         routerLinkActive="inferior__opcion--activa"
         [class.inferior__opcion--afin]="esAfin(opcion)"
         ariaCurrentWhenActive="page"
+        [attr.aria-label]="nombre(opcion)"
       >
-        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">{{
-          opcion.icono
-        }}</mat-icon>
+        <span class="inferior__icono">
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">{{
+            opcion.icono
+          }}</mat-icon>
+          @if (cantidad(opcion) > 0) {
+            <span class="inferior__contador" aria-hidden="true">{{ cantidad(opcion) }}</span>
+          }
+        </span>
         <span>{{ opcion.etiquetaMovil }}</span>
       </a>
     }

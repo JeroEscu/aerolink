@@ -46,3 +46,6 @@ export const rutaEditarVuelo = (codigo: number): string => `/admin/vuelos/${codi
 /** Promociones de un vuelo (HU-13). */
 export const rutaPromocionesVuelo = (codigo: number): string =>
   `/admin/vuelos/${codigo}/promociones`;
+/** Bandeja de mensajes del administrador y un mensaje abierto (HU-29). */
+export const RUTA_MENSAJES_ADMIN = '/admin/mensajes';
+export const rutaMensajeAdmin = (id: string): string => `/admin/mensajes/${id}`;
