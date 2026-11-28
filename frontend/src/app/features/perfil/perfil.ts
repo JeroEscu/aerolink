@@ -1,3 +1,4 @@
+import { AccionFija } from '../../compartido/accion-fija/accion-fija';
 import {
   afterNextRender,
   Component,
@@ -73,6 +74,7 @@ export function documentoParaMostrar(tipo: string, dni: string): string {
 @Component({
   selector: 'app-perfil',
   imports: [
+    AccionFija,
     ReactiveFormsModule,
     MatButton,
     MatError,

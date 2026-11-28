@@ -5,6 +5,8 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { RespuestaCompletarRegistro, RespuestaRegistro, RespuestaSesion } from '../modelos/sesion';
 import { UsuarioActual } from '../modelos/usuario';
+import { ContadorMensajesService } from '../mensajes/contador-mensajes.service';
+import { PanelMensajesService } from '../mensajes/panel-mensajes.service';
 import {
   RUTA_ADMINISTRADORES,
   RUTA_COMPLETAR_REGISTRO,
@@ -33,11 +35,11 @@ const RUTAS_SIN_SESION: string[] = [
 /**
  * Rutas a las que se vuelve tras entrar (lista blanca de `rutaTrasEntrar`): el resumen del viaje
  * (`/vuelos…`), la página para elegir la solución de una fuerza mayor (`/mis-viajes/<id>/solucion`,
- * enlace del correo) y el check-in de una compra (`/mis-viajes/<id>/check-in`). Nada de URL
- * externas ni de `//…`.
+ * enlace del correo), el check-in de una compra (`/mis-viajes/<id>/check-in`) y `/mensajes` exacto
+ * (enlace del correo de respuesta). Nada de URL externas ni de `//…`.
  */
 const RUTA_PERMITIDA_TRAS_ENTRAR =
-  /^(?:\/vuelos(?:[/?#]|$)|\/mis-viajes\/[0-9a-f-]{36}\/(?:solucion|check-in)$)/;
+  /^(?:\/vuelos(?:[/?#]|$)|\/mis-viajes\/[0-9a-f-]{36}\/(?:solucion|check-in)$|\/mensajes$)/;
 
 const CLAVES_DE_SESION = [CLAVE_ULTIMA_ACTIVIDAD, CLAVE_ULTIMA_RENOVACION, CLAVE_AVISO_INACTIVIDAD];
 
@@ -103,6 +105,8 @@ export class SesionService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
+  private readonly contadorMensajes = inject(ContadorMensajesService);
+  private readonly panelMensajes = inject(PanelMensajesService);
 
   readonly token = signal<string | null>(leerToken());
   readonly usuario = signal<UsuarioActual | null>(null);
@@ -297,6 +301,9 @@ export class SesionService {
     escribirToken(null);
     this.token.set(null);
     this.usuario.set(null);
+    // El siguiente usuario no ve el panel ni las respuestas del anterior.
+    this.contadorMensajes.reiniciar();
+    this.panelMensajes.cerrar();
   }
 
   /** Refleja en esta pestaña lo que hizo otra con la sesión. */

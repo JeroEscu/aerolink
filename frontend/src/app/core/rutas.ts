@@ -5,6 +5,8 @@ export const RUTA_RECUPERAR_CONTRASENA = '/recuperar-contrasena';
 export const RUTA_RESTABLECER_CONTRASENA = '/restablecer-contrasena';
 export const RUTA_BUSCAR_VUELOS = '/vuelos';
 export const RUTA_NOTICIAS = '/noticias';
+/** Abre el panel de mensajes del cliente y vuelve al inicio (HU-28; enlace del correo de respuesta). */
+export const RUTA_MENSAJES = '/mensajes';
 /** Billetera del cliente (HU-20 a HU-22). */
 export const RUTA_BILLETERA = '/billetera';
 export const RUTA_REGISTRAR_TARJETA = '/billetera/registrar-tarjeta';

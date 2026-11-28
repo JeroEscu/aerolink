@@ -1,0 +1,120 @@
+@if (visible()) {
+  <div class="velo" (click)="cerrar()" aria-hidden="true"></div>
+  <section
+    class="panel"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="panel-mensajes-titulo"
+    cdkTrapFocus
+    [cdkTrapFocusAutoCapture]="true"
+  >
+    <header class="encabezado">
+      <div class="encabezado__texto">
+        <h2 id="panel-mensajes-titulo" class="encabezado__titulo" tabindex="-1" cdkFocusInitial>
+          Mensajes
+        </h2>
+        <p class="encabezado__ayuda">Escríbeles a los administradores de Aerolink</p>
+      </div>
+      <button
+        mat-icon-button
+        type="button"
+        class="encabezado__cerrar"
+        aria-label="Cerrar mensajes"
+        (click)="cerrar()"
+      >
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+      </button>
+    </header>
+
+    <div #cuerpo class="cuerpo">
+      @if (cargando()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Cargando tus mensajes" />
+      }
+      @if (fallo(); as error) {
+        <app-aviso tipo="error">
+          <p class="aviso__texto">{{ error.mensaje }}</p>
+          <button mat-stroked-button type="button" (click)="reintentar()">Reintentar</button>
+        </app-aviso>
+      }
+      @if (muro().length > 0) {
+        <app-muro-mensajes [mensajes]="muro()" etiqueta="Tus mensajes" />
+      } @else if (!cargando() && fallo()?.origen !== 'carga') {
+        <div class="vacio">
+          <span class="vacio__icono">
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">forum</mat-icon>
+          </span>
+          <p class="vacio__titulo">Aún no has escrito mensajes</p>
+          <p class="vacio__texto">Escribe tu duda abajo y un administrador te responderá aquí.</p>
+        </div>
+      }
+    </div>
+
+    <form class="pie" (submit)="$event.preventDefault(); enviar()" novalidate>
+      @if (limite()) {
+        <app-aviso tipo="aviso" icono="schedule">{{ textoEspera }}</app-aviso>
+      }
+      @if (enviado()) {
+        <app-aviso tipo="exito" icono="mark_email_read"
+          >Mensaje enviado. Un administrador te responderá aquí.</app-aviso
+        >
+      }
+      <label class="solo-lectores" for="panel-mensajes-campo">Tu mensaje</label>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <textarea
+          #campo
+          matInput
+          id="panel-mensajes-campo"
+          rows="3"
+          [formControl]="texto"
+          placeholder="Escribe tu mensaje para los administradores"
+          aria-describedby="panel-mensajes-ayuda"
+          [attr.aria-invalid]="errorCampo() !== null"
+        ></textarea>
+      </mat-form-field>
+      <div class="pie__linea">
+        @if (errorCampo(); as mensaje) {
+          <p id="panel-mensajes-ayuda" class="pie__error" role="alert">
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+            <span>{{ mensaje }}</span>
+          </p>
+        } @else {
+          <p id="panel-mensajes-ayuda" class="pie__ayuda">
+            Los mensajes no se pueden editar ni borrar.
+          </p>
+        }
+        <p class="pie__contador" [class.pie__contador--error]="errorCampo() !== null">
+          {{ largo().toLocaleString('es-CO') }}/{{ maximo }}
+        </p>
+      </div>
+      <div class="pie__acciones">
+        <button
+          mat-stroked-button
+          type="button"
+          [disabled]="ocupado()"
+          [attr.aria-busy]="actualizando()"
+          (click)="actualizar()"
+        >
+          @if (actualizando()) {
+            <mat-spinner diameter="20" aria-hidden="true" />
+          } @else {
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">refresh</mat-icon>
+          }
+          {{ actualizando() ? 'Actualizando…' : 'Actualizar' }}
+        </button>
+        <button
+          mat-flat-button
+          type="submit"
+          [disabled]="ocupado() || limite() || texto.hasError('largo')"
+          [attr.aria-busy]="enviando()"
+        >
+          @if (enviando()) {
+            <mat-spinner diameter="20" aria-hidden="true" />
+          } @else {
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">send</mat-icon>
+          }
+          {{ enviando() ? 'Enviando…' : 'Enviar' }}
+        </button>
+      </div>
+    </form>
+  </section>
+}

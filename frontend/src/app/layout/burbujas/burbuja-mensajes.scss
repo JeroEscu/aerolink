@@ -1,0 +1,38 @@
+// Círculo blanco con borde Marino de 2 px, sin elevación (DESIGN §4 y §7.4).
+:host {
+  position: relative;
+  display: block;
+}
+
+.burbuja {
+  --mat-fab-container-color: var(--mat-sys-surface);
+  --mat-fab-foreground-color: var(--mat-sys-primary);
+  --mat-fab-container-elevation-shadow: none;
+  --mat-fab-hover-container-elevation-shadow: none;
+  --mat-fab-focus-container-elevation-shadow: none;
+  --mat-fab-pressed-container-elevation-shadow: none;
+  border: 2px solid var(--mat-sys-primary);
+  box-shadow: none;
+}
+
+// Círculo Marino con número blanco en 700, arriba a la derecha; con dos cifras se ensancha a píldora.
+.burbuja__contador {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  z-index: 2;
+  pointer-events: none;
+  display: flex;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--mat-sys-corner-full);
+  background-color: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
