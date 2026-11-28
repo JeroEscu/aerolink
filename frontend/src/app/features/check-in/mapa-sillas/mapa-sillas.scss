@@ -1,0 +1,286 @@
+:host {
+  --silla-ancho: 44px;
+  --silla-alto: 44px;
+  --pasillo-ancho: 24px;
+  --max-alto: 90vh;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-height: var(--max-alto);
+  padding: 24px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background-color: var(--mat-sys-surface);
+}
+
+.mapa__asa {
+  align-self: center;
+  width: 40px;
+  height: 4px;
+  margin: 0 0 12px;
+  border-radius: var(--mat-sys-corner-full);
+  background-color: var(--mat-sys-outline-variant);
+}
+
+.mapa__titulo {
+  flex: none;
+  margin: 0 0 4px;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.mapa__ayuda {
+  flex: none;
+  margin: 0 0 12px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.mapa__pasajero {
+  align-self: center;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.mapa__pasajero strong {
+  color: var(--mat-sys-on-surface);
+}
+
+.mapa__aviso {
+  flex: none;
+  margin: 0 0 12px;
+}
+
+.mapa__cargando {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.mapa__insignias {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 12px;
+}
+
+.mapa__etiqueta,
+.mapa__clase {
+  padding: 4px 16px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-full);
+  background-color: var(--mat-sys-surface-container);
+  font: var(--mat-sys-label-large);
+  font-weight: 700;
+}
+
+.mapa__clase {
+  border-color: transparent;
+  background-color: var(--mat-sys-primary-container);
+}
+
+// El mapa se desplaza en vertical; leyenda y botones siempre visibles.
+.mapa__caja {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 120px;
+  box-sizing: border-box;
+  padding: 12px 8px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+}
+
+.fila {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  max-width: 560px;
+}
+
+.fila__numero {
+  flex: 0 0 28px;
+  padding-right: 4px;
+  box-sizing: border-box;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: right;
+}
+
+.fila__espacio {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: var(--silla-ancho);
+  height: var(--silla-alto);
+}
+
+.fila__espacio--pasillo {
+  flex: 0.5 1 0;
+  max-width: var(--pasillo-ancho);
+}
+
+.silla {
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: var(--silla-ancho);
+  height: var(--silla-alto);
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--mat-sys-corner-small);
+  background-color: var(--mat-sys-surface);
+  color: var(--mat-sys-primary);
+  font: var(--mat-sys-label-large);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.silla mat-icon {
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+}
+
+// Disponible: borde Cian de acción (3:1 o más) de 2 px y letra Marino.
+.silla--disponible {
+  border-color: var(--mat-sys-tertiary);
+}
+
+// Ocupada por otro pasajero: relleno Línea y cruz.
+.silla--ocupada {
+  background-color: var(--mat-sys-outline-variant);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+// Tu silla: relleno Marino y marca de verificación.
+.silla--tuya {
+  background-color: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+}
+
+// No disponible (otra clase): borde discontinuo Acero sobre trama diagonal.
+.silla--no-disponible {
+  border-style: dashed;
+  border-color: var(--mat-sys-outline);
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 4px,
+    color-mix(in srgb, var(--mat-sys-outline) 30%, transparent) 4px 5px
+  );
+}
+
+.leyenda {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 24px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+}
+
+.leyenda li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.silla--muestra {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.silla--muestra mat-icon {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+}
+
+.mapa__acciones {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.mapa__acciones--sola {
+  justify-content: flex-start;
+}
+
+.mapa__acciones button {
+  min-height: 44px;
+}
+
+mat-spinner {
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
+// Móvil: hoja inferior, botones a todo el ancho con «Confirmar silla» arriba, internacional con sillas de 32 px.
+@media (max-width: 599px) {
+  :host {
+    --max-alto: 92dvh;
+    --pasillo-ancho: 12px;
+    padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+
+  :host(.mapa--internacional) {
+    --silla-ancho: 32px;
+    --silla-alto: 32px;
+  }
+
+  .mapa__caja {
+    padding: 8px 4px;
+  }
+
+  .fila__numero {
+    flex-basis: 24px;
+  }
+
+  .mapa__insignias {
+    gap: 4px 8px;
+    margin-bottom: 8px;
+  }
+
+  .mapa__etiqueta,
+  .mapa__clase {
+    padding: 2px 12px;
+    font-size: 14px;
+  }
+
+  // La leyenda en dos columnas para dejarle más alto al mapa.
+  .leyenda {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    margin-top: 8px;
+  }
+
+  .leyenda li {
+    align-items: flex-start;
+  }
+
+  .mapa__acciones {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}

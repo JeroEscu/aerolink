@@ -4,15 +4,19 @@ const etiquetas = (rol: Parameters<typeof opcionesDeMenu>[0], pendiente = false)
   opcionesDeMenu(rol, pendiente).map((o) => o.etiqueta);
 
 describe('opcionesDeMenu', () => {
-  it('visitante: Buscar vuelos y Noticias', () => {
-    expect(etiquetas(null)).toEqual(['Buscar vuelos', 'Noticias']);
+  it('visitante: Buscar vuelos, Noticias y Check-in, también en la barra inferior (AP4-V1)', () => {
+    expect(etiquetas(null)).toEqual(['Buscar vuelos', 'Noticias', 'Check-in']);
+    const checkIn = opcionesDeMenu(null, false).find((x) => x.etiqueta === 'Check-in');
+    expect(checkIn?.ruta).toBe('/check-in');
+    expect(checkIn?.soloBarraSuperior).toBeUndefined();
   });
 
-  it('cliente: Buscar vuelos, Noticias, Mis viajes, Billetera, Carrito (de último) y Perfil (solo en móvil) (C10.1, P1)', () => {
+  it('cliente: Buscar vuelos, Noticias, Check-in, Mis viajes, Billetera, Carrito (de último) y Perfil (solo en móvil) (C10.1, P1)', () => {
     const o = opcionesDeMenu('CLIENTE', false);
     expect(o.map((x) => x.etiqueta)).toEqual([
       'Buscar vuelos',
       'Noticias',
+      'Check-in',
       'Mis viajes',
       'Billetera',
       'Carrito',
@@ -23,6 +27,10 @@ describe('opcionesDeMenu', () => {
     expect(carrito?.icono).toBe('shopping_cart');
     expect(carrito?.conContador).toBe(true);
     expect(carrito?.soloBarraSuperior).toBe(true);
+    const checkIn = o.find((x) => x.etiqueta === 'Check-in');
+    expect(checkIn?.ruta).toBe('/check-in');
+    // En móvil va arriba junto al carrito, no en la barra inferior (AP4-V1).
+    expect(checkIn?.soloBarraSuperior).toBe(true);
     const viajes = o.find((x) => x.etiqueta === 'Mis viajes');
     expect(viajes?.ruta).toBe('/mis-viajes');
     expect(viajes?.etiquetaMovil).toBe('Viajes');
@@ -32,6 +40,11 @@ describe('opcionesDeMenu', () => {
 
   it('administrador: Vuelos, Noticias y Perfil', () => {
     expect(etiquetas('ADMINISTRADOR')).toEqual(['Vuelos', 'Noticias', 'Perfil']);
+  });
+
+  it('administrador y root no ven «Check-in»', () => {
+    expect(etiquetas('ADMINISTRADOR')).not.toContain('Check-in');
+    expect(etiquetas('ROOT')).not.toContain('Check-in');
   });
 
   it('root: Administradores, Buscar vuelos, Noticias y Mi cuenta; no ve «Vuelos»', () => {

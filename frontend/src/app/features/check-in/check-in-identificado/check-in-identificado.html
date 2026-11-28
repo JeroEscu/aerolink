@@ -1,0 +1,49 @@
+<section class="contenedor">
+  <a
+    class="enlace-flecha identificado__volver"
+    [routerLink]="rutaMisViajes"
+    [queryParams]="{ pestana: 'compras' }"
+  >
+    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_left</mat-icon>
+    Mis viajes
+  </a>
+
+  <div class="progreso">
+    @if (cargando()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Cargando los viajeros…" />
+    }
+  </div>
+
+  @if (estado.resumen() === null) {
+    <h1 class="titulo-pagina" tabindex="-1">Check-in online</h1>
+  }
+
+  @if (avisoVencido(); as texto) {
+    <app-aviso tipo="aviso" icono="timer_off" class="identificado__aviso">{{ texto }}</app-aviso>
+  }
+
+  @if (error(); as texto) {
+    <div class="carga-error">
+      <app-aviso tipo="error">{{ texto }}</app-aviso>
+      <button mat-flat-button type="button" (click)="cargar()">Reintentar</button>
+    </div>
+  }
+
+  @if (noEncontrada()) {
+    <div class="vacio" role="status">
+      <div class="vacio__icono" aria-hidden="true">
+        <mat-icon fontSet="material-symbols-outlined">search_off</mat-icon>
+      </div>
+      <h2 class="vacio__titulo">{{ mensajeNoEncontrada() }}</h2>
+      <p class="vacio__texto">Puede que el enlace esté incompleto o que no sea de tu cuenta.</p>
+      <a mat-flat-button [routerLink]="rutaMisViajes" [queryParams]="{ pestana: 'compras' }">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_left</mat-icon>
+        Volver a Mis viajes
+      </a>
+    </div>
+  }
+
+  @if (estado.resumen()) {
+    <app-flujo-check-in />
+  }
+</section>

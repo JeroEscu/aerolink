@@ -40,6 +40,9 @@ export interface DatosCorreosFuerzaMayor {
 const mismoCorreo = (a: string, b: string): boolean =>
   a.trim().toLowerCase() === b.trim().toLowerCase();
 
+const esDeLaLista = (correo: string, lista: string[] | undefined): boolean =>
+  (lista ?? []).some((c) => mismoCorreo(c, correo));
+
 /**
  * Agrupación de los correos de V11 y V12 (Clarificación 5): por cada reserva
  * afectada, uno al comprador con todos sus tiquetes (y la tarjeta con sus
@@ -100,6 +103,10 @@ export interface ReservaPendienteAvisada {
   correoComprador: string;
   viajeros: { viajero: string; clase: Clase; correo: string }[];
   plazo: Date;
+  /** Algún tiquete de la compra tenía check-in confirmado, ya anulado (CK11). */
+  pasabordoAnulado?: boolean;
+  /** Correos de los viajeros cuyo tiquete tenía check-in confirmado. */
+  correosPasabordoAnulado?: string[];
 }
 
 /** Reserva reembolsada de inmediato (sin ventana): correo 3. */
@@ -110,6 +117,10 @@ export interface ReservaReembolsadaInmediato {
   monto: string;
   tarjeta: { tipo: TipoTarjeta; ultimos4: string };
   correosViajeros: string[];
+  /** Algún tiquete de la compra tenía check-in confirmado, ya anulado (CK11). */
+  pasabordoAnulado?: boolean;
+  /** Correos de los viajeros cuyo tiquete tenía check-in confirmado. */
+  correosPasabordoAnulado?: string[];
 }
 
 export interface DatosCorreosCancelacion {
@@ -159,6 +170,7 @@ export function armarCorreosCancelacion(
         })),
         plazo: r.plazo,
         enlace: `${datos.urlBase}/mis-viajes/${r.idReserva}/solucion`,
+        pasabordoAnulado: r.pasabordoAnulado,
       }),
     });
     const { viajeros } = destinatariosCompra(
@@ -169,7 +181,10 @@ export function armarCorreosCancelacion(
       if (nuevo(correo)) {
         correos.push({
           para: correo,
-          ...plantillaFuerzaMayorInformativoViajero({ vuelo: datos.vuelo }),
+          ...plantillaFuerzaMayorInformativoViajero({
+            vuelo: datos.vuelo,
+            pasabordoAnulado: esDeLaLista(correo, r.correosPasabordoAnulado),
+          }),
         });
       }
     }
@@ -192,6 +207,7 @@ export function armarCorreosCancelacion(
         codigoReserva: r.codigoReserva,
         monto: r.monto,
         tarjeta: r.tarjeta,
+        pasabordoAnulado: r.pasabordoAnulado,
       }),
     });
     const { viajeros } = destinatariosCompra(
@@ -204,6 +220,7 @@ export function armarCorreosCancelacion(
           para: correo,
           ...plantillaFuerzaMayorReembolsoInmediatoViajero({
             vuelo: datos.vuelo,
+            pasabordoAnulado: esDeLaLista(correo, r.correosPasabordoAnulado),
           }),
         });
       }

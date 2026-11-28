@@ -302,20 +302,27 @@ describe('Reservas: Mis viajes, lista y detalle (e2e, HU-15 R5)', () => {
       expect(d.vuelo.codigo).toBe(vueloId);
       expect(d.vuelo.llegada.zona).toBe('UTC-5');
       expect(d.vuelo.duracionMinutos).toBeGreaterThan(0);
+      // Desde la 022 cada viajero trae el id del tiquete, su silla y el check-in (nulo si no es una compra vigente).
       expect(d.viajeros).toEqual([
         {
+          idTiquete: expect.any(String) as string,
           nombres: 'Ana',
           apellidos: 'Pérez',
           tipoDocumento: 'CEDULA_CIUDADANIA',
           documento: '12345678',
           solucion: null,
+          silla: null,
+          checkin: null,
         },
         {
+          idTiquete: expect.any(String) as string,
           nombres: 'Luis',
           apellidos: 'Gómez',
           tipoDocumento: 'PASAPORTE',
           documento: 'AB123456',
           solucion: null,
+          silla: null,
+          checkin: null,
         },
       ]);
     });
@@ -630,6 +637,7 @@ describe('Reservas: Mis viajes, lista y detalle (e2e, HU-15 R5)', () => {
           monto: '400000',
           tarjeta: { tipo: 'DEBITO', ultimos4: await ultimos4De(tarjeta) },
         },
+        conCheckin: false,
       });
     });
 

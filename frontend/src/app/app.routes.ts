@@ -120,6 +120,13 @@ export const routes: Routes = [
     loadComponent: () => import('./features/noticias/noticias').then((m) => m.Noticias),
   },
   {
+    // Check-in rápido: público, con o sin sesión (CK12); administrador y root no lo ven en el menú.
+    path: 'check-in',
+    title: 'Check-in · Aerolink',
+    loadComponent: () =>
+      import('./features/check-in/check-in-rapido/check-in-rapido').then((m) => m.CheckInRapido),
+  },
+  {
     path: 'billetera',
     title: 'Billetera · Aerolink',
     canActivate: [rolGuard('CLIENTE')],
@@ -183,6 +190,15 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/mis-viajes/solucion/solucion-fuerza-mayor').then(
         (m) => m.SolucionFuerzaMayor,
+      ),
+  },
+  {
+    path: 'mis-viajes/:id/check-in',
+    title: 'Check-in · Aerolink',
+    canActivate: [rolGuard('CLIENTE')],
+    loadComponent: () =>
+      import('./features/check-in/check-in-identificado/check-in-identificado').then(
+        (m) => m.CheckInIdentificado,
       ),
   },
   {

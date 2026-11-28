@@ -14,6 +14,18 @@
     <app-aviso class="exito" tipo="error">{{ mensaje }}</app-aviso>
   }
 
+  <section class="anuncio" aria-labelledby="anuncio-checkin">
+    <mat-icon class="anuncio__icono" fontSet="material-symbols-outlined" aria-hidden="true"
+      >airplane_ticket</mat-icon
+    >
+    <p class="anuncio__texto">
+      <strong id="anuncio-checkin">¿Quieres hacer el check-in de otro vuelo?</strong>
+      <br />
+      Haz tu check-in online de manera rápida aquí
+    </p>
+    <a mat-flat-button class="anuncio__accion" [routerLink]="rutaCheckIn">Check-in online</a>
+  </section>
+
   <mat-button-toggle-group
     class="selector-pildora pestanas"
     aria-label="Secciones de Mis viajes"
@@ -125,7 +137,13 @@
         </p>
         <ul class="reservas" [class.reservas--cargando]="cargando()" aria-label="Compras">
           @for (c of d.elementos; track c.id) {
-            <li><app-tarjeta-compra [compra]="c" (cancelar)="cancelarCompra(c)" /></li>
+            <li>
+              <app-tarjeta-compra
+                [compra]="c"
+                (cancelar)="cancelarCompra(c)"
+                (pasabordos)="verPasabordos(c)"
+              />
+            </li>
           }
         </ul>
         <app-paginador-numerado

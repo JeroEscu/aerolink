@@ -131,3 +131,68 @@ describe('armarCorreosCancelacion (E8, clarificación 4)', () => {
     ).toEqual([]);
   });
 });
+
+describe('armarCorreosCancelacion: pasabordo anulado (CK11)', () => {
+  const LINEA = 'Tu pasabordo quedó anulado.';
+
+  it('con ventana: el aviso la lleva si algún tiquete tenía check-in y el informativo solo el viajero afectado', () => {
+    const correos = armarCorreosCancelacion({
+      ...base,
+      pendientes: [
+        {
+          ...pendiente('id-1', 'R000500', 'camila@correo.co', [
+            'beto@correo.co',
+            'luis@correo.co',
+          ]),
+          pasabordoAnulado: true,
+          correosPasabordoAnulado: ['BETO@correo.co'],
+        },
+      ],
+      reembolsadas: [],
+      sinPago: [],
+    });
+    const porCorreo = new Map(
+      correos.map((c) => [c.para, c.html.includes(LINEA)]),
+    );
+    expect(porCorreo.get('camila@correo.co')).toBe(true);
+    expect(porCorreo.get('beto@correo.co')).toBe(true);
+    expect(porCorreo.get('luis@correo.co')).toBe(false);
+  });
+
+  it('sin ventana: el correo del reembolso del comprador y el del viajero afectado la llevan', () => {
+    const correos = armarCorreosCancelacion({
+      ...base,
+      pendientes: [],
+      reembolsadas: [
+        {
+          codigoReserva: 'R000500',
+          correoComprador: 'camila@correo.co',
+          monto: '100000',
+          tarjeta: { tipo: TipoTarjeta.DEBITO, ultimos4: '4417' },
+          correosViajeros: ['beto@correo.co', 'luis@correo.co'],
+          pasabordoAnulado: true,
+          correosPasabordoAnulado: ['luis@correo.co'],
+        },
+      ],
+      sinPago: [],
+    });
+    const porCorreo = new Map(
+      correos.map((c) => [c.para, c.html.includes(LINEA)]),
+    );
+    expect(porCorreo.get('camila@correo.co')).toBe(true);
+    expect(porCorreo.get('beto@correo.co')).toBe(false);
+    expect(porCorreo.get('luis@correo.co')).toBe(true);
+  });
+
+  it('sin check-in anulado ningún correo habla del pasabordo', () => {
+    const correos = armarCorreosCancelacion({
+      ...base,
+      pendientes: [
+        pendiente('id-1', 'R000500', 'camila@correo.co', ['beto@correo.co']),
+      ],
+      reembolsadas: [],
+      sinPago: [],
+    });
+    expect(correos.every((c) => !c.html.includes('pasabordo'))).toBe(true);
+  });
+});

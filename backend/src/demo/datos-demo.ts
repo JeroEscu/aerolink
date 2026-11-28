@@ -90,6 +90,9 @@ export function fechaCancelacionDemo(ahora: Date): Date {
 
 const programado = EstadoVuelo.PROGRAMADO;
 
+/** Minutos hasta la salida del vuelo con el check-in abierto: 20 h (022, CL3). */
+const MINUTOS_CHECKIN_ABIERTO_DEMO = 20 * 60;
+
 /**
  * Orden de inserción: el inicio (P8) muestra los vuelos 19 a 24, porque el 25
  * queda agotado y no sale (O6); el 26 sale en minutos y U2 lo oculta.
@@ -467,7 +470,54 @@ export const VUELOS_DEMO: readonly VueloDemo[] = [
       solucion: 'REEMBOLSADA_AUTOMATICA',
     },
   },
+  {
+    // 022, CL3: sale en 3 días; el check-in aún no está habilitado (abre 24 h antes).
+    numero: 29,
+    origen: 'Cali',
+    destino: 'Medellín',
+    dia: 3,
+    hora: '09:00',
+    estado: programado,
+    costoEconomica: 170_000,
+    costoPrimera: 360_000,
+    promociones: [],
+  },
+  {
+    // 022, CL3: sale en 20 h (check-in abierto) con una compra pagada de 3 viajeros.
+    numero: 30,
+    origen: 'Bogotá',
+    destino: 'Cartagena',
+    enMinutos: MINUTOS_CHECKIN_ABIERTO_DEMO,
+    estado: programado,
+    costoEconomica: 190_000,
+    costoPrimera: 400_000,
+    promociones: [],
+    reservasExtra: [
+      {
+        estado: 'PAGADA',
+        tiquetes: [
+          { clase: Clase.ECONOMICA },
+          { clase: Clase.ECONOMICA },
+          { clase: Clase.ECONOMICA },
+        ],
+      },
+    ],
+  },
+  {
+    // 022, CL3: sale en 40 min; el check-in ya cerró (cierra 1 h antes en nacionales).
+    numero: 31,
+    origen: 'Medellín',
+    destino: 'Cali',
+    enMinutos: 40,
+    estado: programado,
+    costoEconomica: 175_000,
+    costoPrimera: 365_000,
+    promociones: [],
+  },
 ];
+
+/** Vuelo del check-in abierto (022, CL3) y el de su compra de 3 viajeros. */
+export const VUELO_CHECKIN_ABIERTO_DEMO = 30;
 
 /** Nombres de las ciudades que usa la tabla (se buscan por nombre en la base). */
 export const CIUDADES_DEMO: readonly string[] = [
@@ -553,6 +603,24 @@ export interface ReservaDemo {
   /** EN_CARRITO: clase y cantidad del ítem, sin tiquetes ni código (N5). */
   clase?: Clase;
   cantidadPasajeros?: number;
+}
+
+/**
+ * La compra pagada de 3 viajeros del vuelo con el check-in abierto (022, CL3),
+ * para imprimir su documento y el de cada viajero; el código de reserva lo
+ * asigna la base al sembrar.
+ */
+export function compraCheckInDemo(
+  reservas: readonly ReservaDemo[] = reservasDemo(),
+): ReservaDemo {
+  const compra = reservas.find(
+    (r) =>
+      r.numeroVuelo === VUELO_CHECKIN_ABIERTO_DEMO && r.estado === 'PAGADA',
+  );
+  if (!compra) {
+    throw new Error('La semilla no tiene la compra del check-in abierto.');
+  }
+  return compra;
 }
 
 /** Usuario del comprador número `n` (1, 2, 3…): `comprador001.demo`. */

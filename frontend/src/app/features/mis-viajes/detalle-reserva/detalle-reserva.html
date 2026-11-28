@@ -113,6 +113,15 @@
                       </span>
                     }
                   </span>
+                  @if (v.checkin !== null) {
+                    <app-estado-checkin-viajero
+                      [estado]="v.checkin === 'CONFIRMADO' ? 'HECHO' : 'PENDIENTE'"
+                      [silla]="v.silla"
+                      [descarga]="pasabordos().get(v.idTiquete)?.descarga ?? null"
+                      [nombreArchivo]="pasabordos().get(v.idTiquete)?.nombreArchivo ?? ''"
+                      [nombreViajero]="nombreCompleto(v)"
+                    />
+                  }
                 </li>
               }
             </ol>

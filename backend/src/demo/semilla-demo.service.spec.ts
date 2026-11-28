@@ -152,7 +152,7 @@ describe('SemillaDemoService', () => {
     expect(t.borrarImagenVuelo.mock.calls.map((c) => c[0])).toEqual([
       'vuelos/vieja.jpg',
     ]);
-    expect(resumen).toContain('28 vuelos');
+    expect(resumen).toContain('31 vuelos');
     expect(resumen).toContain('camila.demo');
     expect(resumen).toContain('Z3: laura.demo');
     expect(resumen).not.toContain(CONTRASENA_VALIDA);
@@ -162,7 +162,7 @@ describe('SemillaDemoService', () => {
     const aviso = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
     const t = preparar();
     t.borrarImagenVuelo.mockRejectedValue(new Error('bucket'));
-    await expect(t.servicio.ejecutar()).resolves.toContain('28 vuelos');
+    await expect(t.servicio.ejecutar()).resolves.toContain('31 vuelos');
     expect(aviso).toHaveBeenCalledTimes(1);
     aviso.mockRestore();
   });

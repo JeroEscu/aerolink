@@ -16,6 +16,9 @@ export const RUTA_MIS_VIAJES = '/mis-viajes';
 export const rutaDetalleReserva = (id: string): string => `/mis-viajes/${id}`;
 /** Página para elegir la solución de una compra de un vuelo cancelado por fuerza mayor (HU-12). */
 export const rutaSolucionReserva = (id: string): string => `/mis-viajes/${id}/solucion`;
+/** Check-in rápido (público, HU-23) y check-in identificado de una compra (desde «Mis viajes»). */
+export const RUTA_CHECK_IN = '/check-in';
+export const rutaCheckInCompra = (id: string): string => `/mis-viajes/${id}/check-in`;
 /** Recorrido de reserva: viajeros, paso final y reserva confirmada (HU-15). */
 export const RUTA_RESERVAR_VIAJEROS = '/reservar/viajeros';
 export const RUTA_RESERVAR_CONFIRMAR = '/reservar/confirmar';

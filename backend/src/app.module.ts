@@ -18,6 +18,7 @@ import { NoticiasModule } from './noticias/noticias.module';
 import { VuelosModule } from './vuelos/vuelos.module';
 import { FinanzasModule } from './finanzas/finanzas.module';
 import { ReservasModule } from './reservas/reservas.module';
+import { CheckInModule } from './check-in/check-in.module';
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { ReservasModule } from './reservas/reservas.module';
     VuelosModule,
     FinanzasModule,
     ReservasModule,
+    CheckInModule,
     NoticiasModule,
     AuthModule,
     AdministradoresModule,

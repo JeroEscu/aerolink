@@ -4,6 +4,7 @@ import { TipoResolucion } from '../../common/enums/tipo-resolucion.enum';
 import { TipoTarjeta } from '../../common/enums/tipo-tarjeta.enum';
 import { formatearPesos } from '../../noticias/plantillas-noticia';
 import { plantillaBase } from './base';
+import { LINEA_PASABORDO_ANULADO } from './pasabordo';
 
 /** Vuelo de la cancelación, tal como lo cuentan todos los correos de V11 y V12. */
 export interface DatosVueloCancelado {
@@ -78,6 +79,11 @@ function encabezado(vuelo: DatosVueloCancelado): string[] {
     vuelo.salida,
     `Motivo: ${vuelo.motivo}`,
   ];
+}
+
+/** La línea del pasabordo anulado (CK11), solo si había check-in confirmado. */
+function lineaPasabordo(anulado: boolean | undefined): string[] {
+  return anulado ? [LINEA_PASABORDO_ANULADO] : [];
 }
 
 /** Línea de un tiquete: pasajero, clase y su solución. Sin datos de la tarjeta. */
@@ -169,6 +175,8 @@ export interface DatosAvisoSolucion {
   plazo: Date;
   /** Enlace a `/mis-viajes/<id>/solucion`. */
   enlace: string;
+  /** Algún tiquete de la compra tenía check-in confirmado (CK11). */
+  pasabordoAnulado?: boolean;
 }
 
 /**
@@ -180,6 +188,7 @@ export function plantillaFuerzaMayorAvisoSolucion(datos: DatosAvisoSolucion) {
   const titulo = `Tu vuelo ${datos.vuelo.codigoVuelo} fue cancelado: elige qué hacemos con tu compra ${datos.codigoReserva}`;
   const parrafos = [
     ...encabezado(datos.vuelo),
+    ...lineaPasabordo(datos.pasabordoAnulado),
     `Viajeros de tu compra ${datos.codigoReserva}:`,
     ...datos.viajeros.map((v) => `${v.viajero} (${NOMBRE_CLASE[v.clase]})`),
     `Tienes hasta el ${textoPlazoColombia(datos.plazo)} (hora de Colombia) para elegir la solución de cada viajero.`,
@@ -201,10 +210,13 @@ export function plantillaFuerzaMayorAvisoSolucion(datos: DatosAvisoSolucion) {
  */
 export function plantillaFuerzaMayorInformativoViajero(datos: {
   vuelo: DatosVueloCancelado;
+  /** El tiquete del viajero tenía check-in confirmado (CK11). */
+  pasabordoAnulado?: boolean;
 }) {
   const titulo = `Tu vuelo ${datos.vuelo.codigoVuelo} fue cancelado`;
   const parrafos = [
     ...encabezado(datos.vuelo),
+    ...lineaPasabordo(datos.pasabordoAnulado),
     'Quien hizo la compra elegirá la solución; te avisaremos por correo.',
   ];
   return { asunto: titulo, html: plantillaBase({ titulo, parrafos }) };
@@ -216,6 +228,8 @@ export interface DatosReembolsoInmediatoComprador {
   /** Dígitos enteros (DAT-3): suma de los tiquetes reembolsados. */
   monto: string;
   tarjeta: { tipo: TipoTarjeta; ultimos4: string };
+  /** Algún tiquete de la compra tenía check-in confirmado (CK11). */
+  pasabordoAnulado?: boolean;
 }
 
 /**
@@ -228,6 +242,7 @@ export function plantillaFuerzaMayorReembolsoInmediatoComprador(
   const titulo = `Cancelamos el vuelo ${datos.vuelo.codigoVuelo} y reembolsamos tu compra ${datos.codigoReserva}`;
   const parrafos = [
     ...encabezado(datos.vuelo),
+    ...lineaPasabordo(datos.pasabordoAnulado),
     `Reembolsamos ${formatearPesos(datos.monto)} a ${NOMBRE_TARJETA[datos.tarjeta.tipo]} •••• ${datos.tarjeta.ultimos4}. Lamentamos los inconvenientes`,
   ];
   return { asunto: titulo, html: plantillaBase({ titulo, parrafos }) };
@@ -239,10 +254,13 @@ export function plantillaFuerzaMayorReembolsoInmediatoComprador(
  */
 export function plantillaFuerzaMayorReembolsoInmediatoViajero(datos: {
   vuelo: DatosVueloCancelado;
+  /** El tiquete del viajero tenía check-in confirmado (CK11). */
+  pasabordoAnulado?: boolean;
 }) {
   const titulo = `Cancelamos el vuelo ${datos.vuelo.codigoVuelo} y reembolsamos tu tiquete`;
   const parrafos = [
     ...encabezado(datos.vuelo),
+    ...lineaPasabordo(datos.pasabordoAnulado),
     'Reembolsamos tu tiquete. Lamentamos los inconvenientes',
   ];
   return { asunto: titulo, html: plantillaBase({ titulo, parrafos }) };

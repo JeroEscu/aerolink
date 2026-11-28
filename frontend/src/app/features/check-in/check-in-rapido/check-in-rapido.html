@@ -1,0 +1,77 @@
+@if (estado.resumen()) {
+  <section class="contenedor">
+    <app-flujo-check-in (buscarOtra)="buscarOtra()" />
+  </section>
+} @else {
+  <section class="contenedor">
+    <div class="tarjeta">
+      <div class="tarjeta__imagen" aria-hidden="true">
+        <img src="imagenes/checkin-imagen.png" alt="" />
+      </div>
+      <div class="tarjeta__cuerpo">
+        <h1 class="titulo-pagina rapido__titulo">Check-in online</h1>
+        <p class="subtitulo-pagina rapido__ayuda">Ingresa los datos de tu reserva para empezar.</p>
+
+        @if (estado.avisoVencido(); as texto) {
+          <app-aviso tipo="aviso" icono="timer_off" class="rapido__aviso">{{ texto }}</app-aviso>
+        }
+        @if (aviso(); as a) {
+          <app-aviso [tipo]="a.tipo" class="rapido__aviso">
+            @if (a.titulo) {
+              <strong>{{ a.titulo }}</strong>
+              <br />
+            }
+            {{ a.texto }}
+          </app-aviso>
+        }
+
+        <form
+          class="formulario"
+          novalidate
+          [formGroup]="form"
+          (submit)="continuar($event)"
+          #formulario
+        >
+          <div class="formulario__campo">
+            <app-campo-texto
+              idCampo="check-in-codigo"
+              etiqueta="Código de reserva"
+              placeholder="R000123"
+              ayuda="Una letra y 6 números, como R000123."
+              sinCorreccion
+              [control]="form.controls.codigoReserva"
+            />
+          </div>
+          <div class="formulario__campo">
+            <app-campo-texto
+              idCampo="check-in-documento"
+              etiqueta="Número de documento"
+              placeholder="Ej. 1088254763"
+              ayuda="Puede ser el documento de cualquiera de los viajeros de la reserva."
+              sinCorreccion
+              [maxlength]="30"
+              [control]="form.controls.documento"
+            />
+          </div>
+          <button
+            mat-flat-button
+            type="submit"
+            class="formulario__enviar"
+            [disabled]="enviando()"
+            [attr.aria-busy]="enviando()"
+          >
+            @if (enviando()) {
+              <mat-spinner diameter="20" aria-hidden="true" />
+            }
+            {{ enviando() ? 'Comprobando…' : 'Continuar' }}
+            @if (!enviando()) {
+              <mat-icon fontSet="material-symbols-outlined" iconPositionEnd aria-hidden="true"
+                >arrow_forward</mat-icon
+              >
+            }
+          </button>
+        </form>
+      </div>
+    </div>
+  </section>
+}

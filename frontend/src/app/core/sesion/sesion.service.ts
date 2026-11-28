@@ -32,11 +32,12 @@ const RUTAS_SIN_SESION: string[] = [
 
 /**
  * Rutas a las que se vuelve tras entrar (lista blanca de `rutaTrasEntrar`): el resumen del viaje
- * (`/vuelos…`) y la página para elegir la solución de una fuerza mayor (`/mis-viajes/<id>/solucion`,
- * enlace del correo). Nada de URL externas ni de `//…`.
+ * (`/vuelos…`), la página para elegir la solución de una fuerza mayor (`/mis-viajes/<id>/solucion`,
+ * enlace del correo) y el check-in de una compra (`/mis-viajes/<id>/check-in`). Nada de URL
+ * externas ni de `//…`.
  */
 const RUTA_PERMITIDA_TRAS_ENTRAR =
-  /^(?:\/vuelos(?:[/?#]|$)|\/mis-viajes\/[0-9a-f-]{36}\/solucion$)/;
+  /^(?:\/vuelos(?:[/?#]|$)|\/mis-viajes\/[0-9a-f-]{36}\/(?:solucion|check-in)$)/;
 
 const CLAVES_DE_SESION = [CLAVE_ULTIMA_ACTIVIDAD, CLAVE_ULTIMA_RENOVACION, CLAVE_AVISO_INACTIVIDAD];
 

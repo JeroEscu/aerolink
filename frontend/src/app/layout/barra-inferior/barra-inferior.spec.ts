@@ -32,13 +32,17 @@ describe('BarraInferior', () => {
     }));
   }
 
-  it('visitante: Buscar y Noticias', async () => {
+  it('visitante: Buscar, Noticias y Check-in (AP4-V1)', async () => {
     const o = await pintar(null);
-    expect(o.map((x) => x.texto)).toEqual(['searchBuscar', 'notificationsNoticias']);
-    expect(o.map((x) => x.href)).toEqual(['/vuelos', '/noticias']);
+    expect(o.map((x) => x.texto)).toEqual([
+      'searchBuscar',
+      'notificationsNoticias',
+      'airplane_ticketCheck-in',
+    ]);
+    expect(o.map((x) => x.href)).toEqual(['/vuelos', '/noticias', '/check-in']);
   });
 
-  it('cliente: Buscar, Noticias, Viajes, Billetera y Perfil', async () => {
+  it('cliente: Buscar, Noticias, Viajes, Billetera y Perfil; «Check-in» va arriba (AP4-V1)', async () => {
     const o = await pintar(base);
     expect(o.map((x) => x.href)).toEqual([
       '/vuelos',

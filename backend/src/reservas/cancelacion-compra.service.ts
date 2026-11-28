@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import { EstadoVuelo } from '../common/enums/estado-vuelo.enum';
 import { CODIGOS_ERROR } from '../common/errores/codigos-error';
 import { ErrorApi } from '../common/errores/error-api';
+import { anularCheckinYLiberarSillas } from '../check-in/dominio/anulacion-checkin';
 import { CorreoService } from '../correo/correo.service';
 import { plantillaCompraCancelada } from '../correo/plantillas/compra-cancelada';
 import { bloquearTarjetas } from '../finanzas/dominio/bloqueo-tarjetas';
@@ -34,6 +35,10 @@ interface Cancelada {
   reintegro: CompraCanceladaDto['reintegro'];
   correoComprador: string;
   correosViajeros: string[];
+  /** La cancelación anuló algún check-in confirmado (CK11): línea en el correo del comprador. */
+  pasabordoAnulado: boolean;
+  /** Correos de los viajeros cuyo check-in se anuló. */
+  correosPasabordoAnulado: string[];
 }
 
 type Resultado = Cancelada | { tipo: 'NO_CANCELABLE'; mensaje: string };
@@ -131,6 +136,12 @@ export class CancelacionCompraService {
           };
         }
 
+        // Después de la reserva y antes de la tarjeta: se anula el check-in y se
+        // liberan las sillas (CK10, BD-6: vuelos, reservas, sillas, tarjetas).
+        const anulados = new Set(
+          await anularCheckinYLiberarSillas(manager, [idReserva]),
+        );
+
         const tiquetes: { id_tiquete: string; precio: string }[] =
           await manager.query(
             `SELECT id_tiquete, trunc(precio_pagado)::text AS precio
@@ -167,11 +178,12 @@ export class CancelacionCompraService {
           [idReserva],
         );
 
-        const correos: { correo: string }[] = await manager.query(
-          `SELECT vj.correo FROM tiquete t JOIN viajero vj ON vj.id_viajero = t.id_viajero
+        const correos: { id_tiquete: string; correo: string }[] =
+          await manager.query(
+            `SELECT t.id_tiquete, vj.correo FROM tiquete t JOIN viajero vj ON vj.id_viajero = t.id_viajero
            WHERE t.id_reserva = $1`,
-          [idReserva],
-        );
+            [idReserva],
+          );
         const [usuario]: { correo: string }[] = await manager.query(
           `SELECT correo FROM usuario WHERE id_usuario = $1`,
           [idCliente],
@@ -185,6 +197,10 @@ export class CancelacionCompraService {
           },
           correoComprador: usuario.correo,
           correosViajeros: correos.map((c) => c.correo),
+          pasabordoAnulado: anulados.size > 0,
+          correosPasabordoAnulado: correos
+            .filter((c) => anulados.has(c.id_tiquete))
+            .map((c) => c.correo),
         };
       },
     );
@@ -202,7 +218,8 @@ export class CancelacionCompraService {
 
   /**
    * L3, F1: un correo al comprador (con monto y tarjeta) y uno a cada viajero
-   * (sin ellos), una dirección una sola vez. Un fallo se registra sin datos
+   * (sin ellos), una dirección una sola vez; los que tenían check-in confirmado
+   * llevan además «Tu pasabordo quedó anulado» (CK11). Un fallo se registra sin datos
    * personales y no deshace la cancelación.
    */
   private enviarCorreos(r: Cancelada): void {
@@ -215,15 +232,31 @@ export class CancelacionCompraService {
       r.correoComprador,
       r.correosViajeros,
     );
+    const anulado = (correo: string) =>
+      r.correosPasabordoAnulado.some(
+        (c) => c.trim().toLowerCase() === correo.trim().toLowerCase(),
+      );
     const destinos = [
-      { para: comprador, reintegro: r.reintegro },
-      ...viajeros.map((para) => ({ para, reintegro: undefined })),
+      {
+        para: comprador,
+        reintegro: r.reintegro,
+        pasabordoAnulado: r.pasabordoAnulado,
+      },
+      ...viajeros.map((para) => ({
+        para,
+        reintegro: undefined,
+        pasabordoAnulado: anulado(para),
+      })),
     ];
     for (const d of destinos) {
       try {
         this.correo.enviar({
           para: d.para,
-          ...plantillaCompraCancelada({ ...base, reintegro: d.reintegro }),
+          ...plantillaCompraCancelada({
+            ...base,
+            reintegro: d.reintegro,
+            pasabordoAnulado: d.pasabordoAnulado,
+          }),
         });
       } catch {
         this.logger.error('No se pudo enviar el correo de una cancelación.');

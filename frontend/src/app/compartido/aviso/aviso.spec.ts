@@ -4,10 +4,11 @@ import { Aviso, TipoAviso } from './aviso';
 
 @Component({
   imports: [Aviso],
-  template: `<app-aviso [tipo]="tipo">Texto del aviso</app-aviso>`,
+  template: `<app-aviso [tipo]="tipo" [icono]="icono">Texto del aviso</app-aviso>`,
 })
 class Anfitrion {
   tipo: TipoAviso = 'informacion';
+  icono: string | null = null;
 }
 
 describe('Aviso', () => {
@@ -26,5 +27,14 @@ describe('Aviso', () => {
     expect(aviso.querySelector('mat-icon')?.textContent?.trim()).toBe(icono);
     expect(aviso.querySelector('mat-icon')?.getAttribute('aria-hidden')).toBe('true');
     expect(aviso.textContent).toContain('Texto del aviso');
+  });
+
+  it('con un icono propio lo usa en lugar del del tipo', async () => {
+    const fixture = TestBed.createComponent(Anfitrion);
+    fixture.componentInstance.tipo = 'aviso';
+    fixture.componentInstance.icono = 'event_busy';
+    await fixture.whenStable();
+    const aviso = (fixture.nativeElement as HTMLElement).querySelector('app-aviso') as HTMLElement;
+    expect(aviso.querySelector('mat-icon')?.textContent?.trim()).toBe('event_busy');
   });
 });

@@ -39,12 +39,18 @@ export class SolucionViajeroDto {
 }
 
 export class ViajeroReservaDto {
+  /** Id del tiquete: con él se descarga el pasabordo (HU-23). */
+  idTiquete: string;
   nombres: string;
   apellidos: string;
   tipoDocumento: string;
   documento: string;
   /** Solución de fuerza mayor de su tiquete; nulo si no la tiene. */
   solucion: SolucionViajeroDto | null;
+  /** Fila y letra de su silla («14C»); nulo si aún no tiene (HU-23). */
+  silla: string | null;
+  /** Check-in del viajero en una compra vigente; nulo si la compra no está vigente (HU23-V14). */
+  checkin: 'CONFIRMADO' | 'PENDIENTE' | null;
 }
 
 export class MovimientoReservaDto {
@@ -70,6 +76,8 @@ export class CancelacionCompraDto {
   motivoNoCancelable: string | null;
   /** Lo que se reintegraría; nulo si no es cancelable. */
   reintegroPrevisto: ReintegroDto | null;
+  /** Algún viajero tiene el check-in confirmado: el diálogo avisa que su pasabordo quedará anulado (HU23-V15). */
+  conCheckin: boolean;
 }
 
 /** Detalle de una reserva (GET /api/reservas/:id y respuestas de confirmar y cancelar). */

@@ -11,6 +11,7 @@ import {
   RECARGA_INICIAL_DEMO,
   TIQUETES_POR_RESERVA,
   VUELOS_DEMO,
+  compraCheckInDemo,
   compradoresDemo,
   documentoDemo,
   fechaNacimientoDemo,
@@ -29,9 +30,9 @@ const EXTRANJERAS = [
 ];
 
 describe('datos de seed:demo', () => {
-  it('son 28 vuelos numerados de 1 a 28 en orden', () => {
+  it('son 31 vuelos numerados de 1 a 31 en orden', () => {
     expect(VUELOS_DEMO.map((v) => v.numero)).toEqual(
-      Array.from({ length: 28 }, (_, i) => i + 1),
+      Array.from({ length: 31 }, (_, i) => i + 1),
     );
   });
 
@@ -95,13 +96,38 @@ describe('datos de seed:demo', () => {
   });
 
   it('los 6 últimos visibles (20 a 25) son vuelos programados con salida futura; el inicio muestra 19 a 24 porque el 25 queda agotado (O6); el 26 sale en minutos y el 27 y el 28 están cancelados (020)', () => {
-    const ultimos = VUELOS_DEMO.slice(-9, -3);
+    const ultimos = VUELOS_DEMO.slice(-12, -6);
     expect(ultimos.map((v) => v.numero)).toEqual([20, 21, 22, 23, 24, 25]);
     for (const v of ultimos) {
       expect(v.estado).toBe(EstadoVuelo.PROGRAMADO);
       expect(v.enMinutos).toBeUndefined();
       expect(v.dia).toBeGreaterThanOrEqual(1);
     }
+  });
+
+  it('022, CL3: los vuelos 29 (en 3 días), 30 (en 20 h) y 31 (en 40 min) son nacionales programados y solo el 30 tiene compra pagada de 3 viajeros', () => {
+    expect(vuelo(29)).toMatchObject({
+      dia: 3,
+      origen: 'Cali',
+      destino: 'Medellín',
+    });
+    expect(vuelo(30).enMinutos).toBe(20 * 60);
+    expect(vuelo(31).enMinutos).toBe(40);
+    for (const n of [29, 30, 31]) {
+      expect(vuelo(n).estado).toBe(EstadoVuelo.PROGRAMADO);
+      expect(EXTRANJERAS).not.toContain(vuelo(n).origen);
+      expect(EXTRANJERAS).not.toContain(vuelo(n).destino);
+    }
+    const reservas = reservasDemo();
+    expect(reservas.filter((r) => r.numeroVuelo === 29)).toHaveLength(0);
+    expect(reservas.filter((r) => r.numeroVuelo === 31)).toHaveLength(0);
+    const compra = compraCheckInDemo(reservas);
+    expect(compra.numeroVuelo).toBe(30);
+    expect(compra.estado).toBe('PAGADA');
+    expect(compra.tiquetes).toHaveLength(3);
+    expect(new Set(compra.tiquetes.map((t) => t.documento)).size).toBe(3);
+    expect(compra.tiquetes.every((t) => !t.menor)).toBe(true);
+    expect(reservas.filter((r) => r.numeroVuelo === 30)).toHaveLength(1);
   });
 
   it('dos vuelos llevan imagen propia de muestra; el vuelo 1 usa la de su destino', () => {

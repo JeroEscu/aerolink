@@ -1,0 +1,25 @@
+<mat-dialog-content class="contenido">
+  <div class="icono" aria-hidden="true">
+    <mat-icon fontSet="material-symbols-outlined">download</mat-icon>
+  </div>
+  <h2 mat-dialog-title class="titulo">Pasabordos de la compra {{ compra.codigo }}</h2>
+  <p class="texto">{{ resumenVuelo }}. Descarga uno por viajero.</p>
+
+  <ul class="viajeros" aria-label="Viajeros con check-in">
+    @for (f of filas; track f.pasabordo.idTiquete) {
+      <li class="viajero">
+        <span class="viajero__nombre">{{ f.pasabordo.nombre }}</span>
+        <app-chip-silla [silla]="f.pasabordo.silla" />
+        <app-boton-pasabordo
+          class="viajero__descarga"
+          [descarga]="f.descarga"
+          [nombreArchivo]="f.nombreArchivo"
+          [nombreViajero]="f.pasabordo.nombre"
+        />
+      </li>
+    }
+  </ul>
+</mat-dialog-content>
+<mat-dialog-actions>
+  <button mat-stroked-button type="button" cdkFocusInitial mat-dialog-close>Cerrar</button>
+</mat-dialog-actions>

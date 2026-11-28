@@ -120,12 +120,18 @@ export interface SolucionViajero {
 }
 
 export interface ViajeroReserva {
+  /** Con él se descarga el pasabordo (HU-23) */
+  idTiquete: string;
   nombres: string;
   apellidos: string;
   tipoDocumento: string;
   documento: string;
   /** Nulo si su tiquete no tuvo fuerza mayor */
   solucion: SolucionViajero | null;
+  /** Fila y letra de su silla («14C»); nulo si aún no tiene */
+  silla: string | null;
+  /** Check-in del viajero en una compra vigente; nulo si la compra no está vigente (`HU23-V14`) */
+  checkin: 'CONFIRMADO' | 'PENDIENTE' | null;
 }
 
 /** PAGO o REINTEGRO de una compra, con la tarjeta que se usó (018 §5.10). */
@@ -150,6 +156,8 @@ export interface CancelacionCompra {
   motivoNoCancelable: string | null;
   /** Lo que se reintegraría; nulo si no es cancelable */
   reintegroPrevisto: Reintegro | null;
+  /** Algún viajero tiene el check-in confirmado: el diálogo avisa que su pasabordo quedará anulado (`HU23-V15`) */
+  conCheckin: boolean;
 }
 
 export interface Reserva {
@@ -219,6 +227,28 @@ export interface ReservaLista {
   venceHoy: boolean;
 }
 
+/** Un viajero con el check-in confirmado, para «Descargar pasabordo» (`HU23-V13`). */
+export interface PasabordoCompra {
+  idTiquete: string;
+  nombre: string;
+  /** Fila y letra, «14C» */
+  silla: string;
+}
+
+/**
+ * Check-in de una compra (plan 022 §6.8): `DISPONIBLE` muestra «Check-in online»; `NO_HABILITADO`, la
+ * fecha de apertura; `COMPLETO`, «Descargar pasabordo»; `NO_APLICA`, nada (ventana cerrada o vuelo cancelado).
+ */
+export interface CheckinCompra {
+  estado: 'DISPONIBLE' | 'NO_HABILITADO' | 'COMPLETO' | 'NO_APLICA';
+  /** Solo en `NO_HABILITADO`, en la zona del origen */
+  apertura: HoraVuelo | null;
+  /** Algún viajero ya hizo el check-in */
+  conCheckin: boolean;
+  /** Los viajeros con el check-in confirmado, con su silla */
+  pasabordos: PasabordoCompra[];
+}
+
 /** Una compra de la pestaña Compras (`GET /api/compras`, plan 018 §5.9). */
 export interface CompraLista {
   id: string;
@@ -233,6 +263,7 @@ export interface CompraLista {
   etiqueta: EtiquetaCompra;
   /** ISO 8601: hasta cuándo puede elegir; nulo si no es ELIGE_SOLUCION */
   plazoSolucion: string | null;
+  checkin: CheckinCompra;
 }
 
 export interface PaginaCompras {

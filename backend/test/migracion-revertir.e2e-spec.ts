@@ -4,8 +4,10 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { DataSource } from 'typeorm';
 import { crearAppE2e } from './utilidades/crear-app-e2e';
 import { crearCuenta } from './utilidades/fabricas';
-import { crearVuelo } from './utilidades/fabricas-vuelos';
+import { crearReserva, crearVuelo } from './utilidades/fabricas-vuelos';
 import { limpiarBase } from './utilidades/limpiar-base';
+import { Clase } from '../src/common/enums/clase.enum';
+import { EstadoReserva } from '../src/common/enums/estado-reserva.enum';
 import { TipoUsuario } from '../src/common/enums/tipo-usuario.enum';
 
 const NUEVAS = [
@@ -21,6 +23,7 @@ const NUEVAS = [
   'tarjeta_simulada',
   'movimiento_financiero',
   'resolucion_afectacion',
+  'checkin',
 ];
 const SEIS_DE_RESERVAS = [
   'resolucion_afectacion',
@@ -46,7 +49,7 @@ const npm = (script: string) =>
     stdio: 'pipe',
   });
 
-describe('Migraciones SinPuertaDeEmbarque, ResolucionAutomatica, BaseDeReservas y BaseDeVuelos: vaciar, revertir y volver a aplicar (e2e)', () => {
+describe('Migraciones Checkin, SinPuertaDeEmbarque, ResolucionAutomatica, BaseDeReservas y BaseDeVuelos: vaciar, revertir y volver a aplicar (e2e)', () => {
   let app: NestExpressApplication;
   let ds: DataSource;
 
@@ -231,14 +234,14 @@ describe('Migraciones SinPuertaDeEmbarque, ResolucionAutomatica, BaseDeReservas 
     }
   };
 
-  it('E2, E3: vacía las seis tablas al aplicar; revertir restaura BaseDeVuelos y se vuelven a aplicar las cuatro', async () => {
+  it('E2, E3: vacía las seis tablas al aplicar; revertir restaura BaseDeVuelos y se vuelven a aplicar las cinco', async () => {
     await limpiarBase(ds);
     await crearCuenta(ds, { tipo: TipoUsuario.ROOT });
     const cliente = (await crearCuenta(ds)).id;
     expect(await cuentasRoot()).toBe('1');
     try {
-      // ---- E2: del esquema provisional al definitivo (revierte SinPuertaDeEmbarque, ResolucionAutomatica y BaseDeReservas).
-      revertir(3);
+      // ---- E2: del esquema provisional al definitivo (revierte Checkin, SinPuertaDeEmbarque, ResolucionAutomatica y BaseDeReservas).
+      revertir(4);
       expect(await tablasExistentes()).not.toContain('carrito');
       const vuelo = await crearVuelo(ds);
       await ds.query(
@@ -291,7 +294,7 @@ describe('Migraciones SinPuertaDeEmbarque, ResolucionAutomatica, BaseDeReservas 
 
       // ---- E3: revertir con datos en las tablas de la 015.
       await sembrarDefinitivo(cliente, vuelo.codigo);
-      revertir(3);
+      revertir(4);
       let tablas = await tablasExistentes();
       expect(tablas).not.toContain('carrito');
       expect(await columnas('reserva')).not.toContain('fecha_pago');
@@ -332,7 +335,7 @@ describe('Migraciones SinPuertaDeEmbarque, ResolucionAutomatica, BaseDeReservas 
       expect(paises[0].n).toBe('249');
       expect(await cuentasRoot()).toBe('1');
 
-      // ---- Se aplican de nuevo las cuatro.
+      // ---- Se aplican de nuevo las cinco.
       npm('migration:run');
       tablas = await tablasExistentes();
       for (const tabla of NUEVAS) {
@@ -354,7 +357,7 @@ describe('Migraciones SinPuertaDeEmbarque, ResolucionAutomatica, BaseDeReservas 
       expect(await restricciones('vuelo')).not.toContain('ck_vuelo_puerta');
       const vuelo = await crearVuelo(ds);
 
-      revertir(1);
+      revertir(2);
       expect(await columnas('vuelo')).toContain('puerta_embarque');
       expect(await restricciones('vuelo')).toContain('ck_vuelo_puerta');
       const vacia: { puerta_embarque: string | null }[] = await ds.query(
@@ -374,7 +377,7 @@ describe('Migraciones SinPuertaDeEmbarque, ResolucionAutomatica, BaseDeReservas 
       expect(await conteo('vuelo')).toBe(1);
 
       // Revertir otra vez: la puerta borrada no se recupera.
-      revertir(1);
+      revertir(2);
       const otra: { puerta_embarque: string | null }[] = await ds.query(
         `SELECT puerta_embarque FROM vuelo`,
       );
@@ -396,7 +399,7 @@ describe('Migraciones SinPuertaDeEmbarque, ResolucionAutomatica, BaseDeReservas 
       );
       expect(antes).toEqual([{ automatica: false }]);
 
-      revertir(2);
+      revertir(3);
       expect(await columnas('resolucion_afectacion')).not.toContain(
         'automatica',
       );
@@ -420,11 +423,166 @@ describe('Migraciones SinPuertaDeEmbarque, ResolucionAutomatica, BaseDeReservas 
     }
   }, 240_000);
 
+  it('DB1 (022): Checkin crea `checkin` con sus columnas, restricciones y RLS; revertirla la quita y reaplicarla funciona', async () => {
+    await limpiarBase(ds);
+    await crearCuenta(ds, { tipo: TipoUsuario.ROOT });
+    const cliente = (await crearCuenta(ds)).id;
+    try {
+      expect(await columnas('checkin')).toEqual(
+        expect.arrayContaining([
+          'id_checkin',
+          'id_tiquete',
+          'id_cliente',
+          'fecha_hora',
+          'modalidad',
+          'estado',
+          'fecha_anulacion',
+          'codigo_qr',
+          'correo_pasabordo',
+        ]),
+      );
+      expect(await restricciones('checkin')).toEqual(
+        expect.arrayContaining([
+          'ck_checkin_modalidad',
+          'ck_checkin_estado',
+          'ck_checkin_anulacion',
+          'ck_checkin_cliente',
+        ]),
+      );
+      const rls: { relrowsecurity: boolean }[] = await ds.query(
+        `SELECT relrowsecurity FROM pg_class WHERE relname = 'checkin'`,
+      );
+      expect(rls[0].relrowsecurity).toBe(true);
+
+      const vuelo = await crearVuelo(ds);
+      const reserva = await crearReserva(ds, {
+        codigoVuelo: vuelo.codigo,
+        idCliente: cliente,
+        estado: EstadoReserva.PAGADA,
+        tiquetes: [{ clase: Clase.ECONOMICA }, { clase: Clase.ECONOMICA }],
+      });
+      const [t1, t2] = reserva.idsTiquete;
+      const insertar = (
+        tiquete: string,
+        modalidad: string,
+        idCliente: string | null,
+        estado: string,
+        anulacion: string | null,
+        qr: string,
+      ) =>
+        ds.query(
+          `INSERT INTO checkin (id_tiquete, id_cliente, modalidad, estado, fecha_anulacion,
+                                codigo_qr, correo_pasabordo)
+           VALUES ($1, $2, $3, $4, $5, $6, 'a@example.test')`,
+          [tiquete, idCliente, modalidad, estado, anulacion, qr],
+        );
+      const rechaza = (p: Promise<unknown>, restriccion: string) =>
+        expect(p).rejects.toMatchObject({ constraint: restriccion });
+
+      // Valores por defecto: estado CONFIRMADO y fecha_hora = ahora.
+      await insertar(t1, 'RAPIDO', null, 'CONFIRMADO', null, 'qr-1');
+      const fila: { estado: string; fecha_hora: Date }[] = await ds.query(
+        `SELECT estado, fecha_hora FROM checkin WHERE id_tiquete = $1`,
+        [t1],
+      );
+      expect(fila[0].estado).toBe('CONFIRMADO');
+      expect(fila[0].fecha_hora).toBeInstanceOf(Date);
+
+      // Único por tiquete y por código QR.
+      await expect(
+        insertar(t1, 'RAPIDO', null, 'CONFIRMADO', null, 'qr-2'),
+      ).rejects.toMatchObject({ code: '23505' });
+      await expect(
+        insertar(t2, 'RAPIDO', null, 'CONFIRMADO', null, 'qr-1'),
+      ).rejects.toMatchObject({ code: '23505' });
+      // Modalidad y estado válidos.
+      await rechaza(
+        insertar(t2, 'OTRA', null, 'CONFIRMADO', null, 'qr-3'),
+        'ck_checkin_modalidad',
+      );
+      await rechaza(
+        insertar(t2, 'RAPIDO', null, 'PENDIENTE', null, 'qr-3'),
+        'ck_checkin_estado',
+      );
+      // fecha_anulacion solo en ANULADO.
+      await rechaza(
+        insertar(
+          t2,
+          'RAPIDO',
+          null,
+          'CONFIRMADO',
+          '2026-12-01T00:00:00Z',
+          'qr-3',
+        ),
+        'ck_checkin_anulacion',
+      );
+      await rechaza(
+        insertar(t2, 'RAPIDO', null, 'ANULADO', null, 'qr-3'),
+        'ck_checkin_anulacion',
+      );
+      // id_cliente solo en IDENTIFICADO.
+      await rechaza(
+        insertar(t2, 'RAPIDO', cliente, 'CONFIRMADO', null, 'qr-3'),
+        'ck_checkin_cliente',
+      );
+      await rechaza(
+        insertar(t2, 'IDENTIFICADO', null, 'CONFIRMADO', null, 'qr-3'),
+        'ck_checkin_cliente',
+      );
+      // Claves foráneas: tiquete y cliente deben existir.
+      await expect(
+        insertar(
+          '00000000-0000-4000-8000-000000000000',
+          'RAPIDO',
+          null,
+          'CONFIRMADO',
+          null,
+          'qr-3',
+        ),
+      ).rejects.toMatchObject({ code: '23503' });
+      await expect(
+        insertar(
+          t2,
+          'IDENTIFICADO',
+          '00000000-0000-4000-8000-000000000000',
+          'CONFIRMADO',
+          null,
+          'qr-3',
+        ),
+      ).rejects.toMatchObject({ code: '23503' });
+      // Combinaciones válidas.
+      await insertar(
+        t2,
+        'IDENTIFICADO',
+        cliente,
+        'ANULADO',
+        '2026-12-01T00:00:00Z',
+        'qr-3',
+      );
+      expect(await conteo('checkin')).toBe(2);
+
+      // Revertir la quita; el resto del esquema sigue.
+      revertir(1);
+      expect(await tablasExistentes()).not.toContain('checkin');
+      expect(await tablasExistentes()).toContain('tiquete');
+      expect(await conteo('tiquete')).toBe(2);
+
+      // Aplicar de nuevo la deja vacía y con las mismas restricciones.
+      npm('migration:run');
+      expect(await conteo('checkin')).toBe(0);
+      expect(await restricciones('checkin')).toEqual(
+        expect.arrayContaining(['ck_checkin_anulacion', 'ck_checkin_cliente']),
+      );
+    } finally {
+      npm('migration:run');
+    }
+  }, 240_000);
+
   it('E2.3: sobre una base sin tablas (la del CI) las migraciones terminan sin error y dejan el esquema definitivo', async () => {
     await limpiarBase(ds);
     try {
       // Revierte todas las migraciones: queda solo la tabla de migraciones.
-      for (let i = 0; i < 8; i++) {
+      for (let i = 0; i < 9; i++) {
         const antes = await tablasExistentes();
         if (!antes.includes('usuario')) {
           break;

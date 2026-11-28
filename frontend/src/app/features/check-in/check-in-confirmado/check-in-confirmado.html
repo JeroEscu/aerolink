@@ -1,0 +1,26 @@
+<app-aviso tipo="exito" icono="mark_email_read" class="confirmado__aviso">
+  <strong>Check-in confirmado.</strong>
+  <br />
+  Enviamos cada pasabordo al correo indicado para cada viajero.
+</app-aviso>
+
+<section aria-labelledby="titulo-confirmados">
+  <h2 class="titulo-seccion" id="titulo-confirmados">Viajeros</h2>
+  <ul class="viajeros">
+    @for (f of filas; track f.viajero.idTiquete) {
+      <li class="viajero">
+        <span class="viajero__nombre">{{ f.viajero.nombre }}</span>
+        <app-estado-checkin-viajero
+          estado="HECHO"
+          [silla]="f.viajero.silla"
+          [descarga]="f.descarga"
+          [nombreArchivo]="f.nombreArchivo"
+          [nombreViajero]="f.viajero.nombre"
+        />
+      </li>
+    }
+  </ul>
+  @if (esRapido) {
+    <p class="confirmado__nota">Si lo necesitas después, recupera tu pasabordo desde ese correo.</p>
+  }
+</section>

@@ -125,6 +125,7 @@ describe('BarraSuperior', () => {
       [
         ['Buscar vuelos', '/vuelos'],
         ['Noticias', '/noticias'],
+        ['Check-in', '/check-in'],
       ],
     ],
     [
@@ -133,6 +134,7 @@ describe('BarraSuperior', () => {
       [
         ['Buscar vuelos', '/vuelos'],
         ['Noticias', '/noticias'],
+        ['Check-in', '/check-in'],
         ['Mis viajes', '/mis-viajes'],
         ['Billetera', '/billetera'],
         ['Carrito', '/carrito'],
@@ -158,6 +160,16 @@ describe('BarraSuperior', () => {
   ] as const)('menú de escritorio (AP-V4): %s', async (_nombre, parcial, esperado) => {
     await pintar(parcial === null ? null : ({ ...cliente, ...parcial } as UsuarioActual));
     expect(enlacesDeMenu()).toEqual(esperado);
+  });
+
+  it('T21: el cliente tiene el icono de «Check-in» arriba (se ve solo en móvil); los demás no', async () => {
+    await pintar({ ...cliente, tipo: 'CLIENTE' });
+    const icono = el().querySelector<HTMLAnchorElement>('a.barra__icono');
+    expect(icono?.getAttribute('href')).toBe('/check-in');
+    expect(icono?.getAttribute('aria-label')).toBe('Check-in');
+    fixture.destroy();
+    await pintar(null);
+    expect(el().querySelector('a.barra__icono')).toBeNull();
   });
 
   describe('contador del carrito (C10)', () => {

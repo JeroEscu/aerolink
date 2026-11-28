@@ -27,6 +27,7 @@ const cancelable = (): Reserva =>
       cancelable: true,
       motivoNoCancelable: null,
       reintegroPrevisto: { monto: '306000', tarjeta: { tipo: 'DEBITO', ultimos4: '4417' } },
+      conCheckin: false,
     },
   });
 
@@ -38,6 +39,7 @@ const noCancelable = (): Reserva =>
       cancelable: false,
       motivoNoCancelable: MOTIVO,
       reintegroPrevisto: null,
+      conCheckin: false,
     },
   });
 
@@ -93,6 +95,22 @@ describe('DialogoCancelarCompra (HU18-V1)', () => {
     expect(t).toContain(
       'No se puede deshacer. El reintegro llega a esa tarjeta aunque esté vencida.',
     );
+  });
+
+  it('HU23-V15: con check-in hecho avisa que el pasabordo quedará anulado, antes de «No se puede deshacer»', async () => {
+    const compra = cancelable();
+    compra.cancelacionCompra!.conCheckin = true;
+    await abrir(compra);
+    const avisos = Array.from(contenedor().querySelectorAll('app-aviso .aviso__contenido')).map(
+      (a) => (a.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    );
+    expect(avisos[0]).toBe('Ya hiciste check-in; tu pasabordo quedará anulado');
+    expect(avisos[1]).toContain('No se puede deshacer.');
+  });
+
+  it('HU23-V15: sin check-in hecho no menciona el pasabordo', async () => {
+    await abrir(cancelable());
+    expect(texto()).not.toContain('pasabordo');
   });
 
   it('con solo el id pide el detalle, muestra la carga y luego los datos', async () => {
@@ -170,7 +188,9 @@ describe('DialogoCancelarCompra (HU18-V1)', () => {
     boton('Volver')!.click();
     contenedor()
       .querySelector('mat-dialog-container')!
-      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+      .dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
+      );
     (document.querySelector('.cdk-overlay-backdrop') as HTMLElement).click();
     await new Promise((r) => setTimeout(r, 50));
     expect(cerrado).not.toHaveBeenCalled();
@@ -185,7 +205,9 @@ describe('DialogoCancelarCompra (HU18-V1)', () => {
     const cerrado = await abrir(cancelable());
     contenedor()
       .querySelector('mat-dialog-container')!
-      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+      .dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
+      );
     await new Promise((r) => setTimeout(r, 50));
     expect(cerrado).not.toHaveBeenCalled();
     (document.querySelector('.cdk-overlay-backdrop') as HTMLElement).click();

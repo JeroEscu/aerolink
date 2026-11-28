@@ -17,7 +17,10 @@ interface Escenario {
   tarjeta?: { id_tarjeta: string; tipo: string; ultimos4: string }[];
   tarjetaBloqueada?: { id_tarjeta: string; saldo: string }[];
   correoComprador?: string;
+  /** Un viajero por correo; sus tiquetes son `t1`, `t2`… en este orden. */
   correosViajeros?: string[];
+  /** `id_tiquete` cuyo check-in anula la cancelación. */
+  anulados?: string[];
 }
 
 function crear(e: Escenario) {
@@ -25,6 +28,17 @@ function crear(e: Escenario) {
   const consultas: { sql: string; parametros?: unknown[] }[] = [];
   const query = jest.fn((sql: string, parametros?: unknown[]) => {
     consultas.push({ sql, parametros });
+    if (sql.includes('FOR UPDATE OF s')) {
+      eventos.push('bloquear sillas');
+      return Promise.resolve([]);
+    }
+    if (sql.startsWith('UPDATE checkin')) {
+      eventos.push('anular check-in');
+      return Promise.resolve([
+        (e.anulados ?? []).map((id_tiquete) => ({ id_tiquete })),
+        (e.anulados ?? []).length,
+      ]);
+    }
     if (sql.includes('SELECT codigo_vuelo FROM reserva')) {
       eventos.push('leer previa');
       return Promise.resolve(e.previas ?? [{ codigo_vuelo: 1015 }]);
@@ -66,7 +80,10 @@ function crear(e: Escenario) {
     }
     if (sql.includes('FROM tiquete t JOIN viajero')) {
       return Promise.resolve(
-        (e.correosViajeros ?? ['luis@correo.co']).map((correo) => ({ correo })),
+        (e.correosViajeros ?? ['luis@correo.co']).map((correo, i) => ({
+          id_tiquete: `t${i + 1}`,
+          correo,
+        })),
       );
     }
     if (sql.includes('FROM usuario')) {
@@ -125,13 +142,15 @@ const error = async (p: Promise<unknown>) =>
   (await p.catch((x: unknown) => x)) as ErrorApi;
 
 describe('CancelacionCompraService.cancelar', () => {
-  it('bloquea vuelo, luego la reserva y luego la tarjeta, y recién entonces escribe (X16)', async () => {
+  it('bloquea vuelo, luego la reserva, las sillas y la tarjeta, y recién entonces escribe (X16, BD-6)', async () => {
     const { servicio, eventos } = crear({});
     const r = await servicio.cancelar('c1', 'r1');
     expect(eventos).toEqual([
       'leer previa',
       'bloquear vuelo',
       'bloquear reserva',
+      'bloquear sillas',
+      'anular check-in',
       'bloquear tarjeta',
       'insertar reintegro',
       'subir saldo',
@@ -188,6 +207,7 @@ describe('CancelacionCompraService.cancelar', () => {
     expect(e.codigo).toBe('COMPRA_NO_CANCELABLE');
     expect(e.message).toBe('La compra R000123 ya está cancelada.');
     expect(eventos).not.toContain('bloquear tarjeta');
+    expect(eventos).not.toContain('anular check-in');
   });
 
   it.each([
@@ -218,6 +238,8 @@ describe('CancelacionCompraService.cancelar', () => {
     });
     const e = await error(servicio.cancelar('c1', 'r1'));
     expect(e.codigo).toBe('COMPRA_NO_CANCELABLE');
+    // Una compra que no se cancela no pierde su check-in ni sus sillas.
+    expect(eventos).not.toContain('anular check-in');
     expect(e.message).toMatch(
       /^No puedes cancelar esta compra\. Solo se puede cancelar hasta 1 hora antes de la salida\. El vuelo sale (hoy|el \d{2}\/\d{2}\/\d{4}) a las \d{2}:\d{2}, en menos de 1 hora\.$/,
     );
@@ -241,6 +263,32 @@ describe('CancelacionCompraService.cancelar', () => {
     );
     expect(enviados[1].html).not.toContain('Reintegramos');
     expect(enviados[1].html).not.toContain('4417');
+  });
+
+  it('CK11: los correos de quien tenía check-in confirmado llevan «Tu pasabordo quedó anulado»; el resto, no', async () => {
+    const { servicio, correo } = crear({
+      correosViajeros: ['ana@correo.co', 'luis@correo.co', 'Laura@correo.co'],
+      anulados: ['t2'],
+    });
+    await servicio.cancelar('c1', 'r1');
+    const porCorreo = new Map(
+      correo.enviar.mock.calls.map(([c]) => {
+        const x = c as { para: string; html: string };
+        return [x.para, x.html.includes('Tu pasabordo quedó anulado.')];
+      }),
+    );
+    // El comprador (ana) lo recibe porque alguien de su compra lo tenía.
+    expect(porCorreo.get('ana@correo.co')).toBe(true);
+    expect(porCorreo.get('luis@correo.co')).toBe(true);
+    expect(porCorreo.get('Laura@correo.co')).toBe(false);
+  });
+
+  it('CK11: sin check-in confirmado ningún correo habla del pasabordo', async () => {
+    const { servicio, correo } = crear({ anulados: [] });
+    await servicio.cancelar('c1', 'r1');
+    for (const [c] of correo.enviar.mock.calls) {
+      expect((c as { html: string }).html).not.toContain('pasabordo');
+    }
   });
 
   it('si el correo falla, la cancelación queda hecha', async () => {

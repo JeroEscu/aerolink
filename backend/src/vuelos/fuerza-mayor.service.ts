@@ -6,6 +6,7 @@ import { EstadoVuelo } from '../common/enums/estado-vuelo.enum';
 import { TipoVuelo } from '../common/enums/tipo-vuelo.enum';
 import { CODIGOS_ERROR } from '../common/errores/codigos-error';
 import { ErrorApi } from '../common/errores/error-api';
+import { anularCheckinYLiberarSillas } from '../check-in/dominio/anulacion-checkin';
 import { CorreoService } from '../correo/correo.service';
 import {
   DatosNoticiaCancelacion,
@@ -92,12 +93,13 @@ export class FuerzaMayorService {
    * Cancela el vuelo en una sola transacción con el vuelo bloqueado. Comprueba,
    * en este orden: versión (409 `VUELO_MODIFICADO`), estado efectivo (409
    * `VUELO_NO_EDITABLE`) y ventas (409 `VUELO_SIN_VENTAS`). No guarda
-   * resoluciones, salvo sin ventana: ahí reembolsa todos los tiquetes pagados
-   * (bloqueo vuelo → reservas → tarjetas, X16). `fecha_cancelacion` de las
-   * reservas sin pagar, `noticia.fecha_publicacion` y la `fecha` de las
-   * resoluciones del reembolso inmediato salen del mismo `now()` de esta
-   * transacción (la 019 lo usa para reconocer V11; plan §5.3). Los correos salen
-   * solo después del COMMIT.
+   * resoluciones, salvo sin ventana: ahí reembolsa todos los tiquetes pagados.
+   * Siempre bloquea las reservas pagadas del vuelo y anula su check-in y libera
+   * sus sillas (CK11); el orden es vuelo → reservas → sillas → tarjetas (BD-6).
+   * `fecha_cancelacion` de las reservas sin pagar, `noticia.fecha_publicacion`
+   * y la `fecha` de las resoluciones del reembolso inmediato salen del mismo
+   * `now()` de esta transacción (la 019 lo usa para reconocer V11; plan §5.3).
+   * Los correos salen solo después del COMMIT.
    */
   async confirmar(
     codigo: number,
@@ -142,9 +144,9 @@ export class FuerzaMayorService {
         const plazo = plazoSolucion(v.salida, v.tipo);
         const sinVentana = !enPlazo(plazo, ahora);
 
-        // 1. Reservas pagadas con tiquetes sin resolución. Sin ventana, se
-        // bloquean (en orden de id) y se vuelven a leer en otra sentencia, para
-        // ver lo que haya confirmado quien las tenía bloqueadas (plan §4.B).
+        // 1. Reservas pagadas con tiquetes sin resolución. Siempre se bloquean (en
+        // orden de id, después del vuelo) y se vuelven a leer en otra sentencia,
+        // para ver lo que haya confirmado quien las tenía bloqueadas (plan §4.B).
         let reservas = await cargarTiquetesReserva(
           manager,
           { codigoVuelo: codigo },
@@ -155,19 +157,28 @@ export class FuerzaMayorService {
           tiquetes: 0,
           total: '0',
         };
-        if (sinVentana && reservas.length > 0) {
-          await bloquearReservas(
-            manager,
-            reservas.map((r) => r.idReserva),
-          );
+        let anulados = new Set<string>();
+        if (reservas.length > 0) {
+          const idsReserva = reservas.map((r) => r.idReserva);
+          await bloquearReservas(manager, idsReserva);
           reservas = await cargarTiquetesReserva(
             manager,
             { codigoVuelo: codigo },
             ahora,
           );
-          reembolso = await aplicarReembolsos(manager, reservas, {
-            automatica: true,
-          });
+          // Después de las reservas y antes de las tarjetas: se anula el check-in
+          // y se liberan las sillas de todo el vuelo (CK11, BD-6).
+          anulados = new Set(
+            await anularCheckinYLiberarSillas(
+              manager,
+              reservas.map((r) => r.idReserva),
+            ),
+          );
+          if (sinVentana) {
+            reembolso = await aplicarReembolsos(manager, reservas, {
+              automatica: true,
+            });
+          }
         }
 
         // 2. El vuelo y sus promociones.
@@ -217,6 +228,7 @@ export class FuerzaMayorService {
           plazo,
           sinVentana,
           canceladas: canceladas[0],
+          anulados,
         });
 
         const resultado: ResultadoFuerzaMayorDto = {
@@ -293,6 +305,8 @@ export class FuerzaMayorService {
       plazo: Date;
       sinVentana: boolean;
       canceladas: { codigo_reserva: string; id_cliente: string }[];
+      /** `id_tiquete` cuyo check-in se anuló (CK11). */
+      anulados: Set<string>;
     },
   ): Promise<DatosCorreosCancelacion> {
     const idsCliente = [
@@ -329,6 +343,18 @@ export class FuerzaMayorService {
     const conComprador = entrada.reservas.filter(
       (r) => (correoComprador.get(r.idCliente) ?? '') !== '',
     );
+    /** Lo que cambia en los correos de una reserva cuyo check-in se anuló (CK11). */
+    const pasabordos = (r: ReservaCargada) => {
+      const deLaReserva = r.tiquetes.filter((t) =>
+        entrada.anulados.has(t.idTiquete),
+      );
+      return {
+        pasabordoAnulado: deLaReserva.length > 0,
+        correosPasabordoAnulado: deLaReserva.map(
+          (t) => correoViajero.get(t.idViajero) ?? '',
+        ),
+      };
+    };
     const base = this.config
       .getOrThrow<string>('FRONTEND_URL')
       .replace(/\/+$/, '');
@@ -343,6 +369,7 @@ export class FuerzaMayorService {
             codigoReserva: r.codigoReserva,
             correoComprador: correoComprador.get(r.idCliente)!,
             plazo: entrada.plazo,
+            ...pasabordos(r),
             viajeros: r.tiquetes.map((t) => ({
               viajero: `${t.viajero.nombres} ${t.viajero.apellidos}`,
               clase: t.clase,
@@ -366,6 +393,7 @@ export class FuerzaMayorService {
                 correosViajeros: r.tiquetes.map(
                   (t) => correoViajero.get(t.idViajero) ?? '',
                 ),
+                ...pasabordos(r),
               },
             ];
           })

@@ -181,6 +181,25 @@ describe('SesionService', () => {
       expect(sesion.volverTrasEntrar()).toBeNull();
     });
 
+    it('T21: un cliente vuelve al check-in de su compra tras iniciar sesión', () => {
+      const sesion = conUsuario({ tipo: 'CLIENTE' });
+      sesion.volverTrasEntrar.set(`/mis-viajes/${ID}/check-in`);
+      expect(sesion.rutaTrasEntrar()).toBe(`/mis-viajes/${ID}/check-in`);
+      expect(sesion.volverTrasEntrar()).toBeNull();
+    });
+
+    it.each([
+      `/mis-viajes/${ID}/check-in/otra`,
+      `/mis-viajes/${ID}/check-in?x=1`,
+      '/mis-viajes/abc/check-in',
+      `//malo.example/mis-viajes/${ID}/check-in`,
+      '/check-in',
+    ])('T21: rechaza otras rutas del check-in (%s)', (ruta) => {
+      const sesion = conUsuario({ tipo: 'CLIENTE' });
+      sesion.volverTrasEntrar.set(ruta);
+      expect(sesion.rutaTrasEntrar()).toBe('/');
+    });
+
     it('la página de la solución solo es para el cliente: los demás roles van a su inicio', () => {
       const sesion = conUsuario({ tipo: 'ADMINISTRADOR' });
       sesion.volverTrasEntrar.set(`/mis-viajes/${ID}/solucion`);

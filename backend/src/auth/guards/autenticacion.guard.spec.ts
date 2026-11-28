@@ -81,6 +81,40 @@ describe('AutenticacionGuard', () => {
     });
   });
 
+  it('un token con propósito (el de check-in) no es de sesión aunque traiga sub', async () => {
+    const { guard, contexto, repo } = preparar({
+      usuario: activo,
+      verificar: () => Promise.resolve({ sub: ID, prp: 'CHECKIN' }),
+    });
+    await expect(guard.canActivate(contexto)).rejects.toMatchObject({
+      estadoHttp: 401,
+      codigo: 'NO_AUTENTICADO',
+    });
+    expect(repo.findOne).not.toHaveBeenCalled();
+  });
+
+  it('un token de check-in sin sub tampoco es de sesión', async () => {
+    const { guard, contexto } = preparar({
+      usuario: activo,
+      verificar: () => Promise.resolve({ prp: 'CHECKIN', res: ID }),
+    });
+    await expect(guard.canActivate(contexto)).rejects.toMatchObject({
+      codigo: 'NO_AUTENTICADO',
+    });
+  });
+
+  it('en una ruta con identidad opcional, un token de check-in deja al visitante como visitante', async () => {
+    const { guard, contexto, peticion, repo } = preparar({
+      publico: true,
+      identidadOpcional: true,
+      usuario: activo,
+      verificar: () => Promise.resolve({ sub: ID, prp: 'CHECKIN' }),
+    });
+    await expect(guard.canActivate(contexto)).resolves.toBe(true);
+    expect(peticion.usuario).toBeUndefined();
+    expect(repo.findOne).not.toHaveBeenCalled();
+  });
+
   it('un token que no verifica responde NO_AUTENTICADO', async () => {
     const { guard, contexto } = preparar({
       verificar: () => Promise.reject(new Error('firma')),

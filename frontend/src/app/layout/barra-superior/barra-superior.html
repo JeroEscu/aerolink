@@ -39,7 +39,18 @@
         <span class="barra__texto">Cerrar sesión</span>
       </button>
       @if (esCliente()) {
-        <!-- Solo en móvil (< 600 px): el carrito sale de la barra inferior (AP3-V1). -->
+        <!-- Solo en móvil (< 600 px): «Check-in» y el carrito salen de la barra inferior (AP3-V1, AP4-V1). -->
+        <a
+          class="barra__icono"
+          [routerLink]="rutaCheckIn"
+          routerLinkActive="barra__icono--activo"
+          ariaCurrentWhenActive="page"
+          aria-label="Check-in"
+        >
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+            >airplane_ticket</mat-icon
+          >
+        </a>
         <a
           class="barra__carrito"
           [routerLink]="rutaCarrito"

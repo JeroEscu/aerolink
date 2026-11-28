@@ -251,9 +251,53 @@ describe('FuerzaMayorService: con ventana no guarda resoluciones (E6)', () => {
       expect.objectContaining({ motivo: 'Huelga o paro del personal' }),
     );
     expect(sentencias.some((s) => s.startsWith('INSERT'))).toBe(false);
-    expect(sentencias.some((s) => s.includes('FOR UPDATE'))).toBe(false);
+    // Bloquea las reservas pagadas (y sus sillas) aunque no reembolse, pero ninguna tarjeta.
+    expect(sentencias.some((s) => s.includes('FROM tarjeta_simulada'))).toBe(
+      false,
+    );
+    expect(
+      indiceDe(sentencias, 'ORDER BY id_reserva FOR UPDATE'),
+    ).toBeGreaterThan(-1);
     // Aviso al comprador y informativo al viajero.
     expect(correo.enviar).toHaveBeenCalledTimes(2);
+  });
+
+  it('CK11: con ventana, después de las reservas bloquea las sillas, anula los check-in y las libera; el vuelo se cancela después', async () => {
+    const { servicio, sentencias } = crear({ conReserva: true });
+    await servicio.confirmar(1011, dto(), AHORA);
+    const reservas = indiceDe(sentencias, 'ORDER BY id_reserva FOR UPDATE');
+    const sillas = indiceDe(sentencias, 'FOR UPDATE OF s');
+    const anulacion = indiceDe(sentencias, 'UPDATE checkin');
+    const vuelo = indiceDe(sentencias, 'UPDATE vuelo SET estado');
+    expect(reservas).toBeGreaterThan(-1);
+    expect(sillas).toBeGreaterThan(reservas);
+    expect(anulacion).toBeGreaterThan(sillas);
+    expect(vuelo).toBeGreaterThan(anulacion);
+  });
+
+  it('CK11: los correos del aviso y del informativo llevan «Tu pasabordo quedó anulado» solo si había check-in confirmado', async () => {
+    const con = crear({
+      conReserva: true,
+      respuesta: (sql) =>
+        sql.startsWith('UPDATE checkin')
+          ? [[{ id_tiquete: ID_TIQUETE }], 1]
+          : undefined,
+    });
+    await con.servicio.confirmar(1011, dto(), AHORA);
+    const htmlCon = con.correo.enviar.mock.calls.map(
+      (c) => (c as unknown as [{ html: string }])[0].html,
+    );
+    expect(htmlCon).toHaveLength(2);
+    expect(
+      htmlCon.every((h) => h.includes('Tu pasabordo quedó anulado.')),
+    ).toBe(true);
+
+    const sin = crear({ conReserva: true });
+    await sin.servicio.confirmar(1011, dto(), AHORA);
+    const htmlSin = sin.correo.enviar.mock.calls.map(
+      (c) => (c as unknown as [{ html: string }])[0].html,
+    );
+    expect(htmlSin.some((h) => h.includes('pasabordo'))).toBe(false);
   });
 
   it('con «Otro» el motivo es el texto escrito', async () => {
@@ -322,6 +366,10 @@ describe('FuerzaMayorService: sin ventana reembolsa de inmediato (E7; X16, W6)',
     expect(movimiento).toBeGreaterThan(resoluciones);
     expect(saldo).toBeGreaterThan(movimiento);
     expect(sentencias[reservas]).toContain('ORDER BY id_reserva FOR UPDATE');
+    // CK11: entre las reservas y las tarjetas, las sillas (BD-6).
+    const sillas = indiceDe(sentencias, 'FOR UPDATE OF s');
+    expect(sillas).toBeGreaterThan(reservas);
+    expect(tarjetas).toBeGreaterThan(sillas);
     // El vuelo se cancela después de reembolsar, en la misma transacción.
     expect(indiceDe(sentencias, 'UPDATE vuelo SET estado')).toBeGreaterThan(
       saldo,
@@ -362,6 +410,24 @@ describe('FuerzaMayorService: sin ventana reembolsa de inmediato (E7; X16, W6)',
     );
   });
 
+  it('CK11: los correos del reembolso inmediato (comprador y viajero) llevan la línea del pasabordo anulado', async () => {
+    const { servicio, correo } = crear({
+      ...sinVentana,
+      respuesta: (sql) =>
+        sql.startsWith('UPDATE checkin')
+          ? [[{ id_tiquete: ID_TIQUETE }], 1]
+          : undefined,
+    });
+    await servicio.confirmar(1011, dto(), AHORA);
+    const html = correo.enviar.mock.calls.map(
+      (c) => (c as unknown as [{ html: string }])[0].html,
+    );
+    expect(html).toHaveLength(2);
+    expect(html.every((h) => h.includes('Tu pasabordo quedó anulado.'))).toBe(
+      true,
+    );
+  });
+
   it('una tarjeta que ya no existe al bloquear: 409 CONFLICTO sin escribir ni enviar', async () => {
     const { servicio, sentencias, correo } = crear({
       ...sinVentana,
@@ -374,7 +440,10 @@ describe('FuerzaMayorService: sin ventana reembolsa de inmediato (E7; X16, W6)',
     expect(e.estadoHttp).toBe(409);
     expect(e.codigo).toBe('CONFLICTO');
     expect(sentencias.some((s) => s.startsWith('INSERT'))).toBe(false);
-    expect(sentencias.some((s) => s.startsWith('UPDATE'))).toBe(false);
+    // La anulación del check-in ya corrió dentro de la transacción (se deshace con ella);
+    // el dinero y el vuelo no se tocan.
+    expect(sentencias.some((s) => s.startsWith('UPDATE tarjeta'))).toBe(false);
+    expect(sentencias.some((s) => s.startsWith('UPDATE vuelo'))).toBe(false);
     expect(correo.enviar).not.toHaveBeenCalled();
   });
 });

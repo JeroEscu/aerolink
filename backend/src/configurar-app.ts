@@ -12,6 +12,7 @@ import {
   PREFIJO_CIUDADES,
   rutaImagenGenerica,
 } from './almacenamiento/imagenes-predeterminadas';
+import { proxiesDeConfianza } from './common/config/validar-entorno';
 import { fabricaErroresValidacion } from './common/errores/fabrica-errores-validacion';
 
 /**
@@ -20,6 +21,13 @@ import { fabricaErroresValidacion } from './common/errores/fabrica-errores-valid
  */
 export function configurarApp(app: NestExpressApplication): void {
   const config = app.get(ConfigService);
+
+  // Detrás de un proxy, `req.ip` sale de `X-Forwarded-For` saltando n proxies (SEG-10).
+  // Sin la variable (o en 0) la cabecera se ignora.
+  const proxies = proxiesDeConfianza(config.get<string>('TRUST_PROXY')) ?? 0;
+  if (proxies > 0) {
+    app.set('trust proxy', proxies);
+  }
 
   // La imagen local se pide desde otro origen (el frontend): CORP cross-origin.
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));

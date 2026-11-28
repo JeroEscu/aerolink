@@ -176,6 +176,26 @@ html {
   border: 1px solid var(--mat-sys-outline-variant);
 }
 
+// Hoja inferior (mapa de sillas, `HU24`): radio superior de 12 px, borde Línea y sin sombra; el relleno lo pone el contenido.
+html {
+  @include mat.bottom-sheet-overrides(
+    (
+      container-shape: var(--mat-sys-corner-medium),
+      container-background-color: var(--mat-sys-surface),
+    )
+  );
+}
+
+html .mat-bottom-sheet-container {
+  max-height: 92dvh;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-bottom: 0;
+  border-radius: var(--mat-sys-corner-medium) var(--mat-sys-corner-medium) 0 0;
+  box-shadow: none;
+}
+
 // Los menús no llevan sombra y usan el radio de 12 px (DESIGN.md §4).
 html {
   @include mat.menu-overrides(

@@ -114,10 +114,16 @@ export class AutenticacionGuard implements CanActivate {
       throw this.noAutenticado();
     }
     try {
-      const carga = await this.jwt.verifyAsync<{ sub?: unknown }>(token, {
-        algorithms: ['HS256'],
-      });
-      if (typeof carga.sub !== 'string' || !UUID.test(carga.sub)) {
+      const carga = await this.jwt.verifyAsync<{
+        sub?: unknown;
+        prp?: unknown;
+      }>(token, { algorithms: ['HS256'] });
+      // Un token con propósito (el de check-in) nunca es de sesión (plan 022 §4.1).
+      if (
+        carga.prp !== undefined ||
+        typeof carga.sub !== 'string' ||
+        !UUID.test(carga.sub)
+      ) {
         throw new Error('sub inválido');
       }
       return carga.sub;

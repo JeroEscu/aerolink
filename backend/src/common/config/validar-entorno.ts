@@ -35,6 +35,31 @@ const SOLO_CON_SUPABASE = [
 
 const NUMERICAS = ['PORT', 'DB_PORT', 'JWT_EXPIRES_IN_SECONDS'] as const;
 
+/** Máximo de proxies de confianza que acepta `TRUST_PROXY` (SEG-10). */
+const MAX_PROXIES_DE_CONFIANZA = 10;
+
+/**
+ * Proxies de confianza para `trust proxy` (SEG-10, CFG-1): entero de 0 a 10.
+ * Vacía o ausente = 0 (no se confía en ninguno). Devuelve `null` si no es válida.
+ */
+export function proxiesDeConfianza(valor: unknown): number | null {
+  if (valor === undefined || valor === null) {
+    return 0;
+  }
+  if (typeof valor !== 'string' && typeof valor !== 'number') {
+    return null;
+  }
+  const texto = String(valor).trim();
+  if (texto === '') {
+    return 0;
+  }
+  if (!/^(0|[1-9]\d?)$/.test(texto)) {
+    return null;
+  }
+  const n = Number(texto);
+  return n <= MAX_PROXIES_DE_CONFIANZA ? n : null;
+}
+
 function tieneValor(entorno: Entorno, nombre: string): boolean {
   const valor = entorno[nombre];
   return typeof valor === 'string' && valor.trim() !== '';
@@ -81,6 +106,12 @@ export function validarEntorno(entorno: Entorno): Entorno {
   ) {
     throw new Error(
       'MAIL_MODE no puede ser consola ni memoria con NODE_ENV=production; usa brevo',
+    );
+  }
+
+  if (proxiesDeConfianza(entorno.TRUST_PROXY) === null) {
+    throw new Error(
+      `TRUST_PROXY debe ser un número entero de 0 a ${MAX_PROXIES_DE_CONFIANZA}`,
     );
   }
 

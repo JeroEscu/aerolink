@@ -1,10 +1,17 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
+/** Archivo adjunto de un correo (el pasabordo en PDF, CK9). */
+export interface AdjuntoCorreo {
+  nombre: string;
+  contenido: Buffer;
+}
+
 export interface CorreoParaEnviar {
   para: string;
   asunto: string;
   html: string;
+  adjuntos?: AdjuntoCorreo[];
 }
 
 /** Esperas entre intentos (ms). Las pruebas las sustituyen por ceros. */
@@ -65,9 +72,9 @@ export class CorreoService {
         this.enMemoria.push(correo);
         return;
       case 'consola':
-        // Solo a la terminal, nunca a archivos de log.
+        // Solo a la terminal, nunca a archivos de log. De los adjuntos, solo el nombre.
         process.stdout.write(
-          `\n--- Correo (modo consola) ---\nPara: ${correo.para}\nAsunto: ${correo.asunto}\n${correo.html}\n-----------------------------\n`,
+          `\n--- Correo (modo consola) ---\nPara: ${correo.para}\nAsunto: ${correo.asunto}\n${correo.html}\n${this.lineaAdjuntos(correo)}-----------------------------\n`,
         );
         return;
       default:
@@ -78,6 +85,13 @@ export class CorreoService {
         }
         await this.enviarPorBrevo(correo);
     }
+  }
+
+  /** «Adjuntos: a.pdf, b.pdf» con salto de línea, o vacío si no hay. Nunca el contenido. */
+  private lineaAdjuntos(correo: CorreoParaEnviar): string {
+    return correo.adjuntos?.length
+      ? `Adjuntos: ${correo.adjuntos.map((a) => a.nombre).join(', ')}\n`
+      : '';
   }
 
   private async enviarPorBrevo(correo: CorreoParaEnviar): Promise<void> {
@@ -100,6 +114,14 @@ export class CorreoService {
             to: [{ email: correo.para }],
             subject: correo.asunto,
             htmlContent: correo.html,
+            ...(correo.adjuntos?.length
+              ? {
+                  attachment: correo.adjuntos.map((a) => ({
+                    name: a.nombre,
+                    content: a.contenido.toString('base64'),
+                  })),
+                }
+              : {}),
           }),
         });
         if (respuesta.ok) {

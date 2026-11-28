@@ -181,6 +181,26 @@ export class DisponibilidadService {
     return aVueloBloqueado(filas[0]);
   }
 
+  /**
+   * Bloquea un vuelo en modo compartido (`FOR SHARE`, SL4): varios check-in y
+   * cambios de silla del mismo vuelo corren a la vez, pero chocan con quien lo
+   * bloquea en exclusiva (cancelar compra o el vuelo), que espera a que terminen.
+   */
+  async bloquearVueloCompartido(
+    manager: EntityManager,
+    codigo: number,
+  ): Promise<VueloBloqueado> {
+    const filas: FilaVuelo[] = await manager.query(
+      `SELECT codigo_vuelo, tipo, estado, salida, version
+       FROM vuelo WHERE codigo_vuelo = $1 FOR SHARE`,
+      [codigo],
+    );
+    if (filas.length === 0) {
+      throw this.noEncontrado();
+    }
+    return aVueloBloqueado(filas[0]);
+  }
+
   /** Bloquea varios vuelos en orden ascendente de código para evitar interbloqueos (V9). */
   async bloquearVuelos(
     manager: EntityManager,
