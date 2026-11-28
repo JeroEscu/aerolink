@@ -48,6 +48,7 @@ import {
   TiqueteSembradoDemo,
   VUELOS_DEMO,
   VueloDemo,
+  compraCheckInDemo,
   compradoresDemo,
   fechaCancelacionDemo,
   fechaNacimientoDemo,
@@ -185,7 +186,31 @@ export class SemillaDemoService {
       `Clientes: ${CLIENTES_DEMO.map((c) => c.usuario).join(', ')}, y un comprador por reserva (${compradores[0]?.usuario ?? ''}…) (contraseña: la de DEMO_CONTRASENA).`,
       `Z3: ${LAURA.usuario} (reservas, compras, carrito, tarjeta vencida) y mateo.demo (menor de edad).`,
       `Fuerza mayor: ${CLIENTE_COMPRADOR_DEMO} tiene una compra con solución elegida, una pendiente de elegir y una reembolsada automáticamente.`,
+      ...(await this.resumenCheckIn(reservas)),
     ].join('\n');
+  }
+
+  /**
+   * Check-in (022, CL3): vuelos a 3 días (aún no habilitado), a 20 h con una
+   * compra pagada de 3 viajeros (abierto) y a 40 min (cerrado), con el código
+   * de reserva y el documento de los 3 viajeros para probar `/check-in`.
+   */
+  private async resumenCheckIn(reservas: ReservaDemo[]): Promise<string[]> {
+    const compra = compraCheckInDemo(reservas);
+    const documentos = compra.tiquetes.map((t) => t.documento);
+    const filas: { codigo_reserva: string }[] = await this.dataSource.query(
+      `SELECT DISTINCT r.codigo_reserva
+       FROM reserva r
+       JOIN tiquete t ON t.id_reserva = r.id_reserva
+       JOIN viajero v ON v.id_viajero = t.id_viajero
+       WHERE r.estado = 'PAGADA' AND r.id_reserva_origen IS NULL
+         AND v.documento = ANY($1)`,
+      [documentos],
+    );
+    return [
+      'Check-in: vuelo en 3 días (aún no habilitado), vuelo en 20 h (abierto) y vuelo en 40 min (cerrado).',
+      `Check-in abierto: reserva ${filas[0]?.codigo_reserva ?? '(no encontrada)'} con los documentos ${documentos.join(', ')}.`,
+    ];
   }
 
   /** Busca las ciudades por nombre y calcula tipo, duración, salida y llegada de cada vuelo. */

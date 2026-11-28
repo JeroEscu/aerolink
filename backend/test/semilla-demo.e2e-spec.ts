@@ -27,6 +27,7 @@ import {
   LAURA,
   RECARGA_INICIAL_DEMO,
   VUELOS_DEMO,
+  compraCheckInDemo,
   compradoresDemo,
   reservasDemo,
 } from '../src/demo/datos-demo';
@@ -140,14 +141,14 @@ describe('seed:demo (e2e, B6)', () => {
     rmSync(carpeta, { recursive: true, force: true });
   });
 
-  it('B6.1: crea 28 vuelos con sillas y noticias VUELO y PROMOCION, y no envía ningún correo', async () => {
+  it('B6.1: crea 31 vuelos con sillas y noticias VUELO y PROMOCION, y no envía ningún correo', async () => {
     await sembrar();
-    expect(await contar('vuelo')).toBe(28);
+    expect(await contar('vuelo')).toBe(31);
     // Sillas: 150 por nacional y 250 por internacional.
     const sillas: { codigo_vuelo: number; n: string }[] = await ds.query(
       `SELECT codigo_vuelo, count(*) AS n FROM silla GROUP BY codigo_vuelo`,
     );
-    expect(sillas).toHaveLength(28);
+    expect(sillas).toHaveLength(31);
     const tipos: { codigo_vuelo: number; tipo: string }[] = await ds.query(
       `SELECT codigo_vuelo, tipo FROM vuelo`,
     );
@@ -155,7 +156,7 @@ describe('seed:demo (e2e, B6)', () => {
       const tipo = tipos.find((t) => t.codigo_vuelo === s.codigo_vuelo)!.tipo;
       expect(Number(s.n)).toBe(tipo === 'NACIONAL' ? 150 : 250);
     }
-    expect(await contar(`noticia WHERE tipo = 'VUELO'`)).toBe(28);
+    expect(await contar(`noticia WHERE tipo = 'VUELO'`)).toBe(31);
     expect(await contar(`noticia WHERE tipo = 'PROMOCION'`)).toBe(
       VUELOS_DEMO.reduce((s, v) => s + v.promociones.length, 0),
     );
@@ -187,7 +188,7 @@ describe('seed:demo (e2e, B6)', () => {
     const pagina = r.body as Pagina;
     const visibles = [
       1, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
-      24,
+      24, 29, 30,
     ];
     expect(pagina.total).toBe(visibles.length);
     expect(pagina.elementos.map((e) => e.codigo).sort((a, b) => a - b)).toEqual(
@@ -197,7 +198,7 @@ describe('seed:demo (e2e, B6)', () => {
       pagina.elementos.find((e) => e.codigo === de(n))!;
 
     // El agotado, los CANCELADO (4, 27 y 28), el REALIZADO y los que salen en minutos (3 y 26) no aparecen.
-    for (const oculto of [2, 3, 4, 25, 26, 27, 28]) {
+    for (const oculto of [2, 3, 4, 25, 26, 27, 28, 31]) {
       expect(pagina.elementos.some((e) => e.codigo === de(oculto))).toBe(false);
     }
     // Cupos descontados.
@@ -243,11 +244,11 @@ describe('seed:demo (e2e, B6)', () => {
     expect(await ficha(22)).toMatchObject({ agotado: false });
     expect((await ficha(11)).clases!.ECONOMICA.cupos).toBe(3);
 
-    // El inicio (O6): el 25 está agotado y no sale; entran los 6 siguientes con cupo.
+    // El inicio (O6): el 25 está agotado y no sale; entran los 6 siguientes con cupo (los de check-in 29 y 30 son los más nuevos).
     const destacados = await http().get('/api/vuelos/destacados').expect(200);
     expect(
       (destacados.body as { codigo: number }[]).map((d) => d.codigo),
-    ).toEqual([24, 23, 22, 21, 20, 19].map((n) => de(n)));
+    ).toEqual([30, 29, 24, 23, 22, 21].map((n) => de(n)));
   });
 
   it('B6.2: la hora de cada vuelo se muestra en la zona de su origen', async () => {
@@ -477,7 +478,7 @@ describe('seed:demo (e2e, B6)', () => {
 
     await sembrar();
 
-    expect(await contar('vuelo')).toBe(28);
+    expect(await contar('vuelo')).toBe(31);
     expect(await contar(`vuelo WHERE codigo_vuelo = ${manual.codigo}`)).toBe(0);
     expect(
       await contar(
@@ -1440,6 +1441,45 @@ describe('seed:demo (e2e, B6)', () => {
         0,
       );
     });
+  });
+
+  it('022, CL3: imprime la reserva del vuelo en 20 h y el check-in rápido la encuentra abierta, con los 3 viajeros sin check-in', async () => {
+    const resumen = await sembrar();
+    const compra = compraCheckInDemo(reservasDemo());
+    const documentos = compra.tiquetes.map((t) => t.documento);
+    const codigo = /reserva (R\d+) con los documentos/.exec(resumen)?.[1];
+    expect(codigo).toBeDefined();
+    for (const d of documentos) {
+      expect(resumen).toContain(d);
+    }
+    expect(await contar('checkin')).toBe(0);
+
+    const r = await http()
+      .post('/api/check-in/rapido')
+      .send({ codigoReserva: codigo, documento: documentos[0] })
+      .expect(200);
+    const cuerpo = r.body as {
+      estado: string;
+      viajeros: { estado: string }[];
+    };
+    expect(cuerpo.estado).toBe('DISPONIBLE');
+    expect(cuerpo.viajeros).toHaveLength(3);
+    expect(cuerpo.viajeros.every((v) => v.estado === 'ELEGIBLE')).toBe(true);
+
+    // Salidas: el vuelo 29 (3 días) aún no abre y el 31 (40 min) ya cerró.
+    const cod = await codigos();
+    const filas: { n: number; abre: boolean }[] = await ds.query(
+      `SELECT codigo_vuelo AS n,
+              salida - now() > interval '24 hours' AS abre
+       FROM vuelo WHERE codigo_vuelo = ANY($1) ORDER BY codigo_vuelo`,
+      [[cod[28], cod[29], cod[30]]],
+    );
+    expect(filas.map((f) => f.abre)).toEqual([true, false, false]);
+    expect(
+      await contar(
+        `vuelo WHERE codigo_vuelo = ${cod[30]} AND salida - now() < interval '1 hour'`,
+      ),
+    ).toBe(1);
   });
 
   it('el módulo de la semilla se compone sin AppModule ni correo', async () => {
