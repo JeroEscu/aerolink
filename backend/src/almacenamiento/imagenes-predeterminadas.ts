@@ -11,6 +11,12 @@ export const CARPETA_IMAGENES_SEMILLA = join(
   'imagenes',
 );
 
+/**
+ * Logotipo del pasabordo (plan 022 §7). Vive junto a las semillas, así se halla igual
+ * desde `src/` y desde `dist/`. No se sirve por HTTP ni lo sube `imagenes:subir`.
+ */
+export const RUTA_LOGO = join(CARPETA_IMAGENES_SEMILLA, 'logo.png');
+
 /** Imágenes predeterminadas por ciudad de destino (`<ciudad-normalizada>.<ext>`). */
 export const CARPETA_CIUDADES = join(CARPETA_IMAGENES_SEMILLA, 'ciudades');
 

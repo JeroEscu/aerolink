@@ -188,4 +188,79 @@ describe('CorreoService', () => {
     expect(() => servicio.enviar(CORREO)).not.toThrow();
     await servicio.esperarPendientes();
   });
+
+  describe('adjuntos (CK9)', () => {
+    const PDF = Buffer.from('%PDF-1.7 contenido secreto del pasabordo');
+    const CON_ADJUNTO = {
+      ...CORREO,
+      adjuntos: [{ nombre: 'pasabordo-R000123-14C.pdf', contenido: PDF }],
+    };
+
+    it('con brevo manda attachment con el nombre y el contenido en base64', async () => {
+      fetchSimulado.mockResolvedValue({ ok: true, status: 201 });
+      const servicio = crear('brevo');
+      servicio.enviar(CON_ADJUNTO);
+      await servicio.esperarPendientes();
+      const [, opciones] = fetchSimulado.mock.calls[0] as [
+        string,
+        { body: string },
+      ];
+      expect(JSON.parse(opciones.body)).toEqual({
+        sender: { email: 'no-responder@aerolink.test', name: 'Aerolink' },
+        to: [{ email: 'ana@correo.co' }],
+        subject: 'Bienvenida',
+        htmlContent: '<p>Hola</p>',
+        attachment: [
+          {
+            name: 'pasabordo-R000123-14C.pdf',
+            content: PDF.toString('base64'),
+          },
+        ],
+      });
+    });
+
+    it('con brevo y sin adjuntos (o con la lista vacía) el cuerpo no trae attachment', async () => {
+      fetchSimulado.mockResolvedValue({ ok: true, status: 201 });
+      const servicio = crear('brevo');
+      servicio.enviar(CORREO);
+      servicio.enviar({ ...CORREO, adjuntos: [] });
+      await servicio.esperarPendientes();
+      for (const llamada of fetchSimulado.mock.calls as [
+        string,
+        { body: string },
+      ][]) {
+        expect(JSON.parse(llamada[1].body)).not.toHaveProperty('attachment');
+      }
+    });
+
+    it('en consola imprime solo el nombre del adjunto, nunca su contenido', async () => {
+      const servicio = crear('consola');
+      servicio.enviar(CON_ADJUNTO);
+      await servicio.esperarPendientes();
+      const texto = (salida.mock.calls as unknown[][])
+        .map((c) => String(c[0]))
+        .join('');
+      expect(texto).toContain('Adjuntos: pasabordo-R000123-14C.pdf');
+      expect(texto).not.toContain('contenido secreto');
+      expect(texto).not.toContain(PDF.toString('base64'));
+      expect(fetchSimulado).not.toHaveBeenCalled();
+    });
+
+    it('en consola sin adjuntos no agrega la línea', async () => {
+      const servicio = crear('consola');
+      servicio.enviar(CORREO);
+      await servicio.esperarPendientes();
+      const texto = (salida.mock.calls as unknown[][])
+        .map((c) => String(c[0]))
+        .join('');
+      expect(texto).not.toContain('Adjuntos');
+    });
+
+    it('en memoria guarda el correo completo con el adjunto', async () => {
+      const servicio = crear('memoria');
+      servicio.enviar(CON_ADJUNTO);
+      await servicio.esperarPendientes();
+      expect(servicio.ultimoCorreo()?.adjuntos?.[0].contenido).toBe(PDF);
+    });
+  });
 });

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { CheckInModule } from '../check-in/check-in.module';
 import { CorreoModule } from '../correo/correo.module';
 import { VuelosModule } from '../vuelos/vuelos.module';
 import { CarritoController } from './carrito.controller';
@@ -16,7 +17,7 @@ import { ReservasService } from './reservas.service';
 import { TareaVencimientoService } from './tarea-vencimiento.service';
 
 @Module({
-  imports: [VuelosModule, CorreoModule],
+  imports: [VuelosModule, CorreoModule, CheckInModule],
   controllers: [
     ReservasController,
     CarritoController,

@@ -492,6 +492,7 @@ describe('MisViajesService.detalle de una compra (018)', () => {
       motivoNoCancelable:
         'Solo se puede cancelar hasta 1 hora antes de la salida. El vuelo sale hoy a las 10:00, en menos de 1 hora.',
       reintegroPrevisto: null,
+      conCheckin: false,
     });
     // Sin consultar la tarjeta: no hay vista previa del reintegro.
     expect(
@@ -763,5 +764,126 @@ describe('MisViajesService.detalle de fuerza mayor elegida por el cliente (020)'
     expect(d.etiqueta).toBe('CANCELADA_AEROLINEA');
     expect(d.solucion).toBeNull();
     expect(d.reembolsoAutomatico).toBeNull();
+  });
+});
+
+describe('MisViajesService.detalle: check-in por viajero (HU-23)', () => {
+  const vuelo = {
+    codigo_vuelo: 1001,
+    tipo: 'NACIONAL',
+    estado: 'PROGRAMADO',
+    salida: new Date('2026-12-01T15:00:00.000Z'),
+    llegada: new Date('2026-12-01T16:00:00.000Z'),
+    duracion_minutos: 60,
+    origen: 'Pereira',
+    zona_origen: 'America/Bogota',
+    destino: 'Bogotá',
+    zona_destino: 'America/Bogota',
+    promocion: null,
+    costo_economica: '210000',
+    costo_primera: '400000',
+    precio_economica: '210000',
+    precio_primera: '400000',
+  };
+  const reserva = (estado: string, porSalir: boolean) => ({
+    id_reserva: 'r1',
+    codigo_reserva: 'R000001',
+    estado,
+    codigo_vuelo: 1001,
+    fecha_creacion: new Date('2026-11-19T10:00:00.000Z'),
+    fecha_vencimiento: null,
+    fecha_cancelacion: estado === 'CANCELADA' ? new Date() : null,
+    fecha_pago: new Date('2026-11-19T10:00:00.000Z'),
+    vencida: null,
+    por_salir: porSalir,
+    ahora: new Date('2026-11-30T15:00:00.000Z'),
+  });
+  const tiquete = (
+    id: string,
+    nombres: string,
+    numeroSilla: number | null,
+    hecho: boolean,
+  ) => ({
+    id_tiquete: id,
+    id_viajero: `v-${id}`,
+    clase: 'ECONOMICA',
+    precio: '210000',
+    porcentaje_descuento: 0,
+    nombres,
+    apellidos: 'Gómez',
+    tipo_documento: 'CEDULA_CIUDADANIA',
+    documento: '123456',
+    numero_silla: numeroSilla,
+    checkin_hecho: hecho,
+  });
+  const detalle = (
+    estadoReserva: string,
+    porSalir: boolean,
+    tiquetes: unknown[],
+    estadoVuelo = 'PROGRAMADO',
+  ) => {
+    const { servicio, query } = crear({
+      'WITH RECURSIVE': [],
+      'FROM reserva r': [reserva(estadoReserva, porSalir)],
+      'FROM tiquete t': tiquetes,
+      'FROM vuelo v': [{ ...vuelo, estado: estadoVuelo }],
+    });
+    return { promesa: servicio.detalle('c1', 'r1'), query };
+  };
+
+  it('trae idTiquete, la silla en fila y letra y el check-in de cada viajero de una compra vigente', async () => {
+    const { promesa } = detalle('PAGADA', true, [
+      tiquete('t1', 'Ana', 64, true),
+      tiquete('t2', 'Luis', 65, false),
+      tiquete('t3', 'Mateo', null, false),
+    ]);
+    const d = await promesa;
+    expect(d.etiqueta).toBe('PAGADA');
+    expect(d.viajeros.map((v) => [v.idTiquete, v.silla, v.checkin])).toEqual([
+      ['t1', '14C', 'CONFIRMADO'],
+      ['t2', '14D', 'PENDIENTE'],
+      ['t3', null, 'PENDIENTE'],
+    ]);
+  });
+
+  it('el check-in del viajero es nulo si la compra no está vigente (cancelada o realizada)', async () => {
+    const cancelada = await detalle('CANCELADA', true, [
+      tiquete('t1', 'Ana', null, false),
+    ]).promesa;
+    expect(cancelada.viajeros[0].checkin).toBeNull();
+    const realizada = await detalle(
+      'PAGADA',
+      false,
+      [tiquete('t1', 'Ana', 64, true)],
+      'REALIZADO',
+    ).promesa;
+    expect(realizada.etiqueta).toBe('REALIZADA');
+    expect(realizada.viajeros[0]).toMatchObject({
+      checkin: null,
+      silla: '14C',
+    });
+  });
+
+  it('la vista previa de cancelar avisa con conCheckin si algún viajero ya hizo el check-in', async () => {
+    const con = await detalle('PAGADA', true, [
+      tiquete('t1', 'Ana', 64, true),
+      tiquete('t2', 'Luis', 65, false),
+    ]).promesa;
+    expect(con.cancelacionCompra?.conCheckin).toBe(true);
+    const sin = await detalle('PAGADA', true, [tiquete('t1', 'Ana', 64, false)])
+      .promesa;
+    expect(sin.cancelacionCompra?.conCheckin).toBe(false);
+  });
+
+  it('lee el check-in en la misma consulta de los tiquetes (sin N+1)', async () => {
+    const { promesa, query } = detalle('PAGADA', true, [
+      tiquete('t1', 'Ana', 64, true),
+      tiquete('t2', 'Luis', 65, false),
+    ]);
+    await promesa;
+    const consultas = query.mock.calls
+      .map(([sql]) => String(sql))
+      .filter((sql) => sql.includes("c.estado = 'CONFIRMADO'"));
+    expect(consultas).toHaveLength(1);
   });
 });

@@ -1,5 +1,6 @@
 import { Clase } from '../../common/enums/clase.enum';
 import type { EtiquetaReserva } from '../dominio/reglas-reserva';
+import { HoraVueloDto } from '../../vuelos/dto/hora-vuelo.dto';
 import { VueloListaReservaDto } from './reserva.dto';
 import { ReintegroDto, ReservaDto } from './reserva.dto';
 
@@ -22,6 +23,29 @@ export class CompraConfirmadaDto {
   tarjeta: TarjetaCompraDto;
 }
 
+/** Un viajero con el check-in confirmado, para «Descargar pasabordo» (HU23-V13). */
+export class PasabordoCompraDto {
+  idTiquete: string;
+  nombre: string;
+  /** Fila y letra, «14C». */
+  silla: string;
+}
+
+/**
+ * Check-in de una compra (HU-23, CK5): `DISPONIBLE` muestra «Check-in online»;
+ * `NO_HABILITADO`, la fecha de apertura; `COMPLETO`, «Descargar pasabordo»;
+ * `NO_APLICA` si el vuelo se canceló o la ventana ya cerró.
+ */
+export class CheckinCompraDto {
+  estado: 'DISPONIBLE' | 'NO_HABILITADO' | 'COMPLETO' | 'NO_APLICA';
+  /** Solo en `NO_HABILITADO`, en la zona del origen. */
+  apertura: HoraVueloDto | null;
+  /** Algún viajero ya hizo el check-in. */
+  conCheckin: boolean;
+  /** Los viajeros con el check-in confirmado, con su silla. */
+  pasabordos: PasabordoCompraDto[];
+}
+
 /** Una compra en la pestaña Compras de «Mis viajes». */
 export class CompraListaDto {
   id: string;
@@ -37,6 +61,7 @@ export class CompraListaDto {
   etiqueta: EtiquetaCompra;
   /** ISO 8601: hasta cuándo puede elegir la solución; nulo si no es ELIGE_SOLUCION. */
   plazoSolucion: string | null;
+  checkin: CheckinCompraDto;
 }
 
 /** Respuesta de GET /api/compras. */

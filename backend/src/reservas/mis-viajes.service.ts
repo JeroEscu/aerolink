@@ -7,6 +7,7 @@ import { CODIGOS_ERROR } from '../common/errores/codigos-error';
 import { ErrorApi } from '../common/errores/error-api';
 import { motivoDeContenidoCancelacion } from '../noticias/plantillas-noticia';
 import { efectivamenteProgramado } from '../vuelos/dominio/estado-efectivo';
+import { etiquetaSilla } from '../check-in/dominio/cabina';
 import { ultimos4 } from '../finanzas/dominio/reglas-billetera';
 import { horaVuelo } from '../vuelos/dominio/hora-vuelo';
 import { enPlazo, plazoSolucion } from '../vuelos/dominio/pendiente-solucion';
@@ -82,6 +83,10 @@ interface FilaTiquete {
   apellidos: string;
   tipo_documento: string;
   documento: string;
+  /** `silla.numero` del tiquete; nulo si no tiene silla. */
+  numero_silla: number | null;
+  /** Tiene un `CHECKIN` CONFIRMADO. */
+  checkin_hecho: boolean;
 }
 
 interface FilaLista {
@@ -280,9 +285,13 @@ export class MisViajesService {
               trunc(ra.monto_reintegrado)::text AS res_monto,
               ra.codigo_vuelo_nuevo AS res_vuelo_nuevo, ra.automatica AS res_automatica,
               (ra.fecha = n.fecha_publicacion) AS res_sin_ventana,
-              vj.nombres, vj.apellidos, vj.tipo_documento, vj.documento
+              vj.nombres, vj.apellidos, vj.tipo_documento, vj.documento,
+              s.numero AS numero_silla,
+              EXISTS (SELECT 1 FROM checkin c
+                      WHERE c.id_tiquete = t.id_tiquete AND c.estado = 'CONFIRMADO') AS checkin_hecho
        FROM tiquete t
        JOIN viajero vj ON vj.id_viajero = t.id_viajero
+       LEFT JOIN silla s ON s.id_silla = t.id_silla
        LEFT JOIN resolucion_afectacion ra ON ra.id_tiquete = t.id_tiquete
        LEFT JOIN noticia n ON n.codigo_vuelo = $2 AND n.tipo = 'CANCELACION'
        WHERE t.id_reserva = $1
@@ -340,11 +349,23 @@ export class MisViajesService {
       vuelo: aVueloReservaDto(vuelo),
       clase,
       viajeros: tiquetes.map((t) => ({
+        idTiquete: t.id_tiquete,
         nombres: t.nombres,
         apellidos: t.apellidos,
         tipoDocumento: t.tipo_documento,
         documento: t.documento,
         solucion: soluciones.get(t.id_tiquete) ?? null,
+        silla:
+          typeof t.numero_silla === 'number'
+            ? etiquetaSilla(vuelo.tipo, t.numero_silla)
+            : null,
+        // Solo en una compra vigente (PAGADA con el vuelo por salir); en las demás, nulo.
+        checkin:
+          etiqueta === 'PAGADA'
+            ? t.checkin_hecho
+              ? 'CONFIRMADO'
+              : 'PENDIENTE'
+            : null,
       })),
       precioTiquete: tiquetes[0].precio,
       porcentajeDescuento: tiquetes[0].porcentaje_descuento,
@@ -617,6 +638,7 @@ export class MisViajesService {
     ahora: Date,
   ): Promise<CancelacionCompraDto> {
     const salida = new Date(vuelo.salida);
+    const conCheckin = tiquetes.some((t) => t.checkin_hecho);
     if (!compraCancelable(salida, ahora)) {
       return {
         cancelable: false,
@@ -627,6 +649,7 @@ export class MisViajesService {
           ahora,
         ),
         reintegroPrevisto: null,
+        conCheckin,
       };
     }
     const tarjeta = await tarjetaDeCompra(
@@ -634,6 +657,7 @@ export class MisViajesService {
       tiquetes.map((t) => t.id_tiquete),
     );
     return {
+      conCheckin,
       cancelable: true,
       motivoNoCancelable: null,
       reintegroPrevisto: tarjeta

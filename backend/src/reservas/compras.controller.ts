@@ -6,11 +6,17 @@ import {
   ParseUUIDPipe,
   Post,
   Query,
+  StreamableFile,
 } from '@nestjs/common';
 import { Roles } from '../auth/decoradores/roles.decorator';
 import { UsuarioActual } from '../auth/decoradores/usuario-actual.decorator';
 import type { UsuarioAutenticado } from '../auth/usuario-autenticado';
 import { TipoUsuario } from '../common/enums/tipo-usuario.enum';
+import {
+  comoDescarga,
+  IdTiqueteCheckin,
+} from '../check-in/check-in.controller';
+import { CheckInService } from '../check-in/check-in.service';
 import { CODIGOS_ERROR } from '../common/errores/codigos-error';
 import { ErrorApi } from '../common/errores/error-api';
 import { CancelacionCompraService } from './cancelacion-compra.service';
@@ -36,6 +42,7 @@ export class ComprasController {
   constructor(
     private readonly compras: ComprasService,
     private readonly cancelacion: CancelacionCompraService,
+    private readonly checkIn: CheckInService,
   ) {}
 
   @Get()
@@ -53,5 +60,17 @@ export class ComprasController {
     @Param('id', IdCompra) id: string,
   ): Promise<CompraCanceladaDto> {
     return this.cancelacion.cancelar(usuario.id, id);
+  }
+
+  /** Pasabordo de un viajero de la compra, para el comprador (HU-23, K7). */
+  @Get(':id/tiquetes/:idTiquete/pasabordo')
+  async pasabordo(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Param('id', IdCompra) id: string,
+    @Param('idTiquete', IdTiqueteCheckin) idTiquete: string,
+  ): Promise<StreamableFile> {
+    return comoDescarga(
+      await this.checkIn.descargarDelComprador(usuario.id, id, idTiquete),
+    );
   }
 }
