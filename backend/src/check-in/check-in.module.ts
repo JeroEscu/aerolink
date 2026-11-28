@@ -7,6 +7,7 @@ import { CheckInService } from './check-in.service';
 import { CorreosCheckinService } from './correos-check-in';
 import { IntentosCheckinService } from './intentos-check-in.service';
 import { PasabordoService } from './pasabordo.service';
+import { SillasService } from './sillas.service';
 import { TokenCheckinService } from './token-check-in.service';
 
 /** Check-in y silla (HU-23, HU-24). `AuthModule` aporta el `JwtService` del token de check-in. */
@@ -15,6 +16,7 @@ import { TokenCheckinService } from './token-check-in.service';
   controllers: [CheckInController],
   providers: [
     CheckInService,
+    SillasService,
     TokenCheckinService,
     IntentosCheckinService,
     PasabordoService,

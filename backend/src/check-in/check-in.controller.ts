@@ -7,6 +7,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   Req,
   StreamableFile,
 } from '@nestjs/common';
@@ -26,11 +27,14 @@ import {
   PasabordoDescargable,
 } from './check-in.service';
 import { BuscarReservaDto } from './dto/buscar-reserva.dto';
+import { CambiarSillaDto, CambioSillaDto } from './dto/cambiar-silla.dto';
+import { MapaSillasDto } from './dto/mapa-sillas.dto';
 import { IniciarCheckinDto } from './dto/iniciar-check-in.dto';
 import {
   AvanceCheckinDto,
   ResumenCheckinDto,
 } from './dto/resumen-check-in.dto';
+import { MENSAJE_VIAJERO_NO_ENCONTRADO, SillasService } from './sillas.service';
 
 /** Cabecera con el token de check-in; nunca `Authorization`, para no chocar con la sesión (plan §4.1). */
 export const CABECERA_TOKEN_CHECKIN = 'x-checkin-token';
@@ -55,6 +59,16 @@ export const IdTiqueteCheckin = new ParseUUIDPipe({
     ),
 });
 
+/** Un id que no es UUID no es de ningún viajero del check-in: 404 en español. */
+export const IdViajeroCheckin = new ParseUUIDPipe({
+  exceptionFactory: () =>
+    new ErrorApi(
+      404,
+      CODIGOS_ERROR.NO_ENCONTRADO,
+      MENSAJE_VIAJERO_NO_ENCONTRADO,
+    ),
+});
+
 /** El PDF como descarga (`Content-Disposition: attachment`). */
 export function comoDescarga(p: PasabordoDescargable): StreamableFile {
   return new StreamableFile(p.pdf, {
@@ -70,7 +84,10 @@ export function comoDescarga(p: PasabordoDescargable): StreamableFile {
  */
 @Controller()
 export class CheckInController {
-  constructor(private readonly checkIn: CheckInService) {}
+  constructor(
+    private readonly checkIn: CheckInService,
+    private readonly sillas: SillasService,
+  ) {}
 
   /** Check-in rápido: código de reserva y documento de un viajero (CK3). */
   @Post('check-in/rapido')
@@ -123,6 +140,32 @@ export class CheckInController {
     @UsuarioActual() usuario: UsuarioAutenticado | undefined,
   ): Promise<AvanceCheckinDto> {
     return this.checkIn.confirmar(token, usuario);
+  }
+
+  /** Mapa de la cabina de un tiquete del token, para cambiar su silla (HU-24, SL3, SL5). */
+  @Get('check-in/tiquetes/:idTiquete/mapa')
+  @Publico()
+  @IdentidadOpcional()
+  mapa(
+    @Headers(CABECERA_TOKEN_CHECKIN) token: string | undefined,
+    @UsuarioActual() usuario: UsuarioAutenticado | undefined,
+    @Param('idTiquete', IdViajeroCheckin) idTiquete: string,
+  ): Promise<MapaSillasDto> {
+    return this.sillas.mapa(token, usuario, idTiquete);
+  }
+
+  /** Cambio de silla único entre «Iniciar» y «Confirmar» (SL1). */
+  @Put('check-in/tiquetes/:idTiquete/silla')
+  @Publico()
+  @IdentidadOpcional()
+  @HttpCode(200)
+  cambiarSilla(
+    @Headers(CABECERA_TOKEN_CHECKIN) token: string | undefined,
+    @UsuarioActual() usuario: UsuarioAutenticado | undefined,
+    @Param('idTiquete', IdViajeroCheckin) idTiquete: string,
+    @Body() dto: CambiarSillaDto,
+  ): Promise<CambioSillaDto> {
+    return this.sillas.cambiar(token, usuario, idTiquete, dto.silla);
   }
 
   /** Descarga del pasabordo con el token de la reserva (clarificación 2). */

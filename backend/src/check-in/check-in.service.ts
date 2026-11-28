@@ -4,7 +4,6 @@ import { randomBytes } from 'node:crypto';
 import { DataSource, EntityManager } from 'typeorm';
 import type { UsuarioAutenticado } from '../auth/usuario-autenticado';
 import { Clase } from '../common/enums/clase.enum';
-import { TipoUsuario } from '../common/enums/tipo-usuario.enum';
 import { CODIGOS_ERROR } from '../common/errores/codigos-error';
 import { ErrorApi } from '../common/errores/error-api';
 import { MENSAJE_RESERVA_NO_ENCONTRADA } from '../reservas/mis-viajes.service';
@@ -35,6 +34,13 @@ import type {
 import { IntentosCheckinService } from './intentos-check-in.service';
 import { nombreArchivoPasabordo, PasabordoService } from './pasabordo.service';
 import { CargaCheckin, TokenCheckinService } from './token-check-in.service';
+import {
+  MENSAJE_INICIA_DE_NUEVO,
+  bloquearVueloYReservaCheckin,
+  cargarCompraDelToken,
+  checkinNoDisponible,
+  exigirSesionCheckin,
+} from './transaccion-check-in';
 
 export const MENSAJE_DEMASIADOS_INTENTOS =
   'Hiciste demasiados intentos seguidos. Espera unos minutos y vuelve a intentarlo.';
@@ -42,10 +48,7 @@ export const MENSAJE_RESERVA_NO_COINCIDE =
   'El código o el documento no coinciden con una reserva';
 export const MENSAJE_SIN_PAGAR = 'Esta reserva aún no está pagada';
 export const MENSAJE_RESERVA_CANCELADA = 'Esta reserva fue cancelada';
-export const MENSAJE_INICIA_DE_NUEVO =
-  'Inicia el check-in otra vez para asignar la silla.';
 export const MENSAJE_PASABORDO_NO_ENCONTRADO = 'No encontramos ese pasabordo.';
-const MENSAJE_SIN_PERMISO = 'No tienes permiso para realizar esta acción.';
 
 /** `{ pdf, nombre }` de una descarga. */
 export interface PasabordoDescargable {
@@ -189,7 +192,7 @@ export class CheckInService {
     dto: IniciarCheckinDto,
   ): Promise<AvanceCheckinDto> {
     const carga = await this.tokens.verificar(token);
-    this.exigirSesion(carga, usuario);
+    exigirSesionCheckin(carga, usuario);
     if (carga.mod === 'RAPIDO' && this.intentos.estaBloqueada(ip)) {
       throw this.demasiadosIntentos();
     }
@@ -223,9 +226,9 @@ export class CheckInService {
     usuario: UsuarioAutenticado | undefined,
   ): Promise<AvanceCheckinDto> {
     const carga = await this.tokens.verificar(token);
-    this.exigirSesion(carga, usuario);
+    exigirSesionCheckin(carga, usuario);
     if (!carga.tiq || carga.tiq.length === 0) {
-      throw this.noDisponible(MENSAJE_INICIA_DE_NUEVO);
+      throw checkinNoDisponible(MENSAJE_INICIA_DE_NUEVO);
     }
     const confirmado = await this.dataSource.transaction((manager) =>
       this.confirmarEnTransaccion(manager, carga),
@@ -249,7 +252,7 @@ export class CheckInService {
     idTiquete: string,
   ): Promise<PasabordoDescargable> {
     const carga = await this.tokens.verificar(token);
-    this.exigirSesion(carga, usuario);
+    exigirSesionCheckin(carga, usuario);
     return this.generarDescarga(idTiquete, { idReserva: carga.res });
   }
 
@@ -288,12 +291,12 @@ export class CheckInService {
     carga: CargaCheckin,
     dto: IniciarCheckinDto,
   ) {
-    await this.bloquearVueloYReserva(manager, carga.res);
+    await bloquearVueloYReservaCheckin(manager, this.disponibilidad, carga.res);
     const ahora = await ahoraDeLaBase(manager);
-    const compra = await this.cargarOFallar(manager, carga);
+    const compra = await cargarCompraDelToken(manager, carga);
     const estado = estadoDeLaCompra(compra, ahora);
     if (estado !== 'DISPONIBLE' && estado !== 'COMPLETO') {
-      throw this.noDisponible(motivoDeLaCompra(compra, estado) ?? '');
+      throw checkinNoDisponible(motivoDeLaCompra(compra, estado) ?? '');
     }
 
     const porId = new Map(compra.tiquetes.map((t) => [t.idTiquete, t]));
@@ -312,7 +315,7 @@ export class CheckInService {
         );
       }
       if (t.hecho) {
-        throw this.noDisponible(mensajeYaHecho(t.nombre), i);
+        throw checkinNoDisponible(mensajeYaHecho(t.nombre), i);
       }
     }
 
@@ -333,7 +336,7 @@ export class CheckInService {
       }
     }
 
-    const actualizada = await this.cargarOFallar(manager, carga);
+    const actualizada = await cargarCompraDelToken(manager, carga);
     return viajerosCheckin(actualizada, estadoDeLaCompra(actualizada, ahora));
   }
 
@@ -382,24 +385,24 @@ export class CheckInService {
     manager: EntityManager,
     carga: CargaCheckin,
   ): Promise<Confirmado> {
-    await this.bloquearVueloYReserva(manager, carga.res);
+    await bloquearVueloYReservaCheckin(manager, this.disponibilidad, carga.res);
     const ahora = await ahoraDeLaBase(manager);
-    const compra = await this.cargarOFallar(manager, carga);
+    const compra = await cargarCompraDelToken(manager, carga);
     const estado = estadoDeLaCompra(compra, ahora);
     if (estado !== 'DISPONIBLE' && estado !== 'COMPLETO') {
-      throw this.noDisponible(this.mensajeAlConfirmar(compra, estado));
+      throw checkinNoDisponible(this.mensajeAlConfirmar(compra, estado));
     }
     const porId = new Map(compra.tiquetes.map((t) => [t.idTiquete, t]));
     const tiquetes = (carga.tiq ?? []).map((v) => {
       const t = porId.get(v.id);
       if (!t) {
-        throw this.noDisponible(MENSAJE_INICIA_DE_NUEVO);
+        throw checkinNoDisponible(MENSAJE_INICIA_DE_NUEVO);
       }
       if (t.hecho) {
-        throw this.noDisponible(mensajeYaHecho(t.nombre));
+        throw checkinNoDisponible(mensajeYaHecho(t.nombre));
       }
       if (t.idSilla === null) {
-        throw this.noDisponible(MENSAJE_INICIA_DE_NUEVO);
+        throw checkinNoDisponible(MENSAJE_INICIA_DE_NUEVO);
       }
       return { id: t.idTiquete, correo: v.correo };
     });
@@ -416,7 +419,7 @@ export class CheckInService {
         ],
       );
     }
-    const actualizada = await this.cargarOFallar(manager, carga);
+    const actualizada = await cargarCompraDelToken(manager, carga);
     return {
       compra: actualizada,
       idsTiquete: tiquetes.map((t) => t.id),
@@ -438,62 +441,6 @@ export class CheckInService {
       return `El check-in de este vuelo cerró entre un paso y el otro (${h.fecha} a las ${h.hora}, hora de ${h.ciudad}, ${h.zona}). No se confirmó ningún pasabordo; tus sillas siguen asignadas.`;
     }
     return motivoDeLaCompra(compra, estado) ?? '';
-  }
-
-  /**
-   * Bloquea en el orden de BD-6: el vuelo en modo compartido (SL4) y después la
-   * fila de la reserva. El vuelo de una reserva no cambia, así que se lee antes
-   * sin bloquear.
-   */
-  private async bloquearVueloYReserva(
-    manager: EntityManager,
-    idReserva: string,
-  ): Promise<void> {
-    const previas: { codigo_vuelo: number }[] = await manager.query(
-      `SELECT codigo_vuelo FROM reserva WHERE id_reserva = $1`,
-      [idReserva],
-    );
-    if (previas.length === 0) {
-      throw this.vencido();
-    }
-    await this.disponibilidad.bloquearVueloCompartido(
-      manager,
-      previas[0].codigo_vuelo,
-    );
-    await manager.query(
-      `SELECT id_reserva FROM reserva WHERE id_reserva = $1 FOR UPDATE`,
-      [idReserva],
-    );
-  }
-
-  /** Relee la compra del token dentro de la transacción; con el identificado, comprueba el dueño. */
-  private async cargarOFallar(
-    manager: EntityManager,
-    carga: CargaCheckin,
-  ): Promise<CompraCheckin> {
-    const compra = await cargarCompraCheckin(manager, carga.res);
-    if (!compra) {
-      throw this.vencido();
-    }
-    if (carga.mod === 'IDENTIFICADO' && compra.idCliente !== carga.cli) {
-      throw this.prohibido();
-    }
-    return compra;
-  }
-
-  /** Con un token IDENTIFICADO, la petición debe traer la sesión del mismo cliente (plan §4.1). */
-  private exigirSesion(
-    carga: CargaCheckin,
-    usuario: UsuarioAutenticado | undefined,
-  ): void {
-    if (
-      carga.mod === 'IDENTIFICADO' &&
-      (!usuario ||
-        usuario.tipo !== TipoUsuario.CLIENTE ||
-        usuario.id !== carga.cli)
-    ) {
-      throw this.prohibido();
-    }
   }
 
   private async resumen(
@@ -559,31 +506,6 @@ export class CheckInService {
       404,
       CODIGOS_ERROR.NO_ENCONTRADO,
       MENSAJE_RESERVA_NO_ENCONTRADA,
-    );
-  }
-
-  private prohibido(): ErrorApi {
-    return new ErrorApi(403, CODIGOS_ERROR.PROHIBIDO, MENSAJE_SIN_PERMISO);
-  }
-
-  /** La reserva del token ya no existe: el token no sirve. */
-  private vencido(): ErrorApi {
-    return new ErrorApi(
-      409,
-      CODIGOS_ERROR.CHECKIN_VENCIDO,
-      'Tu check-in se venció. Busca tu reserva otra vez.',
-    );
-  }
-
-  /** 409 con el motivo; `bloque` apunta al viajero cuando el motivo es de uno solo. */
-  private noDisponible(mensaje: string, bloque?: number): ErrorApi {
-    return new ErrorApi(
-      409,
-      CODIGOS_ERROR.CHECKIN_NO_DISPONIBLE,
-      mensaje,
-      bloque === undefined
-        ? undefined
-        : [{ campo: `bloques.${bloque}`, mensaje }],
     );
   }
 
