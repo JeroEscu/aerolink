@@ -29,13 +29,24 @@
     <h1 class="titulo-pagina" #titulo tabindex="-1">Mensaje de {{ d.cliente.nombre }}</h1>
     <p class="usuario">&#64;{{ d.cliente.usuario }}</p>
 
+    @if (marcada()) {
+      <app-aviso tipo="exito">Mensaje marcado como respondido.</app-aviso>
+    }
     @if (enviada()) {
-      <app-aviso tipo="exito">Respuesta enviada. El mensaje ahora está como «Respondido».</app-aviso>
+      <app-aviso tipo="exito"
+        >Respuesta enviada. El mensaje ahora está como «Respondido».</app-aviso
+      >
     }
 
     <div class="muro">
-      <p class="muro__linea">Muro del cliente · solo se responde el mensaje pendiente</p>
-      <app-muro-mensajes [mensajes]="muro()" [resaltado]="d.mensaje.id" etiqueta="Muro del cliente" />
+      <p class="muro__linea">Muro del cliente · abre otro mensaje para verlo o responderlo</p>
+      <app-muro-mensajes
+        [mensajes]="muro()"
+        [resaltado]="d.mensaje.id"
+        [enlaceDe]="enlaceDe"
+        [estadoEnlace]="estadoEnlace"
+        etiqueta="Muro del cliente"
+      />
     </div>
 
     @if (conCaja()) {
@@ -74,20 +85,37 @@
             {{ largo().toLocaleString('es-CO') }}/{{ maximo }}
           </p>
         </div>
-        <button
-          mat-flat-button
-          type="submit"
-          class="respuesta__enviar"
-          [disabled]="inactivo()"
-          [attr.aria-busy]="enviando()"
-        >
-          @if (enviando()) {
-            <mat-spinner diameter="20" aria-hidden="true" />
-          } @else {
-            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">send</mat-icon>
-          }
-          {{ enviando() ? 'Enviando…' : 'Enviar respuesta' }}
-        </button>
+        <div class="respuesta__acciones">
+          <button
+            mat-flat-button
+            type="submit"
+            class="respuesta__enviar"
+            [disabled]="inactivo()"
+            [attr.aria-busy]="enviando()"
+          >
+            @if (enviando()) {
+              <mat-spinner diameter="20" aria-hidden="true" />
+            } @else {
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">send</mat-icon>
+            }
+            {{ enviando() ? 'Enviando…' : 'Enviar respuesta' }}
+          </button>
+          <button
+            mat-stroked-button
+            type="button"
+            class="respuesta__marcar"
+            [disabled]="marcarInactivo()"
+            [attr.aria-busy]="marcando()"
+            (click)="marcar()"
+          >
+            @if (marcando()) {
+              <mat-spinner diameter="20" aria-hidden="true" />
+            } @else {
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">done_all</mat-icon>
+            }
+            {{ marcando() ? 'Marcando…' : 'Marcar como respondido' }}
+          </button>
+        </div>
       </form>
     } @else {
       <a mat-stroked-button class="volver" [routerLink]="volverA">

@@ -123,6 +123,7 @@ const fila = (n: number, extra: Record<string, unknown> = {}) => ({
   apellidos_cliente: 'Pérez',
   nombres: null,
   apellidos: null,
+  sin_respuesta: false,
   ...extra,
 });
 
@@ -142,6 +143,7 @@ describe('MensajesAdminService.bandeja (MS5)', () => {
           extracto: 'Texto largo 1',
           estado: 'PENDIENTE',
           respondidoPor: null,
+          sinRespuesta: false,
         },
       ],
       total: 12,
@@ -162,6 +164,25 @@ describe('MensajesAdminService.bandeja (MS5)', () => {
     expect(consulta.parametros).toEqual(['RESPONDIDO', 10, 10]);
     expect(pagina.elementos[0].respondidoPor).toBe('Luis Mora');
     expect(pagina.pagina).toBe(2);
+  });
+
+  it('una marca sale con `sinRespuesta` y el nombre de quien marcó (MS7)', async () => {
+    const { servicio } = crear({
+      total: 1,
+      bandeja: [
+        fila(1, {
+          estado: 'RESPONDIDO',
+          nombres: 'Luis',
+          apellidos: 'Mora',
+          sin_respuesta: true,
+        }),
+      ],
+    });
+    const pagina = await servicio.bandeja({ estado: 'RESPONDIDO' });
+    expect(pagina.elementos[0]).toMatchObject({
+      respondidoPor: 'Luis Mora',
+      sinRespuesta: true,
+    });
   });
 
   it('una página fuera de rango trae elementos vacíos', async () => {
@@ -291,5 +312,85 @@ describe('MensajesAdminService.responder (MS3)', () => {
     await expect(
       servicio.responder('a', ID, { contenido: 'x' }),
     ).rejects.toThrow('boom');
+  });
+});
+
+const marcada = filaMuro({
+  estado: 'RESPONDIDO',
+  id_respuesta: 'r1',
+  contenido_respuesta: null,
+  fecha_respuesta: FECHA,
+  nombres: 'Luis',
+  apellidos: 'Mora',
+});
+
+describe('MensajesAdminService.marcar (MS7)', () => {
+  it('actualiza condicionado, inserta una respuesta de contenido nulo y no envía correo', async () => {
+    const { servicio, sentencias, enviar } = crear({ mensaje: marcada });
+    const resultado = await servicio.marcar('a1', ID);
+    expect(sentencias[0].texto).toContain(
+      "WHERE id_mensaje = $1 AND id_mensaje_original IS NULL AND estado = 'PENDIENTE'",
+    );
+    expect(sentencias[1].texto).toMatch(/^INSERT INTO mensaje/);
+    expect(sentencias[1].parametros).toEqual(['c1', 'a1', ID, null]);
+    expect(sentencias.some((s) => s.texto.startsWith('SELECT correo'))).toBe(
+      false,
+    );
+    expect(resultado.estado).toBe('RESPONDIDO');
+    expect(resultado.respuesta).toBeNull();
+    expect(resultado.marcado).toEqual({
+      por: 'Luis Mora',
+      fechaHora: FECHA.toISOString(),
+    });
+    expect(enviar).not.toHaveBeenCalled();
+  });
+
+  it('409 con el nombre de quien respondió o marcó primero', async () => {
+    const { servicio, enviar } = crear({ actualizadas: [], mensaje: marcada });
+    await expect(servicio.marcar('a2', ID)).rejects.toMatchObject({
+      estadoHttp: 409,
+      codigo: 'MENSAJE_YA_RESPONDIDO',
+      message: 'Este mensaje ya fue respondido por Luis Mora',
+    });
+    expect(enviar).not.toHaveBeenCalled();
+  });
+
+  it('responder un mensaje ya marcado da 409', async () => {
+    const { servicio, enviar } = crear({ actualizadas: [], mensaje: marcada });
+    await expect(
+      servicio.responder('a2', ID, { contenido: 'Tarde' }),
+    ).rejects.toMatchObject({
+      estadoHttp: 409,
+      message: 'Este mensaje ya fue respondido por Luis Mora',
+    });
+    expect(enviar).not.toHaveBeenCalled();
+  });
+
+  it('404 si no existe o es una respuesta, y si el id no es UUID', async () => {
+    const { servicio } = crear({ actualizadas: [], mensaje: null });
+    await expect(servicio.marcar('a', ID)).rejects.toMatchObject({
+      estadoHttp: 404,
+      codigo: 'NO_ENCONTRADO',
+    });
+    await expect(servicio.marcar('a', 'no-uuid')).rejects.toMatchObject({
+      estadoHttp: 404,
+    });
+  });
+
+  it('traduce el 23505 del índice único a 409', async () => {
+    const fallo = new QueryFailedError('INSERT', [], {
+      code: '23505',
+      constraint: 'uq_mensaje_respuesta',
+    } as unknown as Error);
+    const { servicio, enviar } = crear({
+      fallaInsert: fallo,
+      mensaje: marcada,
+    });
+    await expect(servicio.marcar('a2', ID)).rejects.toMatchObject({
+      estadoHttp: 409,
+      codigo: 'MENSAJE_YA_RESPONDIDO',
+      message: 'Este mensaje ya fue respondido por Luis Mora',
+    });
+    expect(enviar).not.toHaveBeenCalled();
   });
 });

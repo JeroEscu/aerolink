@@ -90,9 +90,21 @@ app-aviso {
   font-weight: 700;
 }
 
-.respuesta__enviar,
 .volver {
   align-self: flex-start;
+}
+
+// «Enviar respuesta» (principal) primero; en móvil los dos a lo ancho.
+.respuesta__acciones {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+@media (min-width: 600px) {
+  .respuesta__acciones {
+    flex-direction: row;
+  }
 }
 
 .volver {

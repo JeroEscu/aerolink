@@ -39,6 +39,8 @@ interface FilaBandeja {
   apellidos_cliente: string | null;
   nombres: string | null;
   apellidos: string | null;
+  /** La respuesta existe y no tiene texto: se marcó sin responder (MS7). */
+  sin_respuesta: boolean;
 }
 
 interface DuenoMensaje {
@@ -46,6 +48,12 @@ interface DuenoMensaje {
   usuario: string;
   nombres: string | null;
   apellidos: string | null;
+}
+
+/** Resultado de atender un mensaje; `correo` va vacío en una marca (no se envía). */
+interface Atencion {
+  fila: FilaMuro;
+  correo: string;
 }
 
 const INDICE_UNICO_RESPUESTA = 'uq_mensaje_respuesta';
@@ -71,7 +79,8 @@ export class MensajesAdminService {
     const filas: FilaBandeja[] = await this.dataSource.query(
       `SELECT m.id_mensaje, m.contenido, m.fecha_hora, m.estado, c.usuario,
               c.nombres AS nombres_cliente, c.apellidos AS apellidos_cliente,
-              a.nombres, a.apellidos
+              a.nombres, a.apellidos,
+              (r.id_mensaje IS NOT NULL AND r.contenido IS NULL) AS sin_respuesta
        FROM mensaje m
        JOIN usuario c ON c.id_usuario = m.id_cliente
        LEFT JOIN mensaje r ON r.id_mensaje_original = m.id_mensaje
@@ -95,6 +104,7 @@ export class MensajesAdminService {
           fila.estado === 'RESPONDIDO'
             ? nombreCompleto(fila.nombres, fila.apellidos)
             : null,
+        sinRespuesta: fila.sin_respuesta,
       })),
       total: Number(total),
       pagina,
@@ -155,27 +165,55 @@ export class MensajesAdminService {
     if (!isUUID(idMensaje)) {
       throw this.noExiste();
     }
-    let resultado: { fila: FilaMuro; correo: string };
+    const resultado = await this.atender(idMensaje, (m) =>
+      this.registrarAtencion(m, idAdministrador, idMensaje, dto.contenido),
+    );
+    this.avisarAlCliente(resultado.correo);
+    return aMensajeMuro(resultado.fila);
+  }
+
+  /**
+   * «Marcar como respondido» sin escribir respuesta (MS7): la misma transacción de
+   * responder con una respuesta de `contenido` nulo, y sin correo ni aviso al cliente.
+   */
+  async marcar(
+    idAdministrador: string,
+    idMensaje: string,
+  ): Promise<MensajeMuroDto> {
+    if (!isUUID(idMensaje)) {
+      throw this.noExiste();
+    }
+    const resultado = await this.atender(idMensaje, (m) =>
+      this.registrarAtencion(m, idAdministrador, idMensaje, null),
+    );
+    return aMensajeMuro(resultado.fila);
+  }
+
+  /** Corre la transacción y traduce el índice único a «ya respondido» (MS3). */
+  private async atender(
+    idMensaje: string,
+    operacion: (manager: EntityManager) => Promise<Atencion>,
+  ): Promise<Atencion> {
     try {
-      resultado = await this.dataSource.transaction((manager) =>
-        this.guardarRespuesta(manager, idAdministrador, idMensaje, dto),
-      );
+      return await this.dataSource.transaction(operacion);
     } catch (error) {
       if (this.esIndiceUnicoDeRespuesta(error)) {
         throw await this.yaRespondido(this.dataSource, idMensaje);
       }
       throw error;
     }
-    this.avisarAlCliente(resultado.correo);
-    return aMensajeMuro(resultado.fila);
   }
 
-  private async guardarRespuesta(
+  /**
+   * Pasa el mensaje a RESPONDIDO y guarda la respuesta (`contenido` nulo = marca).
+   * Orden fijo: primero el `UPDATE` condicionado, después el `INSERT`.
+   */
+  private async registrarAtencion(
     manager: EntityManager,
     idAdministrador: string,
     idMensaje: string,
-    dto: ResponderMensajeDto,
-  ): Promise<{ fila: FilaMuro; correo: string }> {
+    contenido: string | null,
+  ): Promise<Atencion> {
     // Con TypeORM 1.1, `UPDATE … RETURNING` devuelve [filas, cantidad].
     const [actualizadas]: [{ id_cliente: string }[], number] =
       await manager.query(
@@ -191,9 +229,12 @@ export class MensajesAdminService {
     await manager.query(
       `INSERT INTO mensaje (id_cliente, id_administrador, id_mensaje_original, contenido, estado)
        VALUES ($1, $2, $3, $4, 'RESPONDIDO')`,
-      [idCliente, idAdministrador, idMensaje, dto.contenido],
+      [idCliente, idAdministrador, idMensaje, contenido],
     );
     const fila = await leerMensajeMuro(manager, idMensaje);
+    if (contenido === null) {
+      return { fila: fila as FilaMuro, correo: '' };
+    }
     const [cliente]: { correo: string }[] = await manager.query(
       `SELECT correo FROM usuario WHERE id_usuario = $1`,
       [idCliente],

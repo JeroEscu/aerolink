@@ -68,7 +68,12 @@ describe('BandejaMensajes (HU-29)', () => {
     const peticion = http.expectOne((r) => r.url === URL_BANDEJA);
     expect(peticion.request.params.get('estado')).toBe('PENDIENTE');
     expect(peticion.request.params.get('pagina')).toBe('1');
-    peticion.flush(pagina(Array.from({ length: 10 }, (_, i) => fila(i + 1)), 12));
+    peticion.flush(
+      pagina(
+        Array.from({ length: 10 }, (_, i) => fila(i + 1)),
+        12,
+      ),
+    );
     await harness.fixture.whenStable();
     harness.detectChanges();
 
@@ -96,11 +101,7 @@ describe('BandejaMensajes (HU-29)', () => {
     expect(peticion.request.params.get('estado')).toBe('RESPONDIDO');
     expect(peticion.request.params.get('pagina')).toBe('2');
     peticion.flush(
-      pagina(
-        [fila(11, { estado: 'RESPONDIDO', respondidoPor: 'Carlos Medina Ruiz' })],
-        24,
-        2,
-      ),
+      pagina([fila(11, { estado: 'RESPONDIDO', respondidoPor: 'Carlos Medina Ruiz' })], 24, 2),
     );
     await harness.fixture.whenStable();
     harness.detectChanges();
@@ -109,6 +110,20 @@ describe('BandejaMensajes (HU-29)', () => {
       'Respondido por Carlos Medina Ruiz',
     );
     expect(el().querySelector('.rango')?.textContent).toContain('Mostrando 11–20 de 24');
+  });
+
+  it('una fila marcada sin respuesta muestra «Marcado como atendido por»', async () => {
+    await harness.navigateByUrl('/admin/mensajes?estado=respondidos', BandejaMensajes);
+    http
+      .expectOne((r) => r.url === URL_BANDEJA)
+      .flush(
+        pagina([fila(1, { estado: 'RESPONDIDO', respondidoPor: 'Ana Gil', sinRespuesta: true })]),
+      );
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(el().querySelector('.fila__por')?.textContent?.replace(/\s+/g, ' ')).toContain(
+      'Marcado como atendido por Ana Gil',
+    );
   });
 
   it('un estado o una página no válidos son Pendientes y la página 1', async () => {
@@ -146,9 +161,15 @@ describe('BandejaMensajes (HU-29)', () => {
   });
 
   it('el paginador cambia la página en la URL y vuelve a pedir la bandeja', async () => {
-    await abrir('/admin/mensajes', pagina(Array.from({ length: 10 }, (_, i) => fila(i + 1)), 25));
-    const siguiente = Array.from(el().querySelectorAll('app-paginador-numerado button')).find(
-      (b) => b.textContent?.includes('Siguiente'),
+    await abrir(
+      '/admin/mensajes',
+      pagina(
+        Array.from({ length: 10 }, (_, i) => fila(i + 1)),
+        25,
+      ),
+    );
+    const siguiente = Array.from(el().querySelectorAll('app-paginador-numerado button')).find((b) =>
+      b.textContent?.includes('Siguiente'),
     ) as HTMLButtonElement;
     siguiente.click();
     await harness.fixture.whenStable();

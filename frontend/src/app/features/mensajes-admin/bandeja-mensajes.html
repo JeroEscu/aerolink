@@ -74,7 +74,10 @@
                     >
                     Respondido
                   </span>
-                  <span class="fila__por">Respondido por {{ fila.respondidoPor }}</span>
+                  <span class="fila__por"
+                    >{{ fila.sinRespuesta ? 'Marcado como atendido por' : 'Respondido por' }}
+                    {{ fila.respondidoPor }}</span
+                  >
                 } @else {
                   <span class="insignia insignia--pendiente">
                     <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"

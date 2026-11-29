@@ -9,6 +9,7 @@ export interface FilaMuro {
   fecha_hora: Date;
   estado: 'PENDIENTE' | 'RESPONDIDO';
   id_respuesta: string | null;
+  /** Nulo si la respuesta es una marca sin texto (MS7). */
   contenido_respuesta: string | null;
   fecha_respuesta: Date | null;
   nombres: string | null;
@@ -37,26 +38,34 @@ export function leerMuro(
   );
 }
 
-/** Convierte una fila del muro al DTO; `nuevas` son los ids de respuestas recién vistas. */
+/**
+ * Convierte una fila del muro al DTO; `nuevas` son los ids de respuestas recién vistas.
+ * Una respuesta sin texto es una marca (MS7): sale como `marcado`, nunca como `respuesta`.
+ */
 export function aMensajeMuro(
   fila: FilaMuro,
   nuevas: ReadonlySet<string> = new Set(),
 ): MensajeMuroDto {
+  const hayAtencion = fila.id_respuesta !== null;
+  const esMarca = hayAtencion && fila.contenido_respuesta === null;
+  const fechaAtencion = (fila.fecha_respuesta ?? fila.fecha_hora).toISOString();
+  const quien = nombreCompleto(fila.nombres, fila.apellidos);
   return {
     id: fila.id_mensaje,
     contenido: fila.contenido,
     fechaHora: fila.fecha_hora.toISOString(),
     estado: fila.estado,
     respuesta:
-      fila.id_respuesta === null
-        ? null
-        : {
-            id: fila.id_respuesta,
-            contenido: fila.contenido_respuesta ?? '',
-            fechaHora: (fila.fecha_respuesta ?? fila.fecha_hora).toISOString(),
-            respondidoPor: nombreCompleto(fila.nombres, fila.apellidos),
-            nueva: nuevas.has(fila.id_respuesta),
-          },
+      hayAtencion && !esMarca
+        ? {
+            id: fila.id_respuesta as string,
+            contenido: fila.contenido_respuesta as string,
+            fechaHora: fechaAtencion,
+            respondidoPor: quien,
+            nueva: nuevas.has(fila.id_respuesta as string),
+          }
+        : null,
+    marcado: esMarca ? { por: quien, fechaHora: fechaAtencion } : null,
   };
 }
 

@@ -13,6 +13,14 @@ export interface RespuestaMensaje {
   nueva: boolean;
 }
 
+/** Un administrador atendió el mensaje sin escribir respuesta (excluyente con `respuesta`). */
+export interface MarcaMensaje {
+  /** Nombres y apellidos del administrador */
+  por: string;
+  /** ISO 8601 */
+  fechaHora: string;
+}
+
 export interface MensajeMuro {
   id: string;
   contenido: string;
@@ -20,6 +28,8 @@ export interface MensajeMuro {
   fechaHora: string;
   estado: EstadoMensaje;
   respuesta: RespuestaMensaje | null;
+  /** Marca de «respondido» sin texto; nunca trae `nueva`. Ausente se lee como null. */
+  marcado?: MarcaMensaje | null;
 }
 
 /** Muro de un cliente: del más antiguo al más reciente. */
@@ -48,8 +58,10 @@ export interface FilaBandeja {
   /** Inicio del texto (hasta unos 120 caracteres): los puntos suspensivos los pone el frontend */
   extracto: string;
   estado: EstadoMensaje;
-  /** null si está PENDIENTE */
+  /** Quien respondió o marcó; null si está PENDIENTE */
   respondidoPor: string | null;
+  /** true si el mensaje se marcó como respondido sin escribir respuesta */
+  sinRespuesta?: boolean;
 }
 
 export interface PaginaBandeja {

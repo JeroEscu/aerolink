@@ -3,6 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Location } from '@angular/common';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -66,7 +68,10 @@ describe('MensajeAbiertoPagina (HU-29)', () => {
     await harness.navigateByUrl(url, MensajeAbiertoPagina);
     const peticion = http.expectOne(`${BASE}/m2`);
     if ('estado' in respuesta && typeof respuesta.estado === 'number') {
-      peticion.flush({ mensaje: 'El mensaje no existe' }, { status: respuesta.estado, statusText: 'x' });
+      peticion.flush(
+        { mensaje: 'El mensaje no existe' },
+        { status: respuesta.estado, statusText: 'x' },
+      );
     } else {
       peticion.flush(respuesta);
     }
@@ -107,7 +112,9 @@ describe('MensajeAbiertoPagina (HU-29)', () => {
     await abrir(abierto(pendiente));
     expect(q('h1')?.textContent).toContain('Mensaje de Camila Restrepo Gil');
     expect(q('.usuario')?.textContent).toBe('@camila.restrepo');
-    expect(el().textContent).toContain('Muro del cliente · solo se responde el mensaje pendiente');
+    expect(el().textContent).toContain(
+      'Muro del cliente · abre otro mensaje para verlo o responderlo',
+    );
     expect(el().querySelectorAll('.burbuja--mensaje').length).toBe(2);
     expect(q('.burbuja--resaltada')?.textContent).toContain('Hice una recarga');
     expect(q('label.campo__etiqueta')?.textContent).toContain('Tu respuesta');
@@ -140,7 +147,9 @@ describe('MensajeAbiertoPagina (HU-29)', () => {
     });
     await asentar();
 
-    expect(q('app-aviso')?.textContent).toContain('Respuesta enviada. El mensaje ahora está como «Respondido».');
+    expect(q('app-aviso')?.textContent).toContain(
+      'Respuesta enviada. El mensaje ahora está como «Respondido».',
+    );
     expect(el().querySelectorAll('.insignia--respondido').length).toBe(2);
     expect(el().textContent).toContain('Ana María Ruiz Vélez');
     expect(q('textarea')).toBeNull();
@@ -229,11 +238,114 @@ describe('MensajeAbiertoPagina (HU-29)', () => {
     ['https://malo.example/admin/mensajes', '/admin/mensajes'],
     ['/otra/ruta', '/admin/mensajes'],
     [42, '/admin/mensajes'],
-  ])('el destino de volver %j es %s (solo se acepta la propia bandeja)', async (volverA, esperado) => {
-    vi.spyOn(TestBed.inject(Location), 'getState').mockReturnValue({ volverA });
-    await harness.navigateByUrl('/admin/mensajes/m2', MensajeAbiertoPagina);
-    http.expectOne(`${BASE}/m2`).flush(abierto(pendiente));
+  ])(
+    'el destino de volver %j es %s (solo se acepta la propia bandeja)',
+    async (volverA, esperado) => {
+      vi.spyOn(TestBed.inject(Location), 'getState').mockReturnValue({ volverA });
+      await harness.navigateByUrl('/admin/mensajes/m2', MensajeAbiertoPagina);
+      http.expectOne(`${BASE}/m2`).flush(abierto(pendiente));
+      await asentar();
+      expect(q('a.enlace-flecha')?.getAttribute('href')).toBe(esperado);
+    },
+  );
+
+  describe('marcar como respondido', () => {
+    const marcadoPor = {
+      ...pendiente,
+      estado: 'RESPONDIDO' as const,
+      respuesta: null,
+      marcado: { por: 'Carlos Medina Ruiz', fechaHora: '2026-11-28T10:00:00.000Z' },
+    };
+    const botonMarcar = () => q<HTMLButtonElement>('.respuesta__marcar') as HTMLButtonElement;
+    const dialogo = (resultado: boolean | undefined) =>
+      vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+        afterClosed: () => of(resultado),
+      } as never);
+
+    it('el botón solo aparece con un mensaje PENDIENTE', async () => {
+      await abrir(abierto(pendiente));
+      expect(botonMarcar().textContent).toContain('Marcar como respondido');
+    });
+
+    it('no aparece en un mensaje ya respondido', async () => {
+      await abrir(abierto({ ...respondido, id: 'm2' }));
+      expect(q('.respuesta__marcar')).toBeNull();
+    });
+
+    it('el diálogo lleva el texto exacto y cancelar no llama a la API', async () => {
+      await abrir(abierto(pendiente));
+      const abrirDialogo = dialogo(false);
+      botonMarcar().click();
+      await asentar();
+      const config = abrirDialogo.mock.calls[0][1] as { data: Record<string, string> };
+      expect(config.data).toEqual({
+        titulo: 'Marcar como respondido',
+        mensaje: '¿Marcar este mensaje como respondido sin escribir respuesta?',
+        accion: 'Marcar',
+      });
+      http.expectNone(`${BASE}/m2/marca`);
+    });
+
+    it('éxito: aviso, nota en el muro, sin caja, volver, contador y foco en el título', async () => {
+      await abrir(abierto(pendiente));
+      const refrescar = vi.spyOn(pendientes, 'refrescar').mockResolvedValue();
+      escribir('texto que se descarta');
+      dialogo(true);
+      botonMarcar().click();
+      await asentar();
+      const req = http.expectOne(`${BASE}/m2/marca`);
+      expect(req.request.method).toBe('POST');
+      req.flush(marcadoPor);
+      await asentar();
+      expect(q('app-aviso')?.textContent).toContain('Mensaje marcado como respondido.');
+      expect(el().textContent).toContain('Marcado como atendido por Carlos Medina Ruiz');
+      expect(q('textarea')).toBeNull();
+      expect(el().textContent).toContain('Volver a la bandeja');
+      expect(refrescar).toHaveBeenCalled();
+      expect(document.activeElement).toBe(q('h1'));
+    });
+
+    it('409: conserva el texto, deshabilita los dos botones y relee el muro', async () => {
+      await abrir(abierto(pendiente));
+      vi.spyOn(pendientes, 'refrescar').mockResolvedValue();
+      escribir('Mi respuesta');
+      dialogo(true);
+      botonMarcar().click();
+      await asentar();
+      http
+        .expectOne(`${BASE}/m2/marca`)
+        .flush(
+          {
+            codigo: 'MENSAJE_YA_RESPONDIDO',
+            mensaje: 'Este mensaje ya fue respondido por Ana Gil',
+          },
+          { status: 409, statusText: 'Conflict' },
+        );
+      await asentar();
+      http.expectOne(`${BASE}/m2`).flush(abierto(marcadoPor));
+      await asentar();
+      expect(q('app-aviso')?.textContent).toContain('ya fue respondido por Ana Gil');
+      expect(q<HTMLTextAreaElement>('textarea')?.value).toBe('Mi respuesta');
+      expect(botonMarcar().disabled).toBe(true);
+      expect(enviarBtn().disabled).toBe(true);
+    });
+  });
+
+  it('el muro enlaza a los otros mensajes y el resaltado no es enlace', async () => {
+    await abrir(abierto(pendiente));
+    const enlaces = el().querySelectorAll('a.enlace-mensaje');
+    expect(enlaces.length).toBe(1);
+    expect(enlaces[0].getAttribute('href')).toBe('/admin/mensajes/m1');
+  });
+
+  it('al cambiar el id se reinician texto y avisos y el foco va al título', async () => {
+    await abrir(abierto(pendiente));
+    escribir('borrador');
+    await harness.navigateByUrl('/admin/mensajes/m1');
+    expect(q<HTMLTextAreaElement>('textarea')?.value ?? '').toBe('');
+    http.expectOne(`${BASE}/m1`).flush({ ...abierto(respondido), mensaje: respondido });
     await asentar();
-    expect(q('a.enlace-flecha')?.getAttribute('href')).toBe(esperado);
+    expect(q('textarea')).toBeNull();
+    expect(document.activeElement).toBe(q('h1'));
   });
 });

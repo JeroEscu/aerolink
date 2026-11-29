@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MensajeMuro } from '../../core/modelos/mensaje';
+import { provideRouter } from '@angular/router';
 import { MuroMensajes } from './muro-mensajes';
 
 const mensajes: MensajeMuro[] = [
@@ -81,5 +82,49 @@ describe('MuroMensajes', () => {
     );
     expect(orden[0]).toContain('Hola');
     expect(orden[1]).toContain('Pendiente uno');
+  });
+
+  it('la marca muestra «Marcado como atendido por» sin «Nueva» y sin insignia de respuesta', () => {
+    const fixture = TestBed.createComponent(MuroMensajes);
+    fixture.componentRef.setInput('mensajes', [
+      {
+        id: 'm3',
+        contenido: 'Atendido por teléfono',
+        fechaHora: '2026-11-27T16:20:00.000Z',
+        estado: 'RESPONDIDO',
+        respuesta: null,
+        marcado: { por: 'Carlos Medina Ruiz', fechaHora: '2026-11-28T10:00:00.000Z' },
+      },
+    ]);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.nota')?.textContent).toContain(
+      'Marcado como atendido por Carlos Medina Ruiz',
+    );
+    expect(el.textContent).not.toContain('Nueva');
+    expect(el.querySelector('.burbuja--respuesta')).toBeNull();
+  });
+
+  it('con enlaceDe los no resaltados son enlaces y el resaltado lleva aria-current', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(MuroMensajes);
+    fixture.componentRef.setInput('mensajes', mensajes);
+    fixture.componentRef.setInput('resaltado', 'm2');
+    fixture.componentRef.setInput('enlaceDe', (id: string) => `/admin/mensajes/${id}`);
+    fixture.componentRef.setInput('estadoEnlace', { volverA: '/admin/mensajes' });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const enlaces = el.querySelectorAll('a.enlace-mensaje');
+    expect(enlaces.length).toBe(1);
+    expect(enlaces[0].getAttribute('href')).toBe('/admin/mensajes/m1');
+    expect(enlaces[0].getAttribute('aria-label')).toMatch(/^Abrir mensaje del .*, Respondido$/);
+    expect(el.querySelector('.burbuja--resaltada')?.getAttribute('aria-current')).toBe('page');
+  });
+
+  it('sin enlaceDe (panel del cliente) no hay enlaces', () => {
+    const fixture = TestBed.createComponent(MuroMensajes);
+    fixture.componentRef.setInput('mensajes', mensajes);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('a')).toBeNull();
   });
 });

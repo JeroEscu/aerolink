@@ -79,6 +79,7 @@ describe('MensajesClienteService.enviar (MS4)', () => {
       fechaHora: FECHA.toISOString(),
       estado: 'PENDIENTE',
       respuesta: null,
+      marcado: null,
     });
   });
 
@@ -132,7 +133,7 @@ describe('MensajesClienteService.abrir (MS6)', () => {
     });
     const muro = await servicio.abrir('c1');
     expect(sentencias[0].texto).toMatch(
-      /^UPDATE mensaje SET fecha_vista = now\(\) WHERE id_cliente = \$1 AND id_mensaje_original IS NOT NULL AND fecha_vista IS NULL RETURNING id_mensaje$/,
+      /^UPDATE mensaje SET fecha_vista = now\(\) WHERE id_cliente = \$1 AND id_mensaje_original IS NOT NULL AND fecha_vista IS NULL AND contenido IS NOT NULL RETURNING id_mensaje$/,
     );
     expect(sentencias[0].parametros).toEqual(['c1']);
     expect(muro.pendientes).toBe(1);
@@ -145,6 +146,29 @@ describe('MensajesClienteService.abrir (MS6)', () => {
       'Carlos Medina Ruiz',
     );
     expect(muro.mensajes[2].respuesta).toBeNull();
+    expect(muro.mensajes[2].marcado).toBeNull();
+  });
+
+  it('una marca sale como `marcado`, sin respuesta ni «Nueva» (MS7)', async () => {
+    const { servicio } = crear({
+      muro: [
+        filaMuro({
+          estado: 'RESPONDIDO',
+          id_respuesta: 'r1',
+          contenido_respuesta: null,
+          fecha_respuesta: FECHA,
+          nombres: 'Carlos',
+          apellidos: 'Medina Ruiz',
+        }),
+      ],
+    });
+    const muro = await servicio.abrir('c1');
+    expect(muro.mensajes[0].respuesta).toBeNull();
+    expect(muro.mensajes[0].marcado).toEqual({
+      por: 'Carlos Medina Ruiz',
+      fechaHora: FECHA.toISOString(),
+    });
+    expect(muro.pendientes).toBe(0);
   });
 
   it('un muro vacío devuelve listas vacías', async () => {
@@ -161,5 +185,6 @@ describe('MensajesClienteService.noVistas', () => {
     const { servicio, sentencias } = crear({ noVistas: 2 });
     await expect(servicio.noVistas('c1')).resolves.toEqual({ cantidad: 2 });
     expect(sentencias[0].parametros).toEqual(['c1']);
+    expect(sentencias[0].texto).toContain('AND contenido IS NOT NULL');
   });
 });

@@ -148,4 +148,137 @@ describe('Mensajería: concurrencia (e2e, PRU-7)', () => {
     );
     expect(pendientes[0].n).toBe('3');
   }, 60_000);
+  /** Mensaje PENDIENTE con dos administradores con nombre. */
+  async function prepararDisputa() {
+    const cliente = await crearCuenta(ds);
+    const filas: { id_mensaje: string }[] = await ds.query(
+      `INSERT INTO mensaje (id_cliente, contenido, estado)
+       VALUES ($1, 'Necesito ayuda', 'PENDIENTE') RETURNING id_mensaje`,
+      [cliente.id],
+    );
+    const admins: { id: string; nombre: string }[] = [];
+    for (const [nombres, apellidos] of [
+      ['Luis', 'Mora'],
+      ['Marta', 'Gil'],
+    ]) {
+      const a = await crearCuenta(ds, {
+        tipo: TipoUsuario.ADMINISTRADOR,
+        datosPersonales: true,
+      });
+      await ds.query(
+        `UPDATE usuario SET nombres = $2, apellidos = $3 WHERE id_usuario = $1`,
+        [a.id, nombres, apellidos],
+      );
+      admins.push({ id: a.id, nombre: `${nombres} ${apellidos}` });
+    }
+    return { id: filas[0].id_mensaje, admins };
+  }
+
+  type Accion = 'marcar' | 'responder';
+
+  /**
+   * Lanza una acción por administrador contra la misma fila bloqueada, en el orden
+   * dado (la segunda solo sale cuando la primera ya espera el bloqueo), y suelta.
+   */
+  async function disputar(
+    id: string,
+    acciones: [Accion, string][],
+  ): Promise<request.Response[]> {
+    const barrera = await bloquearFila(
+      ds,
+      `SELECT 1 FROM mensaje WHERE id_mensaje = $1 FOR NO KEY UPDATE`,
+      [id],
+    );
+    try {
+      const pendientes: Promise<request.Response>[] = [];
+      for (const [n, [accion, idAdmin]] of acciones.entries()) {
+        const peticion = request(app.getHttpServer())
+          .post(
+            `/api/admin/mensajes/${id}/${accion === 'marcar' ? 'marca' : 'respuesta'}`,
+          )
+          .set('Authorization', `Bearer ${firmarToken(idAdmin)}`);
+        pendientes.push(
+          (accion === 'responder'
+            ? peticion.send({ contenido: 'Respuesta escrita' })
+            : peticion
+          ).then((r) => r),
+        );
+        await esperarBloqueados(ds, n + 1);
+      }
+      await barrera.soltar();
+      return await Promise.all(pendientes);
+    } finally {
+      await barrera.soltar();
+    }
+  }
+
+  const estadoFinal = async (id: string) => {
+    const originales: { estado: string }[] = await ds.query(
+      `SELECT estado FROM mensaje WHERE id_mensaje = $1`,
+      [id],
+    );
+    const atenciones: { id_administrador: string; contenido: string | null }[] =
+      await ds.query(
+        `SELECT id_administrador, contenido FROM mensaje WHERE id_mensaje_original = $1`,
+        [id],
+      );
+    return { original: originales[0].estado, atenciones };
+  };
+
+  it.each<[string, Accion, Accion]>([
+    ['marca llega primero', 'marcar', 'responder'],
+    ['respuesta llega primero', 'responder', 'marcar'],
+  ])(
+    '(c) marcar contra responder, %s: un 201 y un 409 con el nombre del ganador, una sola fila de atención y correo solo si ganó la respuesta',
+    async (_orden, primera, segunda) => {
+      const { id, admins } = await prepararDisputa();
+      const respuestas = await disputar(id, [
+        [primera, admins[0].id],
+        [segunda, admins[1].id],
+      ]);
+
+      expect(respuestas.map((r) => r.status)).toEqual([201, 409]);
+      const rechazada = respuestas[1].body as {
+        codigo: string;
+        mensaje: string;
+      };
+      expect(rechazada.codigo).toBe('MENSAJE_YA_RESPONDIDO');
+      expect(rechazada.mensaje).toBe(
+        `Este mensaje ya fue respondido por ${admins[0].nombre}`,
+      );
+      const { original, atenciones } = await estadoFinal(id);
+      expect(original).toBe('RESPONDIDO');
+      expect(atenciones).toEqual([
+        {
+          id_administrador: admins[0].id,
+          contenido: primera === 'responder' ? 'Respuesta escrita' : null,
+        },
+      ]);
+      await correo.esperarPendientes();
+      expect(correo.correosEnMemoria()).toHaveLength(
+        primera === 'responder' ? 1 : 0,
+      );
+    },
+    60_000,
+  );
+
+  it('(d) dos marcas a la vez: un 201 y un 409 con el nombre del primero, una sola marca y sin correo', async () => {
+    const { id, admins } = await prepararDisputa();
+    const respuestas = await disputar(id, [
+      ['marcar', admins[0].id],
+      ['marcar', admins[1].id],
+    ]);
+
+    expect(respuestas.map((r) => r.status)).toEqual([201, 409]);
+    expect((respuestas[1].body as { mensaje: string }).mensaje).toBe(
+      `Este mensaje ya fue respondido por ${admins[0].nombre}`,
+    );
+    const { original, atenciones } = await estadoFinal(id);
+    expect(original).toBe('RESPONDIDO');
+    expect(atenciones).toEqual([
+      { id_administrador: admins[0].id, contenido: null },
+    ]);
+    await correo.esperarPendientes();
+    expect(correo.correosEnMemoria()).toHaveLength(0);
+  }, 60_000);
 });

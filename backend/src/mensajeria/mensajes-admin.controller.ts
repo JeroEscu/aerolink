@@ -42,4 +42,13 @@ export class MensajesAdminController {
   ): Promise<MensajeMuroDto> {
     return this.servicio.responder(usuario.id, id, dto);
   }
+
+  /** Sin cuerpo: un cuerpo vacío por error no debe marcar nada (plan §11.7). */
+  @Post(':id/marca')
+  marcar(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Param('id') id: string,
+  ): Promise<MensajeMuroDto> {
+    return this.servicio.marcar(usuario.id, id);
+  }
 }

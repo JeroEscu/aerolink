@@ -13,6 +13,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, ValidationErrors } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatButton } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormField } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
@@ -20,6 +21,10 @@ import { MatProgressBar } from '@angular/material/progress-bar';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Aviso } from '../../compartido/aviso/aviso';
+import {
+  DatosDialogoConfirmacion,
+  DialogoConfirmacion,
+} from '../../compartido/dialogo-confirmacion/dialogo-confirmacion';
 import { codigoDeError, mensajeDeError } from '../../core/errores/error-api';
 import {
   errorDeRespuesta,
@@ -32,6 +37,7 @@ import { ContadorPendientesService } from '../../core/mensajes/contador-pendient
 import { MensajesAdminApiService } from '../../core/mensajes/mensajes-admin-api.service';
 import { MensajeAbierto, MensajeMuro } from '../../core/modelos/mensaje';
 import { RUTA_MENSAJES_ADMIN } from '../../core/rutas';
+import { UrlTree } from '@angular/router';
 import { MuroMensajes } from '../mensajes/muro-mensajes';
 
 const BASE = 'http://aerolink.invalid';
@@ -69,6 +75,7 @@ export class MensajeAbiertoPagina {
   private readonly ruta = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
+  private readonly dialogo = inject(MatDialog);
   private readonly titulo = viewChild<ElementRef<HTMLElement>>('titulo');
   private readonly campo = viewChild<ElementRef<HTMLTextAreaElement>>('campo');
 
@@ -93,6 +100,8 @@ export class MensajeAbiertoPagina {
   /** 409: alguien respondió primero; el texto se conserva y «Enviar respuesta» queda inactivo. */
   protected readonly yaRespondido = signal<string | null>(null);
   protected readonly errorEnvio = signal<string | null>(null);
+  protected readonly marcando = signal(false);
+  protected readonly marcada = signal(false);
   protected readonly largo = signal(0);
 
   protected readonly texto = new FormControl('', { nonNullable: true, validators: [validarLargo] });
@@ -101,8 +110,17 @@ export class MensajeAbiertoPagina {
   private readonly exceso = signal(false);
   /** «Enviar respuesta» queda inactivo mientras envía, tras un 409 o con más de 1000 caracteres. */
   protected readonly inactivo = computed(
-    () => this.enviando() || this.yaRespondido() !== null || this.exceso(),
+    () => this.enviando() || this.marcando() || this.yaRespondido() !== null || this.exceso(),
   );
+  /** «Marcar como respondido» queda inactivo mientras se envía o marca y tras un 409. */
+  protected readonly marcarInactivo = computed(
+    () => this.enviando() || this.marcando() || this.yaRespondido() !== null,
+  );
+
+  /** Cada mensaje del muro (menos el abierto) lleva a su propio mensaje abierto. */
+  protected readonly enlaceDe = (id: string): UrlTree =>
+    this.router.createUrlTree([RUTA_MENSAJES_ADMIN, id]);
+  protected readonly estadoEnlace = { volverA: this.volverA.toString() };
 
   private solicitud = 0;
 
@@ -117,8 +135,23 @@ export class MensajeAbiertoPagina {
     });
     this.ruta.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       this.id.set(params.get('id') ?? '');
-      void this.cargar();
+      this.reiniciar();
+      void this.cargar().then(() =>
+        afterNextRender(() => this.titulo()?.nativeElement.focus(), { injector: this.injector }),
+      );
     });
+  }
+
+  /** Al cambiar de mensaje se descarta todo lo del anterior. */
+  private reiniciar(): void {
+    this.texto.reset('');
+    this.enviada.set(false);
+    this.marcada.set(false);
+    this.yaRespondido.set(null);
+    this.errorEnvio.set(null);
+    this.conCaja.set(false);
+    this.exceso.set(false);
+    this.largo.set(0);
   }
 
   /** Solo se acepta la bandeja (`/admin/mensajes` con su consulta): nada de URL externas. */
@@ -211,6 +244,52 @@ export class MensajeAbiertoPagina {
       }
     } finally {
       this.enviando.set(false);
+    }
+  }
+
+  /** «Marcar como respondido»: pide confirmación y marca sin escribir respuesta. */
+  protected async marcar(): Promise<void> {
+    if (this.marcarInactivo()) {
+      return;
+    }
+    const confirmado = await new Promise<boolean | undefined>((resolver) => {
+      this.dialogo
+        .open<DialogoConfirmacion, DatosDialogoConfirmacion, boolean>(DialogoConfirmacion, {
+          data: {
+            titulo: 'Marcar como respondido',
+            mensaje: '¿Marcar este mensaje como respondido sin escribir respuesta?',
+            accion: 'Marcar',
+          },
+          width: '480px',
+          maxWidth: '95vw',
+          restoreFocus: true,
+        })
+        .afterClosed()
+        .subscribe(resolver);
+    });
+    if (confirmado !== true) {
+      return;
+    }
+    this.marcando.set(true);
+    this.errorEnvio.set(null);
+    try {
+      const marcado = await this.api.marcar(this.id());
+      this.reemplazarEnMuro(marcado);
+      this.texto.reset('');
+      this.conCaja.set(false);
+      this.marcada.set(true);
+      void this.pendientes.refrescar();
+      afterNextRender(() => this.titulo()?.nativeElement.focus(), { injector: this.injector });
+    } catch (err) {
+      if (err instanceof HttpErrorResponse && err.status === 409) {
+        this.yaRespondido.set(mensajeDeError(err));
+        void this.pendientes.refrescar();
+        void this.actualizarMuro();
+      } else {
+        this.errorEnvio.set(mensajeDeError(err));
+      }
+    } finally {
+      this.marcando.set(false);
     }
   }
 

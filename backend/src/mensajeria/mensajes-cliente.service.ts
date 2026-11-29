@@ -23,6 +23,7 @@ export class MensajesClienteService {
       const [vistas]: [{ id_mensaje: string }[], number] = await manager.query(
         `UPDATE mensaje SET fecha_vista = now()
          WHERE id_cliente = $1 AND id_mensaje_original IS NOT NULL AND fecha_vista IS NULL
+           AND contenido IS NOT NULL
          RETURNING id_mensaje`,
         [idCliente],
       );
@@ -73,11 +74,12 @@ export class MensajesClienteService {
     });
   }
 
-  /** Respuestas del cliente que todavía no vio (contador de la burbuja, MS6). */
+  /** Respuestas con texto que el cliente todavía no vio (burbuja, MS6); la marca no cuenta (MS7). */
   async noVistas(idCliente: string): Promise<NoVistasDto> {
     const [{ total }]: { total: string }[] = await this.dataSource.query(
       `SELECT count(*)::text AS total FROM mensaje
-       WHERE id_cliente = $1 AND id_mensaje_original IS NOT NULL AND fecha_vista IS NULL`,
+       WHERE id_cliente = $1 AND id_mensaje_original IS NOT NULL AND fecha_vista IS NULL
+         AND contenido IS NOT NULL`,
       [idCliente],
     );
     return { cantidad: Number(total) };

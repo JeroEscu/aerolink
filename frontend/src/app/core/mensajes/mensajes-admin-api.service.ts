@@ -31,6 +31,11 @@ export class MensajesAdminApiService {
     return firstValueFrom(this.http.get<MensajeAbierto>(`${this.base}/${id}`));
   }
 
+  /** Marca un mensaje PENDIENTE como respondido sin escribir respuesta (sin cuerpo; 409 si ya lo atendieron). */
+  marcar(id: string): Promise<MensajeMuro> {
+    return firstValueFrom(this.http.post<MensajeMuro>(`${this.base}/${id}/marca`, {}));
+  }
+
   /** Responde un mensaje PENDIENTE; el primero que responde gana (409 para los demás). */
   responder(id: string, contenido: string): Promise<MensajeMuro> {
     return firstValueFrom(

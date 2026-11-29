@@ -51,4 +51,12 @@ describe('MensajesAdminApiService', () => {
     peticion.flush({ id: 'm1' });
     expect(await promesa).toEqual({ id: 'm1' });
   });
+
+  it('marcar() hace POST /admin/mensajes/:id/marca sin cuerpo útil', async () => {
+    const promesa = servicio.marcar('m1');
+    const peticion = http.expectOne(`${base}/m1/marca`);
+    expect(peticion.request.method).toBe('POST');
+    peticion.flush({ id: 'm1' });
+    expect(await promesa).toEqual({ id: 'm1' });
+  });
 });

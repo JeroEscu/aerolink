@@ -22,6 +22,7 @@ interface MensajeMuro {
   fechaHora: string;
   estado: 'PENDIENTE' | 'RESPONDIDO';
   respuesta: Respuesta | null;
+  marcado: { por: string; fechaHora: string } | null;
 }
 interface Muro {
   mensajes: MensajeMuro[];
@@ -360,6 +361,76 @@ describe('Mensajería del cliente (e2e, HU-28)', () => {
         estado: 'RESPONDIDO',
         respuesta: { contenido: 'Respuesta tardía', nueva: true },
       });
+    });
+  });
+
+  describe('10.2.5: mensaje marcado como respondido (MS7)', () => {
+    /** Marca un mensaje sembrado: respuesta sin texto y sin ver, como la guarda el administrador. */
+    const sembrarMarca = async (idOriginal: string, fecha: Date) => {
+      await ds.query(
+        `UPDATE mensaje SET estado = 'RESPONDIDO' WHERE id_mensaje = $1`,
+        [idOriginal],
+      );
+      await ds.query(
+        `INSERT INTO mensaje (id_cliente, id_administrador, id_mensaje_original, contenido,
+                              fecha_hora, estado)
+         VALUES ($1, $2, $3, NULL, $4, 'RESPONDIDO')`,
+        [cliente.id, admin.id, idOriginal, fecha],
+      );
+    };
+
+    it('el muro lo muestra RESPONDIDO con `marcado` y sin respuesta, y nunca como nueva', async () => {
+      const m1 = await sembrarMensaje(cliente.id, 'Pregunta', hace(10));
+      await sembrarMarca(m1, hace(9));
+      for (let i = 0; i < 2; i++) {
+        const muro = comoMuro(await abrir());
+        expect(muro.mensajes).toHaveLength(1);
+        expect(muro.mensajes[0]).toMatchObject({
+          id: m1,
+          estado: 'RESPONDIDO',
+          respuesta: null,
+          marcado: { por: 'Ana Pérez' },
+        });
+        expect(
+          Date.parse(muro.mensajes[0].marcado?.fechaHora ?? ''),
+        ).not.toBeNaN();
+        expect(muro.pendientes).toBe(0);
+      }
+    });
+
+    it('no cuenta como respuesta sin ver y abrir no la marca como vista', async () => {
+      const m1 = await sembrarMensaje(cliente.id, 'Uno', hace(10));
+      const m2 = await sembrarMensaje(cliente.id, 'Dos', hace(9));
+      await sembrarMarca(m1, hace(8));
+      expect((await noVistas()).body).toEqual({ cantidad: 0 });
+      await sembrarRespuesta(cliente.id, m2, 'Con texto', hace(7));
+      expect((await noVistas()).body).toEqual({ cantidad: 1 });
+
+      const muro = comoMuro(await abrir());
+      expect(muro.mensajes[0].marcado).not.toBeNull();
+      expect(muro.mensajes[1].respuesta).toMatchObject({
+        contenido: 'Con texto',
+        nueva: true,
+      });
+      expect((await noVistas()).body).toEqual({ cantidad: 0 });
+      const marca: { fecha_vista: Date | null }[] = await ds.query(
+        `SELECT fecha_vista FROM mensaje WHERE contenido IS NULL`,
+      );
+      expect(marca).toEqual([{ fecha_vista: null }]);
+    });
+
+    it('con 3 pendientes, si se marca 1, vuelve a poder enviar (201) y el siguiente da 409', async () => {
+      const ids = [
+        await sembrarMensaje(cliente.id, 'P1', hace(4)),
+        await sembrarMensaje(cliente.id, 'P2', hace(3)),
+        await sembrarMensaje(cliente.id, 'P3', hace(2)),
+      ];
+      expect((await enviar({ contenido: 'Cuarto' })).status).toBe(409);
+      await sembrarMarca(ids[0], hace(1));
+      const r = await enviar({ contenido: 'Cuarto' });
+      expect(r.status).toBe(201);
+      expect(comoMensaje(r).marcado).toBeNull();
+      expect((await enviar({ contenido: 'Quinto' })).status).toBe(409);
     });
   });
 

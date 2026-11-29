@@ -101,3 +101,50 @@
   background-color: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);
 }
+
+// Nota de la marca: texto secundario sin burbuja, del lado de las respuestas.
+.nota {
+  display: flex;
+  max-width: 90%;
+  margin: 0;
+  align-items: flex-start;
+  align-self: flex-start;
+  gap: 8px;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+  line-height: 1.43;
+
+  .mat-icon {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+
+  strong {
+    color: var(--mat-sys-on-surface);
+  }
+}
+
+// Enlace que ocupa toda la burbuja del mensaje (solo en la vista del administrador).
+.enlace-mensaje {
+  display: flex;
+  max-width: 90%;
+  align-self: flex-end;
+  border-radius: var(--mat-sys-corner-medium);
+  color: inherit;
+  text-decoration: none;
+
+  .burbuja {
+    max-width: none;
+  }
+
+  &:hover .burbuja {
+    border-color: var(--mat-sys-primary);
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+  }
+}

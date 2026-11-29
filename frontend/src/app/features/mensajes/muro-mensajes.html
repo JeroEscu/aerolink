@@ -1,28 +1,56 @@
 <ol class="muro" [attr.aria-label]="etiqueta()">
   @for (mensaje of mensajes(); track mensaje.id) {
     <li class="par">
-      <article
-        class="burbuja burbuja--mensaje"
-        [class.burbuja--resaltada]="mensaje.id === resaltado()"
-      >
-        <p class="texto"><span class="solo-lectores">Mensaje: </span>{{ mensaje.contenido }}</p>
-        <p class="pie pie--derecha">
-          @if (mensaje.estado === 'RESPONDIDO') {
-            <span class="insignia insignia--respondido">
-              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
-                >check_circle</mat-icon
-              >
-              Respondido
-            </span>
-          } @else {
-            <span class="insignia insignia--pendiente">
-              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">schedule</mat-icon>
-              Pendiente
-            </span>
-          }
-          <time [attr.datetime]="mensaje.fechaHora">{{ fecha(mensaje.fechaHora) }}</time>
+      <ng-template #contenido>
+        <article
+          class="burbuja burbuja--mensaje"
+          [class.burbuja--resaltada]="mensaje.id === resaltado()"
+          [attr.aria-current]="mensaje.id === resaltado() ? 'page' : null"
+        >
+          <p class="texto"><span class="solo-lectores">Mensaje: </span>{{ mensaje.contenido }}</p>
+          <p class="pie pie--derecha">
+            @if (mensaje.estado === 'RESPONDIDO') {
+              <span class="insignia insignia--respondido">
+                <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                  >check_circle</mat-icon
+                >
+                Respondido
+              </span>
+            } @else {
+              <span class="insignia insignia--pendiente">
+                <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">schedule</mat-icon>
+                Pendiente
+              </span>
+            }
+            <time [attr.datetime]="mensaje.fechaHora">{{ fecha(mensaje.fechaHora) }}</time>
+          </p>
+        </article>
+      </ng-template>
+      @if (enlaceDe(); as enlace) {
+        @if (mensaje.id !== resaltado()) {
+          <a
+            class="enlace-mensaje"
+            [routerLink]="enlace(mensaje.id)"
+            [state]="estadoEnlace()"
+            [attr.aria-label]="nombreEnlace(mensaje)"
+          >
+            <ng-container *ngTemplateOutlet="contenido" />
+          </a>
+        } @else {
+          <ng-container *ngTemplateOutlet="contenido" />
+        }
+      } @else {
+        <ng-container *ngTemplateOutlet="contenido" />
+      }
+      @if (mensaje.marcado; as marca) {
+        <p class="nota">
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">done_all</mat-icon>
+          <span>
+            Marcado como atendido por <strong>{{ marca.por }}</strong> ·
+            <time [attr.datetime]="marca.fechaHora">{{ fecha(marca.fechaHora) }}</time>
+          </span>
         </p>
-      </article>
+      }
       @if (mensaje.respuesta; as respuesta) {
         <article class="burbuja burbuja--respuesta">
           <p class="texto">

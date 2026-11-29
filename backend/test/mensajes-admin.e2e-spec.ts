@@ -26,6 +26,7 @@ interface MensajeMuro {
   fechaHora: string;
   estado: 'PENDIENTE' | 'RESPONDIDO';
   respuesta: Respuesta | null;
+  marcado: { por: string; fechaHora: string } | null;
 }
 interface Fila {
   id: string;
@@ -34,6 +35,7 @@ interface Fila {
   extracto: string;
   estado: string;
   respondidoPor: string | null;
+  sinRespuesta: boolean;
 }
 interface Pagina {
   elementos: Fila[];
@@ -67,6 +69,11 @@ describe('Mensajería del administrador (e2e, HU-29)', () => {
       .post(`/api/admin/mensajes/${id}/respuesta`)
       .set('Authorization', `Bearer ${t}`)
       .send(contenido === undefined ? {} : { contenido });
+
+  const marcar = (id: string, t = tokenAdmin) =>
+    request(app.getHttpServer())
+      .post(`/api/admin/mensajes/${id}/marca`)
+      .set('Authorization', `Bearer ${t}`);
 
   const sembrarMensaje = async (
     idCliente: string,
@@ -479,6 +486,7 @@ describe('Mensajería del administrador (e2e, HU-29)', () => {
       ['get', '/api/admin/mensajes/pendientes'],
       ['get', `/api/admin/mensajes/${ID_INEXISTENTE}`],
       ['post', `/api/admin/mensajes/${ID_INEXISTENTE}/respuesta`],
+      ['post', `/api/admin/mensajes/${ID_INEXISTENTE}/marca`],
     ] as const;
 
     it('sin sesión: 401 en todas las rutas', async () => {
@@ -514,6 +522,167 @@ describe('Mensajería del administrador (e2e, HU-29)', () => {
           .set('Authorization', `Bearer ${t}`)
           .send({ contenido: 'Hola' });
         expect(r.status).toBe(403);
+      }
+      expect(await contarFilas()).toBe(1);
+      expect(await contarFilas('PENDIENTE')).toBe(1);
+    });
+  });
+
+  describe('10.2.4, 10.2.5 y 10.2.7: marcar como respondido (MS7)', () => {
+    it('201: guarda la huella sin texto, baja el contador, va a Respondidos con sinRespuesta y no envía correo', async () => {
+      const cliente = await crearCuenta(ds);
+      const id = await sembrarMensaje(cliente.id, 'Necesito ayuda', hace(2));
+      const otro = await sembrarMensaje(cliente.id, 'Otro', hace(1));
+
+      const r = await marcar(id);
+      expect(r.status).toBe(201);
+      const m = cuerpo<MensajeMuro>(r);
+      expect(m).toMatchObject({ id, estado: 'RESPONDIDO', respuesta: null });
+      expect(m.marcado?.por).toBe('Luis Mora');
+      expect(Number.isNaN(Date.parse(m.marcado?.fechaHora ?? ''))).toBe(false);
+
+      const filas: {
+        id_cliente: string;
+        id_administrador: string;
+        contenido: string | null;
+        estado: string;
+        fecha_vista: Date | null;
+        fecha_hora: Date;
+      }[] = await ds.query(
+        `SELECT id_cliente, id_administrador, contenido, estado, fecha_vista, fecha_hora
+         FROM mensaje WHERE id_mensaje_original = $1`,
+        [id],
+      );
+      expect(filas).toHaveLength(1);
+      expect(filas[0]).toMatchObject({
+        id_cliente: cliente.id,
+        id_administrador: admin.id,
+        contenido: null,
+        estado: 'RESPONDIDO',
+        fecha_vista: null,
+      });
+      expect(filas[0].fecha_hora).toBeInstanceOf(Date);
+
+      expect(
+        cuerpo<{ cantidad: number }>(
+          await get('/api/admin/mensajes/pendientes'),
+        ).cantidad,
+      ).toBe(1);
+      const pendientes = cuerpo<Pagina>(await get('/api/admin/mensajes'));
+      expect(pendientes.elementos.map((e) => e.id)).toEqual([otro]);
+      expect(pendientes.elementos[0].sinRespuesta).toBe(false);
+      const respondidos = cuerpo<Pagina>(
+        await get('/api/admin/mensajes?estado=RESPONDIDO'),
+      );
+      expect(respondidos.elementos).toHaveLength(1);
+      expect(respondidos.elementos[0]).toMatchObject({
+        id,
+        respondidoPor: 'Luis Mora',
+        sinRespuesta: true,
+      });
+
+      const abierto = cuerpo<Abierto>(await get(`/api/admin/mensajes/${id}`));
+      expect(abierto.mensaje.respuesta).toBeNull();
+      expect(abierto.mensaje.marcado?.por).toBe('Luis Mora');
+      await correo.esperarPendientes();
+      expect(correo.correosEnMemoria()).toHaveLength(0);
+    });
+
+    it('un mensaje respondido con texto sale con sinRespuesta en falso y marcado nulo', async () => {
+      const cliente = await crearCuenta(ds);
+      const id = await sembrarMensaje(cliente.id, 'Hola', hace(5));
+      await sembrarRespuesta(cliente.id, id, 'Claro', hace(4));
+      const fila = cuerpo<Pagina>(
+        await get('/api/admin/mensajes?estado=RESPONDIDO'),
+      ).elementos[0];
+      expect(fila.sinRespuesta).toBe(false);
+      const abierto = cuerpo<Abierto>(await get(`/api/admin/mensajes/${id}`));
+      expect(abierto.mensaje.marcado).toBeNull();
+    });
+
+    it('un mensaje marcado da 409 al responder y al marcar de nuevo, con el nombre de quien marcó', async () => {
+      const cliente = await crearCuenta(ds);
+      const id = await sembrarMensaje(cliente.id, 'Hola', hace(2));
+      const otroAdmin = await crearCuenta(ds, {
+        tipo: TipoUsuario.ADMINISTRADOR,
+        datosPersonales: true,
+      });
+      await nombrar(otroAdmin.id, 'Marta', 'Gil');
+      expect((await marcar(id)).status).toBe(201);
+
+      for (const r of [
+        await responder(id, 'Tarde', firmarToken(otroAdmin.id)),
+        await marcar(id, firmarToken(otroAdmin.id)),
+        await marcar(id),
+      ]) {
+        expect(r.status).toBe(409);
+        expect(comoError(r)).toMatchObject({
+          codigo: 'MENSAJE_YA_RESPONDIDO',
+          mensaje: 'Este mensaje ya fue respondido por Luis Mora',
+        });
+      }
+      expect(await contarFilas()).toBe(2);
+      await correo.esperarPendientes();
+      expect(correo.correosEnMemoria()).toHaveLength(0);
+    });
+
+    it('marcar un mensaje ya respondido con texto da 409', async () => {
+      const cliente = await crearCuenta(ds);
+      const id = await sembrarMensaje(cliente.id, 'Hola', hace(2));
+      await sembrarRespuesta(cliente.id, id, 'Ya', hace(1));
+      const r = await marcar(id);
+      expect(r.status).toBe(409);
+      expect(comoError(r).codigo).toBe('MENSAJE_YA_RESPONDIDO');
+      expect(await contarFilas()).toBe(2);
+    });
+
+    it('ignora un cuerpo enviado y marca igual', async () => {
+      const cliente = await crearCuenta(ds);
+      const id = await sembrarMensaje(cliente.id, 'Hola', hace(2));
+      const r = await request(app.getHttpServer())
+        .post(`/api/admin/mensajes/${id}/marca`)
+        .set('Authorization', `Bearer ${tokenAdmin}`)
+        .send({ contenido: 'No debe guardarse' });
+      expect(r.status).toBe(201);
+      const textos: { contenido: string | null }[] = await ds.query(
+        `SELECT contenido FROM mensaje WHERE id_mensaje_original = $1`,
+        [id],
+      );
+      expect(textos).toEqual([{ contenido: null }]);
+    });
+
+    it('404 con un id inexistente, inválido o el de una respuesta; no cambia nada', async () => {
+      const cliente = await crearCuenta(ds);
+      const id = await sembrarMensaje(cliente.id, 'Hola', hace(2));
+      const idRespuesta = await sembrarRespuesta(cliente.id, id, 'Ya', hace(1));
+      for (const x of [ID_INEXISTENTE, 'no-es-uuid', idRespuesta]) {
+        const r = await marcar(x);
+        expect({ x, estado: r.status }).toEqual({ x, estado: 404 });
+        expect(comoError(r)).toMatchObject({
+          codigo: 'NO_ENCONTRADO',
+          mensaje: 'El mensaje no existe',
+        });
+      }
+      expect(await contarFilas()).toBe(2);
+    });
+
+    it('cliente, root y administrador pendiente no marcan; sin sesión da 401', async () => {
+      const cliente = await crearCuenta(ds);
+      const id = await sembrarMensaje(cliente.id, 'Hola', hace(1));
+      const root = await crearCuenta(ds, { tipo: TipoUsuario.ROOT });
+      const pendiente = await crearAdministradorPendiente(ds);
+      const sinSesion = await request(app.getHttpServer()).post(
+        `/api/admin/mensajes/${id}/marca`,
+      );
+      expect(sinSesion.status).toBe(401);
+      for (const [t, codigo] of [
+        [firmarToken(cliente.id), 'PROHIBIDO'],
+        [firmarToken(root.id), 'PROHIBIDO'],
+        [firmarToken(pendiente.id), 'REGISTRO_PENDIENTE'],
+      ]) {
+        const r = await marcar(id, t);
+        expect(r.status).toBe(403);
+        expect(comoError(r).codigo).toBe(codigo);
       }
       expect(await contarFilas()).toBe(1);
       expect(await contarFilas('PENDIENTE')).toBe(1);

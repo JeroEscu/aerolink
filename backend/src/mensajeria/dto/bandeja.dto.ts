@@ -14,8 +14,10 @@ export class FilaBandejaDto {
   /** Inicio del texto (hasta 120 caracteres); los puntos suspensivos los pone el frontend. */
   extracto: string;
   estado: 'PENDIENTE' | 'RESPONDIDO';
-  /** Nombres y apellidos de quien respondió; `null` si está PENDIENTE. */
+  /** Nombres y apellidos de quien respondió o marcó; `null` si está PENDIENTE. */
   respondidoPor: string | null;
+  /** `true` si se marcó como respondido sin respuesta escrita (MS7). */
+  sinRespuesta: boolean;
 }
 
 /** Página de la bandeja. Una página fuera de rango trae `elementos: []`. */
