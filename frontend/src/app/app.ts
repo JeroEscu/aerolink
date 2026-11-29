@@ -1,7 +1,8 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRouteSnapshot, NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
+import { SesionService } from './core/sesion/sesion.service';
 import { RevalidacionSesionService } from './core/sesion/revalidacion-sesion.service';
 import { InactividadService } from './core/sesion/inactividad.service';
 import { BarraInferior } from './layout/barra-inferior/barra-inferior';
@@ -33,6 +34,10 @@ export class App {
   protected readonly inactividad = inject(InactividadService);
   // Arranca la revalidación: al cambiar de ruta y al volver a la pestaña se confirma que la cuenta sigue disponible.
   protected readonly revalidacion = inject(RevalidacionSesionService);
+  private readonly sesion = inject(SesionService);
+
+  /** Solo el cliente descarga la burbuja de mensajes (va en un bloque diferido). */
+  protected readonly esCliente = computed(() => this.sesion.rol() === 'CLIENTE');
 
   /** Las pantallas de acceso llevan `data: { sinBarra: true }` y no muestran la barra superior. */
   protected readonly sinBarra = toSignal(

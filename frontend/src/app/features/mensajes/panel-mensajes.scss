@@ -16,6 +16,14 @@
   color: var(--mat-sys-on-surface);
 }
 
+// Envuelve encabezado, cuerpo y pie con la trampa de foco; los anclajes quedan dentro del panel fijo.
+.contenido {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
 @media (min-width: 600px) {
   .panel {
     left: auto;

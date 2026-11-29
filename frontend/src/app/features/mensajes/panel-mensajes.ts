@@ -1,4 +1,5 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
+import { ScrollStrategyOptions } from '@angular/cdk/overlay';
 import {
   afterNextRender,
   Component,
@@ -7,6 +8,7 @@ import {
   ElementRef,
   inject,
   Injector,
+  OnDestroy,
   signal,
   untracked,
   viewChild,
@@ -66,12 +68,14 @@ function validarLargo(control: { value: string }): ValidationErrors | null {
   styleUrl: './panel-mensajes.scss',
   host: { '(document:keydown.escape)': 'cerrar()' },
 })
-export class PanelMensajes {
+export class PanelMensajes implements OnDestroy {
   private readonly sesion = inject(SesionService);
   private readonly api = inject(MensajesApiService);
   private readonly contador = inject(ContadorMensajesService);
   protected readonly panel = inject(PanelMensajesService);
   private readonly injector = inject(Injector);
+  /** Con el panel abierto el fondo no se desplaza y, al cerrar, queda donde estaba. */
+  private readonly bloqueo = inject(ScrollStrategyOptions).block();
 
   protected readonly maximo = MENSAJE_MAX_CARACTERES;
   protected readonly textoEspera = MENSAJE_ESPERA_RESPUESTA;
@@ -124,7 +128,9 @@ export class PanelMensajes {
     });
     // Al abrir: se lee el muro (marca las respuestas como vistas) y el contador queda en 0.
     effect(() => {
-      if (this.visible()) {
+      const visible = this.visible();
+      untracked(() => (visible ? this.bloqueo.enable() : this.bloqueo.disable()));
+      if (visible) {
         untracked(() => {
           this.nuevas.set(new Set());
           this.enviado.set(false);
@@ -133,6 +139,10 @@ export class PanelMensajes {
         });
       }
     });
+  }
+
+  ngOnDestroy(): void {
+    this.bloqueo.disable();
   }
 
   /** Mensaje de error del campo (vacío, largo o del servidor), o null. */
@@ -159,7 +169,9 @@ export class PanelMensajes {
         if (origen?.isConnected) {
           origen.focus();
         } else {
-          const destino = document.querySelector<HTMLElement>('main h1, main');
+          const destino =
+            document.querySelector<HTMLElement>('main h1') ??
+            document.querySelector<HTMLElement>('main');
           destino?.setAttribute('tabindex', '-1');
           destino?.focus();
         }
@@ -230,6 +242,8 @@ export class PanelMensajes {
       if (codigo === CODIGO_LIMITE) {
         // Otro envío ocupó el último lugar: mismo estado que con 3 pendientes.
         this.pendientes.set(MENSAJES_PENDIENTES_MAX);
+        // El muro puede estar atrasado (los mensajes entraron por otra vía): se relee y se conserva el texto.
+        void this.cargar('actualizar');
       } else if (codigo === 'VALIDACION') {
         this.texto.setErrors({ servidor: mensajeDeError(err) });
         this.texto.markAsTouched();

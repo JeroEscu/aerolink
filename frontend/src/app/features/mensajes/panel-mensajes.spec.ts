@@ -1,3 +1,4 @@
+import { ScrollStrategyOptions } from '@angular/cdk/overlay';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -50,11 +51,7 @@ describe('PanelMensajes (HU-28)', () => {
     fixture.detectChanges();
   }
 
-  async function abrir(
-    muro: Muro,
-    origen: HTMLElement | null = null,
-    sinVer = 0,
-  ): Promise<void> {
+  async function abrir(muro: Muro, origen: HTMLElement | null = null, sinVer = 0): Promise<void> {
     TestBed.configureTestingModule({
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     });
@@ -162,7 +159,9 @@ describe('PanelMensajes (HU-28)', () => {
   it('5.2: de más de 1000 caracteres muestra el error, «1.001/1.000» y deshabilita «Enviar»', async () => {
     await abrir({ mensajes: [], pendientes: 0 });
     await escribir('a'.repeat(1001));
-    expect(q('.pie__error')?.textContent).toContain('El mensaje no puede pasar de 1000 caracteres.');
+    expect(q('.pie__error')?.textContent).toContain(
+      'El mensaje no puede pasar de 1000 caracteres.',
+    );
     expect(q('.pie__contador')?.textContent?.replace(/\s/g, '')).toBe('1.001/1000');
     expect(botonEnviar().disabled).toBe(true);
   });
@@ -184,14 +183,64 @@ describe('PanelMensajes (HU-28)', () => {
     await abrir({ mensajes: [pendiente('a'), pendiente('b')], pendientes: 2 });
     await escribir('otro');
     await enviar();
-    http.expectOne(BASE).flush(
-      { codigo: 'LIMITE_MENSAJES_PENDIENTES', mensaje: 'Espera la respuesta de un administrador' },
-      { status: 409, statusText: 'Conflict' },
-    );
+    http
+      .expectOne(BASE)
+      .flush(
+        {
+          codigo: 'LIMITE_MENSAJES_PENDIENTES',
+          mensaje: 'Espera la respuesta de un administrador',
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
+    await asentar();
+    // m4: el muro se relee porque pudo quedar atrasado.
+    http
+      .expectOne(`${BASE}/apertura`)
+      .flush({ mensajes: [pendiente('a'), pendiente('b'), pendiente('c')], pendientes: 3 });
     await asentar();
     expect(q('app-aviso')?.textContent).toContain('Espera la respuesta de un administrador');
     expect(botonEnviar().disabled).toBe(true);
     expect(q<HTMLTextAreaElement>('textarea')?.value).toBe('otro');
+    expect(el().querySelectorAll('app-muro-mensajes li').length).toBe(3);
+  });
+
+  /** La estrategia real solo bloquea si la página tiene scroll; se cambia por un doble para contar. */
+  function espiarBloqueo() {
+    const bloqueo = { enable: vi.fn(), disable: vi.fn() };
+    TestBed.configureTestingModule({
+      providers: [{ provide: ScrollStrategyOptions, useValue: { block: () => bloqueo } }],
+    });
+    return bloqueo;
+  }
+
+  it('m3: el scroll del fondo se bloquea al abrir y se libera al cerrar', async () => {
+    const bloqueo = espiarBloqueo();
+    await abrir({ mensajes: [], pendientes: 0 });
+    expect(bloqueo.enable).toHaveBeenCalled();
+    const antes = bloqueo.disable.mock.calls.length;
+    (q('.encabezado__cerrar') as HTMLElement).click();
+    fixture.detectChanges();
+    expect(bloqueo.disable.mock.calls.length).toBeGreaterThan(antes);
+  });
+
+  it('m3: al destruir el panel abierto se libera el scroll', async () => {
+    const bloqueo = espiarBloqueo();
+    await abrir({ mensajes: [], pendientes: 0 });
+    const antes = bloqueo.disable.mock.calls.length;
+    fixture.destroy();
+    expect(bloqueo.disable.mock.calls.length).toBeGreaterThan(antes);
+  });
+
+  it('m2: abierto por `/mensajes`, al cerrar el foco va al título de la página', async () => {
+    const main = document.createElement('main');
+    main.innerHTML = '<h1>Inicio</h1>';
+    document.body.appendChild(main);
+    await abrir({ mensajes: [], pendientes: 0 });
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    await asentar();
+    expect(document.activeElement).toBe(main.querySelector('h1'));
+    main.remove();
   });
 
   it('un error de red al enviar muestra el aviso con «Reintentar», que vuelve a enviar', async () => {
@@ -258,7 +307,8 @@ describe('PanelMensajes (HU-28)', () => {
     await abrir({ mensajes: [], pendientes: 0 });
     const anclas = document.querySelectorAll('.cdk-focus-trap-anchor');
     expect(anclas.length).toBe(2);
-    expect(anclas[0].nextElementSibling).toBe(q('.panel'));
+    // m3: los anclajes quedan dentro del panel fijo, no como hermanos al final de la página.
+    anclas.forEach((a) => expect(q('.panel')?.contains(a)).toBe(true));
   });
 
   it('muestra el texto de un mensaje como texto plano (sin HTML)', async () => {

@@ -9,7 +9,11 @@
 }
 <!-- Burbujas flotantes (solo el cliente ve la de mensajes) y su panel; la 025 agrega la del chatbot. -->
 <app-burbujas>
-  <app-burbuja-mensajes />
+  @if (esCliente()) {
+    @defer (on idle) {
+      <app-burbuja-mensajes />
+    }
+  }
 </app-burbujas>
 @defer (when panelMensajes.abierto()) {
   <app-panel-mensajes />
