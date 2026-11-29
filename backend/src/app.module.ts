@@ -20,6 +20,7 @@ import { FinanzasModule } from './finanzas/finanzas.module';
 import { ReservasModule } from './reservas/reservas.module';
 import { CheckInModule } from './check-in/check-in.module';
 import { MensajeriaModule } from './mensajeria/mensajeria.module';
+import { ChatbotModule } from './chatbot/chatbot.module';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { MensajeriaModule } from './mensajeria/mensajeria.module';
     ReservasModule,
     CheckInModule,
     MensajeriaModule,
+    ChatbotModule,
     NoticiasModule,
     AuthModule,
     AdministradoresModule,

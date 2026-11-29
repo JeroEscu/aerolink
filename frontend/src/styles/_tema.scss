@@ -120,6 +120,8 @@ html {
   --aero-exito-suave: #e8f5ee;
   --aero-aviso: #8a5a00;
   --aero-aviso-suave: #fff4dc;
+  // Grosor del borde de los campos (DESIGN §7.1); también para campos propios fuera de mat-form-field.
+  --aero-borde-campo: 1.5px;
 }
 
 // Campos de formulario: contorno de 1,5 px en Acero, radio de 12 px; al enfocar,

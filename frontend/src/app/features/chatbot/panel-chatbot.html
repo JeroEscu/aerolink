@@ -1,0 +1,129 @@
+@if (chatbot.abierto()) {
+  @if (movil()) {
+    <div class="velo" aria-hidden="true"></div>
+  }
+  <section
+    #panel
+    class="panel"
+    role="dialog"
+    aria-labelledby="panel-chatbot-titulo"
+    [attr.aria-modal]="movil()"
+    [cdkTrapFocus]="movil()"
+  >
+    <header class="encabezado">
+      <span class="encabezado__avatar" aria-hidden="true">
+        <mat-icon fontSet="material-symbols-outlined">smart_toy</mat-icon>
+      </span>
+      <div class="encabezado__texto">
+        <h2 #titulo id="panel-chatbot-titulo" class="encabezado__titulo" tabindex="-1">
+          Asistente Aerolink
+        </h2>
+        <p class="encabezado__ayuda">Te informo y te guío; no reservo ni pago</p>
+      </div>
+      <button
+        mat-icon-button
+        type="button"
+        class="encabezado__cerrar"
+        aria-label="Cerrar el asistente"
+        (click)="cerrar()"
+      >
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+      </button>
+    </header>
+
+    <div #cuerpo class="cuerpo">
+      @for (mensaje of chatbot.mensajes(); track mensaje.id) {
+        @if (mensaje.autor === 'usuario') {
+          <p class="usuario">{{ mensaje.texto }}</p>
+        } @else {
+          <app-respuesta-chatbot
+            [contenido]="mensaje"
+            (elegirOpcion)="elegirOpcion($event)"
+            (volverAlMenu)="chatbot.volverAlMenu()"
+            (abrirEnlace)="abrirEnlace($event)"
+            (buscarDeNuevo)="buscarDeNuevo()"
+            (omitirFecha)="omitirFecha()"
+            (verVuelo)="verVuelo($event)"
+          />
+        }
+      }
+      <div class="escribiendo-region" aria-live="polite">
+        @if (chatbot.enviando()) {
+          <p class="escribiendo">Escribiendo…</p>
+        }
+      </div>
+      @if (chatbot.error(); as error) {
+        @if (error.tipo === 'red') {
+          <app-aviso tipo="error">
+            <p class="aviso__texto">{{ error.mensaje }}</p>
+            <button mat-stroked-button type="button" (click)="reintentar()">Reintentar</button>
+          </app-aviso>
+        }
+      }
+      <p class="solo-lectores" aria-live="polite">{{ anuncio() }}</p>
+    </div>
+
+    <div class="pie">
+      @if (chatbot.error(); as error) {
+        @if (error.tipo === 'limite') {
+          <app-aviso tipo="error">{{ error.mensaje }}</app-aviso>
+        }
+      }
+      <form class="pie__formulario" (submit)="$event.preventDefault(); enviar()" novalidate>
+        <label class="solo-lectores" for="panel-chatbot-campo">Tu mensaje para el asistente</label>
+        <textarea
+          #campo
+          id="panel-chatbot-campo"
+          class="campo"
+          rows="1"
+          autocomplete="off"
+          [formControl]="texto"
+          [placeholder]="placeholder()"
+          [class.campo--error]="excede()"
+          [attr.aria-invalid]="excede()"
+          aria-describedby="panel-chatbot-ayuda"
+          (keydown.enter)="alTeclear($event)"
+        ></textarea>
+        @if (sugerencias().length > 0) {
+          <ul class="sugerencias" aria-label="Ciudades sugeridas">
+            @for (ciudad of sugerencias(); track ciudad.id) {
+              <li>
+                <button type="button" class="sugerencia" (click)="elegirSugerencia(ciudad.nombre)">
+                  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                    >flight_land</mat-icon
+                  >
+                  {{ ciudad.nombre }}
+                </button>
+              </li>
+            }
+          </ul>
+        }
+        @if (enPasoDeCiudad()) {
+          <p class="pie__atajo">Atajo: también puedes escribir «vuelos de Pereira a Madrid».</p>
+        }
+        <button
+          mat-icon-button
+          type="submit"
+          class="enviar"
+          aria-label="Enviar"
+          [disabled]="!puedeEnviar()"
+        >
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">send</mat-icon>
+        </button>
+      </form>
+      <div class="pie__linea">
+        @if (excede()) {
+          <p id="panel-chatbot-ayuda" class="pie__error" role="alert">
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+            <span>{{ errorLargo }}</span>
+          </p>
+        } @else {
+          <p id="panel-chatbot-ayuda" class="pie__ayuda">No se guarda el historial al recargar.</p>
+        }
+        <p class="pie__contador" [class.pie__contador--error]="excede()">
+          {{ largo() }}/{{ maximo }}
+        </p>
+      </div>
+    </div>
+  </section>
+}

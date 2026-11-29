@@ -54,6 +54,6 @@ import { VuelosPublicoService } from './vuelos-publico.service';
     BusquedaVuelosService,
     RegistroBusquedasService,
   ],
-  exports: [CiudadesService, DisponibilidadService],
+  exports: [CiudadesService, DisponibilidadService, BusquedaVuelosService],
 })
 export class VuelosModule {}
