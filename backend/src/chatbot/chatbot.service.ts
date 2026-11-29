@@ -151,8 +151,11 @@ export class ChatbotService {
   ): Promise<RespuestaChatbotDto> {
     const texto = normalizarTexto(escrito);
 
-    // 3.1. Atajo, en cualquier paso o fuera de la búsqueda.
-    const atajo = leerAtajo(escrito, ciudades, ahora);
+    // 3.1. Atajo, en cualquier paso o fuera de la búsqueda. Como se busca
+    // dentro de cualquier frase, una palabra de exclusión (8.3) gana sobre él.
+    const atajo = contieneExclusion(texto)
+      ? null
+      : leerAtajo(escrito, ciudades, ahora);
     if (atajo) {
       if (atajo.origen.id === atajo.destino.id) {
         return this.mismoOrigenYDestino(atajo.origen);

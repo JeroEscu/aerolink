@@ -24,40 +24,41 @@ export function ciudadPorNombre(
   return t ? ciudades.find((c) => normalizarTexto(c.nombre) === t) : undefined;
 }
 
-const PREFIJOS = [
-  'busco vuelos',
-  'quiero viajar',
-  'quiero ir',
-  'vuelos',
-  'vuelo',
-];
 const SEPARADORES = ['a', 'hacia', 'para'];
 const FECHA_FINAL =
   /^(.+?)\s+(?:(?:para\s+)?el\s+|para\s+)?(\d{1,2}[/-]\d{1,2}[/-]\d{4}|hoy|manana)$/;
 
 /**
- * Atajo de la búsqueda (8.1, plan §5.5): «[vuelos] de/desde X a/hacia/para Y
- * [el] [fecha]». Prueba cada aparición de «a», «hacia» o «para» como
- * separador y acepta la primera división donde los dos lados son ciudades;
- * así sirven los nombres de varias palabras. Con solo una ciudad no es atajo
- * (devuelve `null`).
+ * Atajo de la búsqueda (8.1, plan §5.5): «de/desde X a/hacia/para Y [el]
+ * [fecha]» en cualquier parte de la frase; lo que haya antes de «de» se
+ * ignora. Prueba cada aparición de «de» o «desde» como comienzo y, dentro de
+ * ella, cada aparición de «a», «hacia» o «para» como separador; acepta la
+ * primera división donde los dos lados son ciudades y después del destino solo
+ * queda, si acaso, la fecha. Así sirven los nombres de varias palabras, incluso
+ * los que contienen «de». Con solo una ciudad no es atajo (devuelve `null`).
  */
 export function leerAtajo(
   texto: string,
   ciudades: readonly CiudadChatbot[],
   ahora: Date = new Date(),
 ): Atajo | null {
-  let t = normalizarTexto(texto);
-  const prefijo = PREFIJOS.find((p) => t.startsWith(`${p} `));
-  if (prefijo) {
-    t = t.slice(prefijo.length).trim();
+  const t = normalizarTexto(texto);
+  for (const comienzo of t.matchAll(/(?<=^|\s)(?:desde|de)\s+/g)) {
+    const resto = t.slice(comienzo.index + comienzo[0].length);
+    const atajo = leerDesde(resto, ciudades, ahora);
+    if (atajo) {
+      return atajo;
+    }
   }
-  const m = /^(?:de|desde)\s+(.+)$/.exec(t);
-  if (!m) {
-    return null;
-  }
-  const resto = m[1];
+  return null;
+}
 
+/** «X a Y [fecha]», con `resto` ya sin el «de» inicial. */
+function leerDesde(
+  resto: string,
+  ciudades: readonly CiudadChatbot[],
+  ahora: Date,
+): Atajo | null {
   const cortes: { posicion: number; largo: number }[] = [];
   for (const separador of SEPARADORES) {
     const buscado = ` ${separador} `;

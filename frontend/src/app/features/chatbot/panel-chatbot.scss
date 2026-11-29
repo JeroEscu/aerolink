@@ -68,15 +68,14 @@
   font-size: 14px;
 }
 
-// Cierre de 44 px con borde; sobre Marino el foco va en blanco (DESIGN §9).
+// Cierre de 44 px (tamaño y relleno los pone el tema). El aro va como contorno hacia dentro, sin
+// ocupar espacio, para no descentrar el icono. Sobre Marino el foco va en blanco (DESIGN §9).
 .encabezado__cerrar {
   --mat-icon-button-icon-color: var(--mat-sys-on-primary);
   --mat-focus-indicator-border-color: var(--mat-sys-on-primary);
-  width: 44px;
-  height: 44px;
   flex: none;
-  padding: 0;
-  border: 1px solid var(--mat-sys-outline-variant);
+  outline: 1px solid var(--mat-sys-outline-variant);
+  outline-offset: -1px;
 }
 
 .cuerpo {
@@ -142,8 +141,8 @@
   padding: 10px 16px;
   grid-area: campo;
   box-sizing: border-box;
-  border: 1.5px solid var(--mat-sys-outline);
-  border-radius: 22px;
+  border: var(--aero-borde-campo) solid var(--mat-sys-outline);
+  border-radius: var(--mat-sys-corner-extra-large);
   background-color: var(--mat-sys-surface);
   color: var(--mat-sys-on-surface);
   font: var(--mat-sys-body-large);
@@ -207,9 +206,6 @@
 // «Enviar»: círculo Marino de 44 px.
 .enviar {
   --mat-icon-button-icon-color: var(--mat-sys-on-primary);
-  width: 44px;
-  height: 44px;
-  padding: 0;
   grid-area: enviar;
   align-self: end;
   background-color: var(--mat-sys-primary);

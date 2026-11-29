@@ -12,6 +12,7 @@ const nombres = [
   'Santa Marta',
   'Buenos Aires',
   'Medellín',
+  'Santa Fe de Antioquia',
 ];
 const CIUDADES: CiudadChatbot[] = nombres.map((nombre, i) => ({
   id: `id-${i}`,
@@ -95,6 +96,66 @@ describe('leerAtajo (8.1, plan §5.5)', () => {
     );
   });
 
+  it.each([
+    ['Quiero vuelos de Bogota a Medellin', 'Bogotá', 'Medellín', undefined],
+    [
+      'necesito un vuelo de Pereira a Madrid mañana',
+      'Pereira',
+      'Madrid',
+      '2026-11-30',
+    ],
+    [
+      'me ayudas a buscar vuelos desde Cali hacia Nueva York el 12/12/2026',
+      'Cali',
+      'Nueva York',
+      '2026-12-12',
+    ],
+    ['hay vuelos de Cali a Medellín', 'Cali', 'Medellín', undefined],
+    ['hola, vuelos de Bogota a Cali', 'Bogotá', 'Cali', undefined],
+    [
+      'vuelos de Santa Fe de Antioquia a Cali',
+      'Santa Fe de Antioquia',
+      'Cali',
+      undefined,
+    ],
+    [
+      'vuelos de Cali a Santa Fe de Antioquia hoy',
+      'Cali',
+      'Santa Fe de Antioquia',
+      '2026-11-29',
+    ],
+    [
+      'de San José del Guaviare a Santa Fe de Antioquia',
+      'San José del Guaviare',
+      'Santa Fe de Antioquia',
+      undefined,
+    ],
+    [
+      'vuelos de Cali a San José del Guaviare',
+      'Cali',
+      'San José del Guaviare',
+      undefined,
+    ],
+  ])(
+    'en cualquier parte de la frase: «%s»',
+    (texto, origen, destino, fecha) => {
+      const r = leerAtajo(texto, CIUDADES, AHORA);
+      expect(r?.origen).toBe(por(origen));
+      expect(r?.destino).toBe(por(destino));
+      expect(r?.fecha).toBe(fecha);
+    },
+  );
+
+  it('«hola, vuelos de Bogota a San Andres por favor» no es atajo: tras el destino hay texto que no es fecha', () => {
+    expect(
+      leerAtajo(
+        'hola, vuelos de Bogota a San Andres por favor',
+        CIUDADES,
+        AHORA,
+      ),
+    ).toBeNull();
+  });
+
   it('«de Pereira a Narnia» no es atajo (solo una es ciudad)', () => {
     expect(leerAtajo('de Pereira a Narnia', CIUDADES, AHORA)).toBeNull();
     expect(leerAtajo('de Narnia a Pereira', CIUDADES, AHORA)).toBeNull();
@@ -104,7 +165,6 @@ describe('leerAtajo (8.1, plan §5.5)', () => {
     ['Pereira'],
     ['vuelos a Madrid'],
     ['quiero ir a Madrid'],
-    ['hay vuelos de Cali a Medellín'],
     ['hola'],
     ['de Pereira'],
     ['de Pereira a'],

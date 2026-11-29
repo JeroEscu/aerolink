@@ -195,6 +195,19 @@ describe('ChatbotService (CU-29, plan 025 §4.2)', () => {
       expect(r.busqueda).toBeNull();
     });
 
+    it('una exclusión gana sobre el atajo dentro de la frase', async () => {
+      for (const frase of [
+        'quiero cancelar mi vuelo de Pereira a Madrid',
+        'vuelos de Pereira a Madrid, y mi silla?',
+        'cambiar check-in de Cali a Bogotá',
+      ]) {
+        const r = await texto(frase);
+        expect(r.tema).toBe('FUERA_DE_ALCANCE');
+        expect(r.vuelos).toEqual([]);
+      }
+      expect(buscar).not.toHaveBeenCalled();
+    });
+
     it('la excepción del visitante trae sus acciones', async () => {
       const r = await servicio.responder({ texto: 'cancelar' }, false, AHORA);
       expect(r.tema).toBe('FUERA_DE_ALCANCE');

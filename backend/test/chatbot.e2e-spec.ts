@@ -517,6 +517,33 @@ describe('Chatbot (e2e, HU-26)', () => {
       }
     });
 
+    it('«Quiero vuelos de …» y una frase con exclusión', async () => {
+      const v = await crearVuelo(ds, {
+        origen: 'Pereira',
+        destino: 'Madrid',
+        salida: dentroDe(3 * DIA),
+      });
+      const r = comoRespuesta(
+        await enviar({
+          texto: 'Quiero vuelos de Pereira a Madrid, por favor',
+        }).expect(200),
+      );
+      expect(r.vuelos).toEqual([]);
+      const ok = comoRespuesta(
+        await enviar({ texto: 'Quiero vuelos de Pereira a Madrid' }).expect(
+          200,
+        ),
+      );
+      expect(ok.vuelos.map((x) => x.codigo)).toEqual([v.codigo]);
+      const excepcion = comoRespuesta(
+        await enviar({
+          texto: 'quiero cancelar mi vuelo de Pereira a Madrid',
+        }).expect(200),
+      );
+      expect(excepcion.tema).toBe('FUERA_DE_ALCANCE');
+      expect(excepcion.vuelos).toEqual([]);
+    });
+
     it('con una fecha en la frase busca ese día', async () => {
       const dia = fechaRelativa(12);
       const buscado = await vueloEl(dia);
