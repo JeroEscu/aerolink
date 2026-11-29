@@ -65,6 +65,7 @@ export class ErrorSemillaDemo extends Error {}
 
 /** Tablas de datos de vuelos, de las dependientes a las de las que dependen (plan §8). */
 const TABLAS_A_BORRAR = [
+  'checkin',
   'resolucion_afectacion',
   'movimiento_financiero',
   'tiquete',

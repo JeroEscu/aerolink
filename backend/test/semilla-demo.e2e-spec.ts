@@ -1498,6 +1498,53 @@ describe('seed:demo (e2e, B6)', () => {
     expect(despues).toEqual([{ id_usuario: admin[0].id_usuario }]);
   }, 30_000);
 
+  it('024: un cliente @example.test ajeno con mensajes respondidos por un administrador creado a mano se borra sin error y el administrador sobrevive', async () => {
+    const ajeno = await crearCuenta(ds, { correo: 'revisora024@example.test' });
+    const adminManual = await crearCuenta(ds, {
+      tipo: TipoUsuario.ADMINISTRADOR,
+      datosPersonales: true,
+    });
+    const [{ id_mensaje }]: { id_mensaje: string }[] = await ds.query(
+      `INSERT INTO mensaje (id_cliente, contenido, estado)
+       VALUES ($1, 'Hola', 'RESPONDIDO') RETURNING id_mensaje`,
+      [ajeno.id],
+    );
+    await ds.query(
+      `INSERT INTO mensaje (id_cliente, id_administrador, id_mensaje_original, contenido, estado)
+       VALUES ($1, $2, $3, 'Respuesta', 'RESPONDIDO')`,
+      [ajeno.id, adminManual.id, id_mensaje],
+    );
+    await ds.query(
+      `INSERT INTO mensaje (id_cliente, contenido, estado) VALUES ($1, 'Pendiente', 'PENDIENTE')`,
+      [ajeno.id],
+    );
+    await sembrar();
+    expect(await contar(`usuario WHERE id_usuario = '${ajeno.id}'`)).toBe(0);
+    expect(await contar(`mensaje WHERE id_cliente = '${ajeno.id}'`)).toBe(0);
+    expect(await contar(`usuario WHERE id_usuario = '${adminManual.id}'`)).toBe(
+      1,
+    );
+  }, 30_000);
+
+  it('022: un check-in existente (de un cliente de prueba y de uno real) no impide repetir la semilla; se borra con su tiquete', async () => {
+    await sembrar();
+    const filas: { id_tiquete: string; id_cliente: string }[] = await ds.query(
+      `SELECT t.id_tiquete, r.id_cliente FROM tiquete t
+         JOIN reserva r ON r.id_reserva = t.id_reserva LIMIT 2`,
+    );
+    expect(filas).toHaveLength(2);
+    for (const f of filas) {
+      await ds.query(
+        `INSERT INTO checkin (id_tiquete, id_cliente, modalidad, codigo_qr, correo_pasabordo)
+         VALUES ($1, $2, 'IDENTIFICADO', md5(random()::text), 'a@correo.co')`,
+        [f.id_tiquete, f.id_cliente],
+      );
+    }
+    expect(await contar('checkin')).toBe(2);
+    await sembrar();
+    expect(await contar('checkin')).toBe(0);
+  }, 60_000);
+
   it('022, CL3: imprime la reserva del vuelo en 20 h y el check-in rápido la encuentra abierta, con los 3 viajeros sin check-in', async () => {
     const resumen = await sembrar();
     const compra = compraCheckInDemo(reservasDemo());
