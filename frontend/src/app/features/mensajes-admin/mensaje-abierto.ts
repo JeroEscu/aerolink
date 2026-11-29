@@ -221,8 +221,13 @@ export class MensajeAbiertoPagina {
     }
     this.enviando.set(true);
     this.errorEnvio.set(null);
+    const idEnviado = this.id();
     try {
-      const respondido = await this.api.responder(this.id(), this.texto.value);
+      const respondido = await this.api.responder(idEnviado, this.texto.value);
+      if (idEnviado !== this.id()) {
+        // Se cambió de mensaje mientras llegaba la respuesta: no se pinta en el nuevo.
+        return;
+      }
       this.reemplazarEnMuro(respondido);
       this.conCaja.set(false);
       this.enviada.set(true);
@@ -230,6 +235,9 @@ export class MensajeAbiertoPagina {
       // La caja desaparece: el foco pasa al título para no perderse.
       afterNextRender(() => this.titulo()?.nativeElement.focus(), { injector: this.injector });
     } catch (err) {
+      if (idEnviado !== this.id()) {
+        return;
+      }
       const codigo = codigoDeError(err);
       if (err instanceof HttpErrorResponse && err.status === 409) {
         // Gana el primero: se conserva el texto y se lee de nuevo el muro para ver su respuesta.
@@ -272,8 +280,12 @@ export class MensajeAbiertoPagina {
     }
     this.marcando.set(true);
     this.errorEnvio.set(null);
+    const idMarcado = this.id();
     try {
-      const marcado = await this.api.marcar(this.id());
+      const marcado = await this.api.marcar(idMarcado);
+      if (idMarcado !== this.id()) {
+        return;
+      }
       this.reemplazarEnMuro(marcado);
       this.texto.reset('');
       this.conCaja.set(false);
@@ -281,6 +293,9 @@ export class MensajeAbiertoPagina {
       void this.pendientes.refrescar();
       afterNextRender(() => this.titulo()?.nativeElement.focus(), { injector: this.injector });
     } catch (err) {
+      if (idMarcado !== this.id()) {
+        return;
+      }
       if (err instanceof HttpErrorResponse && err.status === 409) {
         this.yaRespondido.set(mensajeDeError(err));
         void this.pendientes.refrescar();

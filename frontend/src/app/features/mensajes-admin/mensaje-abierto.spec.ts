@@ -312,15 +312,13 @@ describe('MensajeAbiertoPagina (HU-29)', () => {
       dialogo(true);
       botonMarcar().click();
       await asentar();
-      http
-        .expectOne(`${BASE}/m2/marca`)
-        .flush(
-          {
-            codigo: 'MENSAJE_YA_RESPONDIDO',
-            mensaje: 'Este mensaje ya fue respondido por Ana Gil',
-          },
-          { status: 409, statusText: 'Conflict' },
-        );
+      http.expectOne(`${BASE}/m2/marca`).flush(
+        {
+          codigo: 'MENSAJE_YA_RESPONDIDO',
+          mensaje: 'Este mensaje ya fue respondido por Ana Gil',
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
       await asentar();
       http.expectOne(`${BASE}/m2`).flush(abierto(marcadoPor));
       await asentar();
@@ -347,5 +345,44 @@ describe('MensajeAbiertoPagina (HU-29)', () => {
     await asentar();
     expect(q('textarea')).toBeNull();
     expect(document.activeElement).toBe(q('h1'));
+  });
+
+  it('m7: la respuesta que llega tras cambiar de mensaje se descarta', async () => {
+    await abrir(abierto(pendiente));
+    vi.spyOn(pendientes, 'refrescar').mockResolvedValue();
+    escribir('Respuesta lenta');
+    enviar();
+    const lenta = http.expectOne(`${BASE}/m2/respuesta`);
+    await harness.navigateByUrl('/admin/mensajes/m3');
+    const otro = { ...pendiente, id: 'm3', contenido: 'Otro pendiente' };
+    http.expectOne(`${BASE}/m3`).flush({ ...abierto(otro), mensaje: otro });
+    await asentar();
+    lenta.flush({ ...pendiente, estado: 'RESPONDIDO', respuesta: respondido.respuesta });
+    await asentar();
+    expect(q('textarea')).not.toBeNull();
+    expect(el().textContent).not.toContain('Respuesta enviada');
+  });
+
+  it('m7: la marca que llega tras cambiar de mensaje se descarta', async () => {
+    await abrir(abierto(pendiente));
+    vi.spyOn(pendientes, 'refrescar').mockResolvedValue();
+    vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+      afterClosed: () => of(true),
+    } as never);
+    (q('.respuesta__marcar') as HTMLButtonElement).click();
+    await asentar();
+    const lenta = http.expectOne(`${BASE}/m2/marca`);
+    await harness.navigateByUrl('/admin/mensajes/m3');
+    const otro = { ...pendiente, id: 'm3', contenido: 'Otro pendiente' };
+    http.expectOne(`${BASE}/m3`).flush({ ...abierto(otro), mensaje: otro });
+    await asentar();
+    lenta.flush({
+      ...pendiente,
+      estado: 'RESPONDIDO',
+      marcado: { por: 'X', fechaHora: '2026-11-28T10:00:00Z' },
+    });
+    await asentar();
+    expect(q('textarea')).not.toBeNull();
+    expect(el().textContent).not.toContain('Mensaje marcado como respondido');
   });
 });
