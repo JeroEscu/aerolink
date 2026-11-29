@@ -1,0 +1,256 @@
+// Panel del asistente (HU26-V1): pantalla completa con velo en móvil; en escritorio, flotante a la
+// izquierda de las burbujas (56 px + 16 px de borde + 16 px de separación), sin velo y sin sombra.
+.velo {
+  position: fixed;
+  inset: 0;
+  z-index: 998;
+  background-color: var(--mat-sys-scrim);
+  opacity: 0.5;
+}
+
+.panel {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+}
+
+@media (min-width: 600px) {
+  .panel {
+    inset: auto 88px calc(16px + var(--alto-accion-fija, 0px)) auto;
+    z-index: 30;
+    width: 420px;
+    // Hasta lo disponible bajo la barra superior (64 px) y con 16 px de aire arriba.
+    height: min(720px, calc(100dvh - 96px - var(--alto-accion-fija, 0px)));
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: var(--mat-sys-corner-medium);
+    overflow: hidden;
+  }
+}
+
+.encabezado {
+  display: flex;
+  padding: 12px 16px;
+  align-items: center;
+  gap: 12px;
+  background-color: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+}
+
+.encabezado__avatar {
+  display: flex;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background-color: var(--mat-sys-on-primary);
+  color: var(--mat-sys-primary);
+}
+
+.encabezado__texto {
+  min-width: 0;
+  flex: 1;
+}
+
+.encabezado__titulo {
+  margin: 0;
+  font: var(--mat-sys-title-large);
+  font-weight: 700;
+}
+
+.encabezado__ayuda {
+  margin: 0;
+  font-size: 14px;
+}
+
+// Cierre de 44 px con borde; sobre Marino el foco va en blanco (DESIGN §9).
+.encabezado__cerrar {
+  --mat-icon-button-icon-color: var(--mat-sys-on-primary);
+  --mat-focus-indicator-border-color: var(--mat-sys-on-primary);
+  width: 44px;
+  height: 44px;
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--mat-sys-outline-variant);
+}
+
+.cuerpo {
+  display: flex;
+  padding: 16px;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  background-color: var(--mat-sys-surface-container);
+}
+
+// Mensaje del usuario a la derecha, en Cian suave con texto Marino (DESIGN §7.4).
+.usuario {
+  max-width: 85%;
+  margin: 0;
+  padding: 12px 16px;
+  align-self: flex-end;
+  border-radius: var(--mat-sys-corner-medium);
+  background-color: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.escribiendo {
+  display: inline-block;
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+  background-color: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-large);
+}
+
+.aviso__texto {
+  margin: 0 0 12px;
+}
+
+.pie {
+  display: flex;
+  padding: 12px 16px;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+// El orden en la página sigue el del teclado (campo, sugerencias, Enviar); las sugerencias se ven arriba.
+.pie__formulario {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  grid-template-areas:
+    'sugerencias sugerencias'
+    'atajo atajo'
+    'campo enviar';
+}
+
+.campo {
+  min-height: 44px;
+  max-height: 120px;
+  padding: 10px 16px;
+  grid-area: campo;
+  box-sizing: border-box;
+  border: 1.5px solid var(--mat-sys-outline);
+  border-radius: 22px;
+  background-color: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-large);
+  field-sizing: content;
+  resize: none;
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+  }
+}
+
+.campo--error {
+  border-color: var(--mat-sys-error);
+}
+
+.sugerencias {
+  margin: 0;
+  padding: 0;
+  grid-area: sugerencias;
+  overflow: hidden;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+  background-color: var(--mat-sys-surface);
+  list-style: none;
+
+  li + li {
+    border-top: 1px solid var(--mat-sys-outline-variant);
+  }
+}
+
+.sugerencia {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 16px;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  background: transparent;
+  color: var(--mat-sys-primary);
+  font: var(--mat-sys-body-large);
+  font-weight: 700;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background-color: var(--mat-sys-primary-container);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: -2px;
+  }
+}
+
+.pie__atajo {
+  grid-area: atajo;
+}
+
+// «Enviar»: círculo Marino de 44 px.
+.enviar {
+  --mat-icon-button-icon-color: var(--mat-sys-on-primary);
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  grid-area: enviar;
+  align-self: end;
+  background-color: var(--mat-sys-primary);
+
+  &[disabled] {
+    background-color: var(--mat-sys-surface-container-high);
+  }
+}
+
+.pie__linea {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.pie__atajo,
+.pie__ayuda,
+.pie__contador,
+.pie__error {
+  display: flex;
+  margin: 0;
+  padding: 0 4px;
+  gap: 4px;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+  line-height: 1.43;
+}
+
+.pie__contador {
+  flex: none;
+}
+
+.pie__error,
+.pie__contador--error {
+  color: var(--mat-sys-error);
+  font-weight: 700;
+}
+
+.pie__error .mat-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}

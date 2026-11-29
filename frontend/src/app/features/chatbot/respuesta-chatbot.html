@@ -1,0 +1,114 @@
+@for (bloque of contenido().bloques; track $index) {
+  @if (bloque.tipo === 'PARRAFO') {
+    <div class="mensaje">
+      <p class="mensaje__texto">
+        @for (parte of bloque.partes; track $index) {
+          <span [class.negrita]="parte.negrita">{{ parte.texto }}</span>
+        }
+      </p>
+    </div>
+  } @else {
+    <div class="mensaje">
+      @if (bloque.titulo) {
+        <p class="mensaje__titulo">{{ bloque.titulo }}</p>
+      }
+      <ul class="mensaje__lista">
+        @for (elemento of bloque.elementos; track $index) {
+          <li>
+            @for (parte of elemento; track $index) {
+              <span [class.negrita]="parte.negrita">{{ parte.texto }}</span>
+            }
+          </li>
+        }
+      </ul>
+    </div>
+  }
+}
+
+@if (contenido().vuelos.length > 0) {
+  <ul class="vuelos" aria-label="Vuelos encontrados">
+    @for (vuelo of contenido().vuelos; track vuelo.codigo) {
+      <li class="vuelo">
+        <p class="vuelo__ruta">
+          {{ vuelo.origen }} <span aria-hidden="true">→</span><span class="solo-lectores"> a </span>
+          {{ vuelo.destino }} <span aria-hidden="true">·</span> Vuelo {{ vuelo.codigo }}
+        </p>
+        <p class="vuelo__salida">
+          {{ vuelo.salida.fecha }} · {{ vuelo.salida.hora }} · {{ vuelo.salida.ciudad }},
+          {{ vuelo.salida.zona }}
+        </p>
+        <div class="vuelo__pie">
+          <p class="vuelo__precio">
+            Desde <strong>{{ pesos(vuelo.precioDesde) }}</strong>
+          </p>
+          <button
+            mat-stroked-button
+            type="button"
+            [attr.aria-label]="'Ver vuelo ' + vuelo.codigo"
+            (click)="verVuelo.emit(vuelo.codigo)"
+          >
+            Ver vuelo
+            <mat-icon fontSet="material-symbols-outlined" iconPositionEnd aria-hidden="true"
+              >arrow_forward</mat-icon
+            >
+          </button>
+        </div>
+      </li>
+    }
+  </ul>
+}
+
+@if (contenido().acciones.length > 0) {
+  <div class="acciones">
+    @for (accion of contenido().acciones; track $index) {
+      @switch (accion.tipo) {
+        @case ('MENU') {
+          @for (opcion of opciones; track opcion.boton) {
+            <button
+              mat-stroked-button
+              type="button"
+              class="accion"
+              (click)="elegirOpcion.emit(opcion)"
+            >
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">{{
+                opcion.icono
+              }}</mat-icon>
+              {{ opcion.texto }}
+            </button>
+          }
+        }
+        @case ('VOLVER_AL_MENU') {
+          <button mat-stroked-button type="button" class="accion" (click)="volverAlMenu.emit()">
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">arrow_back</mat-icon>
+            Volver al menú
+          </button>
+        }
+        @case ('ENLACE') {
+          <button
+            mat-stroked-button
+            type="button"
+            class="accion"
+            (click)="abrirEnlace.emit(accion.destino)"
+          >
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">{{
+              destinos[accion.destino].icono
+            }}</mat-icon>
+            {{ destinos[accion.destino].texto }}
+          </button>
+        }
+        @case ('BUSCAR_DE_NUEVO') {
+          <button mat-stroked-button type="button" class="accion" (click)="buscarDeNuevo.emit()">
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">search</mat-icon>
+            Buscar otros vuelos
+          </button>
+        }
+        @case ('OMITIR_FECHA') {
+          <button mat-stroked-button type="button" class="accion" (click)="omitirFecha.emit()">
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">event_busy</mat-icon>
+            Omitir fecha
+          </button>
+        }
+      }
+    }
+  </div>
+}

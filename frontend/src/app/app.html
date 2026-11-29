@@ -7,12 +7,16 @@
 @if (!sinBarra()) {
   <app-barra-inferior />
 }
-<!-- Burbujas flotantes (solo el cliente ve la de mensajes) y su panel; la 025 agrega la del chatbot. -->
+<!-- Burbujas flotantes: la de mensajes solo la ve el cliente; la del asistente, el visitante y el cliente. -->
 <app-burbujas>
   @if (esCliente()) {
     <app-burbuja-mensajes />
   }
+  <app-burbuja-chatbot />
 </app-burbujas>
 @defer (when panelMensajes.abierto()) {
   <app-panel-mensajes />
+}
+@defer (when chatbot.abierto()) {
+  <app-panel-chatbot />
 }

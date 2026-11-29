@@ -2,13 +2,15 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { EspacioBurbujasService } from '../../core/burbujas/espacio-burbujas.service';
 import { ContadorMensajesService } from '../../core/mensajes/contador-mensajes.service';
 import { PanelMensajesService } from '../../core/mensajes/panel-mensajes.service';
 import { TipoUsuario, UsuarioActual } from '../../core/modelos/usuario';
 import { SesionService } from '../../core/sesion/sesion.service';
+import { ConversacionChatbotService } from '../../core/chatbot/conversacion-chatbot.service';
+import { BurbujaChatbot } from './burbuja-chatbot';
 import { BurbujaMensajes } from './burbuja-mensajes';
 import { Burbujas } from './burbujas';
 
@@ -17,6 +19,15 @@ import { Burbujas } from './burbujas';
   template: '<app-burbujas><app-burbuja-mensajes /></app-burbujas>',
 })
 class Anfitrion {}
+
+@Component({ template: '' })
+class Pagina {}
+
+@Component({
+  imports: [Burbujas, BurbujaMensajes, BurbujaChatbot],
+  template: '<app-burbujas><app-burbuja-mensajes /><app-burbuja-chatbot /></app-burbujas>',
+})
+class AnfitrionConAsistente {}
 
 const usuario = (tipo: TipoUsuario, estado = 'ACTIVO'): UsuarioActual =>
   ({
@@ -118,5 +129,93 @@ describe('Burbujas (HU-28)', () => {
     espacio.retirar(clave);
     fixture.detectChanges();
     expect(contenedor.style.getPropertyValue('--alto-accion-fija')).toBe('0px');
+  });
+});
+
+describe('Burbuja del asistente (HU-26)', () => {
+  let fixture: ComponentFixture<AnfitrionConAsistente>;
+  let chatbot: ConversacionChatbotService;
+  const el = () => fixture.nativeElement as HTMLElement;
+  const asistente = () =>
+    el().querySelector<HTMLButtonElement>('app-burbuja-chatbot button.burbuja');
+  const mensajes = () =>
+    el().querySelector<HTMLButtonElement>('app-burbuja-mensajes button.burbuja');
+
+  async function montar(u: UsuarioActual | null, url = '/'): Promise<void> {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: '**', component: Pagina }]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.inject(SesionService).usuario.set(u);
+    chatbot = TestBed.inject(ConversacionChatbotService);
+    await TestBed.inject(Router).navigateByUrl(url);
+    fixture = TestBed.createComponent(AnfitrionConAsistente);
+    fixture.detectChanges();
+    for (const p of http.match(`${environment.apiUrl}/mensajes/no-vistas`)) {
+      p.flush({ cantidad: 0 });
+    }
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  it.each([
+    ['visitante', null],
+    ['cliente', usuario('CLIENTE')],
+  ])('%s la ve', async (_nombre, u) => {
+    await montar(u);
+    expect(asistente()).not.toBeNull();
+  });
+
+  it.each([
+    ['administrador', usuario('ADMINISTRADOR')],
+    ['administrador pendiente', usuario('ADMINISTRADOR', 'PENDIENTE_REGISTRO')],
+    ['root', usuario('ROOT')],
+  ])('%s no la ve', async (_nombre, u) => {
+    await montar(u);
+    expect(asistente()).toBeNull();
+  });
+
+  it('en /admin/vuelos no aparece; en las páginas de acceso y en /administradores sí', async () => {
+    await montar(null, '/admin/vuelos');
+    expect(asistente()).toBeNull();
+    await TestBed.inject(Router).navigateByUrl('/iniciar-sesion');
+    fixture.detectChanges();
+    expect(asistente()).not.toBeNull();
+    await TestBed.inject(Router).navigateByUrl('/administradores');
+    fixture.detectChanges();
+    expect(asistente()).not.toBeNull();
+  });
+
+  it('tiene el nombre accesible «Abrir el asistente» y aria-expanded según el panel', async () => {
+    await montar(null);
+    expect(asistente()?.getAttribute('aria-label')).toBe('Abrir el asistente');
+    expect(asistente()?.getAttribute('aria-expanded')).toBe('false');
+    asistente()?.click();
+    fixture.detectChanges();
+    expect(chatbot.abierto()).toBe(true);
+    expect(chatbot.origen).toBe(asistente());
+    expect(asistente()?.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('al cliente le queda debajo de la de mensajes', async () => {
+    await montar(usuario('CLIENTE'));
+    const a = mensajes() as HTMLElement;
+    const b = asistente() as HTMLElement;
+    expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('sube con el alto que publica una barra fija (appAccionFija)', async () => {
+    await montar(null);
+    const contenedor = el().querySelector<HTMLElement>('app-burbujas') as HTMLElement;
+    TestBed.inject(EspacioBurbujasService).publicar(Symbol('barra'), 72);
+    fixture.detectChanges();
+    expect(contenedor.style.getPropertyValue('--alto-accion-fija')).toBe('72px');
+    expect(contenedor.contains(asistente())).toBe(true);
   });
 });

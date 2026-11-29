@@ -1,0 +1,13 @@
+@if (visible()) {
+  <button
+    mat-fab
+    type="button"
+    class="burbuja"
+    aria-label="Abrir el asistente"
+    aria-haspopup="dialog"
+    [attr.aria-expanded]="chatbot.abierto()"
+    (click)="abrir($event)"
+  >
+    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">smart_toy</mat-icon>
+  </button>
+}

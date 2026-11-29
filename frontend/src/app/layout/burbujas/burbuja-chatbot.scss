@@ -1,0 +1,17 @@
+// Círculo relleno Marino con icono blanco, sin elevación (DESIGN §4 y §7.4).
+:host {
+  display: block;
+}
+
+.burbuja {
+  --mat-fab-container-color: var(--mat-sys-primary);
+  --mat-fab-foreground-color: var(--mat-sys-on-primary);
+  --mat-fab-container-shape: var(--mat-sys-corner-full);
+  --mat-fab-container-elevation-shadow: none;
+  --mat-fab-hover-container-elevation-shadow: none;
+  --mat-fab-focus-container-elevation-shadow: none;
+  --mat-fab-pressed-container-elevation-shadow: none;
+  border: 2px solid var(--mat-sys-primary);
+  border-radius: var(--mat-sys-corner-full);
+  box-shadow: none;
+}
