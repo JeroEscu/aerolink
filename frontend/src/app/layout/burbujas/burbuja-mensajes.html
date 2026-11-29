@@ -1,0 +1,16 @@
+@if (visible()) {
+  <button
+    mat-fab
+    type="button"
+    class="burbuja"
+    [attr.aria-label]="nombre()"
+    aria-haspopup="dialog"
+    (click)="abrir($event)"
+  >
+    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">forum</mat-icon>
+  </button>
+  @if (cantidad() > 0) {
+    <span class="burbuja__contador" aria-hidden="true">{{ cantidad() }}</span>
+  }
+  <span class="solo-lectores" aria-live="polite">{{ anuncio() }}</span>
+}

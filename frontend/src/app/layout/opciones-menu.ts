@@ -6,6 +6,7 @@ import {
   RUTA_CARRITO,
   RUTA_CHECK_IN,
   RUTA_CUENTA,
+  RUTA_MENSAJES_ADMIN,
   RUTA_MIS_VIAJES,
   RUTA_NOTICIAS,
   RUTA_PERFIL,
@@ -29,8 +30,8 @@ export interface OpcionMenu {
   rutasAfines?: string[];
   /** Solo va en la barra superior (en móvil, el carrito sale de la barra inferior: `AP3-V1`) */
   soloBarraSuperior?: boolean;
-  /** Lleva el contador de vuelos del carrito */
-  conContador?: boolean;
+  /** Contador junto a la opción: vuelos del carrito (cliente) o mensajes pendientes (administrador) */
+  contador?: 'carrito' | 'mensajes';
 }
 
 /**
@@ -95,7 +96,15 @@ const CARRITO: OpcionMenu = {
   // El recorrido del carrito y el pago desde el carrito mantienen activa «Carrito».
   rutasAfines: ['/pago?origen=carrito'],
   soloBarraSuperior: true,
-  conContador: true,
+  contador: 'carrito',
+};
+/** Administrador: después de «Noticias», con el contador de pendientes (`AP4-V1`). */
+const MENSAJES_ADMIN: OpcionMenu = {
+  etiqueta: 'Mensajes',
+  etiquetaMovil: 'Mensajes',
+  ruta: RUTA_MENSAJES_ADMIN,
+  icono: 'forum',
+  contador: 'mensajes',
 };
 const PERFIL: OpcionMenu = {
   etiqueta: 'Perfil',
@@ -120,6 +129,7 @@ export function opcionesDeMenu(rol: TipoUsuario | null, pendiente: boolean): Opc
       return [
         { etiqueta: 'Vuelos', etiquetaMovil: 'Vuelos', ruta: RUTA_VUELOS_ADMIN, icono: 'flight' },
         NOTICIAS,
+        MENSAJES_ADMIN,
         PERFIL,
       ];
     case 'ROOT':

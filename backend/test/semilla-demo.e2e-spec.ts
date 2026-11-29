@@ -462,12 +462,13 @@ describe('seed:demo (e2e, B6)', () => {
     ).clave;
     const manual = await crearVuelo(ds, { imagen: imagenManual });
     await crearViajero(ds);
-    const admin = await crearCuenta(ds, {
-      tipo: TipoUsuario.ADMINISTRADOR,
-      correo: 'admin.demo@example.test',
-      usuario: 'admin.demo',
-      datosPersonales: true,
-    });
+    // La semilla crea admin.demo (024, D2); debe sobrevivir a la repetición.
+    const admin = (
+      await ds.query<{ id_usuario: string }[]>(
+        `SELECT id_usuario FROM usuario WHERE usuario = 'admin.demo' AND tipo = 'ADMINISTRADOR'`,
+      )
+    )[0] ?? { id_usuario: '' };
+    expect(admin.id_usuario).not.toBe('');
     const camila: { id_usuario: string }[] = await ds.query(
       `SELECT id_usuario FROM usuario WHERE usuario = 'camila.demo'`,
     );
@@ -503,7 +504,7 @@ describe('seed:demo (e2e, B6)', () => {
     const sobrevive: { id_usuario: string }[] = await ds.query(
       `SELECT id_usuario FROM usuario WHERE usuario = 'admin.demo'`,
     );
-    expect(sobrevive[0].id_usuario).toBe(admin.id);
+    expect(sobrevive[0].id_usuario).toBe(admin.id_usuario);
     // La numeración de vuelos continúa.
     expect(Math.min(...(await codigos()))).toBeGreaterThan(maximoPrimera);
     // Imágenes: las anteriores y la del vuelo borrado ya no están; hay 2 nuevas.
@@ -1442,6 +1443,107 @@ describe('seed:demo (e2e, B6)', () => {
       );
     });
   });
+
+  it('024, CL3: camila.demo queda con un mensaje respondido por admin.demo y uno pendiente; repetir no duplica ni borra a admin.demo', async () => {
+    const resumen = await sembrar();
+    expect(resumen).toContain('admin.demo');
+    const leer = () =>
+      ds.query<
+        {
+          estado: string;
+          contenido: string;
+          original: string | null;
+          admin: string | null;
+          vista: Date | null;
+        }[]
+      >(
+        `SELECT m.estado, m.contenido, m.id_mensaje_original AS original,
+                a.usuario AS admin, m.fecha_vista AS vista
+         FROM mensaje m
+         JOIN usuario c ON c.id_usuario = m.id_cliente
+         LEFT JOIN usuario a ON a.id_usuario = m.id_administrador
+         WHERE c.usuario = 'camila.demo'
+         ORDER BY m.fecha_hora`,
+      );
+    const filas = await leer();
+    expect(filas).toHaveLength(3);
+    const originales = filas.filter((f) => f.original === null);
+    expect(originales.map((f) => f.estado).sort()).toEqual([
+      'PENDIENTE',
+      'RESPONDIDO',
+    ]);
+    const respuesta = filas.find((f) => f.original !== null)!;
+    expect(respuesta.admin).toBe('admin.demo');
+    expect(respuesta.vista).not.toBeNull();
+
+    const admin = await ds.query<{ id_usuario: string; estado: string }[]>(
+      `SELECT id_usuario, estado FROM usuario
+       WHERE usuario = 'admin.demo' AND tipo = 'ADMINISTRADOR'`,
+    );
+    expect(admin).toHaveLength(1);
+    expect(admin[0].estado).toBe('ACTIVO');
+
+    // Un mensaje de un cliente real no se toca al repetir.
+    const real = await crearCuenta(ds);
+    await ds.query(
+      `INSERT INTO mensaje (id_cliente, contenido, estado) VALUES ($1, 'Real', 'PENDIENTE')`,
+      [real.id],
+    );
+    await sembrar();
+    expect(await leer()).toHaveLength(3);
+    expect(await contar('mensaje')).toBe(4);
+    const despues = await ds.query<{ id_usuario: string }[]>(
+      `SELECT id_usuario FROM usuario WHERE usuario = 'admin.demo'`,
+    );
+    expect(despues).toEqual([{ id_usuario: admin[0].id_usuario }]);
+  }, 30_000);
+
+  it('024: un cliente @example.test ajeno con mensajes respondidos por un administrador creado a mano se borra sin error y el administrador sobrevive', async () => {
+    const ajeno = await crearCuenta(ds, { correo: 'revisora024@example.test' });
+    const adminManual = await crearCuenta(ds, {
+      tipo: TipoUsuario.ADMINISTRADOR,
+      datosPersonales: true,
+    });
+    const [{ id_mensaje }]: { id_mensaje: string }[] = await ds.query(
+      `INSERT INTO mensaje (id_cliente, contenido, estado)
+       VALUES ($1, 'Hola', 'RESPONDIDO') RETURNING id_mensaje`,
+      [ajeno.id],
+    );
+    await ds.query(
+      `INSERT INTO mensaje (id_cliente, id_administrador, id_mensaje_original, contenido, estado)
+       VALUES ($1, $2, $3, 'Respuesta', 'RESPONDIDO')`,
+      [ajeno.id, adminManual.id, id_mensaje],
+    );
+    await ds.query(
+      `INSERT INTO mensaje (id_cliente, contenido, estado) VALUES ($1, 'Pendiente', 'PENDIENTE')`,
+      [ajeno.id],
+    );
+    await sembrar();
+    expect(await contar(`usuario WHERE id_usuario = '${ajeno.id}'`)).toBe(0);
+    expect(await contar(`mensaje WHERE id_cliente = '${ajeno.id}'`)).toBe(0);
+    expect(await contar(`usuario WHERE id_usuario = '${adminManual.id}'`)).toBe(
+      1,
+    );
+  }, 30_000);
+
+  it('022: un check-in existente (de un cliente de prueba y de uno real) no impide repetir la semilla; se borra con su tiquete', async () => {
+    await sembrar();
+    const filas: { id_tiquete: string; id_cliente: string }[] = await ds.query(
+      `SELECT t.id_tiquete, r.id_cliente FROM tiquete t
+         JOIN reserva r ON r.id_reserva = t.id_reserva LIMIT 2`,
+    );
+    expect(filas).toHaveLength(2);
+    for (const f of filas) {
+      await ds.query(
+        `INSERT INTO checkin (id_tiquete, id_cliente, modalidad, codigo_qr, correo_pasabordo)
+         VALUES ($1, $2, 'IDENTIFICADO', md5(random()::text), 'a@correo.co')`,
+        [f.id_tiquete, f.id_cliente],
+      );
+    }
+    expect(await contar('checkin')).toBe(2);
+    await sembrar();
+    expect(await contar('checkin')).toBe(0);
+  }, 60_000);
 
   it('022, CL3: imprime la reserva del vuelo en 20 h y el check-in rápido la encuentra abierta, con los 3 viajeros sin check-in', async () => {
     const resumen = await sembrar();

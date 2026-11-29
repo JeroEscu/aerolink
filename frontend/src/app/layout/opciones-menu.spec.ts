@@ -25,7 +25,7 @@ describe('opcionesDeMenu', () => {
     const carrito = o.find((x) => x.etiqueta === 'Carrito');
     expect(carrito?.ruta).toBe('/carrito');
     expect(carrito?.icono).toBe('shopping_cart');
-    expect(carrito?.conContador).toBe(true);
+    expect(carrito?.contador).toBe('carrito');
     expect(carrito?.soloBarraSuperior).toBe(true);
     const checkIn = o.find((x) => x.etiqueta === 'Check-in');
     expect(checkIn?.ruta).toBe('/check-in');
@@ -38,8 +38,19 @@ describe('opcionesDeMenu', () => {
     expect(o.filter((x) => x.soloMovil).map((x) => x.ruta)).toEqual(['/perfil']);
   });
 
-  it('administrador: Vuelos, Noticias y Perfil', () => {
-    expect(etiquetas('ADMINISTRADOR')).toEqual(['Vuelos', 'Noticias', 'Perfil']);
+  it('administrador: Vuelos, Noticias, Mensajes (con contador, después de Noticias) y Perfil', () => {
+    expect(etiquetas('ADMINISTRADOR')).toEqual(['Vuelos', 'Noticias', 'Mensajes', 'Perfil']);
+    const mensajes = opcionesDeMenu('ADMINISTRADOR', false).find((o) => o.etiqueta === 'Mensajes');
+    expect(mensajes?.ruta).toBe('/admin/mensajes');
+    expect(mensajes?.contador).toBe('mensajes');
+    expect(mensajes?.soloBarraSuperior).toBeUndefined();
+  });
+
+  it('«Mensajes» es solo del administrador activo (HU-29)', () => {
+    for (const rol of [null, 'CLIENTE', 'ROOT'] as const) {
+      expect(etiquetas(rol)).not.toContain('Mensajes');
+    }
+    expect(etiquetas('ADMINISTRADOR', true)).toEqual([]);
   });
 
   it('administrador y root no ven «Check-in»', () => {

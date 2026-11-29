@@ -34,7 +34,9 @@ import {
 } from '../noticias/plantillas-noticia';
 import { formatearCodigoReserva } from '../reservas/codigo-reserva';
 import {
+  ADMIN_DEMO,
   CIUDADES_DEMO,
+  CLIENTE_MENSAJES_DEMO,
   CLIENTE_COMPRADOR_DEMO,
   CLIENTES_DEMO,
   ClienteDemo,
@@ -43,6 +45,7 @@ import {
   DIAS_RECARGA_DEMO,
   LAURA,
   LUGAR_DEMO,
+  MENSAJES_DEMO,
   RECARGA_INICIAL_DEMO,
   ReservaDemo,
   TiqueteSembradoDemo,
@@ -62,6 +65,7 @@ export class ErrorSemillaDemo extends Error {}
 
 /** Tablas de datos de vuelos, de las dependientes a las de las que dependen (plan §8). */
 const TABLAS_A_BORRAR = [
+  'checkin',
   'resolucion_afectacion',
   'movimiento_financiero',
   'tiquete',
@@ -185,6 +189,7 @@ export class SemillaDemoService {
       `Datos de demostración listos: ${vuelos.length} vuelos, ${reservas.length} reservas y ${CLIENTES_DEMO.length + compradores.length} clientes de prueba.`,
       `Clientes: ${CLIENTES_DEMO.map((c) => c.usuario).join(', ')}, y un comprador por reserva (${compradores[0]?.usuario ?? ''}…) (contraseña: la de DEMO_CONTRASENA).`,
       `Z3: ${LAURA.usuario} (reservas, compras, carrito, tarjeta vencida) y mateo.demo (menor de edad).`,
+      `Mensajes: ${CLIENTE_MENSAJES_DEMO} tiene un mensaje respondido y uno pendiente; responde ${ADMIN_DEMO.usuario} (administrador de demostración: se crea solo si no existe, con la contraseña de DEMO_CONTRASENA, y no se borra al repetir la semilla).`,
       `Fuerza mayor: ${CLIENTE_COMPRADOR_DEMO} tiene una compra con solución elegida, una pendiente de elegir y una reembolsada automáticamente.`,
       ...(await this.resumenCheckIn(reservas)),
     ].join('\n');
@@ -325,13 +330,22 @@ export class SemillaDemoService {
     );
     const codigos = await this.crearVuelos(m, datos);
     await this.crearReservas(m, codigos, reservas, clientes, datos.ahora);
+    await this.crearMensajes(m, datos, clientes);
     return anteriores;
   }
 
-  /** Borra los clientes `@example.test` de tipo CLIENTE con sus búsquedas (las tarjetas ya se borraron). */
+  /**
+   * Borra los mensajes y luego los clientes `@example.test` de tipo CLIENTE con sus
+   * búsquedas (las tarjetas ya se borraron). Los mensajes se borran en una sola
+   * sentencia (la FK entre respuesta y original se comprueba al final) y solo los de
+   * estos clientes; los de clientes reales no se tocan.
+   */
   private async borrarClientesDemo(m: EntityManager): Promise<void> {
     const demo = `SELECT id_usuario FROM usuario
                   WHERE tipo = 'CLIENTE' AND lower(correo) LIKE '%' || $1`;
+    await m.query(`DELETE FROM mensaje WHERE id_cliente IN (${demo})`, [
+      DOMINIO_DEMO,
+    ]);
     await m.query(`DELETE FROM busqueda WHERE id_cliente IN (${demo})`, [
       DOMINIO_DEMO,
     ]);
@@ -342,6 +356,102 @@ export class SemillaDemoService {
       `DELETE FROM usuario WHERE tipo = 'CLIENTE' AND lower(correo) LIKE '%' || $1`,
       [DOMINIO_DEMO],
     );
+  }
+
+  /**
+   * Muro de `camila.demo` (024, CL3): un mensaje respondido por `admin.demo`, con la
+   * respuesta ya vista, y uno PENDIENTE.
+   */
+  private async crearMensajes(
+    m: EntityManager,
+    datos: Preparado,
+    clientes: Map<string, ClienteSembrado>,
+  ): Promise<void> {
+    const idCliente = clientes.get(CLIENTE_MENSAJES_DEMO)?.id;
+    if (!idCliente) {
+      throw new ErrorSemillaDemo(
+        `Falta el cliente ${CLIENTE_MENSAJES_DEMO} para sembrar los mensajes.`,
+      );
+    }
+    const hace = (horas: number): Date =>
+      new Date(datos.ahora.getTime() - horas * 3_600_000);
+    const idAdmin = MENSAJES_DEMO.some((x) => x.respuesta)
+      ? await this.administradorDemo(m, datos.hash)
+      : null;
+    for (const mensaje of MENSAJES_DEMO) {
+      const [original]: { id_mensaje: string }[] = await m.query(
+        `INSERT INTO mensaje (id_cliente, contenido, fecha_hora, estado)
+         VALUES ($1, $2, $3, $4) RETURNING id_mensaje`,
+        [
+          idCliente,
+          mensaje.contenido,
+          hace(mensaje.haceHoras),
+          mensaje.respuesta ? 'RESPONDIDO' : 'PENDIENTE',
+        ],
+      );
+      if (mensaje.respuesta) {
+        await m.query(
+          `INSERT INTO mensaje (id_cliente, id_administrador, id_mensaje_original, contenido,
+                                fecha_hora, estado, fecha_vista)
+           VALUES ($1, $2, $3, $4, $5, 'RESPONDIDO', $6)`,
+          [
+            idCliente,
+            idAdmin,
+            original.id_mensaje,
+            mensaje.respuesta.contenido,
+            hace(mensaje.respuesta.haceHoras),
+            hace(mensaje.respuesta.vistaHaceHoras),
+          ],
+        );
+      }
+    }
+  }
+
+  /**
+   * `admin.demo` (D2): devuelve el existente o lo crea ACTIVO con registro completo y la
+   * contraseña de `DEMO_CONTRASENA`. Si el usuario o el correo ya los usa otra cuenta que no
+   * es un administrador, se detiene.
+   */
+  private async administradorDemo(
+    m: EntityManager,
+    hash: string,
+  ): Promise<string> {
+    const existentes: { id_usuario: string; tipo: string }[] = await m.query(
+      `SELECT id_usuario, tipo FROM usuario
+       WHERE lower(usuario) = lower($1) OR lower(correo) = lower($2)`,
+      [ADMIN_DEMO.usuario, ADMIN_DEMO.correo],
+    );
+    if (existentes.length > 0) {
+      if (existentes.length > 1 || existentes[0].tipo !== 'ADMINISTRADOR') {
+        throw new ErrorSemillaDemo(
+          `El usuario o el correo de ${ADMIN_DEMO.usuario} ya los usa otra cuenta que no es el administrador de demostración.`,
+        );
+      }
+      return existentes[0].id_usuario;
+    }
+    const [{ id_usuario }]: { id_usuario: string }[] = await m.query(
+      `INSERT INTO usuario (tipo, usuario, correo, contrasena_hash, estado, tipo_documento, dni,
+                            nombres, apellidos, fecha_nacimiento, codigo_pais_nacimiento,
+                            codigo_departamento_nacimiento, codigo_municipio_nacimiento,
+                            genero, fecha_aceptacion_datos)
+       VALUES ('ADMINISTRADOR', $1, $2, $3, 'ACTIVO', $4, $5, $6, $7, $8::date, $9, $10, $11, $12, now())
+       RETURNING id_usuario`,
+      [
+        ADMIN_DEMO.usuario,
+        ADMIN_DEMO.correo,
+        hash,
+        ADMIN_DEMO.tipoDocumento,
+        ADMIN_DEMO.dni,
+        ADMIN_DEMO.nombres,
+        ADMIN_DEMO.apellidos,
+        ADMIN_DEMO.fechaNacimiento,
+        LUGAR_DEMO.pais,
+        LUGAR_DEMO.departamento,
+        LUGAR_DEMO.municipio,
+        ADMIN_DEMO.genero,
+      ],
+    );
+    return id_usuario;
   }
 
   /**

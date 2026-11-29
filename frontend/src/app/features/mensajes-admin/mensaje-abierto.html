@@ -1,0 +1,127 @@
+<section class="contenedor">
+  <a class="enlace-flecha" [routerLink]="volverA">
+    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_left</mat-icon>
+    Mensajes
+  </a>
+
+  <div class="progreso">
+    @if (cargando()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Cargando el mensaje" />
+    }
+  </div>
+
+  @if (noExiste()) {
+    <h1 class="titulo-pagina" #titulo tabindex="-1">Mensaje</h1>
+    <app-aviso tipo="error">El mensaje no existe</app-aviso>
+    <a mat-stroked-button class="volver" [routerLink]="volverA">
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">arrow_back</mat-icon>
+      Volver a la bandeja
+    </a>
+  }
+
+  @if (errorCarga(); as texto) {
+    <h1 class="titulo-pagina" #titulo tabindex="-1">Mensaje</h1>
+    <app-aviso tipo="error">{{ texto }}</app-aviso>
+    <button mat-flat-button type="button" class="volver" (click)="cargar()">Reintentar</button>
+  }
+
+  @if (datos(); as d) {
+    <h1 class="titulo-pagina" #titulo tabindex="-1">Mensaje de {{ d.cliente.nombre }}</h1>
+    <p class="usuario">&#64;{{ d.cliente.usuario }}</p>
+
+    @if (marcada()) {
+      <app-aviso tipo="exito">Mensaje marcado como respondido.</app-aviso>
+    }
+    @if (enviada()) {
+      <app-aviso tipo="exito"
+        >Respuesta enviada. El mensaje ahora está como «Respondido».</app-aviso
+      >
+    }
+
+    <div class="muro">
+      <p class="muro__linea">Muro del cliente · abre otro mensaje para verlo o responderlo</p>
+      <app-muro-mensajes
+        [mensajes]="muro()"
+        [resaltado]="d.mensaje.id"
+        [enlaceDe]="enlaceDe"
+        [estadoEnlace]="estadoEnlace"
+        etiqueta="Muro del cliente"
+      />
+    </div>
+
+    @if (conCaja()) {
+      <form class="respuesta" (submit)="$event.preventDefault(); enviar()" novalidate>
+        <label class="campo__etiqueta" for="respuesta-campo">Tu respuesta</label>
+        @if (yaRespondido(); as texto) {
+          <app-aviso tipo="error">{{ texto }}</app-aviso>
+        }
+        @if (errorEnvio(); as texto) {
+          <app-aviso tipo="error">{{ texto }}</app-aviso>
+        }
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <textarea
+            #campo
+            matInput
+            id="respuesta-campo"
+            rows="4"
+            [formControl]="texto"
+            placeholder="Escribe tu respuesta al cliente"
+            aria-describedby="respuesta-ayuda"
+            [attr.aria-invalid]="errorCampo() !== null"
+          ></textarea>
+        </mat-form-field>
+        <div class="respuesta__linea">
+          @if (errorCampo(); as mensaje) {
+            <p id="respuesta-ayuda" class="respuesta__error" role="alert">
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+              <span>{{ mensaje }}</span>
+            </p>
+          } @else {
+            <p id="respuesta-ayuda" class="respuesta__ayuda">
+              Solo se puede responder una vez y no se puede editar después.
+            </p>
+          }
+          <p class="respuesta__contador" [class.respuesta__contador--error]="errorCampo() !== null">
+            {{ largo().toLocaleString('es-CO') }}/{{ maximo }}
+          </p>
+        </div>
+        <div class="respuesta__acciones">
+          <button
+            mat-flat-button
+            type="submit"
+            class="respuesta__enviar"
+            [disabled]="inactivo()"
+            [attr.aria-busy]="enviando()"
+          >
+            @if (enviando()) {
+              <mat-spinner diameter="20" aria-hidden="true" />
+            } @else {
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">send</mat-icon>
+            }
+            {{ enviando() ? 'Enviando…' : 'Enviar respuesta' }}
+          </button>
+          <button
+            mat-stroked-button
+            type="button"
+            class="respuesta__marcar"
+            [disabled]="marcarInactivo()"
+            [attr.aria-busy]="marcando()"
+            (click)="marcar()"
+          >
+            @if (marcando()) {
+              <mat-spinner diameter="20" aria-hidden="true" />
+            } @else {
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">done_all</mat-icon>
+            }
+            {{ marcando() ? 'Marcando…' : 'Marcar como respondido' }}
+          </button>
+        </div>
+      </form>
+    } @else {
+      <a mat-stroked-button class="volver" [routerLink]="volverA">
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">arrow_back</mat-icon>
+        Volver a la bandeja
+      </a>
+    }
+  }
+</section>

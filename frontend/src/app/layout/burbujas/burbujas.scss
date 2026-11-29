@@ -1,0 +1,18 @@
+// Abajo a la derecha, a 16 px del borde, con 12 px entre burbujas. Sin sombra.
+:host {
+  position: fixed;
+  right: 16px;
+  bottom: calc(16px + var(--alto-accion-fija, 0px));
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+// Móvil: sobre la barra inferior de navegación (64 px).
+@media (max-width: 599px) {
+  :host {
+    bottom: calc(16px + 64px + var(--alto-accion-fija, 0px));
+  }
+}

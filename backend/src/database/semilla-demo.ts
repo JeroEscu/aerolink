@@ -1,9 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import { SemillaDemoModule } from '../demo/semilla-demo.module';
-import {
-  ErrorSemillaDemo,
-  SemillaDemoService,
-} from '../demo/semilla-demo.service';
+import { describirError } from '../demo/describir-error';
+import { SemillaDemoService } from '../demo/semilla-demo.service';
 
 /**
  * `npm run seed:demo`: solo a mano y nunca en producción. Borra y recrea los
@@ -22,11 +20,7 @@ async function ejecutar(): Promise<void> {
 }
 
 ejecutar().catch((error: unknown) => {
-  // Solo el mensaje: nunca contraseñas, claves ni la pila.
-  console.error(
-    error instanceof ErrorSemillaDemo
-      ? error.message
-      : 'seed:demo falló. No se dejó nada a medias en la base de datos.',
-  );
+  // Nunca contraseñas, claves ni la pila.
+  console.error(describirError(error));
   process.exit(1);
 });

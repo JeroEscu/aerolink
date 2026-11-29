@@ -1,6 +1,7 @@
 import { Clase } from '../common/enums/clase.enum';
 import { EstadoVuelo } from '../common/enums/estado-vuelo.enum';
 import {
+  ADMIN_DEMO,
   CIUDADES_DEMO,
   CLIENTES_DEMO,
   CLIENTE_COMPRADOR_DEMO,
@@ -8,6 +9,7 @@ import {
   DOMINIO_DEMO,
   IMAGENES_DEMO,
   LAURA,
+  MENSAJES_DEMO,
   RECARGA_INICIAL_DEMO,
   TIQUETES_POR_RESERVA,
   VUELOS_DEMO,
@@ -582,5 +584,36 @@ describe('datos de seed:demo', () => {
         '2026-11-10T15:20:00.000Z',
       );
     });
+  });
+});
+
+describe('mensajes de demostración (024, CL3)', () => {
+  const textos = MENSAJES_DEMO.flatMap((m) => [
+    m.contenido,
+    ...(m.respuesta ? [m.respuesta.contenido] : []),
+  ]);
+
+  it('todos los textos tienen de 1 a 1000 caracteres', () => {
+    for (const texto of textos) {
+      expect(texto.trim().length).toBeGreaterThanOrEqual(1);
+      expect([...texto].length).toBeLessThanOrEqual(1000);
+    }
+  });
+
+  it('hay exactamente un pendiente (de hace 3 horas) y un respondido de hace 2 días con su respuesta vista', () => {
+    const pendientes = MENSAJES_DEMO.filter((m) => !m.respuesta);
+    expect(pendientes).toHaveLength(1);
+    expect(pendientes[0].haceHoras).toBe(3);
+    const respondidos = MENSAJES_DEMO.filter((m) => m.respuesta);
+    expect(respondidos).toHaveLength(1);
+    expect(respondidos[0].haceHoras).toBe(48);
+    const r = respondidos[0].respuesta!;
+    expect(r.haceHoras).toBeLessThan(respondidos[0].haceHoras);
+    expect(r.vistaHaceHoras).toBeLessThan(r.haceHoras);
+  });
+
+  it('admin.demo es un administrador de prueba con correo de @example.test', () => {
+    expect(ADMIN_DEMO.usuario).toBe('admin.demo');
+    expect(ADMIN_DEMO.correo).toBe('admin.demo' + DOMINIO_DEMO);
   });
 });

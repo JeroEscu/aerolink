@@ -24,6 +24,7 @@ const NUEVAS = [
   'movimiento_financiero',
   'resolucion_afectacion',
   'checkin',
+  'mensaje',
 ];
 const SEIS_DE_RESERVAS = [
   'resolucion_afectacion',
@@ -49,7 +50,7 @@ const npm = (script: string) =>
     stdio: 'pipe',
   });
 
-describe('Migraciones Checkin, SinPuertaDeEmbarque, ResolucionAutomatica, BaseDeReservas y BaseDeVuelos: vaciar, revertir y volver a aplicar (e2e)', () => {
+describe('Migraciones MensajeSinRespuesta, Mensajeria, Checkin, SinPuertaDeEmbarque, ResolucionAutomatica, BaseDeReservas y BaseDeVuelos: vaciar, revertir y volver a aplicar (e2e)', () => {
   let app: NestExpressApplication;
   let ds: DataSource;
 
@@ -240,8 +241,8 @@ describe('Migraciones Checkin, SinPuertaDeEmbarque, ResolucionAutomatica, BaseDe
     const cliente = (await crearCuenta(ds)).id;
     expect(await cuentasRoot()).toBe('1');
     try {
-      // ---- E2: del esquema provisional al definitivo (revierte Checkin, SinPuertaDeEmbarque, ResolucionAutomatica y BaseDeReservas).
-      revertir(4);
+      // ---- E2: del esquema provisional al definitivo (revierte MensajeSinRespuesta, Mensajeria, Checkin, SinPuertaDeEmbarque, ResolucionAutomatica y BaseDeReservas).
+      revertir(6);
       expect(await tablasExistentes()).not.toContain('carrito');
       const vuelo = await crearVuelo(ds);
       await ds.query(
@@ -294,7 +295,7 @@ describe('Migraciones Checkin, SinPuertaDeEmbarque, ResolucionAutomatica, BaseDe
 
       // ---- E3: revertir con datos en las tablas de la 015.
       await sembrarDefinitivo(cliente, vuelo.codigo);
-      revertir(4);
+      revertir(6);
       let tablas = await tablasExistentes();
       expect(tablas).not.toContain('carrito');
       expect(await columnas('reserva')).not.toContain('fecha_pago');
@@ -335,7 +336,7 @@ describe('Migraciones Checkin, SinPuertaDeEmbarque, ResolucionAutomatica, BaseDe
       expect(paises[0].n).toBe('249');
       expect(await cuentasRoot()).toBe('1');
 
-      // ---- Se aplican de nuevo las cinco.
+      // ---- Se aplican de nuevo las seis.
       npm('migration:run');
       tablas = await tablasExistentes();
       for (const tabla of NUEVAS) {
@@ -357,7 +358,7 @@ describe('Migraciones Checkin, SinPuertaDeEmbarque, ResolucionAutomatica, BaseDe
       expect(await restricciones('vuelo')).not.toContain('ck_vuelo_puerta');
       const vuelo = await crearVuelo(ds);
 
-      revertir(2);
+      revertir(4);
       expect(await columnas('vuelo')).toContain('puerta_embarque');
       expect(await restricciones('vuelo')).toContain('ck_vuelo_puerta');
       const vacia: { puerta_embarque: string | null }[] = await ds.query(
@@ -377,7 +378,7 @@ describe('Migraciones Checkin, SinPuertaDeEmbarque, ResolucionAutomatica, BaseDe
       expect(await conteo('vuelo')).toBe(1);
 
       // Revertir otra vez: la puerta borrada no se recupera.
-      revertir(2);
+      revertir(4);
       const otra: { puerta_embarque: string | null }[] = await ds.query(
         `SELECT puerta_embarque FROM vuelo`,
       );
@@ -399,7 +400,7 @@ describe('Migraciones Checkin, SinPuertaDeEmbarque, ResolucionAutomatica, BaseDe
       );
       expect(antes).toEqual([{ automatica: false }]);
 
-      revertir(3);
+      revertir(5);
       expect(await columnas('resolucion_afectacion')).not.toContain(
         'automatica',
       );
@@ -562,7 +563,7 @@ describe('Migraciones Checkin, SinPuertaDeEmbarque, ResolucionAutomatica, BaseDe
       expect(await conteo('checkin')).toBe(2);
 
       // Revertir la quita; el resto del esquema sigue.
-      revertir(1);
+      revertir(3);
       expect(await tablasExistentes()).not.toContain('checkin');
       expect(await tablasExistentes()).toContain('tiquete');
       expect(await conteo('tiquete')).toBe(2);
@@ -578,11 +579,270 @@ describe('Migraciones Checkin, SinPuertaDeEmbarque, ResolucionAutomatica, BaseDe
     }
   }, 240_000);
 
+  it('DB4 (024): Mensajeria crea `mensaje` con sus restricciones, índices y RLS; revertirla la quita y reaplicarla funciona', async () => {
+    await limpiarBase(ds);
+    await crearCuenta(ds, { tipo: TipoUsuario.ROOT });
+    const cliente = (await crearCuenta(ds)).id;
+    const admin = (
+      await crearCuenta(ds, {
+        tipo: TipoUsuario.ADMINISTRADOR,
+        datosPersonales: true,
+      })
+    ).id;
+    try {
+      expect(await columnas('mensaje')).toEqual(
+        expect.arrayContaining([
+          'id_mensaje',
+          'id_cliente',
+          'id_administrador',
+          'id_mensaje_original',
+          'contenido',
+          'fecha_hora',
+          'estado',
+          'fecha_vista',
+        ]),
+      );
+      expect(await restricciones('mensaje')).toEqual(
+        expect.arrayContaining([
+          'ck_mensaje_estado',
+          'ck_mensaje_contenido',
+          'ck_mensaje_forma',
+        ]),
+      );
+      const rls: { relrowsecurity: boolean }[] = await ds.query(
+        `SELECT relrowsecurity FROM pg_class WHERE relname = 'mensaje'`,
+      );
+      expect(rls[0].relrowsecurity).toBe(true);
+      const indices: { indexname: string }[] = await ds.query(
+        `SELECT indexname FROM pg_indexes WHERE tablename = 'mensaje'`,
+      );
+      expect(indices.map((i) => i.indexname)).toEqual(
+        expect.arrayContaining([
+          'uq_mensaje_respuesta',
+          'ix_mensaje_cliente',
+          'ix_mensaje_pendiente',
+        ]),
+      );
+
+      const original = async (
+        contenido: string,
+        estado = 'PENDIENTE',
+      ): Promise<string> => {
+        const f: { id_mensaje: string }[] = await ds.query(
+          `INSERT INTO mensaje (id_cliente, contenido, estado) VALUES ($1, $2, $3)
+           RETURNING id_mensaje`,
+          [cliente, contenido, estado],
+        );
+        return f[0].id_mensaje;
+      };
+      const respuesta = (
+        idOriginal: string | null,
+        idAdmin: string | null,
+        estado: string,
+        contenido = 'Respuesta',
+        vista: string | null = null,
+      ) =>
+        ds.query(
+          `INSERT INTO mensaje (id_cliente, id_administrador, id_mensaje_original, contenido,
+                                estado, fecha_vista)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [cliente, idAdmin, idOriginal, contenido, estado, vista],
+        );
+      const rechaza = (p: Promise<unknown>, restriccion: string) =>
+        expect(p).rejects.toMatchObject({ constraint: restriccion });
+
+      // Valores por defecto y combinación válida de un mensaje.
+      const m1 = await original('Hola');
+      const fila: { fecha_hora: Date; fecha_vista: Date | null }[] =
+        await ds.query(
+          `SELECT fecha_hora, fecha_vista FROM mensaje WHERE id_mensaje = $1`,
+          [m1],
+        );
+      expect(fila[0].fecha_hora).toBeInstanceOf(Date);
+      expect(fila[0].fecha_vista).toBeNull();
+
+      // Estado válido.
+      await rechaza(original('X', 'OTRO'), 'ck_mensaje_estado');
+      // Contenido de 1 a 1000 caracteres, sin contar los espacios de los extremos.
+      await rechaza(original('   '), 'ck_mensaje_contenido');
+      // Más de 1000: VARCHAR(1000) rechaza antes que el CHECK.
+      await expect(original('a'.repeat(1001))).rejects.toMatchObject({
+        code: '22001',
+      });
+      await original('a'.repeat(1000));
+      await original('😀'.repeat(1000));
+      // Forma: un original no lleva administrador, original ni fecha vista; una respuesta lleva los tres y RESPONDIDO.
+      await rechaza(
+        ds.query(
+          `INSERT INTO mensaje (id_cliente, id_administrador, contenido, estado)
+           VALUES ($1, $2, 'X', 'PENDIENTE')`,
+          [cliente, admin],
+        ),
+        'ck_mensaje_forma',
+      );
+      await rechaza(
+        ds.query(
+          `INSERT INTO mensaje (id_cliente, contenido, estado, fecha_vista)
+           VALUES ($1, 'X', 'PENDIENTE', now())`,
+          [cliente],
+        ),
+        'ck_mensaje_forma',
+      );
+      await rechaza(respuesta(m1, null, 'RESPONDIDO'), 'ck_mensaje_forma');
+      await rechaza(respuesta(null, admin, 'RESPONDIDO'), 'ck_mensaje_forma');
+      await rechaza(respuesta(m1, admin, 'PENDIENTE'), 'ck_mensaje_forma');
+      // Claves foráneas: cliente, administrador y original deben existir.
+      const inexistente = '00000000-0000-4000-8000-000000000000';
+      await expect(
+        ds.query(
+          `INSERT INTO mensaje (id_cliente, contenido, estado) VALUES ($1, 'X', 'PENDIENTE')`,
+          [inexistente],
+        ),
+      ).rejects.toMatchObject({ code: '23503' });
+      await expect(
+        respuesta(m1, inexistente, 'RESPONDIDO'),
+      ).rejects.toMatchObject({ code: '23503' });
+      await expect(
+        respuesta(inexistente, admin, 'RESPONDIDO'),
+      ).rejects.toMatchObject({ code: '23503' });
+
+      // Una respuesta válida y, al mismo original, una segunda falla por el índice único parcial.
+      await respuesta(m1, admin, 'RESPONDIDO', 'Primera');
+      await expect(
+        respuesta(m1, admin, 'RESPONDIDO', 'Segunda'),
+      ).rejects.toMatchObject({
+        code: '23505',
+        constraint: 'uq_mensaje_respuesta',
+      });
+      // El índice no limita a los originales (id_mensaje_original nulo).
+      await original('Otro original');
+
+      const antes = await conteo('mensaje');
+      expect(antes).toBeGreaterThan(3);
+
+      // Revertir la quita; el resto del esquema sigue.
+      revertir(2);
+      expect(await tablasExistentes()).not.toContain('mensaje');
+      expect(await tablasExistentes()).toContain('checkin');
+      expect(await tablasExistentes()).toContain('cliente');
+
+      // Aplicar de nuevo la deja vacía y con las mismas restricciones.
+      npm('migration:run');
+      expect(await conteo('mensaje')).toBe(0);
+      expect(await restricciones('mensaje')).toEqual(
+        expect.arrayContaining(['ck_mensaje_forma', 'ck_mensaje_contenido']),
+      );
+    } finally {
+      npm('migration:run');
+    }
+  }, 240_000);
+
+  it('MS7 (024): MensajeSinRespuesta permite la marca sin texto solo como respuesta sin fecha_vista; revertirla devuelve el original a PENDIENTE y borra la marca', async () => {
+    await limpiarBase(ds);
+    await crearCuenta(ds, { tipo: TipoUsuario.ROOT });
+    const cliente = (await crearCuenta(ds)).id;
+    const admin = (
+      await crearCuenta(ds, {
+        tipo: TipoUsuario.ADMINISTRADOR,
+        datosPersonales: true,
+      })
+    ).id;
+    try {
+      expect(await restricciones('mensaje')).toContain('ck_mensaje_marca');
+      const nulable: { is_nullable: string }[] = await ds.query(
+        `SELECT is_nullable FROM information_schema.columns
+         WHERE table_name = 'mensaje' AND column_name = 'contenido'`,
+      );
+      expect(nulable[0].is_nullable).toBe('YES');
+
+      const original = async (
+        contenido: string | null,
+        estado = 'PENDIENTE',
+      ) => {
+        const f: { id_mensaje: string }[] = await ds.query(
+          `INSERT INTO mensaje (id_cliente, contenido, estado) VALUES ($1, $2, $3)
+           RETURNING id_mensaje`,
+          [cliente, contenido, estado],
+        );
+        return f[0].id_mensaje;
+      };
+      const respuesta = (
+        idOriginal: string,
+        contenido: string | null,
+        vista: string | null = null,
+      ) =>
+        ds.query(
+          `INSERT INTO mensaje (id_cliente, id_administrador, id_mensaje_original, contenido,
+                                estado, fecha_vista)
+           VALUES ($1, $2, $3, $4, 'RESPONDIDO', $5)`,
+          [cliente, admin, idOriginal, contenido, vista],
+        );
+      const rechaza = (p: Promise<unknown>) =>
+        expect(p).rejects.toMatchObject({ constraint: 'ck_mensaje_marca' });
+
+      // Un mensaje del cliente sin texto se rechaza; una marca con fecha_vista, también.
+      await rechaza(original(null));
+      const m1 = await original('Hola');
+      await rechaza(respuesta(m1, null, '2026-12-01T00:00:00Z'));
+      // El texto de una respuesta o de un original sigue de 1 a 1000 caracteres.
+      await expect(respuesta(m1, '   ')).rejects.toMatchObject({
+        constraint: 'ck_mensaje_contenido',
+      });
+
+      // Una marca válida; después ni otra marca ni una respuesta (índice único).
+      await respuesta(m1, null);
+      await expect(respuesta(m1, null)).rejects.toMatchObject({
+        code: '23505',
+        constraint: 'uq_mensaje_respuesta',
+      });
+      await expect(respuesta(m1, 'Texto')).rejects.toMatchObject({
+        code: '23505',
+        constraint: 'uq_mensaje_respuesta',
+      });
+      await ds.query(
+        `UPDATE mensaje SET estado = 'RESPONDIDO' WHERE id_mensaje = $1`,
+        [m1],
+      );
+      // Un original con una respuesta de texto queda como estaba.
+      const m2 = await original('Otro', 'RESPONDIDO');
+      await respuesta(m2, 'Con texto');
+
+      // Revertir: m1 vuelve a PENDIENTE, la marca desaparece y m2 conserva su respuesta.
+      revertir(1);
+      expect(await restricciones('mensaje')).not.toContain('ck_mensaje_marca');
+      const originales: { id_mensaje: string; estado: string }[] =
+        await ds.query(
+          `SELECT id_mensaje, estado FROM mensaje WHERE id_mensaje_original IS NULL`,
+        );
+      expect(originales.find((o) => o.id_mensaje === m1)?.estado).toBe(
+        'PENDIENTE',
+      );
+      expect(originales.find((o) => o.id_mensaje === m2)?.estado).toBe(
+        'RESPONDIDO',
+      );
+      expect(await conteo('mensaje')).toBe(3);
+      await expect(
+        ds.query(
+          `INSERT INTO mensaje (id_cliente, contenido, estado) VALUES ($1, NULL, 'PENDIENTE')`,
+          [cliente],
+        ),
+      ).rejects.toMatchObject({ code: '23502' });
+
+      // Se aplica de nuevo.
+      npm('migration:run');
+      expect(await restricciones('mensaje')).toContain('ck_mensaje_marca');
+      expect(await conteo('mensaje')).toBe(3);
+      await respuesta(m1, null);
+    } finally {
+      npm('migration:run');
+    }
+  }, 240_000);
+
   it('E2.3: sobre una base sin tablas (la del CI) las migraciones terminan sin error y dejan el esquema definitivo', async () => {
     await limpiarBase(ds);
     try {
       // Revierte todas las migraciones: queda solo la tabla de migraciones.
-      for (let i = 0; i < 9; i++) {
+      for (let i = 0; i < 20; i++) {
         const antes = await tablasExistentes();
         if (!antes.includes('usuario')) {
           break;

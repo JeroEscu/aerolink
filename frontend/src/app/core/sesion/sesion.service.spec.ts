@@ -6,6 +6,8 @@ import { provideRouter, Router } from '@angular/router';
 import { vi } from 'vitest';
 import { environment } from '../../../environments/environment';
 import { UsuarioActual } from '../modelos/usuario';
+import { ContadorMensajesService } from '../mensajes/contador-mensajes.service';
+import { PanelMensajesService } from '../mensajes/panel-mensajes.service';
 import { autenticacionInterceptor } from './autenticacion.interceptor';
 import {
   CLAVE_AVISO_INACTIVIDAD,
@@ -106,6 +108,16 @@ describe('SesionService', () => {
     expect(sesion.token()).toBeNull();
     expect(sesion.usuario()).toBeNull();
     expect(localStorage.getItem(CLAVE_TOKEN)).toBeNull();
+  });
+
+  it('cerrarSesion reinicia el contador de mensajes y cierra el panel (HU-28)', () => {
+    const sesion = crear();
+    TestBed.inject(ContadorMensajesService).fijar(3);
+    const panel = TestBed.inject(PanelMensajesService);
+    panel.abrir();
+    sesion.cerrarSesion();
+    expect(TestBed.inject(ContadorMensajesService).cantidad()).toBe(0);
+    expect(panel.abierto()).toBe(false);
   });
 
   it('funciona aunque localStorage lance errores', () => {
@@ -221,6 +233,22 @@ describe('SesionService', () => {
       const sesion = conUsuario({ tipo: 'CLIENTE' });
       sesion.volverTrasEntrar.set(ruta);
       expect(sesion.rutaTrasEntrar()).toBe('/');
+    });
+
+    it('024: un cliente vuelve a /mensajes (enlace del correo) y se rechazan sus variantes', () => {
+      const sesion = conUsuario({ tipo: 'CLIENTE' });
+      sesion.volverTrasEntrar.set('/mensajes');
+      expect(sesion.rutaTrasEntrar()).toBe('/mensajes');
+      for (const ruta of ['/mensajes/x', '/mensajes?x=1', '//malo.example/mensajes', '/x/mensajes']) {
+        sesion.volverTrasEntrar.set(ruta);
+        expect(sesion.rutaTrasEntrar()).toBe('/');
+      }
+    });
+
+    it('024: un administrador que pidió /mensajes va a su inicio', () => {
+      const sesion = conUsuario({ tipo: 'ADMINISTRADOR' });
+      sesion.volverTrasEntrar.set('/mensajes');
+      expect(sesion.rutaTrasEntrar()).toBe('/admin/vuelos');
     });
 
     it.each(['/perfil', '/vuelosx', 'https://malo.example/vuelos', '//malo.example', ''])(

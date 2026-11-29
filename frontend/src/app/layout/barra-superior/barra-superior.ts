@@ -16,6 +16,7 @@ import {
   RUTA_REGISTRO,
 } from '../../core/rutas';
 import { ContadorCarritoService } from '../../core/carrito/contador-carrito.service';
+import { ContadorPendientesService } from '../../core/mensajes/contador-pendientes.service';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { esRutaAfin, OpcionMenu, opcionesDeMenu } from '../opciones-menu';
 
@@ -33,6 +34,7 @@ import { esRutaAfin, OpcionMenu, opcionesDeMenu } from '../opciones-menu';
 export class BarraSuperior {
   protected readonly sesion = inject(SesionService);
   protected readonly carrito = inject(ContadorCarritoService);
+  protected readonly pendientes = inject(ContadorPendientesService);
   private readonly router = inject(Router);
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -63,6 +65,35 @@ export class BarraSuperior {
     const n = this.carrito.cantidad();
     return n === 0 ? 'Carrito' : `Carrito, ${n === 1 ? '1 vuelo' : n + ' vuelos'}`;
   });
+
+  /** Administrador con el registro completo: el único que ve «Mensajes» y su contador. */
+  private readonly esAdminActivo = computed(
+    () => this.sesion.rol() === 'ADMINISTRADOR' && !this.sesion.pendiente(),
+  );
+
+  /** Cantidad del contador de una opción (0 si no lleva contador). */
+  protected cantidad(opcion: OpcionMenu): number {
+    switch (opcion.contador) {
+      case 'carrito':
+        return this.carrito.cantidad();
+      case 'mensajes':
+        return this.pendientes.cantidad();
+      default:
+        return 0;
+    }
+  }
+
+  /** Nombre accesible de una opción con contador («Carrito, 2 vuelos», «Mensajes, 3 pendientes»). */
+  protected nombreContador(opcion: OpcionMenu): string | null {
+    if (opcion.contador === 'carrito') {
+      return this.nombreCarrito();
+    }
+    if (opcion.contador === 'mensajes') {
+      const n = this.pendientes.cantidad();
+      return n === 0 ? 'Mensajes' : `Mensajes, ${n === 1 ? '1 pendiente' : n + ' pendientes'}`;
+    }
+    return null;
+  }
 
   protected readonly esRoot = computed(() => this.sesion.rol() === 'ROOT');
   protected readonly rutaPerfil = computed(() => (this.esRoot() ? RUTA_CUENTA : RUTA_PERFIL));
@@ -105,6 +136,13 @@ export class BarraSuperior {
     effect(() => {
       const cliente = this.esCliente();
       untracked(() => (cliente ? void this.carrito.refrescar() : this.carrito.reiniciar()));
+    });
+    // El contador de pendientes del administrador se lee al entrar y en cada navegación (MS2: sin
+    // tiempo real); se borra al salir.
+    effect(() => {
+      const admin = this.esAdminActivo();
+      this.url();
+      untracked(() => (admin ? void this.pendientes.refrescar() : this.pendientes.reiniciar()));
     });
   }
 

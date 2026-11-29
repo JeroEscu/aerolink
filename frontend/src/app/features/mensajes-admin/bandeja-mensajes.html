@@ -1,0 +1,106 @@
+<section class="contenedor">
+  <h1 class="titulo-pagina">Mensajes</h1>
+  <p class="subtitulo-pagina">Mensajes de los clientes, del más antiguo al más reciente.</p>
+
+  <mat-button-toggle-group
+    class="selector-pildora filtro"
+    aria-label="Filtrar los mensajes por estado"
+    hideSingleSelectionIndicator
+    [value]="pestana()"
+    (change)="cambiarPestana($event.value)"
+  >
+    <mat-button-toggle value="pendientes">Pendientes</mat-button-toggle>
+    <mat-button-toggle value="respondidos">Respondidos</mat-button-toggle>
+  </mat-button-toggle-group>
+
+  <h2 class="solo-lectores" tabindex="-1" #lista>Lista de mensajes</h2>
+  <p class="rango" role="status">{{ rango() }}</p>
+
+  <div class="progreso">
+    @if (cargando()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Cargando mensajes" />
+    }
+  </div>
+
+  @if (error(); as texto) {
+    <div class="carga-error">
+      <app-aviso tipo="error">{{ texto }}</app-aviso>
+      <button mat-flat-button type="button" (click)="cargar()">Reintentar</button>
+    </div>
+  }
+
+  @if (datos(); as d) {
+    @if (d.total === 0) {
+      <div class="vacio" role="status">
+        <div class="vacio__icono" aria-hidden="true">
+          <mat-icon fontSet="material-symbols-outlined">mark_email_read</mat-icon>
+        </div>
+        @if (pestana() === 'pendientes') {
+          <h2 class="vacio__titulo">No hay mensajes pendientes</h2>
+          <p class="vacio__texto">
+            Ya respondiste todos los mensajes. Cuando un cliente escriba, aparecerá aquí.
+          </p>
+          <button mat-stroked-button type="button" (click)="cambiarPestana('respondidos')">
+            Ver respondidos
+          </button>
+        } @else {
+          <h2 class="vacio__titulo">Aún no hay mensajes respondidos</h2>
+          <p class="vacio__texto">Los mensajes que respondas aparecerán aquí.</p>
+          <button mat-stroked-button type="button" (click)="cambiarPestana('pendientes')">
+            Ver pendientes
+          </button>
+        }
+      </div>
+    } @else {
+      <ul class="mensajes" [class.mensajes--cargando]="cargando()">
+        @for (fila of d.elementos; track fila.id) {
+          <li>
+            <a class="fila" [routerLink]="rutaMensaje(fila.id)" [state]="estadoAbrir()">
+              <span class="fila__cliente">
+                <span class="fila__nombre">{{ fila.cliente.nombre }}</span>
+                <span class="fila__usuario">&#64;{{ fila.cliente.usuario }}</span>
+              </span>
+              <time class="fila__fecha" [attr.datetime]="fila.fechaHora">{{
+                fecha(fila.fechaHora)
+              }}</time>
+              <span class="fila__extracto"
+                ><span class="solo-lectores">Mensaje: </span>{{ fila.extracto }}</span
+              >
+              <span class="fila__estado">
+                @if (fila.estado === 'RESPONDIDO') {
+                  <span class="insignia insignia--respondido">
+                    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                      >check_circle</mat-icon
+                    >
+                    Respondido
+                  </span>
+                  <span class="fila__por"
+                    >{{ fila.sinRespuesta ? 'Marcado como atendido por' : 'Respondido por' }}
+                    {{ fila.respondidoPor }}</span
+                  >
+                } @else {
+                  <span class="insignia insignia--pendiente">
+                    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+                      >schedule</mat-icon
+                    >
+                    Pendiente
+                  </span>
+                }
+              </span>
+              <mat-icon class="fila__flecha" fontSet="material-symbols-outlined" aria-hidden="true"
+                >chevron_right</mat-icon
+              >
+            </a>
+          </li>
+        }
+      </ul>
+      <app-paginador-numerado
+        [pagina]="d.pagina"
+        [total]="d.total"
+        [tamano]="d.tamano"
+        etiqueta="Páginas de mensajes"
+        (cambio)="cambiarPagina($event)"
+      />
+    }
+  }
+</section>

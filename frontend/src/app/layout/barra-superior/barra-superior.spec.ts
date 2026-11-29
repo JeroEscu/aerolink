@@ -146,6 +146,7 @@ describe('BarraSuperior', () => {
       [
         ['Vuelos', '/admin/vuelos'],
         ['Noticias', '/noticias'],
+        ['Mensajes', '/admin/mensajes'],
       ],
     ],
     [
@@ -217,6 +218,54 @@ describe('BarraSuperior', () => {
     it('el menor ve el mismo menú (J5)', async () => {
       await conCantidad(1);
       expect(enlaceCarrito()).toBeTruthy();
+    });
+  });
+
+  describe('contador de mensajes pendientes del administrador (HU-29)', () => {
+    const urlPendientes = `${environment.apiUrl}/admin/mensajes/pendientes`;
+    const admin = { ...cliente, tipo: 'ADMINISTRADOR' } as UsuarioActual;
+    const enlace = () => el().querySelector<HTMLAnchorElement>('nav a[href="/admin/mensajes"]')!;
+
+    async function conPendientes(n: number): Promise<void> {
+      await pintar(admin);
+      http.expectOne(urlPendientes).flush({ cantidad: n });
+      await new Promise((r) => setTimeout(r));
+      await fixture.whenStable();
+    }
+
+    it('con 3 pendientes muestra «3» y el nombre accesible «Mensajes, 3 pendientes»', async () => {
+      await conPendientes(3);
+      expect(enlace().querySelector('.barra__contador')?.textContent?.trim()).toBe('3');
+      expect(enlace().getAttribute('aria-label')).toBe('Mensajes, 3 pendientes');
+    });
+
+    it('con 1 pendiente usa el singular', async () => {
+      await conPendientes(1);
+      expect(enlace().getAttribute('aria-label')).toBe('Mensajes, 1 pendiente');
+    });
+
+    it('sin pendientes no muestra contador y el nombre es «Mensajes» (HU29-V7)', async () => {
+      await conPendientes(0);
+      expect(enlace().querySelector('.barra__contador')).toBeNull();
+      expect(enlace().getAttribute('aria-label')).toBe('Mensajes');
+    });
+
+    it('el contador no se mezcla con el del carrito', async () => {
+      await conPendientes(5);
+      http.expectNone(`${environment.apiUrl}/carrito/cantidad`);
+      expect(el().querySelectorAll('.barra__contador').length).toBe(1);
+    });
+
+    it('el visitante, el cliente, root y el administrador pendiente no consultan los pendientes', async () => {
+      for (const parcial of [
+        null,
+        { tipo: 'CLIENTE' },
+        { tipo: 'ROOT' },
+        { tipo: 'ADMINISTRADOR', estado: 'PENDIENTE_REGISTRO' },
+      ] as const) {
+        await pintar(parcial === null ? null : ({ ...cliente, ...parcial } as UsuarioActual));
+      }
+      http.expectNone(urlPendientes);
     });
   });
 

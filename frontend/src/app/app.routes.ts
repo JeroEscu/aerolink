@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { abrirMensajesGuard } from './core/mensajes/abrir-mensajes.guard';
 import { pendienteGuard } from './core/sesion/pendiente.guard';
 import { rolGuard } from './core/sesion/rol.guard';
 import { sinSesionGuard } from './core/sesion/sin-sesion.guard';
@@ -104,6 +105,20 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'admin/mensajes',
+    title: 'Mensajes · Aerolink',
+    canActivate: [rolGuard('ADMINISTRADOR')],
+    loadComponent: () =>
+      import('./features/mensajes-admin/bandeja-mensajes').then((m) => m.BandejaMensajes),
+  },
+  {
+    path: 'admin/mensajes/:id',
+    title: 'Mensaje · Aerolink',
+    canActivate: [rolGuard('ADMINISTRADOR')],
+    loadComponent: () =>
+      import('./features/mensajes-admin/mensaje-abierto').then((m) => m.MensajeAbiertoPagina),
+  },
+  {
     path: 'vuelos',
     title: 'Buscar vuelos · Aerolink',
     loadComponent: () =>
@@ -118,6 +133,12 @@ export const routes: Routes = [
     path: 'noticias',
     title: 'Noticias · Aerolink',
     loadComponent: () => import('./features/noticias/noticias').then((m) => m.Noticias),
+  },
+  {
+    // Enlace del correo de respuesta: abre el panel de mensajes y redirige al inicio (clarificación 9.3).
+    path: 'mensajes',
+    canActivate: [abrirMensajesGuard],
+    children: [],
   },
   {
     // Check-in rápido: público, con o sin sesión (CK12); administrador y root no lo ven en el menú.
