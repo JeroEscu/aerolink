@@ -35,7 +35,6 @@ import { TokenRecuperacionDto } from './dto/token-recuperacion.dto';
 import { InicioSesionService } from './inicio-sesion.service';
 import { RecuperacionService } from './recuperacion.service';
 import { RegistroService } from './registro.service';
-import { TokensService } from './tokens.service';
 import type { UsuarioAutenticado } from './usuario-autenticado';
 
 /**
@@ -48,7 +47,6 @@ export class AuthController {
   constructor(
     private readonly registro: RegistroService,
     private readonly inicioSesion: InicioSesionService,
-    private readonly tokens: TokensService,
     private readonly recuperacion: RecuperacionService,
     private readonly cambioContrasena: CambioContrasenaService,
     private readonly completarRegistro: CompletarRegistroService,
@@ -71,7 +69,7 @@ export class AuthController {
   @HttpCode(200)
   @Post('renovar')
   renovar(@UsuarioActual() actual: UsuarioAutenticado): Promise<TokenDto> {
-    return this.tokens.emitir(actual.id);
+    return this.inicioSesion.renovar(actual.id);
   }
 
   /** CU-03. Respuesta genérica siempre; el CAPTCHA es lo único que puede fallar. */

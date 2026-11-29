@@ -1,0 +1,21 @@
+:host {
+  display: block;
+}
+
+// El icono se centra con el texto y el botón (el aviso base alinea arriba).
+app-aviso {
+  align-items: center;
+}
+
+.fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+
+.fila__texto {
+  margin: 0;
+  font-weight: 700;
+}

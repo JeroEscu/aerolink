@@ -25,6 +25,8 @@ const NUEVAS = [
   'resolucion_afectacion',
   'checkin',
   'mensaje',
+  'recomendacion',
+  'recomendacion_vuelo',
 ];
 const SEIS_DE_RESERVAS = [
   'resolucion_afectacion',
@@ -50,7 +52,7 @@ const npm = (script: string) =>
     stdio: 'pipe',
   });
 
-describe('Migraciones MensajeSinRespuesta, Mensajeria, Checkin, SinPuertaDeEmbarque, ResolucionAutomatica, BaseDeReservas y BaseDeVuelos: vaciar, revertir y volver a aplicar (e2e)', () => {
+describe('Migraciones Recomendaciones, MensajeSinRespuesta, Mensajeria, Checkin, SinPuertaDeEmbarque, ResolucionAutomatica, BaseDeReservas y BaseDeVuelos: vaciar, revertir y volver a aplicar (e2e)', () => {
   let app: NestExpressApplication;
   let ds: DataSource;
 
@@ -241,8 +243,8 @@ describe('Migraciones MensajeSinRespuesta, Mensajeria, Checkin, SinPuertaDeEmbar
     const cliente = (await crearCuenta(ds)).id;
     expect(await cuentasRoot()).toBe('1');
     try {
-      // ---- E2: del esquema provisional al definitivo (revierte MensajeSinRespuesta, Mensajeria, Checkin, SinPuertaDeEmbarque, ResolucionAutomatica y BaseDeReservas).
-      revertir(6);
+      // ---- E2: del esquema provisional al definitivo (revierte Recomendaciones, MensajeSinRespuesta, Mensajeria, Checkin, SinPuertaDeEmbarque, ResolucionAutomatica y BaseDeReservas).
+      revertir(7);
       expect(await tablasExistentes()).not.toContain('carrito');
       const vuelo = await crearVuelo(ds);
       await ds.query(
@@ -295,7 +297,7 @@ describe('Migraciones MensajeSinRespuesta, Mensajeria, Checkin, SinPuertaDeEmbar
 
       // ---- E3: revertir con datos en las tablas de la 015.
       await sembrarDefinitivo(cliente, vuelo.codigo);
-      revertir(6);
+      revertir(7);
       let tablas = await tablasExistentes();
       expect(tablas).not.toContain('carrito');
       expect(await columnas('reserva')).not.toContain('fecha_pago');
@@ -358,7 +360,7 @@ describe('Migraciones MensajeSinRespuesta, Mensajeria, Checkin, SinPuertaDeEmbar
       expect(await restricciones('vuelo')).not.toContain('ck_vuelo_puerta');
       const vuelo = await crearVuelo(ds);
 
-      revertir(4);
+      revertir(5);
       expect(await columnas('vuelo')).toContain('puerta_embarque');
       expect(await restricciones('vuelo')).toContain('ck_vuelo_puerta');
       const vacia: { puerta_embarque: string | null }[] = await ds.query(
@@ -378,7 +380,7 @@ describe('Migraciones MensajeSinRespuesta, Mensajeria, Checkin, SinPuertaDeEmbar
       expect(await conteo('vuelo')).toBe(1);
 
       // Revertir otra vez: la puerta borrada no se recupera.
-      revertir(4);
+      revertir(5);
       const otra: { puerta_embarque: string | null }[] = await ds.query(
         `SELECT puerta_embarque FROM vuelo`,
       );
@@ -400,7 +402,7 @@ describe('Migraciones MensajeSinRespuesta, Mensajeria, Checkin, SinPuertaDeEmbar
       );
       expect(antes).toEqual([{ automatica: false }]);
 
-      revertir(5);
+      revertir(6);
       expect(await columnas('resolucion_afectacion')).not.toContain(
         'automatica',
       );
@@ -563,7 +565,7 @@ describe('Migraciones MensajeSinRespuesta, Mensajeria, Checkin, SinPuertaDeEmbar
       expect(await conteo('checkin')).toBe(2);
 
       // Revertir la quita; el resto del esquema sigue.
-      revertir(3);
+      revertir(4);
       expect(await tablasExistentes()).not.toContain('checkin');
       expect(await tablasExistentes()).toContain('tiquete');
       expect(await conteo('tiquete')).toBe(2);
@@ -721,7 +723,7 @@ describe('Migraciones MensajeSinRespuesta, Mensajeria, Checkin, SinPuertaDeEmbar
       expect(antes).toBeGreaterThan(3);
 
       // Revertir la quita; el resto del esquema sigue.
-      revertir(2);
+      revertir(3);
       expect(await tablasExistentes()).not.toContain('mensaje');
       expect(await tablasExistentes()).toContain('checkin');
       expect(await tablasExistentes()).toContain('cliente');
@@ -808,7 +810,7 @@ describe('Migraciones MensajeSinRespuesta, Mensajeria, Checkin, SinPuertaDeEmbar
       await respuesta(m2, 'Con texto');
 
       // Revertir: m1 vuelve a PENDIENTE, la marca desaparece y m2 conserva su respuesta.
-      revertir(1);
+      revertir(2);
       expect(await restricciones('mensaje')).not.toContain('ck_mensaje_marca');
       const originales: { id_mensaje: string; estado: string }[] =
         await ds.query(
@@ -833,6 +835,91 @@ describe('Migraciones MensajeSinRespuesta, Mensajeria, Checkin, SinPuertaDeEmbar
       expect(await restricciones('mensaje')).toContain('ck_mensaje_marca');
       expect(await conteo('mensaje')).toBe(3);
       await respuesta(m1, null);
+    } finally {
+      npm('migration:run');
+    }
+  }, 240_000);
+
+  it('DB5 (026): Recomendaciones agrega las columnas y las dos tablas con CHECK y RLS; revertirla las quita y reaplicarla funciona', async () => {
+    await limpiarBase(ds);
+    await crearCuenta(ds, { tipo: TipoUsuario.ROOT });
+    const cliente = (await crearCuenta(ds)).id;
+    try {
+      expect(await columnas('usuario')).toContain('fecha_ultima_actividad');
+      expect(await columnas('cliente')).toContain(
+        'fecha_calculo_recomendacion',
+      );
+      expect(await columnas('recomendacion')).toEqual(
+        expect.arrayContaining([
+          'id_recomendacion',
+          'id_cliente',
+          'fecha_generacion',
+          'vista',
+          'notificada_por_correo',
+          'fecha_notificacion',
+        ]),
+      );
+      expect(await columnas('recomendacion_vuelo')).toEqual(
+        expect.arrayContaining(['id_recomendacion', 'codigo_vuelo', 'puntaje']),
+      );
+      for (const tabla of ['recomendacion', 'recomendacion_vuelo']) {
+        const rls: { relrowsecurity: boolean }[] = await ds.query(
+          `SELECT relrowsecurity FROM pg_class WHERE relname = $1`,
+          [tabla],
+        );
+        expect(rls[0].relrowsecurity).toBe(true);
+      }
+      // P5a: la cuenta existente tiene fecha de actividad (NOT NULL).
+      const actividad: { fecha_ultima_actividad: Date | null }[] =
+        await ds.query(
+          `SELECT fecha_ultima_actividad FROM usuario WHERE id_usuario = $1`,
+          [cliente],
+        );
+      expect(actividad[0].fecha_ultima_actividad).not.toBeNull();
+
+      // CHECK de coherencia del correo (D1).
+      await expect(
+        ds.query(
+          `INSERT INTO recomendacion (id_cliente, notificada_por_correo) VALUES ($1, true)`,
+          [cliente],
+        ),
+      ).rejects.toMatchObject({ code: '23514' });
+      await expect(
+        ds.query(
+          `INSERT INTO recomendacion (id_cliente, fecha_notificacion) VALUES ($1, now())`,
+          [cliente],
+        ),
+      ).rejects.toMatchObject({ code: '23514' });
+      const vuelo = await crearVuelo(ds);
+      const r: { id_recomendacion: string }[] = await ds.query(
+        `INSERT INTO recomendacion (id_cliente, notificada_por_correo, fecha_notificacion)
+         VALUES ($1, true, now()) RETURNING id_recomendacion`,
+        [cliente],
+      );
+      await expect(
+        ds.query(
+          `INSERT INTO recomendacion_vuelo (id_recomendacion, codigo_vuelo, puntaje) VALUES ($1, $2, 0)`,
+          [r[0].id_recomendacion, vuelo.codigo],
+        ),
+      ).rejects.toMatchObject({ code: '23514' });
+      await ds.query(
+        `INSERT INTO recomendacion_vuelo (id_recomendacion, codigo_vuelo, puntaje) VALUES ($1, $2, 3)`,
+        [r[0].id_recomendacion, vuelo.codigo],
+      );
+
+      revertir(1);
+      const tablas = await tablasExistentes();
+      expect(tablas).not.toContain('recomendacion');
+      expect(tablas).not.toContain('recomendacion_vuelo');
+      expect(await columnas('usuario')).not.toContain('fecha_ultima_actividad');
+      expect(await columnas('cliente')).not.toContain(
+        'fecha_calculo_recomendacion',
+      );
+      expect(await conteo('vuelo')).toBe(1);
+
+      npm('migration:run');
+      expect(await tablasExistentes()).toContain('recomendacion_vuelo');
+      expect(await columnas('usuario')).toContain('fecha_ultima_actividad');
     } finally {
       npm('migration:run');
     }

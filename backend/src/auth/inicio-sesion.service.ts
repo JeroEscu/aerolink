@@ -8,7 +8,7 @@ import { verificar } from '../common/seguridad/contrasenas';
 import { Usuario } from '../usuarios/entities/usuario.entity';
 import { UsuariosService } from '../usuarios/usuarios.service';
 import { IniciarSesionDto } from './dto/iniciar-sesion.dto';
-import { SesionDto } from './dto/sesion.dto';
+import { SesionDto, TokenDto } from './dto/sesion.dto';
 import { TokensService } from './tokens.service';
 
 const MAXIMO_INTENTOS = 3;
@@ -68,8 +68,15 @@ export class InicioSesionService {
         { intentosFallidos: 0 },
       );
     }
+    await this.servicioUsuarios.registrarActividad(cuenta.idUsuario);
     const sesion = await this.tokens.emitir(cuenta.idUsuario);
     return { ...sesion, usuario: this.servicioUsuarios.aUsuarioYo(cuenta) };
+  }
+
+  /** CU-09: renueva la sesión y cuenta como actividad (RC4). */
+  async renovar(idUsuario: string): Promise<TokenDto> {
+    await this.servicioUsuarios.registrarActividad(idUsuario);
+    return this.tokens.emitir(idUsuario);
   }
 
   private buscar(identificador: string): Promise<Usuario | null> {

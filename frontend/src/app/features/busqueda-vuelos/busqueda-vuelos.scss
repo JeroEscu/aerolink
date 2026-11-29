@@ -90,8 +90,38 @@ app-filtros-busqueda {
   margin-top: 16px;
 }
 
+// «Recomendado para ti» (HU27-V2): entre las notas de la búsqueda y los resultados.
+.recomendados {
+  margin-top: 32px;
+}
+
+.recomendados__cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.recomendados__titulo {
+  margin: 0;
+}
+
+.recomendados__lista {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 @media (min-width: 600px) {
   .buscador {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .recomendados__lista {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -106,6 +136,10 @@ app-filtros-busqueda {
 @media (min-width: 1024px) {
   .buscador {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .recomendados__lista {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .buscador__enviar {

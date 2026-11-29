@@ -8,6 +8,8 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { MatSelectHarness } from '@angular/material/select/testing';
 import { vi } from 'vitest';
 import { Ciudad, VueloDestacado } from '../../core/modelos/vuelo';
+import { RecomendacionesApiService } from '../../core/recomendaciones/recomendaciones-api.service';
+import { SesionService } from '../../core/sesion/sesion.service';
 import { rangoFechasVuelo } from '../../core/vuelos/horizonte';
 import { VuelosApiService } from '../../core/vuelos/vuelos-api.service';
 import { Inicio } from './inicio';
@@ -649,5 +651,83 @@ describe('Inicio: flujo 1 (U12, U15)', () => {
     await abrir(`/?origen=${ID_BOG}&fechaIda=${iso(dia(3))}`);
     expect(campo('inicio-fecha')).not.toBeNull();
     expect(comp().origen()).toBe('');
+  });
+});
+
+describe('Inicio: aviso de recomendaciones (HU-27)', () => {
+  const aviso = vi.fn();
+  let fixture: ComponentFixture<Inicio>;
+
+  async function crear(rol: 'CLIENTE' | 'ADMINISTRADOR' | 'ROOT' | null, respuesta?: unknown) {
+    aviso.mockReset();
+    if (respuesta instanceof Error) {
+      aviso.mockRejectedValue(new HttpErrorResponse({ status: 500 }));
+    } else {
+      aviso.mockResolvedValue(respuesta ?? { aviso: false });
+    }
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: VuelosApiService,
+          useValue: {
+            destacados: () => Promise.resolve([]),
+            ciudades: () => Promise.resolve([]),
+          },
+        },
+        { provide: RecomendacionesApiService, useValue: { aviso } },
+      ],
+    });
+    if (rol !== null) {
+      TestBed.inject(SesionService).usuario.set({
+        id: 'u1',
+        usuario: 'ana.p',
+        correo: 'ana@correo.com',
+        tipo: rol,
+        estado: 'ACTIVO',
+        nombres: 'Ana',
+        apellidos: 'Pérez',
+        imagenPerfil: null,
+      });
+    }
+    fixture = TestBed.createComponent(Inicio);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  const el = () => fixture.nativeElement as HTMLElement;
+
+  it('el cliente con aviso ve «¡Tienes recomendaciones nuevas!» bajo el subtítulo y antes del buscador', async () => {
+    await crear('CLIENTE', { aviso: true });
+    expect(aviso).toHaveBeenCalledTimes(1);
+    const bloque = el().querySelector('app-aviso-recomendaciones');
+    expect(bloque?.textContent).toContain('¡Tienes recomendaciones nuevas!');
+    expect(bloque?.querySelector('a')?.getAttribute('href')).toBe('/recomendaciones');
+    expect(
+      bloque!.compareDocumentPosition(el().querySelector('form.buscador')!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('el cliente sin aviso no ve nada', async () => {
+    await crear('CLIENTE', { aviso: false });
+    expect(aviso).toHaveBeenCalledTimes(1);
+    expect(el().querySelector('app-aviso-recomendaciones')).toBeNull();
+  });
+
+  it('si la consulta del aviso falla, no se muestra nada ni se rompe el inicio', async () => {
+    await crear('CLIENTE', new Error('x'));
+    expect(el().querySelector('app-aviso-recomendaciones')).toBeNull();
+    expect(el().querySelector('h1')?.textContent).toContain('Encuentra tu próximo vuelo');
+  });
+
+  it.each(['ADMINISTRADOR', 'ROOT', null] as const)('%s no pide el aviso', async (rol) => {
+    await crear(rol, { aviso: true });
+    expect(aviso).not.toHaveBeenCalled();
+    expect(el().querySelector('app-aviso-recomendaciones')).toBeNull();
   });
 });

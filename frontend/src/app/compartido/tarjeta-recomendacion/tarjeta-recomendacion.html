@@ -1,0 +1,45 @@
+<article class="tarjeta">
+  <app-imagen-vuelo
+    class="tarjeta__imagen"
+    [url]="vuelo().imagenUrl"
+    [alt]="'Imagen del vuelo ' + vuelo().codigo"
+  />
+
+  <div class="tarjeta__cuerpo">
+    <p class="tarjeta__insignias">
+      <span class="neutra">Vuelo {{ vuelo().codigo }}</span>
+      <app-insignia-tipo-vuelo [tipo]="vuelo().tipo" />
+    </p>
+    <p class="tarjeta__ruta" role="heading" [attr.aria-level]="nivel()">
+      {{ vuelo().origen }} → {{ vuelo().destino }}
+    </p>
+    <p class="tarjeta__salida">
+      {{ vuelo().salida.fecha }} · {{ vuelo().salida.hora }} · {{ vuelo().salida.ciudad }},
+      {{ vuelo().salida.zona }}
+    </p>
+
+    <div class="tarjeta__pie">
+      <div class="precio">
+        <p class="precio__etiqueta">{{ etiquetaPrecio() }}</p>
+        <app-precio-promocion
+          class="precio__valor"
+          [costo]="vuelo().costoDesde"
+          [precio]="vuelo().precioDesde"
+          [porcentaje]="vuelo().promocion"
+        />
+      </div>
+      <a
+        mat-stroked-button
+        class="tarjeta__ver"
+        [routerLink]="ficha()"
+        [state]="estadoFicha()"
+        [attr.aria-label]="'Ver vuelo ' + vuelo().codigo"
+      >
+        Ver vuelo
+        <mat-icon fontSet="material-symbols-outlined" iconPositionEnd aria-hidden="true"
+          >arrow_forward</mat-icon
+        >
+      </a>
+    </div>
+  </div>
+</article>

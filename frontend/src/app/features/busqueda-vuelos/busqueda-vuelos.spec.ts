@@ -10,6 +10,8 @@ import { ReservasApiService } from '../../core/reservas/reservas-api.service';
 import { CRITERIOS_VACIOS, PaginaBusqueda, ResultadoBusqueda } from '../../core/modelos/busqueda';
 import { Ciudad, FichaVuelo } from '../../core/modelos/vuelo';
 import { TipoUsuario } from '../../core/modelos/usuario';
+import { VueloRecomendado } from '../../core/modelos/recomendacion';
+import { RecomendacionesApiService } from '../../core/recomendaciones/recomendaciones-api.service';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { BusquedaApiService } from '../../core/vuelos/busqueda-api.service';
 import { SelectorRuta } from '../../compartido/selector-ruta/selector-ruta';
@@ -104,7 +106,23 @@ function ficha(parcial: Partial<FichaVuelo> = {}): FichaVuelo {
   };
 }
 
+function recomendado(codigo: number): VueloRecomendado {
+  return {
+    codigo,
+    tipo: 'NACIONAL',
+    origen: 'Pereira',
+    destino: 'Cartagena',
+    salida: hora(F1.dmy, '08:15', 'Pereira'),
+    claseDesde: 'ECONOMICA',
+    costoDesde: 285000,
+    promocion: null,
+    precioDesde: 285000,
+    imagenUrl: 'http://localhost:3000/predeterminadas/vuelo1.jpg',
+  };
+}
+
 describe('BusquedaVuelos', () => {
+  const seccion = vi.fn();
   const buscar = vi.fn();
   const consultar = vi.fn();
   const fichaApi = vi.fn();
@@ -151,6 +169,8 @@ describe('BusquedaVuelos', () => {
   }
 
   beforeEach(() => {
+    seccion.mockReset();
+    seccion.mockResolvedValue({ aviso: false, vuelos: [] });
     buscar.mockReset();
     consultar.mockReset();
     consultar.mockResolvedValue(pagina([1008]));
@@ -167,6 +187,7 @@ describe('BusquedaVuelos', () => {
           useValue: { ciudades: () => Promise.resolve(CIUDADES), ficha: fichaApi },
         },
         { provide: SesionService, useValue: { rol } },
+        { provide: RecomendacionesApiService, useValue: { seccion } },
         {
           provide: BilleteraApiService,
           useValue: { consultar: () => Promise.resolve({ menorDeEdad: false, tarjetas: [] }) },
@@ -657,6 +678,109 @@ describe('BusquedaVuelos', () => {
       await abrir('/vuelos');
       expect(texto()).toContain('Estás consultando como root');
       expect(texto()).not.toContain('Reservar y comprar llegan');
+    });
+  });
+
+  describe('recomendaciones (HU-27, HU27-V2)', () => {
+    const seis = [1, 2, 3, 4, 5, 6].map((n) => recomendado(1000 + n));
+
+    it('cliente con aviso: aviso bajo el título y antes del buscador, y la sección entre las notas y los resultados', async () => {
+      rol.set('CLIENTE');
+      seccion.mockResolvedValue({ aviso: true, vuelos: seis });
+      await abrir('/vuelos');
+      expect(seccion).toHaveBeenCalledTimes(1);
+      const aviso = el().querySelector('app-aviso-recomendaciones')!;
+      expect(aviso.textContent).toContain('¡Tienes recomendaciones nuevas!');
+      expect(aviso.querySelector('a')?.getAttribute('href')).toBe('/recomendaciones');
+      const despues = (a: Element, b: Element) =>
+        Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(despues(el().querySelector('h1')!, aviso)).toBe(true);
+      expect(despues(aviso, el().querySelector('form.buscador')!)).toBe(true);
+
+      const seccionEl = el().querySelector('section.recomendados')!;
+      expect(texto(seccionEl.querySelector('h2')!).trim()).toBe('Recomendado para ti');
+      expect(seccionEl.querySelectorAll('app-tarjeta-recomendacion').length).toBe(6);
+      const verTodas = seccionEl.querySelector('a.enlace-flecha')!;
+      expect(texto(verTodas)).toContain('Ver todas');
+      expect(verTodas.getAttribute('href')).toBe('/recomendaciones');
+      expect(despues(el().querySelector('app-filtros-busqueda')!, seccionEl)).toBe(true);
+      expect(despues(seccionEl, el().querySelector('app-lista-resultados')!)).toBe(true);
+    });
+
+    it('las tarjetas pasan esta búsqueda como origen de la ficha (U14)', async () => {
+      rol.set('CLIENTE');
+      seccion.mockResolvedValue({ aviso: false, vuelos: seis });
+      await abrir('/vuelos?clase=PRIMERA');
+      const enlace = harness.fixture.debugElement.query(By.css('app-tarjeta-recomendacion a'));
+      expect(enlace.injector.get(RouterLink).state).toEqual({ volverA: '/vuelos?clase=PRIMERA' });
+    });
+
+    it('sin aviso (ya vista) pero con vuelos: solo la sección', async () => {
+      rol.set('CLIENTE');
+      seccion.mockResolvedValue({ aviso: false, vuelos: seis });
+      await abrir('/vuelos');
+      expect(el().querySelector('app-aviso-recomendaciones')).toBeNull();
+      expect(el().querySelector('section.recomendados')).not.toBeNull();
+    });
+
+    it('sin vuelos válidos la sección y el aviso no aparecen', async () => {
+      rol.set('CLIENTE');
+      seccion.mockResolvedValue({ aviso: false, vuelos: [] });
+      await abrir('/vuelos');
+      expect(seccion).toHaveBeenCalledTimes(1);
+      expect(el().querySelector('section.recomendados')).toBeNull();
+      expect(el().querySelector('app-aviso-recomendaciones')).toBeNull();
+    });
+
+    it('si la consulta falla no se muestra nada y la búsqueda funciona', async () => {
+      rol.set('CLIENTE');
+      seccion.mockRejectedValue(new HttpErrorResponse({ status: 500 }));
+      await abrir('/vuelos');
+      expect(el().querySelector('section.recomendados')).toBeNull();
+      expect(el().querySelector('app-aviso-recomendaciones')).toBeNull();
+      expect(el().querySelectorAll('app-tarjeta-resultado').length).toBe(2);
+    });
+
+    it('buscar de nuevo no vuelve a pedir la sección (D7)', async () => {
+      rol.set('CLIENTE');
+      seccion.mockResolvedValue({ aviso: true, vuelos: seis });
+      await abrir('/vuelos');
+      await router().navigateByUrl('/vuelos?clase=PRIMERA');
+      await asentar();
+      await router().navigateByUrl('/vuelos?clase=PRIMERA&pagina=2');
+      await asentar();
+      expect(buscar.mock.calls.length).toBeGreaterThan(1);
+      expect(seccion).toHaveBeenCalledTimes(1);
+      expect(el().querySelector('section.recomendados')).not.toBeNull();
+    });
+
+    it('en el flujo 1 (modo viaje) no se pide ni se muestra', async () => {
+      rol.set('CLIENTE');
+      seccion.mockResolvedValue({ aviso: true, vuelos: seis });
+      await abrir(
+        `/vuelos?viaje=SOLO_IDA&origen=${ID_BOG}&destino=${ID_MED}&fechaIda=${F1.iso}`,
+      );
+      expect(seccion).not.toHaveBeenCalled();
+      expect(el().querySelector('app-aviso-recomendaciones')).toBeNull();
+      expect(el().querySelector('section.recomendados')).toBeNull();
+    });
+
+    it('en el resumen del viaje abierto (ida elegida) no se pide ni se muestra', async () => {
+      rol.set('CLIENTE');
+      seccion.mockResolvedValue({ aviso: true, vuelos: seis });
+      await abrir('/vuelos?ida=1005');
+      expect(el().querySelector('app-viaje-abierto')).not.toBeNull();
+      expect(seccion).not.toHaveBeenCalled();
+      expect(el().querySelector('section.recomendados')).toBeNull();
+    });
+
+    it.each(['ADMINISTRADOR', 'ROOT', null] as const)('%s no la pide ni la ve', async (r) => {
+      rol.set(r);
+      seccion.mockResolvedValue({ aviso: true, vuelos: seis });
+      await abrir('/vuelos');
+      expect(seccion).not.toHaveBeenCalled();
+      expect(el().querySelector('app-aviso-recomendaciones')).toBeNull();
+      expect(el().querySelector('section.recomendados')).toBeNull();
     });
   });
 

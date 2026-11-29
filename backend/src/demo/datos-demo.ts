@@ -746,6 +746,33 @@ export function reservasDemo(
         : {}),
     });
   }
+  // Recomendaciones (026): las compras de sofia.demo en el mismo vuelo ya salido. Un
+  // documento no se repite en un vuelo (J4): en la primera viaja ella (B2) y en la segunda
+  // viaja otra persona.
+  for (let i = 0; i < ACTIVIDAD_RECOMENDACIONES_DEMO.comprasDelCliente; i++) {
+    let tiquetes: TiqueteSembradoDemo[];
+    if (i === 0) {
+      viajeros += 1;
+      tiquetes = [
+        {
+          clase: Clase.ECONOMICA,
+          numeroViajero: viajeros,
+          tipoDocumento: SOFIA.tipoDocumento,
+          documento: SOFIA.dni,
+          menor: false,
+          esComprador: true,
+        },
+      ];
+    } else {
+      tiquetes = tiquetesDe([{ clase: Clase.ECONOMICA }]);
+    }
+    reservas.push({
+      numeroVuelo: ACTIVIDAD_RECOMENDACIONES_DEMO.numeroVueloCompras,
+      estado: 'PAGADA',
+      comprador: SOFIA.usuario,
+      tiquetes,
+    });
+  }
   return reservas;
 }
 
@@ -948,6 +975,20 @@ export const CLIENTES_DEMO: readonly ClienteDemo[] = [
     direccionFacturacion: 'Avenida 3 # 8-15, Pereira',
     tarjetas: [],
   },
+  {
+    // Recomendaciones (026): dos compras de hace más de 7 días en un vuelo ya
+    // salido, tres búsquedas y 48 h sin actividad; ver `ACTIVIDAD_RECOMENDACIONES_DEMO`.
+    usuario: 'sofia.demo',
+    correo: `sofia.demo${DOMINIO_DEMO}`,
+    nombres: 'Sofía',
+    apellidos: 'Herrera Demo',
+    tipoDocumento: 'CEDULA_CIUDADANIA',
+    dni: '1000000006',
+    fechaNacimiento: '1993-11-02',
+    genero: 'FEMENINO',
+    direccionFacturacion: 'Carrera 5 # 14-22, Pereira',
+    tarjetas: [tarjetaVigente('4000000000000006', 'Sofía Herrera')],
+  },
 ];
 
 /** Cliente que compra la reserva de la cancelación sembrada. */
@@ -955,6 +996,32 @@ export const CLIENTE_COMPRADOR_DEMO = 'andres.demo';
 
 /** `laura.demo`, dueña de los casos de Z3. */
 export const LAURA = CLIENTES_DEMO[2];
+
+/** Cliente de demostración de las recomendaciones (026, RV16). */
+export const CLIENTE_RECOMENDACIONES_DEMO = 'sofia.demo';
+const SOFIA = CLIENTES_DEMO[4];
+
+/**
+ * Actividad de `sofia.demo` para que la tarea le calcule y le envíe el correo
+ * (026, plan §8): dos compras PAGADAS en el vuelo 2 (ya salido, así su ruta no
+ * queda excluida) con `fecha_pago` de hace más de 7 días, tres búsquedas de los
+ * últimos 90 días y 48 h sin actividad. Los destinos tienen vuelos programados
+ * en la semilla.
+ */
+export const ACTIVIDAD_RECOMENDACIONES_DEMO = {
+  /** Vuelo de las dos compras (Bogotá → Cali, REALIZADO). */
+  numeroVueloCompras: 2,
+  comprasDelCliente: 2,
+  /** Días atrás de la `fecha_pago` de las compras (P8a pide más de 7). */
+  diasDesdeCompras: 8,
+  /** Horas desde su última actividad (RC4 pide más de 24). */
+  horasSinActividad: 48,
+  busquedas: [
+    { origen: 'Pereira', destino: 'Cartagena', haceDias: 3 },
+    { origen: 'Pereira', destino: 'Madrid', haceDias: 10 },
+    { origen: 'Cali', destino: 'Medellín', haceDias: 30 },
+  ],
+} as const;
 
 /**
  * Compradores generados, uno por reserva (`comprador001.demo`…), con datos

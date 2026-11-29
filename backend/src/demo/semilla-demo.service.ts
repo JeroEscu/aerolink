@@ -34,7 +34,9 @@ import {
 } from '../noticias/plantillas-noticia';
 import { formatearCodigoReserva } from '../reservas/codigo-reserva';
 import {
+  ACTIVIDAD_RECOMENDACIONES_DEMO,
   ADMIN_DEMO,
+  CLIENTE_RECOMENDACIONES_DEMO,
   CIUDADES_DEMO,
   CLIENTE_MENSAJES_DEMO,
   CLIENTE_COMPRADOR_DEMO,
@@ -65,6 +67,8 @@ export class ErrorSemillaDemo extends Error {}
 
 /** Tablas de datos de vuelos, de las dependientes a las de las que dependen (plan §8). */
 const TABLAS_A_BORRAR = [
+  'recomendacion_vuelo',
+  'recomendacion',
   'checkin',
   'resolucion_afectacion',
   'movimiento_financiero',
@@ -190,6 +194,7 @@ export class SemillaDemoService {
       `Clientes: ${CLIENTES_DEMO.map((c) => c.usuario).join(', ')}, y un comprador por reserva (${compradores[0]?.usuario ?? ''}…) (contraseña: la de DEMO_CONTRASENA).`,
       `Z3: ${LAURA.usuario} (reservas, compras, carrito, tarjeta vencida) y mateo.demo (menor de edad).`,
       `Mensajes: ${CLIENTE_MENSAJES_DEMO} tiene un mensaje respondido y uno pendiente; responde ${ADMIN_DEMO.usuario} (administrador de demostración: se crea solo si no existe, con la contraseña de DEMO_CONTRASENA, y no se borra al repetir la semilla).`,
+      `Recomendaciones: ${CLIENTE_RECOMENDACIONES_DEMO} tiene 2 compras de hace ${ACTIVIDAD_RECOMENDACIONES_DEMO.diasDesdeCompras} días, 3 búsquedas y ${ACTIVIDAD_RECOMENDACIONES_DEMO.horasSinActividad} h sin actividad. Corre \`npm run recomendaciones:generar\` con MAIL_MODE=consola para ver su correo en la terminal (con brevo no se envía: es @example.test); en la página, entra como ${CLIENTE_RECOMENDACIONES_DEMO}. Para ver un correo real, ejecuta el script con una cuenta tuya con historial, 24 h sin actividad y MAIL_MODE=brevo (envía correos reales).`,
       `Fuerza mayor: ${CLIENTE_COMPRADOR_DEMO} tiene una compra con solución elegida, una pendiente de elegir y una reembolsada automáticamente.`,
       ...(await this.resumenCheckIn(reservas)),
     ].join('\n');
@@ -320,6 +325,8 @@ export class SemillaDemoService {
       await m.query(`DELETE FROM ${tabla}`);
     }
     await this.borrarClientesDemo(m);
+    // Las recomendaciones se borraron con los vuelos: que todos vuelvan a calcular (026).
+    await m.query(`UPDATE cliente SET fecha_calculo_recomendacion = NULL`);
 
     const reservas = reservasDemo();
     const clientes = await this.crearClientes(
@@ -331,7 +338,68 @@ export class SemillaDemoService {
     const codigos = await this.crearVuelos(m, datos);
     await this.crearReservas(m, codigos, reservas, clientes, datos.ahora);
     await this.crearMensajes(m, datos, clientes);
+    await this.crearActividadRecomendaciones(m, datos, clientes);
     return anteriores;
+  }
+
+  /**
+   * Actividad de `sofia.demo` (026, plan §8): sus compras quedan con `fecha_pago` de hace
+   * más de 7 días (también el PAGO de su billetera), tiene tres búsquedas de los últimos 90
+   * días y su última actividad fue hace 48 h. Así `recomendaciones:generar` le calcula y le
+   * envía el correo (en `brevo` se omite: es `@example.test`).
+   */
+  private async crearActividadRecomendaciones(
+    m: EntityManager,
+    datos: Preparado,
+    clientes: Map<string, ClienteSembrado>,
+  ): Promise<void> {
+    const idCliente = clientes.get(CLIENTE_RECOMENDACIONES_DEMO)?.id;
+    if (!idCliente) {
+      throw new ErrorSemillaDemo(
+        `Falta el cliente ${CLIENTE_RECOMENDACIONES_DEMO} para sembrar las recomendaciones.`,
+      );
+    }
+    const actividad = ACTIVIDAD_RECOMENDACIONES_DEMO;
+    const horas = (n: number): number => n * 3_600_000;
+    const pago = new Date(
+      datos.ahora.getTime() - horas(24 * actividad.diasDesdeCompras),
+    );
+    await m.query(
+      `WITH fechas AS (
+         SELECT mf.id_reserva,
+                $2::timestamptz + row_number() OVER (ORDER BY mf.numero) * interval '1 minute' AS f
+         FROM movimiento_financiero mf JOIN reserva r ON r.id_reserva = mf.id_reserva
+         WHERE r.id_cliente = $1 AND mf.tipo = 'PAGO'
+       ), reservas AS (
+         UPDATE reserva r SET fecha_creacion = f.f, fecha_pago = f.f
+         FROM fechas f WHERE r.id_reserva = f.id_reserva
+         RETURNING r.id_reserva
+       )
+       UPDATE movimiento_financiero mf SET fecha = f.f
+       FROM fechas f WHERE mf.id_reserva = f.id_reserva AND mf.tipo = 'PAGO'`,
+      [idCliente, pago],
+    );
+    for (const b of actividad.busquedas) {
+      await m.query(
+        `INSERT INTO busqueda (id_cliente, criterios, fecha_hora)
+         SELECT $1, jsonb_build_object('origen', o.id_ciudad::text, 'destino', d.id_ciudad::text),
+                $4::timestamptz
+         FROM ciudad o, ciudad d WHERE o.nombre = $2 AND d.nombre = $3`,
+        [
+          idCliente,
+          b.origen,
+          b.destino,
+          new Date(datos.ahora.getTime() - horas(24 * b.haceDias)),
+        ],
+      );
+    }
+    await m.query(
+      `UPDATE usuario SET fecha_ultima_actividad = $2 WHERE id_usuario = $1`,
+      [
+        idCliente,
+        new Date(datos.ahora.getTime() - horas(actividad.horasSinActividad)),
+      ],
+    );
   }
 
   /**

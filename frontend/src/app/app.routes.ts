@@ -3,6 +3,7 @@ import { abrirMensajesGuard } from './core/mensajes/abrir-mensajes.guard';
 import { pendienteGuard } from './core/sesion/pendiente.guard';
 import { rolGuard } from './core/sesion/rol.guard';
 import { sinSesionGuard } from './core/sesion/sin-sesion.guard';
+import { recomendacionesGuard } from './features/recomendaciones/recomendaciones.guard';
 
 export const routes: Routes = [
   {
@@ -133,6 +134,14 @@ export const routes: Routes = [
     path: 'noticias',
     title: 'Noticias · Aerolink',
     loadComponent: () => import('./features/noticias/noticias').then((m) => m.Noticias),
+  },
+  {
+    // Solo cliente; sin sesión lleva al inicio, no a iniciar sesión (P10b).
+    path: 'recomendaciones',
+    title: 'Recomendaciones · Aerolink',
+    canActivate: [recomendacionesGuard],
+    loadComponent: () =>
+      import('./features/recomendaciones/recomendaciones').then((m) => m.PaginaRecomendaciones),
   },
   {
     // Enlace del correo de respuesta: abre el panel de mensajes y redirige al inicio (clarificación 9.3).

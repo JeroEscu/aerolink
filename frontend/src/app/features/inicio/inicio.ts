@@ -2,10 +2,12 @@ import {
   afterNextRender,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   Injector,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -29,6 +31,7 @@ import { MatProgressBar } from '@angular/material/progress-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AbrirCalendario } from '../../compartido/abrir-calendario/abrir-calendario';
 import { Aviso } from '../../compartido/aviso/aviso';
+import { AvisoRecomendaciones } from '../../compartido/aviso-recomendaciones/aviso-recomendaciones';
 import { ImagenVuelo } from '../../compartido/imagen-vuelo/imagen-vuelo';
 import { PrecioPromocion } from '../../compartido/precio-promocion/precio-promocion';
 import { SelectorRuta } from '../../compartido/selector-ruta/selector-ruta';
@@ -40,7 +43,9 @@ import { fechaAIso } from '../../core/formularios/validadores';
 import { CRITERIOS_VACIOS, FILTROS_REGRESO_VACIOS, TipoViaje } from '../../core/modelos/busqueda';
 import { Ciudad, VueloDestacado } from '../../core/modelos/vuelo';
 import { RUTA_BUSCAR_VUELOS, RUTA_INICIO, RUTA_NOTICIAS, rutaFichaVuelo } from '../../core/rutas';
+import { RecomendacionesApiService } from '../../core/recomendaciones/recomendaciones-api.service';
 import { mostrarAvisosDeSesion } from '../../core/sesion/avisos-sesion';
+import { SesionService } from '../../core/sesion/sesion.service';
 import { mensajeFueraDeRango, rangoFechasVuelo } from '../../core/vuelos/horizonte';
 import {
   esModoViaje,
@@ -86,6 +91,7 @@ function fechaDeIso(iso: string): Date | null {
     MatSuffix,
     AbrirCalendario,
     Aviso,
+    AvisoRecomendaciones,
     ImagenVuelo,
     InsigniaTipoVuelo,
     PrecioPromocion,
@@ -105,6 +111,8 @@ export class Inicio {
   private readonly ruta = inject(ActivatedRoute);
   private readonly anfitrion = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly sesion = inject(SesionService);
+  private readonly recomendaciones = inject(RecomendacionesApiService);
 
   protected readonly rutaBuscar = RUTA_BUSCAR_VUELOS;
   protected readonly rutaNoticias = RUTA_NOTICIAS;
@@ -155,6 +163,9 @@ export class Inicio {
   protected readonly destacados = signal<VueloDestacado[] | null>(null);
   protected readonly cargando = signal(true);
   protected readonly error = signal<string | null>(null);
+  /** Hay una recomendación nueva sin ver (solo el cliente; si la consulta falla, no se muestra). */
+  protected readonly hayRecomendaciones = signal(false);
+  private avisoPedido = false;
 
   constructor() {
     // Tras crear la cuenta de cliente, aviso de una sola vez (HU-1.7).
@@ -172,6 +183,19 @@ export class Inicio {
     });
     this.precargar();
     void this.cargar();
+    // Aviso de recomendaciones (HU-27): solo el cliente lo pide, una vez; un fallo no muestra nada.
+    effect(() => {
+      if (this.sesion.rol() !== 'CLIENTE' || this.avisoPedido) {
+        return;
+      }
+      untracked(() => {
+        this.avisoPedido = true;
+        this.recomendaciones.aviso().then(
+          (r) => this.hayRecomendaciones.set(r.aviso),
+          () => undefined,
+        );
+      });
+    });
     this.api.ciudades().then(
       (lista) => this.ciudades.set(lista),
       () => undefined, // Sin catálogo, el buscador queda vacío; los destacados funcionan igual.

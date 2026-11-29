@@ -51,12 +51,14 @@ function preparar(cuenta: Usuario | null, estadoTrasSumar?: string) {
       expiraEn: '2026-10-18T12:30:00.000Z',
     }),
   };
+  // Repositorio aparte: así se ve la escritura de la actividad (RC4) sin mezclarla con el bloqueo.
+  const repoActividad = { query: jest.fn().mockResolvedValue([[], 1]) };
   const servicio = new InicioSesionService(
     usuarios as never,
     tokens as never,
-    new UsuariosService(undefined as never),
+    new UsuariosService(repoActividad as never),
   );
-  return { servicio, consulta, usuarios, tokens };
+  return { servicio, consulta, usuarios, tokens, repoActividad };
 }
 
 async function falla(promesa: Promise<unknown>): Promise<ErrorApi> {
@@ -278,6 +280,39 @@ describe('InicioSesionService', () => {
       const { servicio, usuarios } = preparar(cuentaBase());
       await servicio.iniciarSesion(entrar('ana.p'));
       expect(usuarios.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('actividad (RC4)', () => {
+    const SQL_ACTIVIDAD: unknown = expect.stringContaining(
+      'fecha_ultima_actividad',
+    );
+
+    it('un inicio de sesión correcto registra la actividad', async () => {
+      const { servicio, repoActividad } = preparar(cuentaBase());
+      await servicio.iniciarSesion(entrar('ana.p'));
+      expect(repoActividad.query).toHaveBeenCalledTimes(1);
+      expect(repoActividad.query).toHaveBeenCalledWith(SQL_ACTIVIDAD, ['id-1']);
+    });
+
+    it('contraseña incorrecta, usuario inexistente o cuenta bloqueada no la registran', async () => {
+      const a = preparar(cuentaBase(), 'ACTIVO');
+      await falla(a.servicio.iniciarSesion(entrar('ana.p', 'mala')));
+      const b = preparar(null);
+      await falla(b.servicio.iniciarSesion(entrar('nadie')));
+      const c = preparar(cuentaBase({ estado: EstadoUsuario.BLOQUEADO }));
+      await falla(c.servicio.iniciarSesion(entrar('ana.p')));
+      for (const { repoActividad } of [a, b, c]) {
+        expect(repoActividad.query).not.toHaveBeenCalled();
+      }
+    });
+
+    it('renovar registra la actividad y emite el token nuevo', async () => {
+      const { servicio, repoActividad, tokens } = preparar(cuentaBase());
+      const r = await servicio.renovar('id-1');
+      expect(repoActividad.query).toHaveBeenCalledWith(SQL_ACTIVIDAD, ['id-1']);
+      expect(tokens.emitir).toHaveBeenCalledWith('id-1');
+      expect(r.token).toBe('jwt');
     });
   });
 });

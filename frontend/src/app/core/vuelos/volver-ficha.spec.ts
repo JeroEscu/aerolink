@@ -11,6 +11,7 @@ describe('destinoVolver', () => {
       '/vuelos?origen=a&orden=PRECIO_ASC&pagina=2&regreso=1009',
     ],
     ['inicio', '/', null, 'Volver al inicio', '/'],
+    ['recomendaciones', '/recomendaciones', 'CLIENTE', 'Volver a recomendaciones', '/recomendaciones'],
     [
       'lista de administrador con filtros',
       '/admin/vuelos?estado=PROGRAMADO&desde=2026-12-01&pagina=3',

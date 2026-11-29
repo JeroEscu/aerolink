@@ -4,6 +4,10 @@
     Consulta vuelos nacionales e internacionales con sus precios y cupos.
   </p>
 
+  @if (hayRecomendaciones()) {
+    <app-aviso-recomendaciones class="aviso-recomendaciones" />
+  }
+
   <form
     class="buscador"
     [class.buscador--ida-y-vuelta]="idaYVuelta()"

@@ -155,7 +155,11 @@ describe('Completar registro de administrador (e2e, HU-7)', () => {
       `SELECT * FROM usuario WHERE id_usuario = $1`,
       [id],
     );
-    return filas[0];
+    // Iniciar sesión (para obtener el token) actualiza `fecha_ultima_actividad` (026, RC4):
+    // no es un cambio de la petición que se prueba.
+    const fila: Record<string, unknown> = { ...filas[0] };
+    delete fila.fecha_ultima_actividad;
+    return fila as Fila;
   }
 
   /** Comprueba que una petición rechazada no cambió nada de la cuenta. */
