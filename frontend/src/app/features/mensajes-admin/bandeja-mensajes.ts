@@ -16,6 +16,9 @@ import { RUTA_MENSAJES_ADMIN, rutaMensajeAdmin } from '../../core/rutas';
 /** Pestaña de la bandeja en la URL (`?estado=respondidos`); sin valor son los pendientes. */
 type Pestana = 'pendientes' | 'respondidos';
 
+/** Desde esta cantidad de letras una palabra se aísla para recortarse con «…» si no cabe. */
+const PALABRA_LARGA = 14;
+
 const ESTADO_DE: Record<Pestana, EstadoMensaje> = {
   pendientes: 'PENDIENTE',
   respondidos: 'RESPONDIDO',
@@ -94,11 +97,33 @@ export class BandejaMensajes {
   }
 
   /**
-   * Las palabras de un nombre, cada una en su propio elemento: una palabra más ancha que la
-   * columna se recorta con «…» sin partirse. El nombre completo sigue en el DOM.
+   * Parte un texto en tramos de texto normal y palabras largas. Las normales siguen como texto
+   * (con sus espacios, para que el nombre accesible se lea completo y el recorte a dos líneas
+   * ponga «…» al final); solo la palabra más ancha que la columna va aparte, para recortarse con
+   * «…» sin partirse.
    */
-  protected palabras(texto: string | null): string[] {
-    return (texto ?? '').split(/\s+/).filter((p) => p !== '');
+  protected partes(texto: string | null): { texto: string; larga: boolean }[] {
+    const partes: { texto: string; larga: boolean }[] = [];
+    let normal = '';
+    (texto ?? '')
+      .split(/\s+/)
+      .filter((p) => p !== '')
+      .forEach((palabra, i) => {
+        const espacio = i > 0 ? ' ' : '';
+        if (palabra.length >= PALABRA_LARGA) {
+          if (normal + espacio !== '') {
+            partes.push({ texto: normal + espacio, larga: false });
+          }
+          partes.push({ texto: palabra, larga: true });
+          normal = '';
+        } else {
+          normal += espacio + palabra;
+        }
+      });
+    if (normal !== '') {
+      partes.push({ texto: normal, larga: false });
+    }
+    return partes;
   }
 
   protected fecha(iso: string): string {

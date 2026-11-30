@@ -147,17 +147,17 @@ describe('BandejaMensajes (HU-29)', () => {
     harness.detectChanges();
     const nombre = el().querySelector('.fila__nombre');
     expect(nombre?.textContent?.replace(/\s+/g, ' ').trim()).toBe(cliente);
-    expect(nombre?.querySelectorAll('.palabra').length).toBe(cliente.split(' ').length);
+    expect(nombre?.textContent).toBe(cliente);
     expect(nombre?.getAttribute('title')).toBe(cliente);
     expect(el().querySelector('.fila__usuario')?.getAttribute('title')).toBe(
       '@usuario.con.nombre.largo',
     );
     const por = el().querySelector('.fila__por');
-    expect(por?.textContent?.replace(/\s+/g, ' ')).toContain(`Respondido por ${admin}`);
+    expect(por?.textContent).toBe(`Respondido por ${admin}`);
     expect(por?.getAttribute('title')).toBe(`Respondido por ${admin}`);
   });
 
-  it('cada palabra del nombre va en su propio elemento, para recortar con «…» la que no quepa', async () => {
+  it('solo la palabra larga va en su propio elemento; el resto es texto con sus espacios', async () => {
     const larga = 'Supercalifragilisticoespialidosoextraordinariamentelargo';
     await harness.navigateByUrl('/admin/mensajes?estado=respondidos', BandejaMensajes);
     http
@@ -165,25 +165,93 @@ describe('BandejaMensajes (HU-29)', () => {
       .flush(
         pagina([
           fila(1, {
-            cliente: { nombre: `Ana ${larga}`, usuario: 'ana' },
+            cliente: { nombre: `Ana ${larga} Luis Mora`, usuario: 'ana' },
             estado: 'RESPONDIDO',
-            respondidoPor: larga,
+            respondidoPor: `Carlos ${larga}`,
           }),
         ]),
       );
     await harness.fixture.whenStable();
     harness.detectChanges();
-    const palabrasCliente = Array.from(el().querySelectorAll('.fila__nombre .palabra')).map(
-      (p) => p.textContent,
+
+    // Lo que lee un lector de pantalla: las palabras sueltas nunca se pegan. Para eso, el espacio
+    // entre palabras va dentro de un nodo de texto y nunca hay un nodo de solo espacios.
+    const sinPegarse = (contenedor: Element, esperado: string) => {
+      expect(contenedor.textContent).toBe(esperado);
+      const nodos = Array.from(contenedor.childNodes).filter(
+        (n) => n.nodeType !== Node.COMMENT_NODE,
+      );
+      expect(nodos.some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim() === '')).toBe(
+        false,
+      );
+      nodos.forEach((n, i) => {
+        if (n.nodeType !== Node.ELEMENT_NODE) {
+          return;
+        }
+        const antes = nodos[i - 1]?.textContent ?? ' ';
+        const despues = nodos[i + 1]?.textContent ?? ' ';
+        expect(antes.endsWith(' ')).toBe(true);
+        expect(despues.startsWith(' ')).toBe(true);
+      });
+    };
+    const nombre = el().querySelector('.fila__nombre')!;
+    sinPegarse(nombre, `Ana ${larga} Luis Mora`);
+    expect(Array.from(nombre.querySelectorAll('span')).map((p) => p.textContent)).toEqual([larga]);
+    expect(nombre.querySelector('span')?.classList).toContain('palabra--larga');
+    const por = el().querySelector('.fila__por')!;
+    sinPegarse(por, `Respondido por Carlos ${larga}`);
+    expect(Array.from(por.querySelectorAll('span')).map((p) => p.textContent)).toEqual([larga]);
+  });
+
+  it('un nombre sin palabras largas es un solo texto, sin elementos intermedios', async () => {
+    await harness.navigateByUrl('/admin/mensajes?estado=respondidos', BandejaMensajes);
+    http
+      .expectOne((r) => r.url === URL_BANDEJA)
+      .flush(pagina([fila(1, { estado: 'RESPONDIDO', respondidoPor: 'Ana Ruiz' })]));
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(el().querySelector('.fila__nombre')?.querySelectorAll('*').length).toBe(0);
+    expect(el().querySelector('.fila__por')?.querySelectorAll('*').length).toBe(0);
+    expect(el().querySelector('.fila__por')?.textContent).toBe('Respondido por Ana Ruiz');
+  });
+
+  it('el orden del DOM es cliente, fecha, extracto, estado y quién atendió, fuera de la insignia', async () => {
+    await harness.navigateByUrl('/admin/mensajes?estado=respondidos', BandejaMensajes);
+    http
+      .expectOne((r) => r.url === URL_BANDEJA)
+      .flush(
+        pagina([
+          fila(1, { estado: 'RESPONDIDO', respondidoPor: 'Ana Gil' }),
+          fila(2, { estado: 'RESPONDIDO', respondidoPor: 'Ana Gil', sinRespuesta: true }),
+        ]),
+      );
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const filas = Array.from(el().querySelectorAll('a.fila'));
+    expect(Array.from(filas[0].children).map((c) => c.className.split(' ')[0])).toEqual([
+      'fila__cliente',
+      'fila__fecha',
+      'fila__extracto',
+      'fila__estado',
+      'fila__por',
+      'mat-icon',
+    ]);
+    const insignia = (f: Element) => f.querySelector('.fila__estado')!;
+    expect(insignia(filas[0]).textContent).toContain('Respondido');
+    expect(insignia(filas[0]).textContent).not.toContain('por');
+    expect(filas[0].querySelector('.fila__estado .fila__por')).toBeNull();
+    expect(filas[0].querySelector('.fila__por')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Respondido por Ana Gil',
     );
-    expect(palabrasCliente).toEqual(['Ana', larga]);
-    const palabrasAdmin = Array.from(el().querySelectorAll('.fila__por .palabra')).map(
-      (p) => p.textContent,
+    expect(filas[1].querySelector('.fila__por')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Marcado como atendido por Ana Gil',
     );
-    expect(palabrasAdmin).toEqual([larga]);
-    expect(el().querySelector('.fila__por')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      `Respondido por ${larga}`,
-    );
+  });
+
+  it('una fila pendiente no tiene «quién atendió»', async () => {
+    await abrir('/admin/mensajes', pagina([fila(1)]));
+    expect(el().querySelector('.fila__por')).toBeNull();
+    expect(el().querySelector('.fila__estado')?.textContent).toContain('Pendiente');
   });
 
   it('un estado o una página no válidos son Pendientes y la página 1', async () => {
