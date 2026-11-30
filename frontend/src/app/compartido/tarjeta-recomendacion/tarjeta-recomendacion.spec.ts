@@ -64,11 +64,10 @@ describe('TarjetaRecomendacion', () => {
       }),
     );
     expect(texto()).toContain('Internacional');
-    expect(texto()).toContain('Precio con promoción · Económica');
+    expect(texto()).toContain('Desde · Económica');
     expect(el().querySelector('s')?.textContent).toContain('$1.250.000');
     expect(el().querySelector('.promo')?.textContent).toContain('-20 %');
     expect(el().querySelector('.visual__final')?.textContent).toContain('$1.000.000');
-    expect(texto()).not.toContain('Desde');
   });
 
   it('claseDesde PRIMERA: «Desde · Primera» (D6)', () => {
@@ -77,11 +76,11 @@ describe('TarjetaRecomendacion', () => {
     expect(texto()).not.toContain('Económica');
   });
 
-  it('con promoción y primera: «Precio con promoción · Primera»', () => {
+  it('con promoción y primera: «Desde · Primera»', () => {
     abrir(
       vuelo({ claseDesde: 'PRIMERA', promocion: 10, costoDesde: 1000000, precioDesde: 900000 }),
     );
-    expect(texto()).toContain('Precio con promoción · Primera');
+    expect(texto()).toContain('Desde · Primera');
   });
 
   it('no muestra motivo alguno de la recomendación (RV19)', () => {

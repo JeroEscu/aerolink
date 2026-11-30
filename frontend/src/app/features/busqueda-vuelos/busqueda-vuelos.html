@@ -1,8 +1,9 @@
 @if (modoViaje()) {
-  <app-modo-viaje />
+  <app-modo-viaje [avisoRecomendaciones]="avisoRecomendaciones()" />
 } @else if (hayIda()) {
   <app-viaje-abierto
     [enfocarAlIniciar]="enfocarViaje()"
+    [avisoRecomendaciones]="avisoRecomendaciones()"
     (cambiarIda)="alCambiarIda()"
     (idaNoDisponible)="alIdaNoDisponible($event)"
   />
@@ -25,8 +26,8 @@
       Un vuelo espera por ti
     </h1>
 
-    @if (avisoRecomendaciones()) {
-      <app-aviso-recomendaciones class="busqueda__aviso" />
+    @if (avisoRecomendaciones(); as variante) {
+      <app-aviso-recomendaciones class="busqueda__aviso" [variante]="variante" />
     }
 
     <form class="buscador" [formGroup]="fechas" (ngSubmit)="buscar()" novalidate>
@@ -165,7 +166,7 @@
       </p>
     }
 
-    @if (vuelosRecomendados().length > 0) {
+    @if (verSeccionRecomendados()) {
       <section class="recomendados" aria-labelledby="recomendados-titulo">
         <div class="recomendados__cabecera">
           <h2 class="titulo-seccion recomendados__titulo" id="recomendados-titulo">
@@ -179,7 +180,7 @@
           </a>
         </div>
         <ul class="recomendados__lista">
-          @for (v of vuelosRecomendados(); track v.codigo) {
+          @for (v of vuelosSeccion(); track v.codigo) {
             <li>
               <app-tarjeta-recomendacion
                 [vuelo]="v"

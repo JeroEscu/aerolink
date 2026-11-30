@@ -30,8 +30,6 @@ export class TarjetaRecomendacion {
   protected readonly clase = computed(() =>
     this.vuelo().claseDesde === 'PRIMERA' ? 'Primera' : 'Económica',
   );
-  /** «Desde · Económica» o, con promoción, «Precio con promoción · Económica». */
-  protected readonly etiquetaPrecio = computed(
-    () => `${this.vuelo().promocion === null ? 'Desde' : 'Precio con promoción'} · ${this.clase()}`,
-  );
+  /** «Desde · Económica» o «Desde · Primera» (D6), con o sin promoción. */
+  protected readonly etiquetaPrecio = computed(() => `Desde · ${this.clase()}`);
 }

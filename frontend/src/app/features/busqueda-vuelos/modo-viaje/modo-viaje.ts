@@ -5,6 +5,7 @@ import {
   effect,
   ElementRef,
   inject,
+  input,
   Injector,
   signal,
   untracked,
@@ -16,6 +17,10 @@ import { MatIcon } from '@angular/material/icon';
 import { MatProgressBar } from '@angular/material/progress-bar';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Aviso } from '../../../compartido/aviso/aviso';
+import {
+  AvisoRecomendaciones,
+  VarianteAvisoRecomendaciones,
+} from '../../../compartido/aviso-recomendaciones/aviso-recomendaciones';
 import { erroresDeCampo, mensajeDeError } from '../../../core/errores/error-api';
 import {
   CRITERIOS_VACIOS,
@@ -86,6 +91,7 @@ function textoDeFecha(iso: string): string {
     MatIcon,
     MatProgressBar,
     Aviso,
+    AvisoRecomendaciones,
     FiltrosBusqueda,
     ListaResultados,
     ResumenViaje,
@@ -103,6 +109,9 @@ export class ModoViaje {
   private readonly sesion = inject(SesionService);
   private readonly injector = inject(Injector);
   protected readonly reserva = inject(IniciarReserva);
+
+  /** Aviso de recomendaciones que decide `BusquedaVuelos`; aquí solo en los pasos de lista. */
+  readonly avisoRecomendaciones = input<VarianteAvisoRecomendaciones | null>(null);
 
   protected readonly rol = this.sesion.rol;
   /** Administrador y root solo consultan (U5): sin «Elegir…», siempre la lista. */

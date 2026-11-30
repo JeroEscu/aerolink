@@ -16,4 +16,17 @@ describe('AvisoRecomendaciones', () => {
     expect(enlace.textContent).toContain('Ver recomendaciones');
     expect(enlace.classList).toContain('mat-mdc-outlined-button');
   });
+
+  it('variante REVISAR: «Revisa las recomendaciones hechas para ti» y el mismo botón', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(AvisoRecomendaciones);
+    fixture.componentRef.setInput('variante', 'REVISAR');
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.textContent).toContain('Revisa las recomendaciones hechas para ti');
+    expect(el.textContent).not.toContain('¡Tienes recomendaciones nuevas!');
+    expect(el.querySelector('app-aviso')?.getAttribute('role')).toBe('status');
+    expect(el.querySelector('a')?.getAttribute('href')).toBe('/recomendaciones');
+  });
 });

@@ -9,6 +9,10 @@
   </h1>
 
   @if (paso() === 'REGRESO') {
+    @if (avisoRecomendaciones(); as variante) {
+      <app-aviso-recomendaciones class="viaje-abierto__aviso" [variante]="variante" />
+    }
+
     @if (vueloIda(); as ida) {
       <app-tarjeta-resultado
         [vuelo]="ida"

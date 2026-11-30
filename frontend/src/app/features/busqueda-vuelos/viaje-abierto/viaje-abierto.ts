@@ -19,6 +19,10 @@ import { MatIcon } from '@angular/material/icon';
 import { MatProgressBar } from '@angular/material/progress-bar';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Aviso } from '../../../compartido/aviso/aviso';
+import {
+  AvisoRecomendaciones,
+  VarianteAvisoRecomendaciones,
+} from '../../../compartido/aviso-recomendaciones/aviso-recomendaciones';
 import { erroresDeCampo, mensajeDeError } from '../../../core/errores/error-api';
 import {
   CRITERIOS_VACIOS,
@@ -71,6 +75,7 @@ function mensajeDeBusqueda(err: unknown): string {
 @Component({
   selector: 'app-viaje-abierto',
   imports: [
+    AvisoRecomendaciones,
     MatButton,
     MatIcon,
     MatProgressBar,
@@ -93,6 +98,8 @@ export class ViajeAbierto {
 
   /** El padre acaba de elegir el vuelo: al terminar la primera carga, el foco va al `h1` (m1). */
   readonly enfocarAlIniciar = input(false);
+  /** Aviso de recomendaciones que decide `BusquedaVuelos`; aquí solo en el paso de regreso. */
+  readonly avisoRecomendaciones = input<VarianteAvisoRecomendaciones | null>(null);
   /** «Cambiar ida»: el padre vuelve a la lista con sus filtros y su página. */
   readonly cambiarIda = output<void>();
   /** La ida elegida ya no sirve (código): el padre avisa y vuelve a la lista. */

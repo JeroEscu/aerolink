@@ -26,7 +26,10 @@ import { MatProgressBar } from '@angular/material/progress-bar';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AbrirCalendario } from '../../compartido/abrir-calendario/abrir-calendario';
 import { Aviso } from '../../compartido/aviso/aviso';
-import { AvisoRecomendaciones } from '../../compartido/aviso-recomendaciones/aviso-recomendaciones';
+import {
+  AvisoRecomendaciones,
+  VarianteAvisoRecomendaciones,
+} from '../../compartido/aviso-recomendaciones/aviso-recomendaciones';
 import { SelectorRuta } from '../../compartido/selector-ruta/selector-ruta';
 import { TarjetaRecomendacion } from '../../compartido/tarjeta-recomendacion/tarjeta-recomendacion';
 import { erroresDeCampo, mensajeDeError } from '../../core/errores/error-api';
@@ -169,12 +172,37 @@ export class BusquedaVuelos {
   // --- Recomendaciones (HU-27, P3a, D7) ---
   protected readonly rutaRecomendaciones = RUTA_RECOMENDACIONES;
   /** Había una recomendación sin ver al abrir la pantalla (el aviso se mantiene toda la visita). */
-  protected readonly avisoRecomendaciones = signal(false);
-  protected readonly vuelosRecomendados = signal<VueloRecomendado[]>([]);
+  private readonly hayAvisoNuevo = signal(false);
+  private readonly vuelosRecomendados = signal<VueloRecomendado[]>([]);
+  /** La sección «Recomendado para ti» muestra solo los 3 primeros; «Ver todas» lleva a los 6. */
+  protected readonly vuelosSeccion = computed(() => this.vuelosRecomendados().slice(0, 3));
   /** Estado de la navegación de las tarjetas hacia la ficha: esta búsqueda (U14). */
   protected readonly estadoFichaRecomendado = computed(() => ({ volverA: this.urlActual() }));
   /** La vista abierta (flujo 2, lista): ni `ModoViaje` ni el resumen de `ViajeAbierto`. */
   private readonly vistaAbierta = computed(() => !this.modoViaje() && !this.hayIda());
+  /**
+   * `/vuelos` sin ningún parámetro de consulta (vista abierta sin criterios). Cuenta cualquier
+   * parámetro de la URL: ninguno es solo de estado interno.
+   */
+  private readonly sinParametros = computed(() => this.parametros().keys.length === 0);
+  /** Solo sin parámetros y con recomendaciones válidas se pinta «Recomendado para ti». */
+  protected readonly verSeccionRecomendados = computed(
+    () => this.vistaAbierta() && this.sinParametros() && this.vuelosSeccion().length > 0,
+  );
+  /**
+   * El único aviso de recomendaciones de la pantalla (nunca dos): el de nuevas si hay una sin ver;
+   * si no, y solo con parámetros, «Revisa las recomendaciones…» si hay al menos una válida.
+   * También en el paso de regreso de `ViajeAbierto`; allí y en `ModoViaje`, no en el resumen.
+   */
+  protected readonly avisoRecomendaciones = computed<VarianteAvisoRecomendaciones | null>(() => {
+    if (this.rol() !== 'CLIENTE') {
+      return null;
+    }
+    if (this.hayAvisoNuevo()) {
+      return 'NUEVAS';
+    }
+    return !this.sinParametros() && this.vuelosRecomendados().length > 0 ? 'REVISAR' : null;
+  });
   private recomendacionesPedidas = false;
 
   // --- Fila principal ---
@@ -209,17 +237,17 @@ export class BusquedaVuelos {
       (lista) => this.ciudades.set(lista),
       () => undefined, // Sin catálogo, la fila queda vacía; la búsqueda funciona igual.
     );
-    // La sección se pide una sola vez, la primera vez que se ve la vista abierta, y solo el cliente;
-    // buscar de nuevo no la vuelve a pedir. Si falla, la sección no aparece.
+    // La sección se pide una sola vez, la primera vez que se ve la pantalla y
+    // solo el cliente; buscar de nuevo no la vuelve a pedir. Si falla, no aparece nada.
     effect(() => {
-      if (!this.vistaAbierta() || this.rol() !== 'CLIENTE' || this.recomendacionesPedidas) {
+      if (this.rol() !== 'CLIENTE' || this.recomendacionesPedidas) {
         return;
       }
       untracked(() => {
         this.recomendacionesPedidas = true;
         this.recomendaciones.seccion().then(
           (r) => {
-            this.avisoRecomendaciones.set(r.aviso);
+            this.hayAvisoNuevo.set(r.aviso);
             this.vuelosRecomendados.set(r.vuelos);
           },
           () => undefined,
