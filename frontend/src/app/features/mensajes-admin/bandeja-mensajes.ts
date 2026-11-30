@@ -93,6 +93,14 @@ export class BandejaMensajes {
     return rutaMensajeAdmin(id);
   }
 
+  /**
+   * Las palabras de un nombre, cada una en su propio elemento: una palabra más ancha que la
+   * columna se recorta con «…» sin partirse. El nombre completo sigue en el DOM.
+   */
+  protected palabras(texto: string | null): string[] {
+    return (texto ?? '').split(/\s+/).filter((p) => p !== '');
+  }
+
   protected fecha(iso: string): string {
     return textoFechaHoraCorta(iso);
   }

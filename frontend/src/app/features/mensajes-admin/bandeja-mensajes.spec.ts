@@ -87,7 +87,9 @@ describe('BandejaMensajes (HU-29)', () => {
   it('cada fila trae nombre, @usuario, fecha en hora de Colombia, extracto e insignia', async () => {
     await abrir('/admin/mensajes', pagina([fila(1)]));
     const f = el().querySelector('a.fila') as HTMLAnchorElement;
-    expect(f.querySelector('.fila__nombre')?.textContent).toBe('Cliente 1 Gil');
+    expect(f.querySelector('.fila__nombre')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Cliente 1 Gil',
+    );
     expect(f.querySelector('.fila__usuario')?.textContent).toBe('@cliente.1');
     expect(f.querySelector('.fila__fecha')?.textContent).toBe('27/11/2026 · 11:20');
     expect(f.querySelector('.fila__extracto')?.textContent).toContain('Texto del mensaje 1');
@@ -106,7 +108,7 @@ describe('BandejaMensajes (HU-29)', () => {
     await harness.fixture.whenStable();
     harness.detectChanges();
     expect(el().querySelector('.insignia--respondido')?.textContent).toContain('Respondido');
-    expect(el().querySelector('.fila__por')?.textContent).toContain(
+    expect(el().querySelector('.fila__por')?.textContent?.replace(/\s+/g, ' ')).toContain(
       'Respondido por Carlos Medina Ruiz',
     );
     expect(el().querySelector('.rango')?.textContent).toContain('Mostrando 11–20 de 24');
@@ -123,6 +125,64 @@ describe('BandejaMensajes (HU-29)', () => {
     harness.detectChanges();
     expect(el().querySelector('.fila__por')?.textContent?.replace(/\s+/g, ' ')).toContain(
       'Marcado como atendido por Ana Gil',
+    );
+  });
+
+  it('los nombres largos están completos en el DOM y en el atributo title', async () => {
+    const cliente = 'María Fernanda de los Ángeles Rodríguez Hernández de la Torre';
+    const admin = 'Administrador Con Un Nombre Realmente Muy Largo Para La Bandeja';
+    await harness.navigateByUrl('/admin/mensajes?estado=respondidos', BandejaMensajes);
+    http
+      .expectOne((r) => r.url === URL_BANDEJA)
+      .flush(
+        pagina([
+          fila(1, {
+            cliente: { nombre: cliente, usuario: 'usuario.con.nombre.largo' },
+            estado: 'RESPONDIDO',
+            respondidoPor: admin,
+          }),
+        ]),
+      );
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const nombre = el().querySelector('.fila__nombre');
+    expect(nombre?.textContent?.replace(/\s+/g, ' ').trim()).toBe(cliente);
+    expect(nombre?.querySelectorAll('.palabra').length).toBe(cliente.split(' ').length);
+    expect(nombre?.getAttribute('title')).toBe(cliente);
+    expect(el().querySelector('.fila__usuario')?.getAttribute('title')).toBe(
+      '@usuario.con.nombre.largo',
+    );
+    const por = el().querySelector('.fila__por');
+    expect(por?.textContent?.replace(/\s+/g, ' ')).toContain(`Respondido por ${admin}`);
+    expect(por?.getAttribute('title')).toBe(`Respondido por ${admin}`);
+  });
+
+  it('cada palabra del nombre va en su propio elemento, para recortar con «…» la que no quepa', async () => {
+    const larga = 'Supercalifragilisticoespialidosoextraordinariamentelargo';
+    await harness.navigateByUrl('/admin/mensajes?estado=respondidos', BandejaMensajes);
+    http
+      .expectOne((r) => r.url === URL_BANDEJA)
+      .flush(
+        pagina([
+          fila(1, {
+            cliente: { nombre: `Ana ${larga}`, usuario: 'ana' },
+            estado: 'RESPONDIDO',
+            respondidoPor: larga,
+          }),
+        ]),
+      );
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const palabrasCliente = Array.from(el().querySelectorAll('.fila__nombre .palabra')).map(
+      (p) => p.textContent,
+    );
+    expect(palabrasCliente).toEqual(['Ana', larga]);
+    const palabrasAdmin = Array.from(el().querySelectorAll('.fila__por .palabra')).map(
+      (p) => p.textContent,
+    );
+    expect(palabrasAdmin).toEqual([larga]);
+    expect(el().querySelector('.fila__por')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      `Respondido por ${larga}`,
     );
   });
 

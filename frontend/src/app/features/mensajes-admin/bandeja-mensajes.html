@@ -57,8 +57,17 @@
           <li>
             <a class="fila" [routerLink]="rutaMensaje(fila.id)" [state]="estadoAbrir()">
               <span class="fila__cliente">
-                <span class="fila__nombre">{{ fila.cliente.nombre }}</span>
-                <span class="fila__usuario">&#64;{{ fila.cliente.usuario }}</span>
+                <span class="fila__nombre" [attr.title]="fila.cliente.nombre">
+                  @for (palabra of palabras(fila.cliente.nombre); track $index) {
+                    @if (!$first) {
+                      {{ ' ' }}
+                    }
+                    <span class="palabra">{{ palabra }}</span>
+                  }
+                </span>
+                <span class="fila__usuario" [attr.title]="'@' + fila.cliente.usuario"
+                  >&#64;{{ fila.cliente.usuario }}</span
+                >
               </span>
               <time class="fila__fecha" [attr.datetime]="fila.fechaHora">{{
                 fecha(fila.fechaHora)
@@ -74,10 +83,21 @@
                     >
                     Respondido
                   </span>
-                  <span class="fila__por"
-                    >{{ fila.sinRespuesta ? 'Marcado como atendido por' : 'Respondido por' }}
-                    {{ fila.respondidoPor }}</span
+                  <span
+                    class="fila__por"
+                    [attr.title]="
+                      (fila.sinRespuesta ? 'Marcado como atendido por ' : 'Respondido por ') +
+                      fila.respondidoPor
+                    "
                   >
+                    {{ fila.sinRespuesta ? 'Marcado como atendido por ' : 'Respondido por ' }}
+                    @for (palabra of palabras(fila.respondidoPor); track $index) {
+                      @if (!$first) {
+                        {{ ' ' }}
+                      }
+                      <span class="palabra">{{ palabra }}</span>
+                    }
+                  </span>
                 } @else {
                   <span class="insignia insignia--pendiente">
                     <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
