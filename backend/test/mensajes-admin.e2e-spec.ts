@@ -198,7 +198,7 @@ describe('Mensajería del administrador (e2e, HU-29)', () => {
   });
 
   describe('6.2: respondidos', () => {
-    it('solo trae los respondidos, del más antiguo al más reciente, con quién respondió', async () => {
+    it('solo trae los respondidos, del atendido más recientemente al más antiguo, con quién respondió', async () => {
       const cliente = await crearCuenta(ds);
       const nuevo = await sembrarMensaje(cliente.id, 'Segundo', hace(10));
       const viejo = await sembrarMensaje(cliente.id, 'Primero', hace(20));
@@ -211,13 +211,74 @@ describe('Mensajería del administrador (e2e, HU-29)', () => {
       );
       expect(p.total).toBe(2);
       expect(p.elementos.map((e) => e.extracto)).toEqual([
-        'Primero',
         'Segundo',
+        'Primero',
       ]);
       expect(p.elementos.every((e) => e.estado === 'RESPONDIDO')).toBe(true);
       expect(p.elementos[0].respondidoPor).toBe('Luis Mora');
       // La respuesta no aparece como fila de la bandeja.
       expect(p.elementos.map((e) => e.extracto)).not.toContain('Respuesta 1');
+    });
+  });
+
+  describe('orden de respondidos por fecha de atención', () => {
+    it('A, B y C enviados en orden; se responde C, se marca A y se responde B: B, A, C', async () => {
+      const cliente = await crearCuenta(ds);
+      const a = await sembrarMensaje(cliente.id, 'Mensaje A', hace(30));
+      const b = await sembrarMensaje(cliente.id, 'Mensaje B', hace(20));
+      const c = await sembrarMensaje(cliente.id, 'Mensaje C', hace(10));
+      expect((await responder(c, 'Respuesta C')).status).toBe(201);
+      expect((await marcar(a)).status).toBe(201);
+      expect((await responder(b, 'Respuesta B')).status).toBe(201);
+
+      const p = cuerpo<Pagina>(
+        await get('/api/admin/mensajes?estado=RESPONDIDO'),
+      );
+      expect(p.elementos.map((e) => e.extracto)).toEqual([
+        'Mensaje B',
+        'Mensaje A',
+        'Mensaje C',
+      ]);
+    });
+
+    it('los pendientes siguen por fecha del mensaje', async () => {
+      const cliente = await crearCuenta(ds);
+      await sembrarMensaje(cliente.id, 'Mensaje B', hace(20));
+      await sembrarMensaje(cliente.id, 'Mensaje A', hace(30));
+      await sembrarMensaje(cliente.id, 'Mensaje C', hace(10));
+      const p = cuerpo<Pagina>(await get('/api/admin/mensajes'));
+      expect(p.elementos.map((e) => e.extracto)).toEqual([
+        'Mensaje A',
+        'Mensaje B',
+        'Mensaje C',
+      ]);
+    });
+
+    it('con 11 respondidos, las páginas 1 y 2 no repiten ni pierden mensajes', async () => {
+      const cliente = await crearCuenta(ds);
+      for (let i = 0; i < 11; i++) {
+        const id = await sembrarMensaje(
+          cliente.id,
+          `Mensaje ${i}`,
+          hace(100 - i),
+        );
+        await sembrarRespuesta(cliente.id, id, `Respuesta ${i}`, hace(50 - i));
+      }
+      const p1 = cuerpo<Pagina>(
+        await get('/api/admin/mensajes?estado=RESPONDIDO'),
+      );
+      const p2 = cuerpo<Pagina>(
+        await get('/api/admin/mensajes?estado=RESPONDIDO&pagina=2'),
+      );
+      expect(p1.elementos).toHaveLength(10);
+      expect(p2.elementos).toHaveLength(1);
+      const extractos = [...p1.elementos, ...p2.elementos].map(
+        (e) => e.extracto,
+      );
+      expect(new Set(extractos).size).toBe(11);
+      // La respuesta de i = 0 es la más antigua (hace 50 h): queda al final.
+      expect(extractos[0]).toBe('Mensaje 10');
+      expect(extractos[10]).toBe('Mensaje 0');
     });
   });
 
@@ -441,7 +502,7 @@ describe('Mensajería del administrador (e2e, HU-29)', () => {
       expect(correo.correosEnMemoria()).toHaveLength(1);
     });
 
-    it('el nombre del primero se conserva aunque ese administrador sea eliminado (MS5)', async () => {
+    it('el nombre del primero se conserva aunque ese administrador sea eliminado', async () => {
       await sembrarRespuesta(idCliente, idPendiente, 'Ya', hace(1));
       await ds.query(
         `UPDATE usuario SET eliminado = true, estado = 'DESACTIVADO' WHERE id_usuario = $1`,
@@ -528,7 +589,7 @@ describe('Mensajería del administrador (e2e, HU-29)', () => {
     });
   });
 
-  describe('10.2.4, 10.2.5 y 10.2.7: marcar como respondido (MS7)', () => {
+  describe('10.2.4, 10.2.5 y 10.2.7: marcar como respondido', () => {
     it('201: guarda la huella sin texto, baja el contador, va a Respondidos con sinRespuesta y no envía correo', async () => {
       const cliente = await crearCuenta(ds);
       const id = await sembrarMensaje(cliente.id, 'Necesito ayuda', hace(2));

@@ -254,6 +254,33 @@ describe('BandejaMensajes (HU-29)', () => {
     expect(el().querySelector('.fila__estado')?.textContent).toContain('Pendiente');
   });
 
+  it('el subtítulo y el contador dicen el orden de cada pestaña', async () => {
+    await abrir('/admin/mensajes', pagina([fila(1)], 12));
+    expect(el().querySelector('.subtitulo-pagina')?.textContent).toContain(
+      'Mensajes de los clientes, del más antiguo al más reciente.',
+    );
+    expect(el().querySelector('.rango')?.textContent).toContain('· más antiguos primero');
+    await abrir(
+      '/admin/mensajes?estado=respondidos',
+      pagina([fila(1, { estado: 'RESPONDIDO', respondidoPor: 'Ana Gil' })], 12),
+    );
+    expect(el().querySelector('.subtitulo-pagina')?.textContent).toContain(
+      'Mensajes respondidos, del más reciente al más antiguo.',
+    );
+    expect(el().querySelector('.rango')?.textContent).toContain(
+      'Mostrando 1–10 de 12 · más recientes primero',
+    );
+    expect(el().querySelector('.rango')?.textContent).not.toContain('más antiguos');
+  });
+
+  it('la fecha de cada fila sigue siendo la del mensaje, también en respondidos', async () => {
+    await abrir(
+      '/admin/mensajes?estado=respondidos',
+      pagina([fila(1, { estado: 'RESPONDIDO', respondidoPor: 'Ana Gil' })]),
+    );
+    expect(el().querySelector('.fila__fecha')?.textContent).toBe('27/11/2026 · 11:20');
+  });
+
   it('un estado o una página no válidos son Pendientes y la página 1', async () => {
     await harness.navigateByUrl('/admin/mensajes?estado=otro&pagina=abc', BandejaMensajes);
     const peticion = http.expectOne((r) => r.url === URL_BANDEJA);

@@ -26,7 +26,9 @@ const ESTADO_DE: Record<Pestana, EstadoMensaje> = {
 
 /**
  * Bandeja de mensajes del administrador (HU-29, `HU29-V1`, `V2`, `V7`): dos pestañas excluyentes,
- * Pendientes y Respondidos, del más antiguo al más reciente, 10 por página. Pestaña y página van
+ * 10 por página. Los pendientes van del más antiguo al más reciente (por la fecha del mensaje) y
+ * los respondidos del más reciente al más antiguo (por la fecha de la atención; la fecha que muestra
+ * cada fila sigue siendo la del mensaje). Pestaña y página van
  * en la URL (`?estado=respondidos&pagina=N`), como en noticias; un valor no válido es Pendientes o
  * la página 1.
  */
@@ -57,6 +59,12 @@ export class BandejaMensajes {
   protected readonly cargando = signal(true);
   protected readonly error = signal<string | null>(null);
 
+  protected readonly subtitulo = computed(() =>
+    this.pestana() === 'respondidos'
+      ? 'Mensajes respondidos, del más reciente al más antiguo.'
+      : 'Mensajes de los clientes, del más antiguo al más reciente.',
+  );
+
   protected readonly rango = computed(() => {
     const d = this.datos();
     if (d === null || d.total === 0) {
@@ -64,7 +72,9 @@ export class BandejaMensajes {
     }
     const inicio = (d.pagina - 1) * d.tamano + 1;
     const fin = Math.min(d.pagina * d.tamano, d.total);
-    return `Mostrando ${inicio}–${fin} de ${d.total} · más antiguos primero`;
+    const orden =
+      this.pestana() === 'respondidos' ? 'más recientes primero' : 'más antiguos primero';
+    return `Mostrando ${inicio}–${fin} de ${d.total} · ${orden}`;
   });
 
   /** Estado de la navegación al mensaje abierto: la URL de esta bandeja con su pestaña y página. */

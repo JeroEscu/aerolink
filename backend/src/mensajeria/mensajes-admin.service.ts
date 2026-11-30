@@ -39,7 +39,7 @@ interface FilaBandeja {
   apellidos_cliente: string | null;
   nombres: string | null;
   apellidos: string | null;
-  /** La respuesta existe y no tiene texto: se marcó sin responder (MS7). */
+  /** La respuesta existe y no tiene texto: se marcó sin responder. */
   sin_respuesta: boolean;
 }
 
@@ -58,7 +58,14 @@ interface Atencion {
 
 const INDICE_UNICO_RESPUESTA = 'uq_mensaje_respuesta';
 
-/** Bandeja y respuesta del administrador (CU-32, HU-29). Solo mensajes de clientes (MS1). */
+/** Pendientes: del más antiguo al más reciente por fecha del mensaje. */
+export const ORDEN_PENDIENTES = 'ORDER BY m.fecha_hora ASC, m.id_mensaje ASC';
+
+/** Respondidos: lo atendido más recientemente primero (`r` es la respuesta o la marca). */
+export const ORDEN_RESPONDIDOS =
+  'ORDER BY r.fecha_hora DESC, m.id_mensaje DESC';
+
+/** Bandeja y respuesta del administrador (CU-32, HU-29). Solo mensajes de clientes. */
 @Injectable()
 export class MensajesAdminService {
   constructor(
@@ -67,10 +74,15 @@ export class MensajesAdminService {
     private readonly config: ConfigService,
   ) {}
 
-  /** Bandeja (MS5): del más antiguo al más reciente por fecha del mensaje, de 10 en 10. */
+  /**
+   * Bandeja de 10 en 10. Pendientes: del más antiguo al más reciente por fecha del
+   * mensaje. Respondidos: del más reciente al más antiguo por fecha de atención.
+   */
   async bandeja(dto: ListarBandejaDto): Promise<PaginaBandejaDto> {
     const estado = dto.estado ?? 'PENDIENTE';
     const pagina = dto.pagina ?? 1;
+    const orden =
+      estado === 'RESPONDIDO' ? ORDEN_RESPONDIDOS : ORDEN_PENDIENTES;
     const [{ total }]: { total: string }[] = await this.dataSource.query(
       `SELECT count(*)::text AS total FROM mensaje
        WHERE id_mensaje_original IS NULL AND estado = $1`,
@@ -86,7 +98,7 @@ export class MensajesAdminService {
        LEFT JOIN mensaje r ON r.id_mensaje_original = m.id_mensaje
        LEFT JOIN usuario a ON a.id_usuario = r.id_administrador
        WHERE m.id_mensaje_original IS NULL AND m.estado = $1
-       ORDER BY m.fecha_hora ASC, m.id_mensaje ASC
+       ${orden}
        LIMIT $2 OFFSET $3`,
       [estado, MENSAJES_POR_PAGINA, (pagina - 1) * MENSAJES_POR_PAGINA],
     );
@@ -112,7 +124,7 @@ export class MensajesAdminService {
     };
   }
 
-  /** Mensajes PENDIENTES de todos los clientes, también los bloqueados (clarificación 9.4). */
+  /** Mensajes PENDIENTES de todos los clientes, también los bloqueados. */
   async pendientes(): Promise<PendientesDto> {
     const [{ total }]: { total: string }[] = await this.dataSource.query(
       `SELECT count(*)::text AS total FROM mensaje
@@ -121,7 +133,7 @@ export class MensajesAdminService {
     return { cantidad: Number(total) };
   }
 
-  /** Mensaje abierto con el muro del cliente. No marca nada ni reserva el mensaje (MS3). */
+  /** Mensaje abierto con el muro del cliente. No marca nada ni reserva el mensaje. */
   async abrir(idMensaje: string): Promise<MensajeAbiertoDto> {
     if (!isUUID(idMensaje)) {
       throw this.noExiste();
@@ -153,7 +165,7 @@ export class MensajesAdminService {
   }
 
   /**
-   * Responde un mensaje PENDIENTE (MS3, gana el primero). Un solo `UPDATE`
+   * Responde un mensaje PENDIENTE (gana el primero). Un solo `UPDATE`
    * condicionado al estado es el bloqueo; el índice único es la segunda barrera.
    * El correo sale después del COMMIT.
    */
@@ -173,7 +185,7 @@ export class MensajesAdminService {
   }
 
   /**
-   * «Marcar como respondido» sin escribir respuesta (MS7): la misma transacción de
+   * «Marcar como respondido» sin escribir respuesta: la misma transacción de
    * responder con una respuesta de `contenido` nulo, y sin correo ni aviso al cliente.
    */
   async marcar(
@@ -189,7 +201,7 @@ export class MensajesAdminService {
     return aMensajeMuro(resultado.fila);
   }
 
-  /** Corre la transacción y traduce el índice único a «ya respondido» (MS3). */
+  /** Corre la transacción y traduce el índice único a «ya respondido». */
   private async atender(
     idMensaje: string,
     operacion: (manager: EntityManager) => Promise<Atencion>,
@@ -273,7 +285,7 @@ export class MensajesAdminService {
     );
   }
 
-  /** Correo de MS2 en segundo plano: no depende de la suscripción ni del estado del cliente. */
+  /** Correo en segundo plano: no depende de la suscripción ni del estado del cliente. */
   private avisarAlCliente(correo: string): void {
     const base = this.config
       .getOrThrow<string>('FRONTEND_URL')
