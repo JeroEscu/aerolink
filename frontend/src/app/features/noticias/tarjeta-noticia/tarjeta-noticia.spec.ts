@@ -104,7 +104,15 @@ describe('TarjetaNoticia', () => {
     expect(el().querySelector('.tarjeta__imagen--gris')).toBeNull();
   });
 
-  it('«Ver vuelo» es un botón secundario hacia la ficha, con nombre accesible y estado U14', () => {
+  it('el precio y «Ver vuelo» van juntos en el bloque lateral', () => {
+    abrir(noticia());
+    const lado = el().querySelector('.tarjeta__lado');
+    expect(lado?.querySelector('.precio')).not.toBeNull();
+    expect(lado?.querySelector('a.tarjeta__ver')).not.toBeNull();
+    expect(el().querySelector('.tarjeta__cuerpo .precio')).toBeNull();
+  });
+
+  it('«Ver vuelo» es un botón secundario hacia la ficha, con nombre accesible y estado de la navegación', () => {
     abrir(noticia({ codigoVuelo: 1040 }), { volverA: '/noticias?tipo=avisos&pagina=2' });
     const enlace = fixture.debugElement.query(By.css('a.tarjeta__ver'));
     const a = enlace.nativeElement as HTMLAnchorElement;
