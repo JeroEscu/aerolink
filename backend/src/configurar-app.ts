@@ -12,6 +12,7 @@ import {
   PREFIJO_CIUDADES,
   rutaImagenGenerica,
 } from './almacenamiento/imagenes-predeterminadas';
+import { origenFrontend } from './common/config/origen-frontend';
 import { proxiesDeConfianza } from './common/config/validar-entorno';
 import { fabricaErroresValidacion } from './common/errores/fabrica-errores-validacion';
 
@@ -22,7 +23,7 @@ import { fabricaErroresValidacion } from './common/errores/fabrica-errores-valid
 export function configurarApp(app: NestExpressApplication): void {
   const config = app.get(ConfigService);
 
-  // Detrás de un proxy, `req.ip` sale de `X-Forwarded-For` saltando n proxies (SEG-10).
+  // Detrás de un proxy, `req.ip` sale de `X-Forwarded-For` saltando n proxies.
   // Sin la variable (o en 0) la cabecera se ignora.
   const proxies = proxiesDeConfianza(config.get<string>('TRUST_PROXY')) ?? 0;
   if (proxies > 0) {
@@ -32,7 +33,9 @@ export function configurarApp(app: NestExpressApplication): void {
   // La imagen local se pide desde otro origen (el frontend): CORP cross-origin.
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.setGlobalPrefix('api');
-  app.enableCors({ origin: config.get<string>('FRONTEND_URL') });
+  app.enableCors({
+    origin: origenFrontend(config.get<string>('FRONTEND_URL')),
+  });
   if (config.get<string>('STORAGE_MODE') === 'local') {
     app.useStaticAssets(CARPETA_UPLOADS, { prefix: '/archivos' });
     // Imágenes predeterminadas: solo las de ciudad y la genérica (vuelo2 y vuelo3 no se exponen).
