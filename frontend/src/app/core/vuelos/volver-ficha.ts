@@ -1,5 +1,11 @@
 import { TipoUsuario } from '../modelos/usuario';
-import { RUTA_BUSCAR_VUELOS, RUTA_INICIO, RUTA_NOTICIAS, RUTA_VUELOS_ADMIN } from '../rutas';
+import {
+  RUTA_BUSCAR_VUELOS,
+  RUTA_INICIO,
+  RUTA_NOTICIAS,
+  RUTA_RECOMENDACIONES,
+  RUTA_VUELOS_ADMIN,
+} from '../rutas';
 
 /** Enlace de volver de la ficha: texto visible y URL interna (con sus parámetros). */
 export interface DestinoVolver {
@@ -11,6 +17,7 @@ export interface DestinoVolver {
 const ORIGENES: Record<string, string> = {
   [RUTA_INICIO]: 'Volver al inicio',
   [RUTA_NOTICIAS]: 'Volver a noticias',
+  [RUTA_RECOMENDACIONES]: 'Volver a recomendaciones',
   [RUTA_BUSCAR_VUELOS]: 'Volver a la búsqueda',
   [RUTA_VUELOS_ADMIN]: 'Volver a la lista de vuelos',
 };

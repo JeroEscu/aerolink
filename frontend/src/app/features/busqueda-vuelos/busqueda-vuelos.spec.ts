@@ -10,6 +10,8 @@ import { ReservasApiService } from '../../core/reservas/reservas-api.service';
 import { CRITERIOS_VACIOS, PaginaBusqueda, ResultadoBusqueda } from '../../core/modelos/busqueda';
 import { Ciudad, FichaVuelo } from '../../core/modelos/vuelo';
 import { TipoUsuario } from '../../core/modelos/usuario';
+import { VueloRecomendado } from '../../core/modelos/recomendacion';
+import { RecomendacionesApiService } from '../../core/recomendaciones/recomendaciones-api.service';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { BusquedaApiService } from '../../core/vuelos/busqueda-api.service';
 import { SelectorRuta } from '../../compartido/selector-ruta/selector-ruta';
@@ -104,7 +106,23 @@ function ficha(parcial: Partial<FichaVuelo> = {}): FichaVuelo {
   };
 }
 
+function recomendado(codigo: number): VueloRecomendado {
+  return {
+    codigo,
+    tipo: 'NACIONAL',
+    origen: 'Pereira',
+    destino: 'Cartagena',
+    salida: hora(F1.dmy, '08:15', 'Pereira'),
+    claseDesde: 'ECONOMICA',
+    costoDesde: 285000,
+    promocion: null,
+    precioDesde: 285000,
+    imagenUrl: 'http://localhost:3000/predeterminadas/vuelo1.jpg',
+  };
+}
+
 describe('BusquedaVuelos', () => {
+  const seccion = vi.fn();
   const buscar = vi.fn();
   const consultar = vi.fn();
   const fichaApi = vi.fn();
@@ -151,6 +169,8 @@ describe('BusquedaVuelos', () => {
   }
 
   beforeEach(() => {
+    seccion.mockReset();
+    seccion.mockResolvedValue({ aviso: false, vuelos: [] });
     buscar.mockReset();
     consultar.mockReset();
     consultar.mockResolvedValue(pagina([1008]));
@@ -167,6 +187,7 @@ describe('BusquedaVuelos', () => {
           useValue: { ciudades: () => Promise.resolve(CIUDADES), ficha: fichaApi },
         },
         { provide: SesionService, useValue: { rol } },
+        { provide: RecomendacionesApiService, useValue: { seccion } },
         {
           provide: BilleteraApiService,
           useValue: { consultar: () => Promise.resolve({ menorDeEdad: false, tarjetas: [] }) },
@@ -657,6 +678,241 @@ describe('BusquedaVuelos', () => {
       await abrir('/vuelos');
       expect(texto()).toContain('Estás consultando como root');
       expect(texto()).not.toContain('Reservar y comprar llegan');
+    });
+  });
+
+  describe('recomendaciones (HU-27, HU27-V2)', () => {
+    const seis = [1, 2, 3, 4, 5, 6].map((n) => recomendado(1000 + n));
+    const avisoEl = () => el().querySelector('app-aviso-recomendaciones');
+    const seccionEl = () => el().querySelector('section.recomendados');
+    const despues = (a: Element, b: Element) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+    describe('sin ningún parámetro', () => {
+      it('con aviso: aviso de nuevas bajo el título y antes del buscador, y la sección de 3 entre las notas y los resultados', async () => {
+        rol.set('CLIENTE');
+        seccion.mockResolvedValue({ aviso: true, vuelos: seis });
+        await abrir('/vuelos');
+        expect(seccion).toHaveBeenCalledTimes(1);
+        const aviso = avisoEl()!;
+        expect(aviso.textContent).toContain('¡Tienes recomendaciones nuevas!');
+        expect(aviso.querySelector('a')?.getAttribute('href')).toBe('/recomendaciones');
+        expect(despues(el().querySelector('h1')!, aviso)).toBe(true);
+        expect(despues(aviso, el().querySelector('form.buscador')!)).toBe(true);
+
+        const sec = seccionEl()!;
+        expect(texto(sec.querySelector('h2')!).trim()).toBe('Recomendado para ti');
+        const tarjetas = Array.from(sec.querySelectorAll('app-tarjeta-recomendacion'));
+        expect(tarjetas.length).toBe(3);
+        expect(texto(tarjetas[0])).toContain('Vuelo 1001');
+        expect(texto(tarjetas[1])).toContain('Vuelo 1002');
+        expect(texto(tarjetas[2])).toContain('Vuelo 1003');
+        const verTodas = sec.querySelector('a.enlace-flecha')!;
+        expect(texto(verTodas)).toContain('Ver todas');
+        expect(verTodas.getAttribute('href')).toBe('/recomendaciones');
+        expect(despues(el().querySelector('app-filtros-busqueda')!, sec)).toBe(true);
+        expect(despues(sec, el().querySelector('app-lista-resultados')!)).toBe(true);
+      });
+
+      it('las tarjetas pasan esta búsqueda como origen de la ficha (U14)', async () => {
+        rol.set('CLIENTE');
+        seccion.mockResolvedValue({ aviso: false, vuelos: seis });
+        await abrir('/vuelos');
+        const enlace = harness.fixture.debugElement.query(By.css('app-tarjeta-recomendacion a'));
+        expect(enlace.injector.get(RouterLink).state).toEqual({ volverA: '/vuelos' });
+      });
+
+      it('sin aviso (ya vista) pero con vuelos: solo la sección, y nunca el aviso de revisar', async () => {
+        rol.set('CLIENTE');
+        seccion.mockResolvedValue({ aviso: false, vuelos: seis });
+        await abrir('/vuelos');
+        expect(avisoEl()).toBeNull();
+        expect(seccionEl()).not.toBeNull();
+        expect(texto()).not.toContain('Revisa las recomendaciones hechas para ti');
+      });
+
+      it('sin vuelos válidos no aparece ni la sección ni ningún aviso', async () => {
+        rol.set('CLIENTE');
+        seccion.mockResolvedValue({ aviso: false, vuelos: [] });
+        await abrir('/vuelos');
+        expect(seccion).toHaveBeenCalledTimes(1);
+        expect(seccionEl()).toBeNull();
+        expect(avisoEl()).toBeNull();
+      });
+
+      it('si la consulta falla no se muestra nada y la búsqueda funciona', async () => {
+        rol.set('CLIENTE');
+        seccion.mockRejectedValue(new HttpErrorResponse({ status: 500 }));
+        await abrir('/vuelos');
+        expect(seccionEl()).toBeNull();
+        expect(avisoEl()).toBeNull();
+        expect(el().querySelectorAll('app-tarjeta-resultado').length).toBe(2);
+      });
+
+      it('con 2 vuelos recomendados muestra los 2', async () => {
+        rol.set('CLIENTE');
+        seccion.mockResolvedValue({ aviso: false, vuelos: seis.slice(0, 2) });
+        await abrir('/vuelos');
+        expect(seccionEl()!.querySelectorAll('app-tarjeta-recomendacion').length).toBe(2);
+      });
+    });
+
+    describe('con al menos un parámetro', () => {
+      it('con recomendaciones nuevas: solo el aviso de nuevas y nada de la sección', async () => {
+        rol.set('CLIENTE');
+        seccion.mockResolvedValue({ aviso: true, vuelos: seis });
+        await abrir('/vuelos?pasajeros=2');
+        expect(seccion).toHaveBeenCalledTimes(1);
+        expect(el().querySelectorAll('app-aviso-recomendaciones').length).toBe(1);
+        expect(avisoEl()!.textContent).toContain('¡Tienes recomendaciones nuevas!');
+        expect(seccionEl()).toBeNull();
+        expect(el().querySelector('app-tarjeta-recomendacion')).toBeNull();
+        expect(texto()).not.toContain('Revisa las recomendaciones hechas para ti');
+      });
+
+      it('sin nuevas pero con recomendaciones válidas: solo «Revisa las recomendaciones hechas para ti», hacia /recomendaciones', async () => {
+        rol.set('CLIENTE');
+        seccion.mockResolvedValue({ aviso: false, vuelos: seis });
+        await abrir(`/vuelos?origen=${ID_BOG}&pasajeros=3`);
+        expect(el().querySelectorAll('app-aviso-recomendaciones').length).toBe(1);
+        expect(avisoEl()!.textContent).toContain('Revisa las recomendaciones hechas para ti');
+        expect(avisoEl()!.textContent).not.toContain('¡Tienes recomendaciones nuevas!');
+        expect(avisoEl()!.querySelector('a')?.getAttribute('href')).toBe('/recomendaciones');
+        expect(seccionEl()).toBeNull();
+        expect(despues(el().querySelector('h1')!, avisoEl()!)).toBe(true);
+      });
+
+      it('sin recomendaciones válidas no aparece ningún aviso', async () => {
+        rol.set('CLIENTE');
+        seccion.mockResolvedValue({ aviso: false, vuelos: [] });
+        await abrir('/vuelos?pasajeros=2');
+        expect(seccion).toHaveBeenCalledTimes(1);
+        expect(avisoEl()).toBeNull();
+        expect(seccionEl()).toBeNull();
+      });
+
+      it('cambiar entre con y sin parámetros ajusta la vista sin volver a pedir la sección (D7)', async () => {
+        rol.set('CLIENTE');
+        seccion.mockResolvedValue({ aviso: false, vuelos: seis });
+        await abrir('/vuelos');
+        expect(seccionEl()).not.toBeNull();
+        expect(avisoEl()).toBeNull();
+
+        await router().navigateByUrl('/vuelos?clase=PRIMERA');
+        await asentar();
+        expect(seccionEl()).toBeNull();
+        expect(avisoEl()!.textContent).toContain('Revisa las recomendaciones hechas para ti');
+
+        await router().navigateByUrl('/vuelos?clase=PRIMERA&pagina=2');
+        await asentar();
+        expect(avisoEl()).not.toBeNull();
+
+        await router().navigateByUrl('/vuelos');
+        await asentar();
+        expect(seccionEl()).not.toBeNull();
+        expect(avisoEl()).toBeNull();
+
+        expect(buscar.mock.calls.length).toBeGreaterThan(1);
+        expect(seccion).toHaveBeenCalledTimes(1);
+      });
+
+      it('con recomendación nueva hay un solo aviso, también al pasar de sin a con parámetros', async () => {
+        rol.set('CLIENTE');
+        seccion.mockResolvedValue({ aviso: true, vuelos: seis });
+        await abrir('/vuelos');
+        expect(avisoEl()!.textContent).toContain('¡Tienes recomendaciones nuevas!');
+        expect(seccionEl()).not.toBeNull();
+        await router().navigateByUrl('/vuelos?pasajeros=2');
+        await asentar();
+        expect(el().querySelectorAll('app-aviso-recomendaciones').length).toBe(1);
+        expect(avisoEl()!.textContent).toContain('¡Tienes recomendaciones nuevas!');
+        expect(seccionEl()).toBeNull();
+        expect(seccion).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe('flujo 1 (modo viaje)', () => {
+      const urlLista = `/vuelos?viaje=SOLO_IDA&origen=${ID_BOG}&destino=${ID_MED}&fechaIda=${F1.iso}`;
+
+      it('en el paso de la lista: solo el aviso de nuevas, sin sección, y se pide una vez', async () => {
+        rol.set('CLIENTE');
+        seccion.mockResolvedValue({ aviso: true, vuelos: seis });
+        await abrir(urlLista);
+        expect(seccion).toHaveBeenCalledTimes(1);
+        expect(el().querySelectorAll('app-aviso-recomendaciones').length).toBe(1);
+        expect(avisoEl()!.textContent).toContain('¡Tienes recomendaciones nuevas!');
+        expect(seccionEl()).toBeNull();
+      });
+
+      it('en el paso de la lista, sin nuevas y con recomendaciones: «Revisa las recomendaciones…»', async () => {
+        rol.set('CLIENTE');
+        seccion.mockResolvedValue({ aviso: false, vuelos: seis });
+        await abrir(urlLista);
+        expect(avisoEl()!.textContent).toContain('Revisa las recomendaciones hechas para ti');
+        expect(seccionEl()).toBeNull();
+      });
+
+      it('sin recomendaciones válidas no hay aviso', async () => {
+        rol.set('CLIENTE');
+        seccion.mockResolvedValue({ aviso: false, vuelos: [] });
+        await abrir(urlLista);
+        expect(avisoEl()).toBeNull();
+      });
+
+      it('en el resumen del viaje no se muestra', async () => {
+        rol.set('CLIENTE');
+        seccion.mockResolvedValue({ aviso: true, vuelos: seis });
+        await abrir(`${urlLista}&ida=1008`);
+        expect(el().querySelector('app-resumen-viaje')).not.toBeNull();
+        expect(avisoEl()).toBeNull();
+        expect(seccionEl()).toBeNull();
+      });
+    });
+
+    describe('flujo 2 con ida elegida', () => {
+      it('en el paso de regreso: un solo aviso (nuevas o «Revisa…»), sin sección, y se pide una vez', async () => {
+        rol.set('CLIENTE');
+        seccion.mockResolvedValue({ aviso: true, vuelos: seis });
+        await abrir('/vuelos?ida=1005');
+        expect(el().querySelector('app-viaje-abierto')).not.toBeNull();
+        expect(seccion).toHaveBeenCalledTimes(1);
+        expect(el().querySelectorAll('app-aviso-recomendaciones').length).toBe(1);
+        expect(avisoEl()!.textContent).toContain('¡Tienes recomendaciones nuevas!');
+        expect(seccionEl()).toBeNull();
+      });
+
+      it('sin nuevas y con recomendaciones: «Revisa las recomendaciones…»', async () => {
+        rol.set('CLIENTE');
+        seccion.mockResolvedValue({ aviso: false, vuelos: seis });
+        await abrir('/vuelos?ida=1005');
+        expect(avisoEl()!.textContent).toContain('Revisa las recomendaciones hechas para ti');
+      });
+
+      it('sin recomendaciones válidas no hay aviso', async () => {
+        rol.set('CLIENTE');
+        seccion.mockResolvedValue({ aviso: false, vuelos: [] });
+        await abrir('/vuelos?ida=1005');
+        expect(avisoEl()).toBeNull();
+      });
+
+      it('en el resumen final (con solo ida) no se muestra', async () => {
+        rol.set('CLIENTE');
+        seccion.mockResolvedValue({ aviso: true, vuelos: seis });
+        await abrir('/vuelos?ida=1005&soloIda=1');
+        expect(avisoEl()).toBeNull();
+        expect(seccionEl()).toBeNull();
+      });
+    });
+
+    it.each(['ADMINISTRADOR', 'ROOT', null] as const)('%s no la pide ni la ve', async (r) => {
+      rol.set(r);
+      seccion.mockResolvedValue({ aviso: true, vuelos: seis });
+      await abrir('/vuelos');
+      await router().navigateByUrl('/vuelos?pasajeros=2');
+      await asentar();
+      expect(seccion).not.toHaveBeenCalled();
+      expect(avisoEl()).toBeNull();
+      expect(seccionEl()).toBeNull();
     });
   });
 

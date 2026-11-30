@@ -15,6 +15,12 @@
     {{ titulo() }}
   </h1>
 
+  @if (avisoRecomendaciones(); as variante) {
+    @if (completa() && paso() !== 'RESUMEN') {
+      <app-aviso-recomendaciones class="modo-viaje__aviso" [variante]="variante" />
+    }
+  }
+
   @if (!completa()) {
     <div class="modo-viaje__incompleta">
       <app-aviso tipo="error">

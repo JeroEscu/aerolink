@@ -1,8 +1,9 @@
 @if (modoViaje()) {
-  <app-modo-viaje />
+  <app-modo-viaje [avisoRecomendaciones]="avisoRecomendaciones()" />
 } @else if (hayIda()) {
   <app-viaje-abierto
     [enfocarAlIniciar]="enfocarViaje()"
+    [avisoRecomendaciones]="avisoRecomendaciones()"
     (cambiarIda)="alCambiarIda()"
     (idaNoDisponible)="alIdaNoDisponible($event)"
   />
@@ -24,6 +25,10 @@
       <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">flight</mat-icon>
       Un vuelo espera por ti
     </h1>
+
+    @if (avisoRecomendaciones(); as variante) {
+      <app-aviso-recomendaciones class="busqueda__aviso" [variante]="variante" />
+    }
 
     <form class="buscador" [formGroup]="fechas" (ngSubmit)="buscar()" novalidate>
       <app-selector-ruta
@@ -159,6 +164,33 @@
         <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">info</mat-icon>
         Como cliente con sesión, tus búsquedas se guardan.
       </p>
+    }
+
+    @if (verSeccionRecomendados()) {
+      <section class="recomendados" aria-labelledby="recomendados-titulo">
+        <div class="recomendados__cabecera">
+          <h2 class="titulo-seccion recomendados__titulo" id="recomendados-titulo">
+            Recomendado para ti
+          </h2>
+          <a class="enlace-flecha" [routerLink]="rutaRecomendaciones">
+            Ver todas
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
+              >chevron_right</mat-icon
+            >
+          </a>
+        </div>
+        <ul class="recomendados__lista">
+          @for (v of vuelosSeccion(); track v.codigo) {
+            <li>
+              <app-tarjeta-recomendacion
+                [vuelo]="v"
+                [nivel]="3"
+                [estadoFicha]="estadoFichaRecomendado()"
+              />
+            </li>
+          }
+        </ul>
+      </section>
     }
 
     <div class="progreso">

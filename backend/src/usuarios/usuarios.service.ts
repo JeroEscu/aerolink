@@ -26,6 +26,18 @@ export class UsuariosService {
     return this.aUsuarioYo(usuario);
   }
 
+  /**
+   * RC4: guarda la hora actual como última actividad del usuario. Solo al iniciar
+   * sesión y al renovarla; una búsqueda o abrir una página no la cambian. SQL
+   * parametrizado (SEG-2).
+   */
+  async registrarActividad(idUsuario: string): Promise<void> {
+    await this.usuarios.query(
+      'UPDATE usuario SET fecha_ultima_actividad = now() WHERE id_usuario = $1',
+      [idUsuario],
+    );
+  }
+
   /** DTO de salida: sin hash ni datos que no necesita el cliente. */
   aUsuarioYo(usuario: Usuario): UsuarioYoDto {
     return {

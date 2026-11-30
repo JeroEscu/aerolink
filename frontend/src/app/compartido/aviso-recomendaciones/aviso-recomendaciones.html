@@ -1,0 +1,11 @@
+<app-aviso tipo="informacion" icono="campaign">
+  <div class="fila">
+    <p class="fila__texto">{{ texto() }}</p>
+    <a mat-stroked-button class="fila__accion" [routerLink]="ruta">
+      Ver recomendaciones
+      <mat-icon fontSet="material-symbols-outlined" iconPositionEnd aria-hidden="true"
+        >arrow_forward</mat-icon
+      >
+    </a>
+  </div>
+</app-aviso>

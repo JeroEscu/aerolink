@@ -1,0 +1,90 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+// Columna: imagen arriba y, abajo, el precio y la acción, alineados entre tarjetas de una fila.
+.tarjeta {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-medium);
+}
+
+.tarjeta__imagen {
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.tarjeta__cuerpo {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  padding: 16px 24px 24px;
+}
+
+.tarjeta__insignias {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+
+.tarjeta__ruta {
+  margin: 0 0 4px;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.tarjeta__salida {
+  margin: 0 0 16px;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+}
+
+.tarjeta__pie {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  margin-top: auto;
+}
+
+.precio__etiqueta {
+  margin: 0 0 4px;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+}
+
+.precio__valor {
+  display: block;
+  font-size: 23px;
+  line-height: 1.25;
+}
+
+// «Vuelo N»: insignia neutra, como la de las noticias.
+.neutra {
+  padding: 4px 12px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--mat-sys-corner-full);
+  background-color: var(--mat-sys-surface-container);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-label-large);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+@media (max-width: 599px) {
+  .tarjeta__cuerpo {
+    padding: 16px;
+  }
+
+  .tarjeta__ruta {
+    font-size: 20px;
+  }
+}

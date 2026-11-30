@@ -1,8 +1,10 @@
 import { Clase } from '../common/enums/clase.enum';
 import { EstadoVuelo } from '../common/enums/estado-vuelo.enum';
 import {
+  ACTIVIDAD_RECOMENDACIONES_DEMO,
   ADMIN_DEMO,
   CIUDADES_DEMO,
+  CLIENTE_RECOMENDACIONES_DEMO,
   CLIENTES_DEMO,
   CLIENTE_COMPRADOR_DEMO,
   fechaCancelacionDemo,
@@ -141,22 +143,72 @@ describe('datos de seed:demo', () => {
     expect(IMAGENES_DEMO).toEqual(['vuelo2.jpg', 'vuelo3.jpg']);
   });
 
-  it('cuatro clientes de prueba con correo @example.test y datos únicos', () => {
+  it('cinco clientes de prueba con correo @example.test y datos únicos', () => {
     expect(CLIENTES_DEMO.map((c) => c.usuario)).toEqual([
       'camila.demo',
       'andres.demo',
       'laura.demo',
       'mateo.demo',
+      'sofia.demo',
     ]);
     for (const c of CLIENTES_DEMO) {
       expect(c.correo.endsWith(DOMINIO_DEMO)).toBe(true);
       expect(c.usuario.length).toBeLessThanOrEqual(30);
     }
-    expect(new Set(CLIENTES_DEMO.map((c) => c.dni)).size).toBe(4);
+    expect(new Set(CLIENTES_DEMO.map((c) => c.dni)).size).toBe(5);
     expect(
       new Set(CLIENTES_DEMO.flatMap((c) => c.tarjetas.map((t) => t.numero)))
         .size,
-    ).toBe(4);
+    ).toBe(5);
+  });
+
+  describe('sofia.demo (026, recomendaciones)', () => {
+    const sofia = CLIENTES_DEMO.find(
+      (c) => c.usuario === CLIENTE_RECOMENDACIONES_DEMO,
+    )!;
+    const compras = reservasDemo().filter(
+      (r) => r.comprador === CLIENTE_RECOMENDACIONES_DEMO,
+    );
+
+    it('tiene dos compras PAGADAS en un vuelo ya salido; en la primera viaja ella y en la segunda otra persona (J4)', () => {
+      const { numeroVueloCompras } = ACTIVIDAD_RECOMENDACIONES_DEMO;
+      expect(compras).toHaveLength(2);
+      expect(vuelo(numeroVueloCompras).estado).toBe(EstadoVuelo.REALIZADO);
+      for (const c of compras) {
+        expect(c.estado).toBe('PAGADA');
+        expect(c.numeroVuelo).toBe(numeroVueloCompras);
+        expect(c.tiquetes).toHaveLength(1);
+      }
+      expect(compras[0].tiquetes[0].documento).toBe(sofia.dni);
+      expect(compras[0].tiquetes[0].esComprador).toBe(true);
+      expect(compras[1].tiquetes[0].documento).not.toBe(sofia.dni);
+    });
+
+    it('las compras son de más de 7 días (P8a), la inactividad de más de 24 h y hay 3 búsquedas de 90 días con ciudades que existen', () => {
+      const a = ACTIVIDAD_RECOMENDACIONES_DEMO;
+      expect(a.diasDesdeCompras).toBeGreaterThan(7);
+      expect(a.horasSinActividad).toBeGreaterThan(24);
+      expect(a.busquedas).toHaveLength(3);
+      for (const b of a.busquedas) {
+        expect(b.haceDias).toBeLessThan(90);
+        expect(b.origen).not.toBe(b.destino);
+      }
+    });
+
+    it('los destinos de las compras y las búsquedas tienen vuelos programados en la semilla', () => {
+      const a = ACTIVIDAD_RECOMENDACIONES_DEMO;
+      const compra = vuelo(a.numeroVueloCompras);
+      const programados = VUELOS_DEMO.filter(
+        (v) => v.estado === EstadoVuelo.PROGRAMADO,
+      );
+      const destinos = new Set(programados.map((v) => v.destino));
+      const origenes = new Set(programados.map((v) => v.origen));
+      expect(destinos.has(compra.destino)).toBe(true);
+      expect(origenes.has(compra.origen)).toBe(true);
+      for (const b of a.busquedas) {
+        expect(destinos.has(b.destino) || origenes.has(b.origen)).toBe(true);
+      }
+    });
   });
 
   describe('reservasDemo (011)', () => {
@@ -395,7 +447,8 @@ describe('datos de seed:demo', () => {
           (r) =>
             r.indiceOrigen === undefined &&
             r.comprador !== CLIENTE_COMPRADOR_DEMO &&
-            r.comprador !== LAURA.usuario,
+            r.comprador !== LAURA.usuario &&
+            r.comprador !== CLIENTE_RECOMENDACIONES_DEMO,
         );
         expect(new Set(originales.map((r) => r.comprador)).size).toBe(
           originales.length,

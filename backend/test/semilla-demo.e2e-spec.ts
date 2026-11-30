@@ -12,6 +12,7 @@ import { Clase } from '../src/common/enums/clase.enum';
 import { TipoUsuario } from '../src/common/enums/tipo-usuario.enum';
 import { CorreoService } from '../src/correo/correo.service';
 import { NoticiasService } from '../src/noticias/noticias.service';
+import { TareaRecomendacionesService } from '../src/recomendaciones/tarea-recomendaciones.service';
 import { DisponibilidadService } from '../src/vuelos/disponibilidad.service';
 import { tarjetaDeTiquetesSql } from '../src/vuelos/dominio/cadena-reserva';
 import { pendienteSolucionSql } from '../src/vuelos/dominio/pendiente-solucion';
@@ -42,6 +43,7 @@ import { crearVuelo, crearViajero } from './utilidades/fabricas-vuelos';
 import { limpiarBase } from './utilidades/limpiar-base';
 
 const CONTRASENA_DEMO = 'Demo#Clave2026';
+const SOFIA_DNI = CLIENTES_DEMO.find((c) => c.usuario === 'sofia.demo')!.dni;
 const IMAGEN_PREVIA = 'vuelos/00000000-0000-0000-0000-00000000aaaa.png';
 
 interface Hora {
@@ -315,7 +317,7 @@ describe('seed:demo (e2e, B6)', () => {
     expect(clientes.every((c) => c.correo.endsWith('@example.test'))).toBe(
       true,
     );
-    for (const c of [...CLIENTES_DEMO, esperados[4]]) {
+    for (const c of [...CLIENTES_DEMO, esperados[CLIENTES_DEMO.length]]) {
       const r = await http()
         .post('/api/auth/iniciar-sesion')
         .set('X-Turnstile-Token', 'valido')
@@ -483,10 +485,11 @@ describe('seed:demo (e2e, B6)', () => {
     expect(await contar(`vuelo WHERE codigo_vuelo = ${manual.codigo}`)).toBe(0);
     expect(
       await contar(
-        `viajero WHERE documento NOT LIKE 'DEMO%' AND documento <> '${LAURA.dni}'`,
+        `viajero WHERE documento NOT LIKE 'DEMO%' AND documento NOT IN ('${LAURA.dni}', '${SOFIA_DNI}')`,
       ),
     ).toBe(0);
-    expect(await contar('busqueda')).toBe(0);
+    // Solo las 3 búsquedas de sofia.demo (026): la semilla no deja otras.
+    expect(await contar('busqueda')).toBe(3);
     // Un solo juego de clientes de prueba, con las mismas cuentas.
     const totalClientes =
       CLIENTES_DEMO.length + compradoresDemo(reservasDemo()).length;
@@ -1583,6 +1586,71 @@ describe('seed:demo (e2e, B6)', () => {
       ),
     ).toBe(1);
   });
+
+  it('026: sofia.demo queda con compras de más de 7 días, 3 búsquedas y 48 h sin actividad; sin recomendaciones guardadas, y la tarea le envía el correo', async () => {
+    // Un cliente real con una recomendación guardada: se borra con los vuelos y su fecha se reinicia.
+    const real = await crearCuenta(ds);
+    const vueloPrevio = await crearVuelo(ds);
+    await ds.query(
+      `UPDATE cliente SET fecha_calculo_recomendacion = now() WHERE id_cliente = $1`,
+      [real.id],
+    );
+    const [{ id_recomendacion }] = await ds.query<
+      { id_recomendacion: string }[]
+    >(
+      `INSERT INTO recomendacion (id_cliente) VALUES ($1) RETURNING id_recomendacion`,
+      [real.id],
+    );
+    await ds.query(
+      `INSERT INTO recomendacion_vuelo (id_recomendacion, codigo_vuelo, puntaje) VALUES ($1, $2, 3)`,
+      [id_recomendacion, vueloPrevio.codigo],
+    );
+
+    const resumen = await sembrar();
+    expect(resumen).toContain('Recomendaciones: sofia.demo');
+    expect(resumen).toContain('npm run recomendaciones:generar');
+    expect(await contar('recomendacion')).toBe(0);
+    expect(await contar('recomendacion_vuelo')).toBe(0);
+    expect(
+      await contar(`cliente WHERE fecha_calculo_recomendacion IS NOT NULL`),
+    ).toBe(0);
+
+    const [sofia] = await ds.query<
+      { id: string; actividad: Date; correo: string }[]
+    >(
+      `SELECT id_usuario AS id, fecha_ultima_actividad AS actividad, correo
+         FROM usuario WHERE usuario = 'sofia.demo'`,
+    );
+    const horas = (d: Date) => (Date.now() - new Date(d).getTime()) / 3_600_000;
+    expect(horas(sofia.actividad)).toBeGreaterThan(47);
+    expect(horas(sofia.actividad)).toBeLessThan(49);
+
+    const compras = await ds.query<{ fecha_pago: Date; fecha_mov: Date }[]>(
+      `SELECT r.fecha_pago, mf.fecha AS fecha_mov
+         FROM reserva r JOIN movimiento_financiero mf ON mf.id_reserva = r.id_reserva
+        WHERE r.id_cliente = $1 AND r.estado = 'PAGADA' AND mf.tipo = 'PAGO'`,
+      [sofia.id],
+    );
+    expect(compras).toHaveLength(2);
+    for (const c of compras) {
+      expect(horas(c.fecha_pago) / 24).toBeGreaterThan(7);
+      expect(new Date(c.fecha_mov).getTime()).toBe(
+        new Date(c.fecha_pago).getTime(),
+      );
+    }
+    expect(await contar(`busqueda WHERE id_cliente = '${sofia.id}'`)).toBe(3);
+
+    // La tarea le calcula y le envía el correo (MAIL_MODE=memoria; en brevo se omitiría).
+    const tarea = app.get(TareaRecomendacionesService);
+    const r = await tarea.ejecutar({ forzar: true });
+    await correo.esperarPendientes();
+    expect(r.correos).toBeGreaterThanOrEqual(1);
+    const suyo = correo
+      .correosEnMemoria()
+      .filter((c) => c.para === sofia.correo);
+    expect(suyo).toHaveLength(1);
+    expect(suyo[0].asunto).toBe('Tenemos vuelos recomendados para ti');
+  }, 60_000);
 
   it('el módulo de la semilla se compone sin AppModule ni correo', async () => {
     const modulo = await Test.createTestingModule({

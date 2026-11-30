@@ -21,6 +21,7 @@ import { ReservasModule } from './reservas/reservas.module';
 import { CheckInModule } from './check-in/check-in.module';
 import { MensajeriaModule } from './mensajeria/mensajeria.module';
 import { ChatbotModule } from './chatbot/chatbot.module';
+import { RecomendacionesModule } from './recomendaciones/recomendaciones.module';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { ChatbotModule } from './chatbot/chatbot.module';
     CheckInModule,
     MensajeriaModule,
     ChatbotModule,
+    RecomendacionesModule,
     NoticiasModule,
     AuthModule,
     AdministradoresModule,

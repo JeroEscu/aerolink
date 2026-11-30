@@ -1,0 +1,102 @@
+<section class="contenedor">
+  <div class="cabecera">
+    <div>
+      <h1 class="titulo-pagina" tabindex="-1" #encabezado>Recomendaciones</h1>
+      <p class="subtitulo-pagina">Vuelos que podrían interesarte según tu actividad en Aerolink.</p>
+    </div>
+    <button
+      mat-stroked-button
+      type="button"
+      class="cabecera__accion"
+      [disabled]="ocupado()"
+      [disabledInteractive]="true"
+      [attr.aria-busy]="actualizando()"
+      (click)="actualizar()"
+    >
+      @if (actualizando()) {
+        <mat-spinner diameter="20" aria-hidden="true" />
+      } @else {
+        <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">refresh</mat-icon>
+      }
+      {{ actualizando() ? 'Actualizando…' : 'Actualizar' }}
+    </button>
+  </div>
+
+  <div class="progreso">
+    @if (cargando()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Cargando recomendaciones" />
+    }
+  </div>
+
+  @if (error(); as texto) {
+    <div class="carga-error">
+      <app-aviso tipo="error">{{ texto }}</app-aviso>
+      <button mat-flat-button type="button" (click)="reintentar()">Reintentar</button>
+    </div>
+  }
+
+  @if (mostrarSinNovedad()) {
+    <app-aviso class="novedad" tipo="informacion"
+      >No hay vuelos nuevos para recomendarte</app-aviso
+    >
+  }
+
+  @if (datos(); as d) {
+    @switch (d.estado) {
+      @case ('CON_VUELOS') {
+        <ul class="tarjetas" [class.tarjetas--ocupadas]="actualizando()">
+          @for (v of d.vuelos; track v.codigo) {
+            <li>
+              <app-tarjeta-recomendacion [vuelo]="v" [estadoFicha]="estadoFicha" />
+            </li>
+          }
+        </ul>
+      }
+      @case ('SIN_HISTORIAL') {
+        <div class="vacio" role="status">
+          <div class="vacio__icono" aria-hidden="true">
+            <mat-icon fontSet="material-symbols-outlined">flight</mat-icon>
+          </div>
+          <h2 class="vacio__titulo">Todavía no hay recomendaciones</h2>
+          <p class="vacio__texto">
+            Aún no tenemos suficiente actividad para recomendarte vuelos; busca vuelos y vuelve
+          </p>
+          <div class="vacio__acciones">
+            <a mat-flat-button [routerLink]="rutaBuscar">
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">search</mat-icon>
+              Buscar vuelos
+            </a>
+          </div>
+        </div>
+      }
+      @case ('SIN_VUELOS') {
+        <div class="vacio" role="status">
+          <div class="vacio__icono" aria-hidden="true">
+            <mat-icon fontSet="material-symbols-outlined">flight</mat-icon>
+          </div>
+          <h2 class="vacio__titulo">Sin recomendaciones por ahora</h2>
+          <p class="vacio__texto">
+            Los vuelos que te habíamos sugerido ya no están disponibles. Pulsa «Actualizar» para
+            recalcularlas o busca otros vuelos.
+          </p>
+          <div class="vacio__acciones">
+            <button
+              mat-flat-button
+              type="button"
+              [disabled]="ocupado()"
+              [disabledInteractive]="true"
+              (click)="actualizar()"
+            >
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">refresh</mat-icon>
+              Actualizar
+            </button>
+            <a mat-stroked-button [routerLink]="rutaBuscar">
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">search</mat-icon>
+              Buscar vuelos
+            </a>
+          </div>
+        </div>
+      }
+    }
+  }
+</section>
