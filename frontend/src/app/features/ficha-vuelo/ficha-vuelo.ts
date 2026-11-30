@@ -23,7 +23,7 @@ import { InsigniaTipoVuelo } from '../../compartido/insignia-tipo-vuelo/insignia
 import { InsigniaVuelo } from '../../compartido/insignia-vuelo/insignia-vuelo';
 import { mensajeDeError } from '../../core/errores/error-api';
 import { FichaVuelo as Ficha, formatoDuracion } from '../../core/modelos/vuelo';
-import { RUTA_INICIO } from '../../core/rutas';
+import { RUTA_BUSCAR_VUELOS, RUTA_INICIO } from '../../core/rutas';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { destinoVolver } from '../../core/vuelos/volver-ficha';
 import { VuelosApiService } from '../../core/vuelos/vuelos-api.service';
@@ -38,9 +38,10 @@ interface Clase {
 }
 
 /**
- * Ficha pública del vuelo (U10, AP-V2A a AP-V2D): estado, salida y llegada con zona, duración y,
- * solo si el vuelo está PROGRAMADO, los precios y cupos por clase. CANCELADO y REALIZADO no
- * muestran precios (Clarificación 3). En la 007 nadie tiene acción de compra.
+ * Ficha pública del vuelo: estado, salida y llegada con zona, duración y, solo si el vuelo está
+ * PROGRAMADO, los precios y cupos por clase. CANCELADO y REALIZADO no muestran precios. El botón
+ * «Elegir vuelo» lleva a la búsqueda con este vuelo como ida y solo se ofrece a visitantes y
+ * clientes cuando el vuelo está a la venta.
  */
 @Component({
   selector: 'app-ficha-vuelo',
@@ -70,8 +71,9 @@ export class FichaVuelo {
   private readonly encabezado = viewChild<ElementRef<HTMLElement>>('encabezado');
 
   protected readonly rutaInicio = RUTA_INICIO;
+  protected readonly rutaBuscar = RUTA_BUSCAR_VUELOS;
 
-  /** Enlace de volver: a la pantalla de origen, o al inicio / la lista de vuelos si se entró directo (U14). */
+  /** Enlace de volver: a la pantalla de origen, o al inicio / la lista de vuelos si se entró directo. */
   protected readonly volver = computed(() => {
     const d = destinoVolver(this.origen, this.rol());
     return { texto: d.texto, url: this.router.parseUrl(d.url) };
@@ -150,7 +152,7 @@ export class FichaVuelo {
           resto: ' no quedan cupos en ninguna clase.',
         };
       }
-      // Un vuelo a la venta no lleva aviso (J1: se retira el de U5).
+      // Un vuelo a la venta no lleva aviso.
       return null;
     },
   );
@@ -165,6 +167,20 @@ export class FichaVuelo {
       { nombre: 'Económica', ...c.ECONOMICA },
       { nombre: 'Primera clase', ...c.PRIMERA },
     ];
+  });
+
+  /** «Elegir vuelo» solo para visitante o cliente, con el vuelo a la venta y con cupos. */
+  protected readonly puedeElegir = computed(() => {
+    const f = this.ficha();
+    const rol = this.rol();
+    return (
+      f !== null &&
+      rol !== 'ADMINISTRADOR' &&
+      rol !== 'ROOT' &&
+      f.estado === 'PROGRAMADO' &&
+      f.visible &&
+      !f.agotado
+    );
   });
 
   protected readonly duracion = computed(() => {
