@@ -170,7 +170,7 @@ export class BusquedaVuelos {
 
   protected readonly ciudades = signal<Ciudad[]>([]);
 
-  // --- Recomendaciones (HU-27, P3a, D7) ---
+  // --- Recomendaciones (HU-27) ---
   protected readonly rutaRecomendaciones = RUTA_RECOMENDACIONES;
   /** Había una recomendación sin ver al abrir la pantalla (el aviso se mantiene toda la visita). */
   private readonly hayAvisoNuevo = signal(false);

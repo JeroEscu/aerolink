@@ -202,7 +202,7 @@ describe('BusquedaVuelos', () => {
     harness?.fixture.destroy();
   });
 
-  describe('sin criterios (B2.1)', () => {
+  describe('sin criterios', () => {
     it('sin aviso de compra, «Un vuelo espera por ti», «Salen desde/hasta», la nota, 1 pasajero y los próximos vuelos por salida', async () => {
       await abrir('/vuelos');
       expect(buscar).toHaveBeenCalledWith(CRITERIOS_VACIOS, 'SALIDA', 1);
@@ -228,8 +228,8 @@ describe('BusquedaVuelos', () => {
     });
   });
 
-  describe('«Elegir vuelo» y sin «Buscar regreso» (B4.2, B4.3)', () => {
-    it('B4.2: están los seis filtros y «Cualquier origen/destino» sigue disponible', async () => {
+  describe('«Elegir vuelo» y sin «Buscar regreso»', () => {
+    it('están los seis filtros y «Cualquier origen/destino» sigue disponible', async () => {
       await abrir('/vuelos');
       for (const c of ['Hora', 'Precio', 'Clase', 'Tipo', 'Duración', 'Código']) {
         expect(caja(c)).toBeDefined();
@@ -238,7 +238,7 @@ describe('BusquedaVuelos', () => {
       expect(selector.componentInstance.conCualquiera()).toBe(true);
     });
 
-    it('B4.3: cada tarjeta trae «Elegir vuelo» y «Ver detalle», y no «Buscar regreso»', async () => {
+    it('cada tarjeta trae «Elegir vuelo» y «Ver detalle», y no «Buscar regreso»', async () => {
       await abrir('/vuelos');
       for (const codigo of [1008, 1011]) {
         expect(
@@ -259,7 +259,7 @@ describe('BusquedaVuelos', () => {
     });
   });
 
-  describe('filtros (B2.4)', () => {
+  describe('filtros', () => {
     it('«Aplicar» muestra el valor con «×», vuelve a la página 1 y lo refleja en la URL', async () => {
       await abrir('/vuelos?pagina=3');
       expect(buscar).toHaveBeenLastCalledWith(CRITERIOS_VACIOS, 'SALIDA', 3);
@@ -344,8 +344,8 @@ describe('BusquedaVuelos', () => {
     });
   });
 
-  describe('sin resultados y «Limpiar filtros» (B2.5, C2)', () => {
-    it('C2: «Limpiar filtros» del estado vacío quita solo los filtros; conserva ruta, fechas, pasajeros y orden, y vuelve a la página 1', async () => {
+  describe('sin resultados y «Limpiar filtros»', () => {
+    it('«Limpiar filtros» del estado vacío quita solo los filtros; conserva ruta, fechas, pasajeros y orden, y vuelve a la página 1', async () => {
       buscar.mockResolvedValue(pagina([]));
       await abrir(
         `/vuelos?origen=${ID_BOG}&destino=${ID_MED}&fechaDesde=${F3.iso}&fechaHasta=${F4.iso}&precioMinimo=500&precioMaximo=1000&clase=PRIMERA&tipo=NACIONAL&horaDesde=06:00&duracionMaxima=3&codigo=1009&pasajeros=3&orden=PRECIO_ASC&pagina=3`,
@@ -380,7 +380,7 @@ describe('BusquedaVuelos', () => {
       expect(caja('Precio').querySelector('.filtro__quitar')).toBeNull();
     });
 
-    it('C2: «Limpiar filtros» del panel de filtros hace lo mismo', async () => {
+    it('«Limpiar filtros» del panel de filtros hace lo mismo', async () => {
       await abrir(
         `/vuelos?origen=${ID_BOG}&fechaDesde=${F3.iso}&precioMinimo=500&precioMaximo=1000&codigo=1009&pasajeros=2&pagina=2`,
       );
@@ -390,7 +390,7 @@ describe('BusquedaVuelos', () => {
     });
   });
 
-  describe('la URL manda (B2.6)', () => {
+  describe('la URL manda', () => {
     it('el formulario y los resultados coinciden con los criterios de la URL', async () => {
       await abrir(
         `/vuelos?origen=${ID_BOG}&destino=${ID_MED}&fechaDesde=${F3.iso}&fechaHasta=${F4.iso}&pasajeros=2&clase=PRIMERA&tipo=NACIONAL&horaDesde=06:00&horaHasta=12:00&duracionMaxima=3&codigo=1009&precioMaximo=500000`,
@@ -452,12 +452,12 @@ describe('BusquedaVuelos', () => {
     const borrar = (c: string) =>
       el().querySelector<HTMLButtonElement>(`button[aria-label="Borrar la fecha ${c}"]`);
 
-    it('A3.1: los campos de fecha son de solo lectura y Enter no envía el formulario', async () => {
+    it('los campos de fecha son de solo lectura y Enter no envía el formulario', async () => {
       await abrir('/vuelos');
       buscar.mockClear();
       expect(desde().readOnly).toBe(true);
       expect(hasta().readOnly).toBe(true);
-      // m8: un campo de solo lectura no sugiere que se pueda escribir.
+      // un campo de solo lectura no sugiere que se pueda escribir.
       expect(desde().hasAttribute('placeholder')).toBe(false);
       expect(hasta().hasAttribute('placeholder')).toBe(false);
       desde().dispatchEvent(
@@ -467,7 +467,7 @@ describe('BusquedaVuelos', () => {
       expect(buscar).not.toHaveBeenCalled();
     });
 
-    it('A3.8: «Borrar la fecha» solo aparece con fecha y vacía solo esa fecha', async () => {
+    it('«Borrar la fecha» solo aparece con fecha y vacía solo esa fecha', async () => {
       await abrir(`/vuelos?clase=PRIMERA&fechaDesde=${F3.iso}&fechaHasta=${F4.iso}`);
       expect(borrar('desde')).not.toBeNull();
       borrar('desde')!.click();
@@ -490,13 +490,13 @@ describe('BusquedaVuelos', () => {
       await asentar();
       expect(buscar).not.toHaveBeenCalled();
       expect(texto()).toContain('Elige una fecha entre hoy y el ');
-      // m4: el error de rango lleva icono y texto (DESIGN.md §9).
+      // el error de rango lleva icono y texto (DESIGN.md §9).
       const error = el().querySelector('mat-error');
       expect(error?.querySelector('mat-icon')?.textContent?.trim()).toBe('error');
       expect(error?.querySelector('mat-icon')?.getAttribute('aria-hidden')).toBe('true');
     });
 
-    it('m4: «La fecha final no puede ser anterior a la inicial» también lleva icono', async () => {
+    it('«La fecha final no puede ser anterior a la inicial» también lleva icono', async () => {
       await abrir(`/vuelos?fechaDesde=${F3.iso}`);
       hasta().value = F5.dmy;
       hasta().dispatchEvent(new Event('input'));
@@ -507,7 +507,7 @@ describe('BusquedaVuelos', () => {
       expect(error?.querySelector('mat-icon')?.textContent?.trim()).toBe('error');
     });
 
-    it('A3.5: con un marcador viejo se muestra el error del backend; al corregir la fecha desaparece', async () => {
+    it('con un marcador viejo se muestra el error del backend; al corregir la fecha desaparece', async () => {
       buscar.mockRejectedValueOnce(
         new HttpErrorResponse({
           status: 400,
@@ -540,7 +540,7 @@ describe('BusquedaVuelos', () => {
     });
   });
 
-  describe('orden (B2.7)', () => {
+  describe('orden', () => {
     const botonPrecio = () => el().querySelectorAll<HTMLButtonElement>('.orden__boton')[1];
     const botonSalida = () => el().querySelectorAll<HTMLButtonElement>('.orden__boton')[0];
 
@@ -565,7 +565,7 @@ describe('BusquedaVuelos', () => {
   });
 
   describe('volver desde la ficha', () => {
-    it('A1.2: cada «Ver detalle» pasa en el estado la URL con criterios, orden y página', async () => {
+    it('cada «Ver detalle» pasa en el estado la URL con criterios, orden y página', async () => {
       await abrir(
         `/vuelos?origen=${ID_BOG}&destino=${ID_MED}&orden=PRECIO_ASC&pagina=2&clase=PRIMERA`,
       );
@@ -695,15 +695,15 @@ describe('BusquedaVuelos', () => {
     });
   });
 
-  describe('avisos por rol (B4.5)', () => {
-    it('visitante: sin aviso de compra (J1) ni nota de búsquedas guardadas', async () => {
+  describe('avisos por rol', () => {
+    it('visitante: sin aviso de compra ni nota de búsquedas guardadas', async () => {
       await abrir('/vuelos');
       expect(texto()).not.toContain('Reservar y comprar llegan');
       expect(texto()).not.toContain('tus búsquedas se guardan');
       expect(texto()).not.toContain('Estás consultando como');
     });
 
-    it('cliente: sin aviso de compra (J1) y con la nota de búsquedas guardadas', async () => {
+    it('cliente: sin aviso de compra y con la nota de búsquedas guardadas', async () => {
       rol.set('CLIENTE');
       await abrir('/vuelos');
       expect(texto()).not.toContain('Reservar y comprar llegan');
@@ -763,12 +763,28 @@ describe('BusquedaVuelos', () => {
         expect(despues(sec, el().querySelector('app-lista-resultados')!)).toBe(true);
       });
 
-      it('las tarjetas pasan esta búsqueda como origen de la ficha (U14)', async () => {
+      it('las tarjetas pasan esta búsqueda como origen de la ficha', async () => {
         rol.set('CLIENTE');
         seccion.mockResolvedValue({ aviso: false, vuelos: seis });
         await abrir('/vuelos');
         const enlace = harness.fixture.debugElement.query(By.css('app-tarjeta-recomendacion a'));
         expect(enlace.injector.get(RouterLink).state).toEqual({ volverA: '/vuelos' });
+      });
+
+      it('«Ver todas» y el aviso pasan esta búsqueda como origen de «Volver» en las recomendaciones', async () => {
+        rol.set('CLIENTE');
+        seccion.mockResolvedValue({ aviso: true, vuelos: seis });
+        await abrir('/vuelos');
+        const estadoDe = (selector: string) =>
+          harness.fixture.debugElement.query(By.css(selector)).injector.get(RouterLink).state;
+        expect(estadoDe('a.enlace-flecha')).toEqual({ volverA: '/vuelos' });
+        expect(estadoDe('app-aviso-recomendaciones a')).toEqual({ volverA: '/vuelos' });
+
+        await router().navigateByUrl('/vuelos?clase=PRIMERA&pagina=2');
+        await asentar();
+        expect(estadoDe('app-aviso-recomendaciones a')).toEqual({
+          volverA: '/vuelos?clase=PRIMERA&pagina=2',
+        });
       });
 
       it('sin aviso (ya vista) pero con vuelos: solo la sección, y nunca el aviso de revisar', async () => {
@@ -840,7 +856,7 @@ describe('BusquedaVuelos', () => {
         expect(seccionEl()).toBeNull();
       });
 
-      it('cambiar entre con y sin parámetros ajusta la vista sin volver a pedir la sección (D7)', async () => {
+      it('cambiar entre con y sin parámetros ajusta la vista sin volver a pedir la sección', async () => {
         rol.set('CLIENTE');
         seccion.mockResolvedValue({ aviso: false, vuelos: seis });
         await abrir('/vuelos');
@@ -965,7 +981,7 @@ describe('BusquedaVuelos', () => {
     });
   });
 
-  describe('URL vieja con ?regreso= (B4.4)', () => {
+  describe('URL vieja con ?regreso=', () => {
     it('se muestra el flujo 2 con el resto de criterios, sin aviso de regreso y sin el parámetro', async () => {
       await abrir('/vuelos?regreso=1005&clase=PRIMERA&pasajeros=2');
       expect(consulta()).toEqual({ clase: 'PRIMERA', pasajeros: '2' });

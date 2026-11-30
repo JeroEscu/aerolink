@@ -23,7 +23,7 @@ import { InsigniaTipoVuelo } from '../../compartido/insignia-tipo-vuelo/insignia
 import { InsigniaVuelo } from '../../compartido/insignia-vuelo/insignia-vuelo';
 import { mensajeDeError } from '../../core/errores/error-api';
 import { FichaVuelo as Ficha, formatoDuracion } from '../../core/modelos/vuelo';
-import { RUTA_BUSCAR_VUELOS, RUTA_INICIO } from '../../core/rutas';
+import { RUTA_BUSCAR_VUELOS, RUTA_INICIO, RUTA_RECOMENDACIONES } from '../../core/rutas';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { destinoVolver } from '../../core/vuelos/volver-ficha';
 import { VuelosApiService } from '../../core/vuelos/vuelos-api.service';
@@ -66,8 +66,11 @@ export class FichaVuelo {
   private readonly router = inject(Router);
   private readonly rol = inject(SesionService).rol;
   /** Pantalla desde la que se abrió la ficha (estado de la navegación; sobrevive a recargar). */
-  private readonly origen: unknown = (inject(Location).getState() as { volverA?: unknown } | null)
-    ?.volverA;
+  private readonly estadoEntrada = inject(Location).getState() as {
+    volverA?: unknown;
+    origenRecomendaciones?: unknown;
+  } | null;
+  private readonly origen: unknown = this.estadoEntrada?.volverA;
   private readonly encabezado = viewChild<ElementRef<HTMLElement>>('encabezado');
 
   protected readonly rutaInicio = RUTA_INICIO;
@@ -77,6 +80,17 @@ export class FichaVuelo {
   protected readonly volver = computed(() => {
     const d = destinoVolver(this.origen, this.rol());
     return { texto: d.texto, url: this.router.parseUrl(d.url) };
+  });
+
+  /**
+   * Si se llegó desde las recomendaciones, el enlace de volver les pasa su propio origen (inicio o
+   * búsqueda) para que su «Volver» siga llevando a donde estaba el cliente.
+   */
+  protected readonly estadoVolver = computed(() => {
+    const d = destinoVolver(this.origen, this.rol());
+    return d.url === RUTA_RECOMENDACIONES
+      ? { volverA: this.estadoEntrada?.origenRecomendaciones }
+      : undefined;
   });
 
   protected readonly ficha = signal<Ficha | null>(null);

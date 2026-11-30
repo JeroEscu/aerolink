@@ -1,6 +1,8 @@
+import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, RouterLink } from '@angular/router';
+import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
 import { Recomendaciones, VueloRecomendado } from '../../core/modelos/recomendacion';
 import { RecomendacionesApiService } from '../../core/recomendaciones/recomendaciones-api.service';
@@ -37,7 +39,7 @@ describe('PaginaRecomendaciones', () => {
   const el = () => fixture.nativeElement as HTMLElement;
   const texto = () => (el().textContent ?? '').replace(/\s+/g, ' ');
 
-  async function crear(respuesta: Recomendaciones | Error) {
+  async function crear(respuesta: Recomendaciones | Error, estado: unknown = null) {
     abrir.mockReset();
     actualizar.mockReset();
     if (respuesta instanceof Error) {
@@ -48,6 +50,7 @@ describe('PaginaRecomendaciones', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
+        { provide: Location, useValue: { getState: () => estado } },
         { provide: RecomendacionesApiService, useValue: { abrir, actualizar } },
       ],
     });
@@ -73,13 +76,58 @@ describe('PaginaRecomendaciones', () => {
     expect(texto()).not.toContain('No hay vuelos nuevos');
   });
 
+  describe('«Volver»', () => {
+    const miga = () => el().querySelector<HTMLAnchorElement>('a.miga');
+
+    it('es lo primero del contenido, antes del título, y su texto es «Volver»', async () => {
+      await crear({ estado: 'CON_VUELOS', vuelos: seis, nueva: true });
+      const primero = el().querySelector('section > *');
+      expect(primero).toBe(miga());
+      expect(miga()?.textContent?.replace(/\s+/g, ' ').trim()).toContain('Volver');
+      expect(miga()?.textContent).not.toContain('Volver a');
+    });
+
+    it.each(['/', '/vuelos', '/vuelos?origen=c-1&pagina=2', '/vuelos?ida=5&rPagina=2'])(
+      'con el origen %s lleva a esa URL',
+      async (url) => {
+        await crear({ estado: 'CON_VUELOS', vuelos: seis, nueva: true }, { volverA: url });
+        expect(miga()?.getAttribute('href')).toBe(url);
+      },
+    );
+
+    it.each([null, {}, { volverA: 'https://ejemplo.com' }, { volverA: '/billetera' }])(
+      'sin origen válido (%j) lleva al inicio',
+      async (estado) => {
+        await crear({ estado: 'CON_VUELOS', vuelos: seis, nueva: true }, estado);
+        expect(miga()?.getAttribute('href')).toBe('/');
+      },
+    );
+
+    it('también está en los estados vacíos y de error', async () => {
+      await crear({ estado: 'SIN_HISTORIAL', vuelos: [], nueva: false }, { volverA: '/vuelos' });
+      expect(miga()?.getAttribute('href')).toBe('/vuelos');
+    });
+
+    it('las tarjetas llevan a la ficha con esta página y su origen en el estado', async () => {
+      await crear(
+        { estado: 'CON_VUELOS', vuelos: seis, nueva: true },
+        { volverA: '/vuelos?origen=c-1&pagina=2' },
+      );
+      const enlace = fixture.debugElement.query(By.css('a.tarjeta__ver'));
+      expect(enlace.injector.get(RouterLink).state).toEqual({
+        volverA: '/recomendaciones',
+        origenRecomendaciones: '/vuelos?origen=c-1&pagina=2',
+      });
+    });
+  });
+
   it('las tarjetas llevan a la ficha con el origen de esta página', async () => {
     await crear({ estado: 'CON_VUELOS', vuelos: seis, nueva: true });
     const enlace = el().querySelector('a.tarjeta__ver') as HTMLAnchorElement;
     expect(enlace.getAttribute('href')).toBe('/vuelos/1001');
   });
 
-  it('SIN_HISTORIAL: texto de RC5 y «Buscar vuelos», sin tarjetas (HU27-V5)', async () => {
+  it('SIN_HISTORIAL: texto y «Buscar vuelos», sin tarjetas', async () => {
     await crear({ estado: 'SIN_HISTORIAL', vuelos: [], nueva: false });
     expect(texto()).toContain('Todavía no hay recomendaciones');
     expect(texto()).toContain(
@@ -92,7 +140,7 @@ describe('PaginaRecomendaciones', () => {
     expect(buscar?.getAttribute('href')).toBe('/vuelos');
   });
 
-  it('SIN_VUELOS: «Sin recomendaciones por ahora» con «Actualizar» y «Buscar vuelos» (HU27-V6)', async () => {
+  it('SIN_VUELOS: «Sin recomendaciones por ahora» con «Actualizar» y «Buscar vuelos»', async () => {
     await crear({ estado: 'SIN_VUELOS', vuelos: [], nueva: false });
     expect(texto()).toContain('Sin recomendaciones por ahora');
     expect(el().querySelectorAll('app-tarjeta-recomendacion').length).toBe(0);
@@ -140,7 +188,7 @@ describe('PaginaRecomendaciones', () => {
     expect(texto()).not.toContain('No hay vuelos nuevos para recomendarte');
   });
 
-  it('«Actualizar» sin nada nuevo conserva la lista y dice «No hay vuelos nuevos para recomendarte» (P9a)', async () => {
+  it('«Actualizar» sin nada nuevo conserva la lista y dice «No hay vuelos nuevos para recomendarte»', async () => {
     await crear({ estado: 'CON_VUELOS', vuelos: seis.slice(0, 3), nueva: false });
     actualizar.mockResolvedValue({ estado: 'CON_VUELOS', vuelos: seis.slice(0, 3), nueva: false });
     botonActualizar().click();

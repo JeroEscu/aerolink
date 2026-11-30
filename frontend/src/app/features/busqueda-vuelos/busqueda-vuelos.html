@@ -172,7 +172,11 @@
           <h2 class="titulo-seccion recomendados__titulo" id="recomendados-titulo">
             Recomendado para ti
           </h2>
-          <a class="enlace-flecha" [routerLink]="rutaRecomendaciones">
+          <a
+            class="enlace-flecha"
+            [routerLink]="rutaRecomendaciones"
+            [state]="estadoFichaRecomendado()"
+          >
             Ver todas
             <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
               >chevron_right</mat-icon

@@ -1,5 +1,5 @@
 <section class="contenedor">
-  <a class="miga" [routerLink]="volver().url">
+  <a class="miga" [routerLink]="volver().url" [state]="estadoVolver()">
     <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_left</mat-icon>
     {{ volver().texto }}
   </a>

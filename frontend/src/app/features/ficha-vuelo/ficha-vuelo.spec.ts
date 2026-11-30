@@ -2,7 +2,8 @@ import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
+import { ActivatedRoute, convertToParamMap, provideRouter, RouterLink } from '@angular/router';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { FichaVuelo as Ficha, HoraVuelo } from '../../core/modelos/vuelo';
@@ -267,6 +268,34 @@ describe('FichaVuelo', () => {
       await abrir(programado, null);
       expect(regreso()).toBeNull();
       expect(texto()).not.toContain('Buscar regreso');
+    });
+  });
+
+  describe('«Volver a recomendaciones»', () => {
+    const estadoDeLaMiga = () =>
+      fixture.debugElement.query(By.css('a.miga')).injector.get(RouterLink).state;
+
+    it.each(['/', '/vuelos?origen=c-1&pagina=2'])(
+      'el enlace lleva el origen de las recomendaciones (%s) en su estado',
+      async (origen) => {
+        await abrir(
+          programado,
+          { volverA: '/recomendaciones', origenRecomendaciones: origen },
+          'CLIENTE',
+        );
+        expect(el().querySelector('a.miga')?.getAttribute('href')).toBe('/recomendaciones');
+        expect(estadoDeLaMiga()).toEqual({ volverA: origen });
+      },
+    );
+
+    it('desde otra pantalla el enlace no lleva estado', async () => {
+      await abrir(programado, { volverA: '/noticias', origenRecomendaciones: '/' });
+      expect(estadoDeLaMiga()).toBeUndefined();
+    });
+
+    it('entrando directo tampoco lleva estado', async () => {
+      await abrir(programado, null);
+      expect(estadoDeLaMiga()).toBeUndefined();
     });
   });
 
