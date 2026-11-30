@@ -1,5 +1,5 @@
 export const environment = {
-  apiUrl: 'http://localhost:3000/api',
-  // Clave de PRUEBA de Turnstile: siempre aprueba. La real se configura en producción.
-  turnstileSiteKey: '1x00000000000000000000AA',
+  apiUrl: 'https://aerolink-api-5689.onrender.com/api',
+  // Clave pública del sitio de Turnstile para producción. En desarrollo se usa la de prueba.
+  turnstileSiteKey: '0x4AAAAAAGZJMLn9BCDDpJ5a',
 };
