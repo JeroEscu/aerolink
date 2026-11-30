@@ -53,6 +53,7 @@ import {
 import { VuelosApiService } from '../../../core/vuelos/vuelos-api.service';
 import { FiltrosBusqueda } from '../filtros-busqueda/filtros-busqueda';
 import { ListaResultados } from '../lista-resultados/lista-resultados';
+import { paginaCorregida } from '../../../core/paginacion/pagina-corregida';
 import { clasesDeUrl, parametrosDeClases } from '../../../core/vuelos/clases-url';
 import { IniciarReserva } from '../iniciar-reserva';
 import { ClasesElegidas, ResumenViaje, Tramo } from '../resumen-viaje/resumen-viaje';
@@ -60,7 +61,7 @@ import { AccionTarjeta, TarjetaResultado } from '../tarjeta-resultado/tarjeta-re
 
 const CAMPOS_CON_MENSAJE = ['fechaDesde', 'fechaHasta', 'fechaRegreso', 'regresoDe'];
 
-/** Si el 400 señala una fecha o el vuelo de ida, se muestra el mensaje de ese campo (A3.5 de la 012). */
+/** Si el 400 señala una fecha o el vuelo de ida, se muestra el mensaje de ese campo. */
 function mensajeDeBusqueda(err: unknown): string {
   const delCampo = erroresDeCampo(err).find(
     (e) => CAMPOS_CON_MENSAJE.includes(e.campo) && e.mensaje.trim() !== '',
@@ -75,7 +76,7 @@ function textoDeFecha(iso: string): string {
 }
 
 /**
- * Flujo 1 de la búsqueda dentro de `/vuelos` (U12 y U15): elegir un viaje de solo ida o de ida y
+ * Flujo 1 de la búsqueda dentro de `/vuelos`: elegir un viaje de solo ida o de ida y
  * vuelta con la ruta y los días exactos del inicio, sin reservar ni comprar. Solo ida: «Elige tu
  * vuelo» y «Resumen de tu viaje». Ida y vuelta: «Elige tu vuelo de ida», «Elige tu vuelo de
  * regreso» y el resumen. Todo el estado vive en la URL (`viaje=SOLO_IDA|IDA_Y_VUELTA`, ver
@@ -114,7 +115,7 @@ export class ModoViaje {
   readonly avisoRecomendaciones = input<VarianteAvisoRecomendaciones | null>(null);
 
   protected readonly rol = this.sesion.rol;
-  /** Administrador y root solo consultan (U5): sin «Elegir…», siempre la lista. */
+  /** Administrador y root solo consultan: sin «Elegir…», siempre la lista. */
   protected readonly puedeElegir = computed(
     () => this.rol() !== 'ADMINISTRADOR' && this.rol() !== 'ROOT',
   );
@@ -130,7 +131,7 @@ export class ModoViaje {
   protected readonly paso = computed<PasoModoViaje>(() =>
     pasoDe(this.estado(), this.puedeElegir()),
   );
-  /** URL de este estado tal como está: a ella vuelve la ficha (U14). */
+  /** URL de este estado tal como está: a ella vuelve la ficha. */
   protected readonly urlActual = computed(() =>
     this.router.serializeUrl(
       this.router.createUrlTree([RUTA_BUSCAR_VUELOS], {
@@ -165,7 +166,7 @@ export class ModoViaje {
 
   /**
    * «Solo ida · Bogotá → Medellín · Fecha 01/12/2026 · 2 pasajeros» o «Ida y vuelta · … · Salida
-   * 01/12/2026 · Regreso 05/12/2026 · 2 pasajeros» (clarificación 1).
+   * 01/12/2026 · Regreso 05/12/2026 · 2 pasajeros».
    */
   protected readonly resumenBusqueda = computed(() => {
     const e = this.estado();
@@ -218,7 +219,7 @@ export class ModoViaje {
   private readonly encabezado = viewChild<ElementRef<HTMLElement>>('encabezado');
   private secuencia = 0;
   private pasoCargado: PasoModoViaje | null = null;
-  /** Una acción cambió de paso: al terminar la carga, el foco va al `h1` del paso nuevo (m1). */
+  /** Una acción cambió de paso: al terminar la carga, el foco va al `h1` del paso nuevo. */
   private enfocarAlTerminar = false;
 
   constructor() {
@@ -277,7 +278,7 @@ export class ModoViaje {
           ida: codigo,
           vuelta: null,
           pagina,
-          // Los filtros del regreso arrancan copiados de los de la ida (C1).
+          // Los filtros del regreso arrancan copiados de los de la ida.
           filtrosRegreso: filtrosDeLista(e.criterios),
         },
         { enfocar: true },
@@ -360,14 +361,14 @@ export class ModoViaje {
     void this.router.navigate([RUTA_INICIO], { queryParams: parametrosInicio(this.estado()) });
   }
 
-  /** «Ver vuelos en otras fechas»: el flujo 2 con origen, destino y pasajeros, sin fechas (U15). */
+  /** «Ver vuelos en otras fechas»: el flujo 2 con origen, destino y pasajeros, sin fechas. */
   protected verOtrasFechas(): void {
     void this.router.navigate([RUTA_BUSCAR_VUELOS], {
       queryParams: parametrosOtrasFechas(this.estado()),
     });
   }
 
-  /** Aplica las cajas de «Filtrar por»: a los de la ida, o a los `r*` en el paso de regreso (C1). */
+  /** Aplica las cajas de «Filtrar por»: a los de la ida, o a los `r*` en el paso de regreso. */
   protected alAplicarFiltros(f: FiltrosAplicados): void {
     const e = this.estado();
     if (this.paso() === 'REGRESO') {
@@ -393,8 +394,8 @@ export class ModoViaje {
   }
 
   /**
-   * Clarificación 8 de la 013: quita solo hora, precio, clase y duración. En el paso de regreso
-   * borra solo los `r*` y deja intactos los de la ida (C1).
+   * Quita solo hora, precio, clase y duración. En el paso de regreso
+   * borra solo los `r*` y deja intactos los de la ida.
    */
   protected limpiarFiltros(): void {
     const e = this.estado();
@@ -453,10 +454,21 @@ export class ModoViaje {
       this.vueloVuelta.set(null);
     }
     this.cargando.set(true);
+    let corrigiendo = false;
+    // La página pedida no existe: no se pinta y la URL pasa a la última, sin dejar rastro en Atrás.
+    const corregirPagina = (pagina: PaginaBusqueda): boolean => {
+      const corregida = paginaCorregida(e.pagina, pagina.total, pagina.tamano);
+      if (corregida === null) {
+        return false;
+      }
+      corrigiendo = true;
+      void this.navegar({ ...e, pagina: corregida }, { reemplazar: true, conservarAviso: true });
+      return true;
+    };
     try {
       if (paso === 'LISTA') {
         const pagina = await this.busqueda.consultar(consultaLista(e));
-        if (mia === this.secuencia) {
+        if (mia === this.secuencia && !corregirPagina(pagina)) {
           this.pagina.set(pagina);
         }
       } else if (paso === 'REGRESO') {
@@ -469,6 +481,9 @@ export class ModoViaje {
         }
         if (ida.elementos.length === 0) {
           await this.descartarIda(e);
+          return;
+        }
+        if (corregirPagina(regreso)) {
           return;
         }
         this.vueloIda.set(ida.elementos[0]);
@@ -497,7 +512,7 @@ export class ModoViaje {
         this.error.set(mensajeDeBusqueda(err));
       }
     } finally {
-      if (mia === this.secuencia) {
+      if (mia === this.secuencia && !corrigiendo) {
         this.cargando.set(false);
         this.enfocarTitulo();
       }
@@ -508,7 +523,7 @@ export class ModoViaje {
     return this.busqueda.consultar(consultaRegresoElegido(e));
   }
 
-  /** Tras una acción de cambio de paso, lleva el foco al `h1` del estado nuevo (m1). */
+  /** Tras una acción de cambio de paso, lleva el foco al `h1` del estado nuevo. */
   private enfocarTitulo(): void {
     if (!this.enfocarAlTerminar) {
       return;

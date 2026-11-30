@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -202,7 +203,7 @@ describe('BusquedaVuelos', () => {
   });
 
   describe('sin criterios (B2.1)', () => {
-    it('B4.1: sin aviso de compra (J1), «Un vuelo espera por ti», «Salen desde/hasta», la nota, 1 pasajero y los próximos vuelos por salida', async () => {
+    it('sin aviso de compra, «Un vuelo espera por ti», «Salen desde/hasta», la nota, 1 pasajero y los próximos vuelos por salida', async () => {
       await abrir('/vuelos');
       expect(buscar).toHaveBeenCalledWith(CRITERIOS_VACIOS, 'SALIDA', 1);
       expect(texto()).not.toContain('Reservar y comprar llegan');
@@ -447,7 +448,7 @@ describe('BusquedaVuelos', () => {
     });
   });
 
-  describe('fechas por calendario (U13)', () => {
+  describe('fechas por calendario', () => {
     const borrar = (c: string) =>
       el().querySelector<HTMLButtonElement>(`button[aria-label="Borrar la fecha ${c}"]`);
 
@@ -563,7 +564,7 @@ describe('BusquedaVuelos', () => {
     });
   });
 
-  describe('volver desde la ficha (U14)', () => {
+  describe('volver desde la ficha', () => {
     it('A1.2: cada «Ver detalle» pasa en el estado la URL con criterios, orden y página', async () => {
       await abrir(
         `/vuelos?origen=${ID_BOG}&destino=${ID_MED}&orden=PRECIO_ASC&pagina=2&clase=PRIMERA`,
@@ -628,6 +629,54 @@ describe('BusquedaVuelos', () => {
       siguiente.click();
       await asentar();
       expect(consulta()).toEqual({ clase: 'PRIMERA', pagina: '2' });
+    });
+  });
+
+  describe('página que no existe', () => {
+    /** Responde como el backend: página vacía si la pedida pasa de la última. */
+    function conTotal(total: number): void {
+      buscar.mockImplementation((_c: unknown, _o: unknown, numero: number) =>
+        Promise.resolve(
+          numero > Math.max(1, Math.ceil(total / 10))
+            ? { elementos: [], total, pagina: numero, tamano: 10 }
+            : pagina([1008, 1011], total, numero),
+        ),
+      );
+    }
+
+    it('pagina=99 con 26 resultados pasa a la 3, conserva criterios y orden y no pinta un contador imposible', async () => {
+      conTotal(26);
+      await abrir('/vuelos?clase=PRIMERA&orden=PRECIO_ASC&pagina=99');
+      expect(consulta()).toEqual({ clase: 'PRIMERA', orden: 'PRECIO_ASC', pagina: '3' });
+      expect(texto()).not.toContain('de 26 · 99');
+      expect(el().querySelectorAll('app-tarjeta-resultado').length).toBe(2);
+      expect(buscar).toHaveBeenCalledTimes(2);
+    });
+
+    it('con la lista vacía y pagina=5 quita la página', async () => {
+      conTotal(0);
+      await abrir('/vuelos?clase=PRIMERA&pagina=5');
+      expect(consulta()).toEqual({ clase: 'PRIMERA' });
+      expect(buscar).toHaveBeenCalledTimes(2);
+    });
+
+    it('con una página válida no navega', async () => {
+      conTotal(26);
+      await abrir('/vuelos?clase=PRIMERA&pagina=2');
+      expect(consulta()).toEqual({ clase: 'PRIMERA', pagina: '2' });
+      expect(buscar).toHaveBeenCalledTimes(1);
+    });
+
+    it('la corrección reemplaza la entrada del historial: Atrás no vuelve a la página inexistente', async () => {
+      conTotal(26);
+      await abrir('/vuelos?clase=PRIMERA');
+      await router().navigateByUrl('/vuelos?clase=PRIMERA&pagina=99');
+      await asentar();
+      expect(consulta()['pagina']).toBe('3');
+      const historial = TestBed.inject(Location);
+      historial.back();
+      await asentar();
+      expect(router().url).not.toContain('pagina=99');
     });
   });
 

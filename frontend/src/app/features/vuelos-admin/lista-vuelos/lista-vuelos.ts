@@ -61,6 +61,7 @@ import { ResultadoFuerzaMayor } from '../../../core/modelos/fuerza-mayor';
 import { PaginadorNumerado } from '../../../compartido/paginador-numerado/paginador-numerado';
 import { mensajeDeError } from '../../../core/errores/error-api';
 import { AdaptadorFecha, FORMATOS_FECHA } from '../../../core/formularios/adaptador-fecha';
+import { paginaCorregida } from '../../../core/paginacion/pagina-corregida';
 import { mostrarAvisosDeSesion } from '../../../core/sesion/avisos-sesion';
 import { fechaAIso } from '../../../core/formularios/validadores';
 import { fechaValida, ParametrosUrl } from '../../../core/vuelos/criterios-url';
@@ -109,7 +110,7 @@ function fechaIsoADate(iso: string): Date {
 }
 
 /**
- * Filtros y página a partir de la URL de `/admin/vuelos` (U14). Todo valor que no sea válido se
+ * Filtros y página a partir de la URL de `/admin/vuelos`. Todo valor que no sea válido se
  * ignora; si la fecha final queda antes de la inicial, se descarta la final.
  */
 export function estadoListaDeUrl(params: ParametrosUrl): {
@@ -157,7 +158,7 @@ const plural = (n: number, singular: string, plural: string): string =>
   `${n} ${n === 1 ? singular : plural}`;
 
 /**
- * Aviso de resultado de la cancelación por fuerza mayor (spec F2.1, clarificación 3): con ventana,
+ * Aviso de resultado de la cancelación por fuerza mayor: con ventana,
  * a cuántos compradores se avisó para que elijan; sin ventana, cuántas compras se reembolsaron. En
  * ambos casos, las reservas sin pagar canceladas. Va después del título en negrita.
  */
@@ -191,9 +192,9 @@ function fechaLegible(iso: string): string {
 }
 
 /**
- * Lista de vuelos del administrador (U7, LV-V1 a LV-V3 y LV-V6): tabla en escritorio y tarjetas
+ * Lista de vuelos del administrador (vistas LV-V1 a LV-V3 y LV-V6): tabla en escritorio y tarjetas
  * en móvil, filtros que se aplican con «Aplicar filtros», chips de filtros activos, estado
- * vacío y paginador numerado. El menú de cada fila depende del estado y de las ventas (008): «Editar vuelo» solo en un
+ * vacío y paginador numerado. El menú de cada fila depende del estado y de las ventas: «Editar vuelo» solo en un
  * PROGRAMADO sin ventas; con ventas, sin «Editar vuelo»; y «Ver detalle» siempre.
  */
 @Component({
@@ -349,7 +350,7 @@ export class ListaVuelos {
     return `Mostrando ${inicio}–${fin} de ${d.total} ${d.total === 1 ? 'vuelo' : 'vuelos'}`;
   });
 
-  /** Estado de la navegación hacia la ficha: esta página con sus filtros (U14). */
+  /** Estado de la navegación hacia la ficha: esta página con sus filtros. */
   protected readonly estadoFicha = computed(() => ({
     volverA: this.router.serializeUrl(
       this.router.createUrlTree([RUTA_VUELOS_ADMIN], {
@@ -363,7 +364,7 @@ export class ListaVuelos {
   private enfocarAlCargar = false;
 
   constructor() {
-    // Tras activar la cuenta, el administrador llega aquí: aviso de una sola vez (HU-7.1).
+    // Tras activar la cuenta, el administrador llega aquí: aviso de una sola vez.
     mostrarAvisosDeSesion();
     void this.cargarCiudades();
     // Filtros y página viven en la URL: Atrás y recargar los conservan. Cada cambio recarga.
@@ -460,19 +461,31 @@ export class ListaVuelos {
 
   protected async cargar(): Promise<void> {
     const solicitud = ++this.solicitud;
+    let corrigiendo = false;
     this.cargando.set(true);
     this.errorCarga.set(null);
     try {
       const pagina = await this.api.listar(this.filtros(), this.pagina());
       if (solicitud === this.solicitud) {
-        this.datos.set(pagina);
+        const corregida = paginaCorregida(this.pagina(), pagina.total, pagina.tamano);
+        if (corregida !== null) {
+          // La página no existe: no se pinta y la URL pasa a la última, sin dejar rastro en Atrás.
+          corrigiendo = true;
+          void this.router.navigate([], {
+            relativeTo: this.ruta,
+            queryParams: parametrosDeLista(this.filtros(), corregida),
+            replaceUrl: true,
+          });
+        } else {
+          this.datos.set(pagina);
+        }
       }
     } catch (err) {
       if (solicitud === this.solicitud) {
         this.errorCarga.set(mensajeDeError(err));
       }
     } finally {
-      if (solicitud === this.solicitud) {
+      if (solicitud === this.solicitud && !corrigiendo) {
         this.cargando.set(false);
         if (this.enfocarAlCargar) {
           this.enfocarAlCargar = false;

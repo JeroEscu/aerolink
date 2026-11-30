@@ -160,7 +160,9 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       const codigo = p['codigo'] === undefined ? null : Number(p['codigo']);
       const lista = p['regresoDe'] === undefined ? datos.idas : datos.regresos;
       const elegidos = codigo === null ? lista : lista.filter((c) => c === codigo);
-      return Promise.resolve(pagina(elegidos, elegidos.length, datos.promocion));
+      // Pedir una página posterior a la 1 supone que existe: el total la cubre.
+      const total = Number(p['pagina'] ?? 1) > 1 ? 100 : elegidos.length;
+      return Promise.resolve(pagina(elegidos, total, datos.promocion));
     });
     rol.set(null);
     cotizar.mockReset();
@@ -194,8 +196,8 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
     harness?.fixture.destroy();
   });
 
-  describe('ida y vuelta: paso 1 (B3.6)', () => {
-    it('B3.1: título, resumen con «Modificar búsqueda» y tarjetas con «Elegir ida» sin «Buscar regreso»', async () => {
+  describe('ida y vuelta: paso 1', () => {
+    it('título, resumen con «Modificar búsqueda» y tarjetas con «Elegir ida» sin «Buscar regreso»', async () => {
       await abrir(`/vuelos?${BASE}`);
       expect(el().querySelectorAll('h1').length).toBe(1);
       expect(texto(el().querySelector('h1')!)).toContain('Elige tu vuelo de ida');
@@ -230,7 +232,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(buscar).not.toHaveBeenCalled();
     });
 
-    it('B3.2: hay hora, precio, clase y duración, y no «Tipo de vuelo» ni «Código del vuelo»; aplicar filtra y vuelve a la página 1', async () => {
+    it('hay hora, precio, clase y duración, y no «Tipo de vuelo» ni «Código del vuelo»; aplicar filtra y vuelve a la página 1', async () => {
       await abrir(`/vuelos?${BASE}&pagina=3`);
       expect(caja('Hora')).toBeDefined();
       expect(caja('Precio')).toBeDefined();
@@ -246,7 +248,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(texto(caja('Precio')!)).toContain('Precio: hasta $500.000');
     });
 
-    it('B3.3: sin vuelos muestra el estado vacío con «Limpiar filtros» y «Modificar búsqueda»', async () => {
+    it('sin vuelos muestra el estado vacío con «Limpiar filtros» y «Modificar búsqueda»', async () => {
       datos.idas = [];
       await abrir(`/vuelos?${BASE}&clase=PRIMERA`);
       expect(texto(el().querySelector('.vacio')!)).toContain(
@@ -272,7 +274,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       });
     });
 
-    it('B3.4: «Limpiar filtros» quita solo los filtros y la página; siguen el modo, la ruta, las fechas y los pasajeros', async () => {
+    it('«Limpiar filtros» quita solo los filtros y la página; siguen el modo, la ruta, las fechas y los pasajeros', async () => {
       await abrir(
         `/vuelos?${BASE}&clase=PRIMERA&precioMaximo=1000&horaDesde=06:00&tipo=NACIONAL&duracionMaxima=3&pagina=2&orden=PRECIO_ASC`,
       );
@@ -298,7 +300,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(ultima()['orden']).toBe('PRECIO_ASC');
     });
 
-    it('B3.5: «Elegir ida» agrega la ida a la URL y pasa al paso 2', async () => {
+    it('«Elegir ida» agrega la ida a la URL y pasa al paso 2', async () => {
       await abrir(`/vuelos?${BASE}&pagina=1&clase=PRIMERA`);
       boton('Elegir ida: vuelo 101')!.click();
       await asentar();
@@ -375,17 +377,17 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       );
     });
 
-    it('«Ver detalle» pasa en el estado la URL de ida y vuelta (U14)', async () => {
+    it('«Ver detalle» pasa en el estado la URL de ida y vuelta', async () => {
       await abrir(`/vuelos?${BASE}`);
       const enlace = el().querySelector<HTMLAnchorElement>('a.tarjeta__detalle')!;
       expect(enlace.getAttribute('href')).toBe('/vuelos/101');
     });
   });
 
-  describe('paso 2 (B4)', () => {
+  describe('paso 2', () => {
     const URL_PASO_2 = `/vuelos?${BASE}&ida=101`;
 
-    it('B4.1: muestra la ida con «Cambiar ida» y los regresos con «Elegir regreso»', async () => {
+    it('muestra la ida con «Cambiar ida» y los regresos con «Elegir regreso»', async () => {
       await abrir(URL_PASO_2);
       expect(texto(el().querySelector('h1')!)).toContain('Elige tu vuelo de regreso');
       expect(boton('Cambiar ida: vuelo 101')).not.toBeNull();
@@ -404,7 +406,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       });
     });
 
-    it('B4.2: la consulta del regreso no lleva ruta, solo regresoDe y el día de regreso', async () => {
+    it('la consulta del regreso no lleva ruta, solo regresoDe y el día de regreso', async () => {
       await abrir(URL_PASO_2);
       const regreso = llamadas().find(
         (p) => p['regresoDe'] !== undefined && p['codigo'] === undefined,
@@ -418,7 +420,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
     const regresoPedido = () =>
       llamadas().filter((p) => p['regresoDe'] !== undefined && p['codigo'] === undefined);
 
-    it('B4.3 (C1): los filtros del regreso van antes de la lista, sin tipo ni código, y se cambian sin perder la ida', async () => {
+    it('los filtros del regreso van antes de la lista, sin tipo ni código, y se cambian sin perder la ida', async () => {
       await abrir(`${URL_PASO_2}&rPrecioMaximo=500000`);
       // Un solo panel de filtros, el del regreso, entre la tarjeta de la ida y la lista.
       expect(el().querySelectorAll('app-filtros-busqueda').length).toBe(1);
@@ -447,7 +449,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       ).toBe(true);
     });
 
-    it('C1: «Elegir ida» copia los filtros de la ida a los del regreso (r*) y la lista de ida los conserva', async () => {
+    it('«Elegir ida» copia los filtros de la ida a los del regreso (r*) y la lista de ida los conserva', async () => {
       await abrir(
         `/vuelos?${BASE}&clase=PRIMERA&precioMinimo=100000&precioMaximo=500000&horaDesde=06:00`,
       );
@@ -474,7 +476,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       });
     });
 
-    it('C1: cambiar un filtro del regreso no toca los de la ida; la consulta usa los r*', async () => {
+    it('cambiar un filtro del regreso no toca los de la ida; la consulta usa los r*', async () => {
       await abrir(`${URL_PASO_2}&clase=PRIMERA&rClase=PRIMERA&pagina=2`);
       await aplicarEnCaja('Precio', '#filtro-precio-maximo', '300000');
       expect(consulta()).toMatchObject({
@@ -503,14 +505,14 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(texto(caja('Precio')!)).toContain('Precio: desde $100.000');
     });
 
-    it('C1: la consulta del regreso usa los filtros r*, no los de la ida', async () => {
+    it('la consulta del regreso usa los filtros r*, no los de la ida', async () => {
       await abrir(`${URL_PASO_2}&clase=PRIMERA&precioMaximo=1000&rClase=ECONOMICA`);
       const regreso = regresoPedido()[0];
       expect(regreso['clase']).toBe('ECONOMICA');
       expect(regreso['precioMaximo']).toBeUndefined();
     });
 
-    it('B4.4 (C1): «Cambiar ida» vuelve al paso 1 sin ida, vuelta, r* ni página, con los filtros de la ida intactos', async () => {
+    it('«Cambiar ida» vuelve al paso 1 sin ida, vuelta, r* ni página, con los filtros de la ida intactos', async () => {
       await abrir(
         `${URL_PASO_2}&clase=PRIMERA&precioMaximo=500000&rClase=ECONOMICA&rHoraDesde=06:00`,
       );
@@ -527,7 +529,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(texto(caja('Clase')!)).toContain('Clase: Primera');
     });
 
-    it('C1: «Limpiar filtros» del panel del regreso borra solo los r* y conserva los de la ida', async () => {
+    it('«Limpiar filtros» del panel del regreso borra solo los r* y conserva los de la ida', async () => {
       await abrir(
         `${URL_PASO_2}&clase=PRIMERA&rClase=ECONOMICA&rPrecioMaximo=1000&rHoraDesde=06:00&pagina=2&orden=PRECIO_ASC`,
       );
@@ -546,7 +548,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       });
     });
 
-    it('B4.5: sin regreso posible, estado vacío con «Cambiar ida» y «Modificar búsqueda»; «Limpiar filtros» solo con filtros', async () => {
+    it('sin regreso posible, estado vacío con «Cambiar ida» y «Modificar búsqueda»; «Limpiar filtros» solo con filtros', async () => {
       datos.regresos = [];
       await abrir(URL_PASO_2);
       const vacio = () => texto(el().querySelector('.vacio')!);
@@ -556,13 +558,13 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(vacio()).not.toContain('Limpiar filtros');
     });
 
-    it('B4.5 (C1): filtros de la ida sin filtros del regreso no ofrecen «Limpiar filtros» en el vacío', async () => {
+    it('filtros de la ida sin filtros del regreso no ofrecen «Limpiar filtros» en el vacío', async () => {
       datos.regresos = [];
       await abrir(`${URL_PASO_2}&clase=PRIMERA`);
       expect(texto(el().querySelector('.vacio')!)).not.toContain('Limpiar filtros');
     });
 
-    it('B4.5 (C1): con filtros del regreso el vacío ofrece «Limpiar filtros», que borra solo los r*', async () => {
+    it('con filtros del regreso el vacío ofrece «Limpiar filtros», que borra solo los r*', async () => {
       datos.regresos = [];
       await abrir(`${URL_PASO_2}&clase=PRIMERA&rClase=ECONOMICA`);
       expect(texto(el().querySelector('.vacio')!)).toContain('Limpiar filtros');
@@ -576,7 +578,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(consulta()['ida']).toBe('101');
     });
 
-    it('B4.6: si la ida ya no está disponible, avisa y vuelve al paso 1 sin ella', async () => {
+    it('si la ida ya no está disponible, avisa y vuelve al paso 1 sin ella', async () => {
       datos.idas = [102];
       await abrir(URL_PASO_2);
       expect(texto()).toContain('El vuelo 101 ya no está disponible.');
@@ -594,7 +596,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(texto()).not.toContain('ya no está disponible');
     });
 
-    it('B4.7: recargado desde una URL copiada muestra la misma ida, filtros, orden y página', async () => {
+    it('recargado desde una URL copiada muestra la misma ida, filtros, orden y página', async () => {
       await abrir(`${URL_PASO_2}&rClase=PRIMERA&orden=PRECIO_DESC&pagina=2`);
       expect(boton('Cambiar ida: vuelo 101')).not.toBeNull();
       expect(texto(caja('Clase')!)).toContain('Clase: Primera');
@@ -617,10 +619,10 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
     });
   });
 
-  describe('resumen (B5)', () => {
+  describe('resumen', () => {
     const URL_RESUMEN = `/vuelos?${BASE}&ida=101&vuelta=202`;
 
-    it('B5.1: muestra las dos tarjetas con su clase, el panel con el total y «Reservar» y «Agregar al carrito», sin aviso de U5', async () => {
+    it('muestra las dos tarjetas con su clase, el panel con el total y «Reservar» y «Agregar al carrito», sin aviso de compra', async () => {
       await abrir(URL_RESUMEN);
       expect(texto(el().querySelector('h1')!)).toContain('Resumen de tu viaje');
       expect(el().querySelectorAll('app-resumen-viaje .vuelo').length).toBe(2);
@@ -640,12 +642,12 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(el().querySelector('app-lista-resultados')).toBeNull();
     });
 
-    describe('clase y «Reservar» (HU-15, R1)', () => {
+    describe('clase y «Reservar» (HU-15)', () => {
       const radios = (tramo: string) =>
         Array.from(el().querySelectorAll<HTMLInputElement>(`input[name="clase-${tramo}"]`));
       const reservar = () => botonQueDice('Reservar')!;
 
-      it('R1.3: cambiar la clase de un vuelo la deja en la URL, sin recargar el resumen, y actualiza el total', async () => {
+      it('cambiar la clase de un vuelo la deja en la URL, sin recargar el resumen, y actualiza el total', async () => {
         await abrir(URL_RESUMEN);
         const antes = consultar.mock.calls.length;
         radios('vuelta')[1].click();
@@ -677,7 +679,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
         expect(consulta()['claseVuelta']).toBeUndefined();
       });
 
-      it('R1.4: el visitante que pulsa «Reservar» ve el diálogo para iniciar sesión o crear cuenta', async () => {
+      it('el visitante que pulsa «Reservar» ve el diálogo para iniciar sesión o crear cuenta', async () => {
         await abrir(URL_RESUMEN);
         reservar().click();
         await asentar();
@@ -693,7 +695,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
         expect(cotizar).not.toHaveBeenCalled();
       });
 
-      it('R1.6: el cliente adulto cotiza con las clases y pasa a viajeros con el resumen como «volver»', async () => {
+      it('el cliente adulto cotiza con las clases y pasa a viajeros con el resumen como «volver»', async () => {
         rol.set('CLIENTE');
         cotizar.mockResolvedValue({ vuelos: [], total: '800000' });
         await abrir(`${URL_RESUMEN}&claseVuelta=PRIMERA`);
@@ -719,7 +721,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
         expect(volver.searchParams.get('vuelta')).toBe('202');
       });
 
-      it('R1.6: si la comprobación falla, el error sale sobre el panel y no se abre el formulario', async () => {
+      it('si la comprobación falla, el error sale sobre el panel y no se abre el formulario', async () => {
         rol.set('CLIENTE');
         cotizar.mockRejectedValue(
           new HttpErrorResponse({
@@ -757,7 +759,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
         expect(el().querySelector('.resumen-viaje__error')).toBeNull();
       });
 
-      it('R1.5: el cliente menor de edad no ve «Reservar» y ve el aviso', async () => {
+      it('el cliente menor de edad no ve «Reservar» y ve el aviso', async () => {
         rol.set('CLIENTE');
         consultarBilletera.mockResolvedValue({ menorDeEdad: true, tarjetas: [] });
         await abrir(URL_RESUMEN);
@@ -768,7 +770,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       });
     });
 
-    it('B5.2: con promoción muestra el costo tachado, el porcentaje y el precio final de cada clase', async () => {
+    it('con promoción muestra el costo tachado, el porcentaje y el precio final de cada clase', async () => {
       datos.promocion = 20;
       await abrir(URL_RESUMEN);
       for (const tarjeta of Array.from(el().querySelectorAll('app-resumen-viaje .vuelo'))) {
@@ -779,7 +781,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       }
     });
 
-    it('B5.3: «Cambiar regreso» vuelve al paso 2 con la ida; «Cambiar ida», al paso 1 sin elecciones', async () => {
+    it('«Cambiar regreso» vuelve al paso 2 con la ida; «Cambiar ida», al paso 1 sin elecciones', async () => {
       await abrir(URL_RESUMEN);
       boton('Cambiar regreso: vuelo 202')!.click();
       await asentar();
@@ -788,7 +790,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(texto(el().querySelector('h1')!)).toContain('Elige tu vuelo de regreso');
     });
 
-    it('B5.3: «Cambiar ida» desde el resumen quita ida y vuelta', async () => {
+    it('«Cambiar ida» desde el resumen quita ida y vuelta', async () => {
       await abrir(URL_RESUMEN);
       boton('Cambiar ida: vuelo 101')!.click();
       await asentar();
@@ -797,7 +799,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(texto(el().querySelector('h1')!)).toContain('Elige tu vuelo de ida');
     });
 
-    it('B5.4: con el regreso sin cupo avisa y vuelve al paso 2 con la ida elegida', async () => {
+    it('con el regreso sin cupo avisa y vuelve al paso 2 con la ida elegida', async () => {
       datos.regresos = [201];
       await abrir(URL_RESUMEN);
       expect(texto()).toContain('El vuelo 202 ya no está disponible.');
@@ -842,15 +844,15 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
     });
   });
 
-  describe('avisos por rol (B6.2)', () => {
-    it('visitante: sin aviso de compra (J1) ni nota de búsquedas guardadas', async () => {
+  describe('avisos por rol', () => {
+    it('visitante: sin aviso de compra ni nota de búsquedas guardadas', async () => {
       await abrir(`/vuelos?${BASE}`);
       expect(texto()).not.toContain('Reservar y comprar llegan');
       expect(texto()).not.toContain('tus búsquedas se guardan');
       expect(texto()).not.toContain('Estás consultando como');
     });
 
-    it('cliente: sin aviso de compra (J1) y con la nota de búsquedas guardadas', async () => {
+    it('cliente: sin aviso de compra y con la nota de búsquedas guardadas', async () => {
       rol.set('CLIENTE');
       await abrir(`/vuelos?${BASE}`);
       expect(texto()).not.toContain('Reservar y comprar llegan');
@@ -861,7 +863,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       ['ADMINISTRADOR', 'administrador'],
       ['ROOT', 'root'],
     ] as const)(
-      'B7.1: %s: aviso de solo consulta, mismos títulos y tarjetas solo con «Ver detalle»',
+      '%s: aviso de solo consulta, mismos títulos y tarjetas solo con «Ver detalle»',
       async (r, nombre) => {
         rol.set(r);
         await abrir(`/vuelos?${BASE}`);
@@ -877,8 +879,8 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
     );
   });
 
-  describe('solo ida (B3)', () => {
-    it('B3.1: resumen de la búsqueda, «Elige tu vuelo» y tarjetas con «Elegir vuelo» y «Ver detalle», sin «Buscar regreso»', async () => {
+  describe('solo ida', () => {
+    it('resumen de la búsqueda, «Elige tu vuelo» y tarjetas con «Elegir vuelo» y «Ver detalle», sin «Buscar regreso»', async () => {
       await abrir(`/vuelos?${SOLO}`);
       expect(el().querySelectorAll('h1').length).toBe(1);
       expect(texto(el().querySelector('h1')!)).toContain('Elige tu vuelo');
@@ -913,7 +915,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(buscar).not.toHaveBeenCalled();
     });
 
-    it('B3.2: «Filtrar por» trae hora, precio, clase y duración, sin «Tipo de vuelo» ni «Código del vuelo»', async () => {
+    it('«Filtrar por» trae hora, precio, clase y duración, sin «Tipo de vuelo» ni «Código del vuelo»', async () => {
       await abrir(`/vuelos?${SOLO}`);
       expect(caja('Hora')).toBeDefined();
       expect(caja('Precio')).toBeDefined();
@@ -923,7 +925,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(caja('Código')).toBeUndefined();
     });
 
-    it('B3.3: «Limpiar filtros» quita solo los filtros y la página; siguen el tipo, la ruta, la fecha y los pasajeros', async () => {
+    it('«Limpiar filtros» quita solo los filtros y la página; siguen el tipo, la ruta, la fecha y los pasajeros', async () => {
       await abrir(
         `/vuelos?${SOLO}&clase=PRIMERA&precioMaximo=1000&horaDesde=06:00&duracionMaxima=3&pagina=2&orden=PRECIO_ASC`,
       );
@@ -953,7 +955,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       });
     });
 
-    it('B3.4: «Elegir vuelo» muestra el resumen del viaje con ese vuelo y conserva filtros y página en la URL', async () => {
+    it('«Elegir vuelo» muestra el resumen del viaje con ese vuelo y conserva filtros y página en la URL', async () => {
       await abrir(`/vuelos?${SOLO}&clase=PRIMERA&pagina=2`);
       boton('Elegir vuelo: vuelo 101')!.click();
       await asentar();
@@ -973,7 +975,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(el().querySelector('app-lista-resultados')).toBeNull();
     });
 
-    it('B3.4: Atrás desde el resumen vuelve a la lista con su página y sus filtros (elegir añade una entrada al historial)', async () => {
+    it('Atrás desde el resumen vuelve a la lista con su página y sus filtros (elegir añade una entrada al historial)', async () => {
       await abrir(`/vuelos?${SOLO}&clase=PRIMERA&pagina=2`);
       const antes = router().url;
       const navegar = vi.spyOn(router(), 'navigate');
@@ -991,7 +993,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(boton('Elegir vuelo: vuelo 101')).not.toBeNull();
     });
 
-    it('B6.5: «Cambiar vuelo» vuelve a la lista con sus filtros y su página', async () => {
+    it('«Cambiar vuelo» vuelve a la lista con sus filtros y su página', async () => {
       await abrir(`/vuelos?${SOLO}&clase=PRIMERA&pagina=2&ida=101`);
       boton('Cambiar vuelo: vuelo 101')!.click();
       await asentar();
@@ -1026,7 +1028,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(texto(tarjeta)).toContain('$160.000');
     });
 
-    it('B3.5: sin vuelos y sin filtros, el vacío ofrece «Ver vuelos en otras fechas» y «Modificar búsqueda», y no dice «con estos filtros»', async () => {
+    it('sin vuelos y sin filtros, el vacío ofrece «Ver vuelos en otras fechas» y «Modificar búsqueda», y no dice «con estos filtros»', async () => {
       datos.idas = [];
       await abrir(`/vuelos?${SOLO}`);
       const vacio = el().querySelector('.vacio')!;
@@ -1037,7 +1039,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(texto(vacio)).not.toContain('Limpiar filtros');
     });
 
-    it('B3.5 y m3: con filtros el vacío dice «con estos filtros» y suma «Limpiar filtros»', async () => {
+    it('con filtros el vacío dice «con estos filtros» y suma «Limpiar filtros»', async () => {
       datos.idas = [];
       await abrir(`/vuelos?${SOLO}&clase=PRIMERA`);
       const vacio = el().querySelector('.vacio')!;
@@ -1047,7 +1049,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(texto(vacio)).toContain('Limpiar filtros');
     });
 
-    it('B3.5: «Ver vuelos en otras fechas» abre el flujo 2 con origen, destino y pasajeros, sin fechas ni filtros', async () => {
+    it('«Ver vuelos en otras fechas» abre el flujo 2 con origen, destino y pasajeros, sin fechas ni filtros', async () => {
       datos.idas = [];
       await abrir(`/vuelos?${SOLO}&clase=PRIMERA&horaDesde=06:00&orden=PRECIO_ASC&pagina=2`);
       botonConTexto('Ver vuelos en otras fechas')!.click();
@@ -1057,14 +1059,14 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(el().querySelector('app-modo-viaje')).toBeNull();
     });
 
-    it('B3.5: también ofrece «Ver vuelos en otras fechas» en el paso 1 de ida y vuelta, con o sin filtros', async () => {
+    it('también ofrece «Ver vuelos en otras fechas» en el paso 1 de ida y vuelta, con o sin filtros', async () => {
       datos.idas = [];
       await abrir(`/vuelos?${BASE}`);
       expect(texto(el().querySelector('.vacio')!)).toContain('Ver vuelos en otras fechas');
       expect(texto(el().querySelector('.vacio')!)).not.toContain('con estos filtros');
     });
 
-    it('B3.7: un vuelo elegido que ya no está disponible avisa y vuelve a la lista sin él', async () => {
+    it('un vuelo elegido que ya no está disponible avisa y vuelve a la lista sin él', async () => {
       datos.idas = [102];
       await abrir(`/vuelos?${SOLO}&ida=101`);
       expect(texto()).toContain('El vuelo 101 ya no está disponible.');
@@ -1073,14 +1075,14 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(boton('Elegir vuelo: vuelo 102')).not.toBeNull();
     });
 
-    it('B3.7: lo mismo con un vuelo que no es del día ni de la ruta (la comprobación no lo devuelve)', async () => {
+    it('lo mismo con un vuelo que no es del día ni de la ruta (la comprobación no lo devuelve)', async () => {
       datos.idas = [];
       await abrir(`/vuelos?${SOLO}&ida=999`);
       expect(texto()).toContain('El vuelo 999 ya no está disponible.');
       expect(consulta()['ida']).toBeUndefined();
     });
 
-    it('con la ida elegida, «ida» pasa a la ficha en el estado de la URL del resumen (U14)', async () => {
+    it('con la ida elegida, «ida» pasa a la ficha en el estado de la URL del resumen', async () => {
       await abrir(`/vuelos?${SOLO}&ida=101`);
       expect(el().querySelector<HTMLAnchorElement>('a.vuelo__detalle')!.getAttribute('href')).toBe(
         '/vuelos/101',
@@ -1091,7 +1093,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       ['ADMINISTRADOR', 'administrador'],
       ['ROOT', 'root'],
     ] as const)(
-      'B7.1: %s ve «Elige tu vuelo», el aviso de solo consulta y solo «Ver detalle»',
+      '%s ve «Elige tu vuelo», el aviso de solo consulta y solo «Ver detalle»',
       async (r, nombre) => {
         rol.set(r);
         await abrir(`/vuelos?${SOLO}`);
@@ -1104,7 +1106,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
     );
 
     it.each(['ADMINISTRADOR', 'ROOT'] as const)(
-      'B7.2: %s con una URL de vuelo elegido ve la lista, sin resumen ni comprobaciones',
+      '%s con una URL de vuelo elegido ve la lista, sin resumen ni comprobaciones',
       async (r) => {
         rol.set(r);
         await abrir(`/vuelos?${SOLO}&ida=101`);
@@ -1118,7 +1120,7 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
     );
 
     it.each(['ADMINISTRADOR', 'ROOT'] as const)(
-      'B7.2: %s con una URL de ida y vuelta con ida y vuelta ve la lista de la ida',
+      '%s con una URL de ida y vuelta con ida y vuelta ve la lista de la ida',
       async (r) => {
         rol.set(r);
         await abrir(`/vuelos?${BASE}&ida=101&vuelta=202`);
@@ -1131,7 +1133,64 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
     );
   });
 
-  describe('foco al cambiar de paso (B8.1, m1)', () => {
+  describe('página que no existe', () => {
+    /** Como el backend: las listas de página con `total` resultados; una página pasada de la última viene vacía. */
+    function conTotal(total: number): void {
+      consultar.mockImplementation((p: Record<string, string>) => {
+        if (p['codigo'] !== undefined) {
+          const lista = p['regresoDe'] === undefined ? datos.idas : datos.regresos;
+          const elegidos = lista.filter((c) => c === Number(p['codigo']));
+          return Promise.resolve(pagina(elegidos, elegidos.length));
+        }
+        const numero = Number(p['pagina'] ?? 1);
+        const vacia = numero > Math.max(1, Math.ceil(total / 10));
+        return Promise.resolve({
+          ...pagina(vacia ? [] : p['regresoDe'] === undefined ? [101, 102] : [201, 202], total),
+          pagina: numero,
+        });
+      });
+    }
+
+    it('la lista de ida pasa de la página 99 a la 3 y conserva filtros y orden', async () => {
+      conTotal(26);
+      await abrir(`/vuelos?${BASE}&orden=PRECIO_ASC&clase=PRIMERA&pagina=99`);
+      expect(consulta()['pagina']).toBe('3');
+      expect(consulta()['orden']).toBe('PRECIO_ASC');
+      expect(consulta()['clase']).toBe('PRIMERA');
+      expect(el().querySelectorAll('app-tarjeta-resultado').length).toBe(2);
+      expect(llamadas().filter((c) => c['pagina'] === '99').length).toBe(1);
+    });
+
+    it('la lista de solo ida vacía con pagina=5 quita la página', async () => {
+      conTotal(0);
+      await abrir(`/vuelos?${SOLO}&pagina=5`);
+      expect(consulta()['pagina']).toBeUndefined();
+      expect(llamadas().length).toBe(2);
+    });
+
+    it('una página válida no navega', async () => {
+      conTotal(26);
+      await abrir(`/vuelos?${BASE}&pagina=2`);
+      expect(consulta()['pagina']).toBe('2');
+      expect(llamadas().length).toBe(1);
+    });
+
+    it('el paso del regreso también se corrige, conservando la ida elegida', async () => {
+      conTotal(26);
+      await abrir(`/vuelos?${BASE}&ida=101&pagina=99`);
+      expect(consulta()['pagina']).toBe('3');
+      expect(consulta()['ida']).toBe('101');
+    });
+
+    it('no hay bucle: si la respuesta corregida vuelve vacía, llega como máximo a la página 1', async () => {
+      consultar.mockImplementation(() => Promise.resolve({ ...pagina([], 0), pagina: 1 }));
+      await abrir(`/vuelos?${BASE}&pagina=99`);
+      expect(consulta()['pagina']).toBeUndefined();
+      expect(llamadas().length).toBe(2);
+    });
+  });
+
+  describe('foco al cambiar de paso', () => {
     const titulo = () => el().querySelector('h1');
     const enTitulo = () => document.activeElement === titulo();
 

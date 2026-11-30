@@ -48,6 +48,7 @@ import {
 } from '../../../core/vuelos/viaje-abierto-url';
 import { FiltrosBusqueda } from '../filtros-busqueda/filtros-busqueda';
 import { ListaResultados } from '../lista-resultados/lista-resultados';
+import { paginaCorregida } from '../../../core/paginacion/pagina-corregida';
 import { clasesDeUrl, parametrosDeClases } from '../../../core/vuelos/clases-url';
 import { IniciarReserva } from '../iniciar-reserva';
 import { ClasesElegidas, ResumenViaje, Tramo } from '../resumen-viaje/resumen-viaje';
@@ -64,7 +65,7 @@ function mensajeDeBusqueda(err: unknown): string {
 }
 
 /**
- * Flujo 2 de la búsqueda con un vuelo ya elegido (U15): el paso de regreso («Tu vuelo elegido» y
+ * Flujo 2 de la búsqueda con un vuelo ya elegido: el paso de regreso («Tu vuelo elegido» y
  * «¿También necesitas regreso?») y el resumen del viaje. Lo pinta `BusquedaVuelos` cuando la URL trae
  * `ida=<código>`. Todo el estado vive en la URL (ver `viaje-abierto-url.ts`): cada acción navega y la
  * pantalla reacciona a `queryParamMap`. La ida y el regreso elegidos se comprueban al cargar con
@@ -96,7 +97,7 @@ export class ViajeAbierto {
   private readonly injector = inject(Injector);
   protected readonly reserva = inject(IniciarReserva);
 
-  /** El padre acaba de elegir el vuelo: al terminar la primera carga, el foco va al `h1` (m1). */
+  /** El padre acaba de elegir el vuelo: al terminar la primera carga, el foco va al `h1`. */
   readonly enfocarAlIniciar = input(false);
   /** Aviso de recomendaciones que decide `BusquedaVuelos`; aquí solo en el paso de regreso. */
   readonly avisoRecomendaciones = input<VarianteAvisoRecomendaciones | null>(null);
@@ -114,7 +115,7 @@ export class ViajeAbierto {
   protected readonly clasesUrl = computed(() => clasesDeUrl(this.parametros()));
   protected readonly paso = computed<PasoModoViaje>(() => pasoAbierto(this.estado()));
   protected readonly soloIda = computed(() => this.estado().soloIda);
-  /** URL de este estado tal como está: a ella vuelve la ficha (U14). */
+  /** URL de este estado tal como está: a ella vuelve la ficha. */
   protected readonly urlActual = computed(() =>
     this.router.serializeUrl(
       this.router.createUrlTree([RUTA_BUSCAR_VUELOS], {
@@ -158,7 +159,7 @@ export class ViajeAbierto {
   private pasoCargado: PasoModoViaje | null = null;
   private primeraCarga = true;
   private destruido = false;
-  /** Una acción cambió de paso: al terminar la carga, el foco va al `h1` del paso nuevo (m1). */
+  /** Una acción cambió de paso: al terminar la carga, el foco va al `h1` del paso nuevo. */
   private enfocarAlTerminar = false;
 
   constructor() {
@@ -318,6 +319,7 @@ export class ViajeAbierto {
     }
     this.cargando.set(true);
     let enfocar = true;
+    let corrigiendo = false;
     try {
       if (paso === 'REGRESO') {
         const [ida, regreso] = await this.consultarJuntas(
@@ -330,6 +332,16 @@ export class ViajeAbierto {
         if (ida.elementos.length === 0) {
           enfocar = false;
           this.idaNoDisponible.emit(e.ida);
+          return;
+        }
+        const corregida = paginaCorregida(e.paginaRegreso, regreso.total, regreso.tamano);
+        if (corregida !== null) {
+          // La página no existe: no se pinta y la URL pasa a la última, sin dejar rastro en Atrás.
+          corrigiendo = true;
+          void this.navegar(
+            { ...e, paginaRegreso: corregida },
+            { reemplazar: true, conservarAviso: true },
+          );
           return;
         }
         this.vueloIda.set(ida.elementos[0]);
@@ -366,7 +378,7 @@ export class ViajeAbierto {
         this.error.set(mensajeDeBusqueda(err));
       }
     } finally {
-      if (mia === this.secuencia) {
+      if (mia === this.secuencia && !corrigiendo) {
         this.cargando.set(false);
         if (enfocar) {
           this.enfocarTitulo();
@@ -397,7 +409,7 @@ export class ViajeAbierto {
     return [resultadoIda.value, resultadoOtra.value];
   }
 
-  /** Tras una acción de cambio de paso (o al abrirse), lleva el foco al `h1` del estado nuevo (m1). */
+  /** Tras una acción de cambio de paso (o al abrirse), lleva el foco al `h1` del estado nuevo. */
   private enfocarTitulo(): void {
     const alIniciar = this.primeraCarga && this.enfocarAlIniciar();
     this.primeraCarga = false;

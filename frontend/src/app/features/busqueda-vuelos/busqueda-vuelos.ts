@@ -46,6 +46,7 @@ import {
 import { VueloRecomendado } from '../../core/modelos/recomendacion';
 import { Ciudad } from '../../core/modelos/vuelo';
 import { RecomendacionesApiService } from '../../core/recomendaciones/recomendaciones-api.service';
+import { paginaCorregida } from '../../core/paginacion/pagina-corregida';
 import { RUTA_BUSCAR_VUELOS, RUTA_RECOMENDACIONES } from '../../core/rutas';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { BusquedaApiService } from '../../core/vuelos/busqueda-api.service';
@@ -73,8 +74,8 @@ function fechaDeIso(iso: string): Date | null {
 }
 
 /**
- * Mensaje del error de la búsqueda. Si el 400 señala una fecha (`fechaDesde` o `fechaHasta`,
- * U13), se muestra el mensaje de ese campo, que dice qué corregir.
+ * Mensaje del error de la búsqueda. Si el 400 señala una fecha (`fechaDesde` o `fechaHasta`),
+ * se muestra el mensaje de ese campo, que dice qué corregir.
  */
 function mensajeDeBusqueda(err: unknown): string {
   const delCampo = erroresDeCampo(err).find(
@@ -84,12 +85,12 @@ function mensajeDeBusqueda(err: unknown): string {
 }
 
 /**
- * «Buscar vuelos», `/vuelos` (HU-14, flujo 2 de U15): la búsqueda abierta con rango de fechas, en la
+ * «Buscar vuelos», `/vuelos` (HU-14, flujo 2): la búsqueda abierta con rango de fechas, en la
  * que se elige un vuelo y, si se quiere, un regreso posterior a su llegada. Los criterios, el orden y
  * la página viven en la URL: cada acción navega con los parámetros nuevos y la pantalla reacciona a
  * `queryParamMap` (volver atrás y recargar funcionan). Con `viaje=SOLO_IDA|IDA_Y_VUELTA` delega en
  * `ModoViaje` (flujo 1); con `ida=<código>` (y un rol que puede elegir), en `ViajeAbierto` (paso de
- * regreso y resumen). Una URL vieja con `?regreso=` se atiende sin ese parámetro (U15).
+ * regreso y resumen). Una URL vieja con `?regreso=` se atiende sin ese parámetro.
  */
 @Component({
   selector: 'app-busqueda-vuelos',
@@ -137,7 +138,7 @@ export class BusquedaVuelos {
 
   protected readonly maxPasajeros = MAX_PASAJEROS_BUSQUEDA;
   protected readonly rol = this.sesion.rol;
-  /** Administrador y root solo consultan (U5): sin «Elegir vuelo», siempre la lista. */
+  /** Administrador y root solo consultan: sin «Elegir vuelo», siempre la lista. */
   protected readonly puedeElegir = computed(
     () => this.rol() !== 'ADMINISTRADOR' && this.rol() !== 'ROOT',
   );
@@ -157,7 +158,7 @@ export class BusquedaVuelos {
   protected readonly accionLista = computed<AccionTarjeta>(() =>
     this.puedeElegir() ? 'ELEGIR_VUELO' : 'NINGUNA',
   );
-  /** URL de esta búsqueda tal como está: a ella vuelve la ficha (U14). */
+  /** URL de esta búsqueda tal como está: a ella vuelve la ficha. */
   protected readonly urlActual = computed(() => {
     const e = this.estado();
     return this.router.serializeUrl(
@@ -176,7 +177,7 @@ export class BusquedaVuelos {
   private readonly vuelosRecomendados = signal<VueloRecomendado[]>([]);
   /** La sección «Recomendado para ti» muestra solo los 3 primeros; «Ver todas» lleva a los 6. */
   protected readonly vuelosSeccion = computed(() => this.vuelosRecomendados().slice(0, 3));
-  /** Estado de la navegación de las tarjetas hacia la ficha: esta búsqueda (U14). */
+  /** Estado de la navegación de las tarjetas hacia la ficha: esta búsqueda. */
   protected readonly estadoFichaRecomendado = computed(() => ({ volverA: this.urlActual() }));
   /** La vista abierta (flujo 2, lista): ni `ModoViaje` ni el resumen de `ViajeAbierto`. */
   private readonly vistaAbierta = computed(() => !this.modoViaje() && !this.hayIda());
@@ -209,7 +210,7 @@ export class BusquedaVuelos {
   protected readonly origen = signal('');
   protected readonly destino = signal('');
   protected readonly pasajeros = signal(1);
-  /** Primer y último día elegibles: hoy en Colombia y 365 días más (U13). */
+  /** Primer y último día elegibles: hoy en Colombia y 365 días más. */
   protected readonly rango = rangoFechasVuelo();
   protected readonly mensajeRango = mensajeFueraDeRango(this.rango.max);
   protected readonly fechas = new FormGroup({
@@ -224,12 +225,12 @@ export class BusquedaVuelos {
 
   /** «El vuelo N ya no está disponible» tras descartar la ida elegida. */
   protected readonly noDisponible = signal<string | null>(null);
-  /** `ViajeAbierto` debe llevar el foco a su `h1` al abrirse (se eligió un vuelo, m1). */
+  /** `ViajeAbierto` debe llevar el foco a su `h1` al abrirse (se eligió un vuelo). */
   protected readonly enfocarViaje = signal(false);
 
   private readonly encabezado = viewChild<ElementRef<HTMLElement>>('encabezado');
   private secuencia = 0;
-  /** «Cambiar ida» volvió a la lista: al terminar la carga, el foco va a su `h1` (m1). */
+  /** «Cambiar ida» volvió a la lista: al terminar la carga, el foco va a su `h1`. */
   private enfocarListaAlTerminar = false;
 
   constructor() {
@@ -260,7 +261,7 @@ export class BusquedaVuelos {
         return;
       }
       if (this.parametros().has('regreso')) {
-        // Una URL vieja con `?regreso=` se atiende sin ese parámetro y sin aviso (U15).
+        // Una URL vieja con `?regreso=` se atiende sin ese parámetro y sin aviso.
         untracked(
           () =>
             void this.router.navigate([RUTA_BUSCAR_VUELOS], {
@@ -398,7 +399,7 @@ export class BusquedaVuelos {
   }
 
   /**
-   * «Limpiar filtros» (C2): quita solo los filtros desplegables (hora, precio, clase, tipo, duración
+   * «Limpiar filtros»: quita solo los filtros desplegables (hora, precio, clase, tipo, duración
    * y código). Conserva origen, destino, «Salen desde», «Salen hasta», pasajeros y el orden; vuelve a
    * la página 1.
    */
@@ -443,11 +444,22 @@ export class BusquedaVuelos {
   private async consultar(estado: EstadoUrl, mia: number): Promise<void> {
     this.error.set(null);
     this.cargando.set(true);
+    let corrigiendo = false;
     try {
       const pagina = await this.busqueda.buscar(estado.criterios, estado.orden, estado.pagina);
       if (mia === this.secuencia) {
-        this.pagina.set(pagina);
-        this.cargando.set(false);
+        const corregida = paginaCorregida(estado.pagina, pagina.total, pagina.tamano);
+        if (corregida !== null) {
+          // La página no existe: no se pinta y la URL pasa a la última, sin dejar rastro en Atrás.
+          corrigiendo = true;
+          void this.router.navigate([RUTA_BUSCAR_VUELOS], {
+            queryParams: parametrosDeUrl(estado.criterios, estado.orden, corregida),
+            replaceUrl: true,
+          });
+        } else {
+          this.pagina.set(pagina);
+          this.cargando.set(false);
+        }
       }
     } catch (err) {
       if (mia === this.secuencia) {
@@ -455,13 +467,13 @@ export class BusquedaVuelos {
         this.cargando.set(false);
       }
     } finally {
-      if (mia === this.secuencia) {
+      if (mia === this.secuencia && !corrigiendo) {
         this.enfocarTitulo();
       }
     }
   }
 
-  /** Tras «Cambiar ida», lleva el foco al `h1` de la lista (m1). */
+  /** Tras «Cambiar ida», lleva el foco al `h1` de la lista. */
   private enfocarTitulo(): void {
     if (!this.enfocarListaAlTerminar) {
       return;
