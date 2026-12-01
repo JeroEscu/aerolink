@@ -30,14 +30,15 @@
   opacity: 0.6;
 }
 
-// Fila-tarjeta de una línea en escritorio: cliente, fecha, extracto, estado y flecha.
+// Fila-tarjeta en escritorio: cliente, fecha, extracto, estado y flecha. La columna del estado
+// tiene ancho fijo y su contenido va pegado a la derecha: la insignia y, debajo, quién atendió.
 .fila {
   display: grid;
   min-height: 52px;
   padding: 16px 24px;
   align-items: center;
-  gap: 8px 24px;
-  grid-template-columns: minmax(160px, 1fr) 150px minmax(0, 3fr) auto 24px;
+  gap: 0 24px;
+  grid-template-columns: minmax(160px, 1fr) 150px minmax(0, 3fr) 240px 24px;
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: var(--mat-sys-corner-medium);
   color: var(--mat-sys-on-surface);
@@ -51,12 +52,75 @@
 .fila__cliente {
   display: flex;
   min-width: 0;
+  grid-column: 1;
+  grid-row: 1 / span 2;
   flex-direction: column;
+}
+
+.fila__fecha {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.fila__extracto {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+}
+
+.fila__estado {
+  display: flex;
+  min-width: 0;
+  grid-column: 4;
+  grid-row: 1 / span 2;
+  justify-content: flex-end;
+}
+
+// Con «quién atendió» debajo, la insignia ocupa solo la primera fila.
+.fila--con-por .fila__estado {
+  grid-row: 1;
+}
+
+.fila__por {
+  grid-column: 4;
+  grid-row: 2;
+  margin-top: 4px;
+  justify-self: end;
+  // Con el texto alineado a la derecha el navegador no dibuja la «…» del recorte a dos líneas. Por eso
+  // la caja queda pegada al borde derecho (se ajusta a su contenido) y el texto, a la izquierda dentro.
+  text-align: left;
+}
+
+.fila__flecha {
+  grid-column: 5;
+  grid-row: 1 / span 2;
+}
+
+// Nombres largos: se ajustan por palabras y, si no caben en dos líneas, se recortan con «…».
+.fila__nombre,
+.fila__por {
+  display: -webkit-box;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .fila__nombre {
   font-weight: 700;
-  overflow-wrap: anywhere;
+}
+
+// Las palabras normales fluyen como texto: así el recorte a dos líneas pone «…» al final. Solo la
+// palabra muy larga se aísla en su propia caja para recortarse con «…» si no cabe en la columna.
+.palabra--larga {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  white-space: nowrap;
 }
 
 .fila__usuario,
@@ -67,18 +131,18 @@
   line-height: 1.43;
 }
 
-.fila__extracto {
+.fila__usuario {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.fila__estado {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
+.fila__extracto {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .insignia {
@@ -114,33 +178,48 @@
 }
 
 @media (max-width: 1023px) {
-  // Móvil y tableta: tarjeta en columna, con el estado arriba a la derecha (`HU29-V1-M`).
+  // Móvil y tableta: tarjeta en columna, con la insignia arriba a la derecha y quién atendió al pie.
   .fila {
     grid-template-areas:
       'cliente estado'
       'fecha fecha'
-      'extracto extracto';
+      'extracto extracto'
+      'por por';
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 4px 16px;
   }
 
-  .fila__cliente {
+  .fila:not(.fila--con-por) {
+    grid-template-areas:
+      'cliente estado'
+      'fecha fecha'
+      'extracto extracto';
+  }
+
+  .fila .fila__cliente {
     grid-area: cliente;
   }
 
-  .fila__fecha {
+  .fila .fila__fecha {
     grid-area: fecha;
   }
 
-  .fila__extracto {
+  .fila .fila__extracto {
     padding-top: 4px;
     grid-area: extracto;
     white-space: normal;
   }
 
-  .fila__estado {
+  .fila .fila__estado {
     grid-area: estado;
     align-self: start;
+  }
+
+  .fila .fila__por {
+    grid-area: por;
+    margin-top: 0;
+    justify-self: start;
+    text-align: left;
   }
 
   .fila__flecha {

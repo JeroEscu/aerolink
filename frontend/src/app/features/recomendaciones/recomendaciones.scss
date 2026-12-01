@@ -2,6 +2,20 @@
   display: block;
 }
 
+.miga {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-bottom: 8px;
+  color: var(--mat-sys-tertiary);
+  font-weight: 700;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
 .cabecera {
   display: flex;
   flex-wrap: wrap;

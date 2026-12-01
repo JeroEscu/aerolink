@@ -2,7 +2,8 @@ import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
+import { ActivatedRoute, convertToParamMap, provideRouter, RouterLink } from '@angular/router';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { FichaVuelo as Ficha, HoraVuelo } from '../../core/modelos/vuelo';
@@ -94,7 +95,7 @@ describe('FichaVuelo', () => {
     expect(el().querySelector('button[type="submit"]')).toBeNull();
   });
 
-  it('con promoción muestra por clase el costo base tachado, el porcentaje y el precio final (C2)', async () => {
+  it('con promoción muestra por clase el costo base tachado, el porcentaje y el precio final', async () => {
     await abrir({
       ...programado,
       promocion: 10,
@@ -111,7 +112,7 @@ describe('FichaVuelo', () => {
     expect(filas[0].querySelector('.promo')?.textContent).toContain('-10 %');
   });
 
-  it('sin promoción solo muestra el costo base, sin tachado (C2)', async () => {
+  it('sin promoción solo muestra el costo base, sin tachado', async () => {
     await abrir(programado);
     expect(el().querySelector('tbody s')).toBeNull();
     expect(el().querySelector('tbody .promo')).toBeNull();
@@ -189,7 +190,57 @@ describe('FichaVuelo', () => {
     expect(el().querySelector('h1')?.textContent).toContain('Vuelo 1009');
   });
 
-  describe('sin «Buscar regreso» en ningún estado (B7.4)', () => {
+  describe('«Elegir vuelo»', () => {
+    const boton = () => el().querySelector<HTMLAnchorElement>('.ficha__accion a');
+
+    it.each([
+      ['visitante', null],
+      ['cliente', 'CLIENTE' as TipoUsuario],
+    ])('visible para %s, hacia la búsqueda con este vuelo como ida', async (_nombre, rol) => {
+      await abrir(programado, null, rol);
+      expect(boton()?.getAttribute('href')).toBe('/vuelos?ida=1009');
+      expect(boton()?.textContent).toContain('Elegir vuelo');
+      expect(boton()?.classList).toContain('mat-mdc-unelevated-button');
+    });
+
+    it('tiene el mismo nombre accesible que en la búsqueda, con el código', async () => {
+      await abrir(programado);
+      expect(boton()?.getAttribute('aria-label')).toBe('Elegir vuelo: vuelo 1009');
+    });
+
+    it('va al final del contenido, después de la tabla de clases', async () => {
+      await abrir(programado);
+      const tabla = el().querySelector('.clases')!;
+      expect(
+        tabla.compareDocumentPosition(boton()!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it.each(['ADMINISTRADOR', 'ROOT'] as TipoUsuario[])('oculto para %s', async (rol) => {
+      await abrir(programado, null, rol);
+      expect(boton()).toBeNull();
+    });
+
+    it.each([
+      ['CANCELADO', { estado: 'CANCELADO', clases: null, visible: false }],
+      ['REALIZADO', { estado: 'REALIZADO', clases: null, visible: false }],
+      ['dentro del cierre de ventas', { visible: false }],
+      ['agotado', { agotado: true }],
+    ] as [string, Partial<Ficha>][])('oculto con el vuelo %s', async (_nombre, cambio) => {
+      await abrir({ ...programado, ...cambio });
+      expect(boton()).toBeNull();
+    });
+
+    it('oculto en «No encontramos ese vuelo» y en el error de carga', async () => {
+      await abrir(new HttpErrorResponse({ status: 404 }));
+      expect(boton()).toBeNull();
+      TestBed.resetTestingModule();
+      await abrir(new HttpErrorResponse({ status: 500 }));
+      expect(boton()).toBeNull();
+    });
+  });
+
+  describe('sin «Buscar regreso» en ningún estado', () => {
     const regreso = () => el().querySelector('a.ficha__regreso');
     const miga = () => el().querySelector<HTMLAnchorElement>('a.miga');
     const estados = [
@@ -220,42 +271,70 @@ describe('FichaVuelo', () => {
     });
   });
 
-  describe('enlace de volver (U14)', () => {
+  describe('«Volver a recomendaciones»', () => {
+    const estadoDeLaMiga = () =>
+      fixture.debugElement.query(By.css('a.miga')).injector.get(RouterLink).state;
+
+    it.each(['/', '/vuelos?origen=c-1&pagina=2'])(
+      'el enlace lleva el origen de las recomendaciones (%s) en su estado',
+      async (origen) => {
+        await abrir(
+          programado,
+          { volverA: '/recomendaciones', origenRecomendaciones: origen },
+          'CLIENTE',
+        );
+        expect(el().querySelector('a.miga')?.getAttribute('href')).toBe('/recomendaciones');
+        expect(estadoDeLaMiga()).toEqual({ volverA: origen });
+      },
+    );
+
+    it('desde otra pantalla el enlace no lleva estado', async () => {
+      await abrir(programado, { volverA: '/noticias', origenRecomendaciones: '/' });
+      expect(estadoDeLaMiga()).toBeUndefined();
+    });
+
+    it('entrando directo tampoco lleva estado', async () => {
+      await abrir(programado, null);
+      expect(estadoDeLaMiga()).toBeUndefined();
+    });
+  });
+
+  describe('enlace de volver', () => {
     const miga = () => el().querySelector<HTMLAnchorElement>('a.miga');
 
-    it('A1.1: desde noticias dice «Volver a noticias» y conserva la página', async () => {
+    it('desde noticias dice «Volver a noticias» y conserva la página', async () => {
       await abrir(programado, { volverA: '/noticias?pagina=2' });
       expect(miga()?.textContent).toContain('Volver a noticias');
       expect(miga()?.getAttribute('href')).toBe('/noticias?pagina=2');
     });
 
-    it('A1.2: desde la búsqueda conserva criterios, orden y página', async () => {
+    it('desde la búsqueda conserva criterios, orden y página', async () => {
       const url = '/vuelos?origen=c-1&fechaDesde=2026-12-01&orden=PRECIO_ASC&pagina=2';
       await abrir(programado, { volverA: url }, 'CLIENTE');
       expect(miga()?.textContent).toContain('Volver a la búsqueda');
       expect(miga()?.getAttribute('href')).toBe(url);
     });
 
-    it('A1.3: desde el inicio dice «Volver al inicio» y lleva a /', async () => {
+    it('desde el inicio dice «Volver al inicio» y lleva a /', async () => {
       await abrir(programado, { volverA: '/' });
       expect(miga()?.textContent).toContain('Volver al inicio');
       expect(miga()?.getAttribute('href')).toBe('/');
     });
 
-    it('A1.4: desde la lista del administrador conserva filtros y página', async () => {
+    it('desde la lista del administrador conserva filtros y página', async () => {
       const url = '/admin/vuelos?estado=PROGRAMADO&desde=2026-12-01&hasta=2026-12-31&pagina=3';
       await abrir(programado, { volverA: url }, 'ADMINISTRADOR');
       expect(miga()?.textContent).toContain('Volver a la lista de vuelos');
       expect(miga()?.getAttribute('href')).toBe(url);
     });
 
-    it('A1.5: entrada directa de visitante o cliente: «Volver al inicio»', async () => {
+    it('entrada directa de visitante o cliente: «Volver al inicio»', async () => {
       await abrir(programado, null, null);
       expect(miga()?.textContent).toContain('Volver al inicio');
       expect(miga()?.getAttribute('href')).toBe('/');
     });
 
-    it('A1.6: entrada directa de administrador: lista de vuelos; root: inicio', async () => {
+    it('entrada directa de administrador: lista de vuelos; root: inicio', async () => {
       await abrir(programado, null, 'ADMINISTRADOR');
       expect(miga()?.textContent).toContain('Volver a la lista de vuelos');
       expect(miga()?.getAttribute('href')).toBe('/admin/vuelos');
@@ -265,7 +344,7 @@ describe('FichaVuelo', () => {
       expect(miga()?.getAttribute('href')).toBe('/');
     });
 
-    it('A1.7: «No encontramos ese vuelo» y el error conservan el origen', async () => {
+    it('«No encontramos ese vuelo» y el error conservan el origen', async () => {
       await abrir(new HttpErrorResponse({ status: 404 }), { volverA: '/noticias' });
       expect(el().querySelector('h1')?.textContent).toContain('No encontramos ese vuelo');
       expect(miga()?.textContent).toContain('Volver a noticias');

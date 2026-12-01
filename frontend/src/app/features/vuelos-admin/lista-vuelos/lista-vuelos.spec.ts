@@ -94,12 +94,22 @@ describe('ListaVuelos', () => {
     await fixture.whenStable();
   }
 
-  async function crear(movil = false, inicial: PaginaVuelos = pagina(variadas), url = '/') {
+  async function crear(
+    movil = false,
+    inicial: PaginaVuelos = pagina(variadas),
+    url = '/',
+    respuesta?: (filtros: unknown, numero: number) => Promise<PaginaVuelos>,
+    antes?: (router: Router) => void,
+  ) {
     listar.mockReset();
     cancelar.mockReset();
     ventas.mockReset();
     confirmarFm.mockReset();
-    listar.mockResolvedValue(inicial);
+    if (respuesta) {
+      listar.mockImplementation(respuesta);
+    } else {
+      listar.mockResolvedValue(inicial);
+    }
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -120,6 +130,7 @@ describe('ListaVuelos', () => {
         },
       ],
     });
+    antes?.(TestBed.inject(Router));
     await TestBed.inject(Router).navigateByUrl(url);
     fixture = TestBed.createComponent(ListaVuelos);
     await asentar();
@@ -200,7 +211,7 @@ describe('ListaVuelos', () => {
     expect(q('tr.fila--activa')).not.toBeNull();
   });
 
-  it('C1: PROGRAMADO sin ventas: «Editar vuelo», «Crear promoción», «Ver promociones», «Ver detalle» y «Cancelar vuelo»', async () => {
+  it('PROGRAMADO sin ventas: «Editar vuelo», «Crear promoción», «Ver promociones», «Ver detalle» y «Cancelar vuelo»', async () => {
     await crear();
     const opciones = await opcionesDelMenu(1011);
     expect(opciones.map((o) => o.textContent?.replace(/^[a-z_]+/, '').trim())).toEqual([
@@ -214,7 +225,7 @@ describe('ListaVuelos', () => {
     expect(opciones[2].getAttribute('href')).toBe('/admin/vuelos/1011/promociones');
   });
 
-  it('C1: PROGRAMADO con ventas: «Crear promoción», «Ver promociones», «Ver detalle» y «Cancelar por fuerza mayor»', async () => {
+  it('PROGRAMADO con ventas: «Crear promoción», «Ver promociones», «Ver detalle» y «Cancelar por fuerza mayor»', async () => {
     await crear(false, pagina([fila({ codigo: 1020, tieneVentas: true })]));
     const opciones = await opcionesDelMenu(1020);
     expect(opciones.map((o) => o.textContent?.replace(/^[a-z_]+/, '').trim())).toEqual([
@@ -237,7 +248,7 @@ describe('ListaVuelos', () => {
     );
   const textoDialogo = () => document.querySelector('mat-dialog-container')?.textContent ?? '';
 
-  it('B2.1: «Cancelar vuelo» abre el diálogo, envía la versión de la fila y muestra el resultado con la fila resaltada', async () => {
+  it('«Cancelar vuelo» abre el diálogo, envía la versión de la fila y muestra el resultado con la fila resaltada', async () => {
     const fila1011 = fila({
       codigo: 1011,
       version: 7,
@@ -270,7 +281,7 @@ describe('ListaVuelos', () => {
     expect(q('.celda-codigo')?.closest('tr')?.textContent).toContain('CANCELADO');
   });
 
-  it('B2.3: «Volver a la lista» no cancela', async () => {
+  it('«Volver a la lista» no cancela', async () => {
     await crear(false, pagina([fila({ codigo: 1011 })]));
     await opcionesDelMenu(1011);
     await clicEnOpcion('Cancelar vuelo');
@@ -280,7 +291,7 @@ describe('ListaVuelos', () => {
     expect(q('.resultado')).toBeNull();
   });
 
-  it('B2.7: VUELO_MODIFICADO muestra «El vuelo cambió, recarga» y «Recargar lista» vuelve a cargar', async () => {
+  it('VUELO_MODIFICADO muestra «El vuelo cambió, recarga» y «Recargar lista» vuelve a cargar', async () => {
     await crear(false, pagina([fila({ codigo: 1011 })]));
     cancelar.mockRejectedValue(
       new HttpErrorResponse({
@@ -339,7 +350,7 @@ describe('ListaVuelos', () => {
     enDialogo('Cancelar el vuelo')?.click();
   }
 
-  it('B4.1: «Cancelar por fuerza mayor» abre un solo diálogo con los conteos y el motivo', async () => {
+  it('«Cancelar por fuerza mayor» abre un solo diálogo con los conteos y el motivo', async () => {
     await crear(false, pagina([fila({ codigo: 1005, tieneVentas: true })]));
     ventas.mockResolvedValue(ventasFm);
     await opcionesDelMenu(1005);
@@ -351,7 +362,7 @@ describe('ListaVuelos', () => {
     expect(enDialogo('Cancelar el vuelo')?.disabled).toBe(true);
   });
 
-  it('F2.1: al cancelar con un motivo, muestra el aviso de resultado, recarga y no navega', async () => {
+  it('al cancelar con un motivo, muestra el aviso de resultado, recarga y no navega', async () => {
     const f = fila({ codigo: 1005, tieneVentas: true, version: 2 });
     await crear(false, pagina([f]));
     ventas.mockResolvedValue(ventasFm);
@@ -458,7 +469,7 @@ describe('ListaVuelos', () => {
     expect(opciones[0].textContent).toContain('Ver detalle');
   });
 
-  it('C1: la insignia «-X %» de la tabla es un enlace a las promociones del vuelo, con nombre accesible', async () => {
+  it('la insignia «-X %» de la tabla es un enlace a las promociones del vuelo, con nombre accesible', async () => {
     await crear();
     const enlace = qa('tr.mat-mdc-row')[2].querySelector<HTMLAnchorElement>('a.promo-enlace');
     expect(enlace?.getAttribute('href')).toBe('/admin/vuelos/1005/promociones');
@@ -467,7 +478,7 @@ describe('ListaVuelos', () => {
     expect(qa('tr.mat-mdc-row')[1].querySelector('a.promo-enlace')).toBeNull();
   });
 
-  it('C1: en las tarjetas móviles la insignia también es un enlace', async () => {
+  it('en las tarjetas móviles la insignia también es un enlace', async () => {
     await crear(true);
     const enlace = qa('li.tarjeta')[2].querySelector<HTMLAnchorElement>('a.promo-enlace');
     expect(enlace?.getAttribute('href')).toBe('/admin/vuelos/1005/promociones');
@@ -644,7 +655,48 @@ describe('ListaVuelos', () => {
     expect(q('.carga-error button')?.textContent).toContain('Reintentar');
   });
 
-  describe('filtros y página en la URL (U14, A1.8)', () => {
+  describe('página que no existe', () => {
+    /** Como el backend: pasada la última página, la lista llega vacía con el total real. */
+    const conTotal = (total: number) => (_filtros: unknown, numero: number) =>
+      Promise.resolve(
+        numero > Math.max(1, Math.ceil(total / 10))
+          ? pagina([], total, numero)
+          : pagina(variadas, total, numero),
+      );
+
+    it('pagina=99 con 26 vuelos pasa a la 3, conserva los filtros y no pinta un contador imposible', async () => {
+      await crear(false, pagina(variadas), '/?estado=PROGRAMADO&pagina=99', conTotal(26));
+      expect(TestBed.inject(Router).url).toBe('/?estado=PROGRAMADO&pagina=3');
+      expect(listar).toHaveBeenCalledTimes(2);
+      expect(q('.rango')?.textContent ?? texto()).toContain('Mostrando 21–26 de 26');
+      expect(texto()).not.toContain('de 26 vuelos · 99');
+    });
+
+    it('lista vacía con pagina=5: sin página en la URL y sin bucle', async () => {
+      await crear(false, pagina(variadas), '/?tipo=NACIONAL&pagina=5', conTotal(0));
+      expect(TestBed.inject(Router).url).toBe('/?tipo=NACIONAL');
+      expect(listar).toHaveBeenCalledTimes(2);
+    });
+
+    it('con una página válida no navega', async () => {
+      await crear(false, pagina(variadas), '/?pagina=3', conTotal(26));
+      expect(TestBed.inject(Router).url).toBe('/?pagina=3');
+      expect(listar).toHaveBeenCalledTimes(1);
+    });
+
+    it('la corrección usa replaceUrl: Atrás no vuelve a la página inexistente', async () => {
+      let navegar!: ReturnType<typeof vi.spyOn>;
+      await crear(false, pagina(variadas), '/?pagina=99', conTotal(26), (router) => {
+        navegar = vi.spyOn(router, 'navigate');
+      });
+      expect(navegar).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({ replaceUrl: true, queryParams: { pagina: '3' } }),
+      );
+    });
+  });
+
+  describe('filtros y página en la URL', () => {
     const URL_COMPLETA =
       '/?estado=PROGRAMADO&tipo=NACIONAL&origen=c-bog&destino=c-per&desde=2026-12-01&hasta=2026-12-31&pagina=3';
     const formulario = () =>
@@ -728,7 +780,7 @@ describe('ListaVuelos', () => {
       expect(listar).toHaveBeenLastCalledWith(FILTROS_VACIOS, 1);
     });
 
-    it('m6: «Aplicar» con los mismos filtros vuelve a consultar', async () => {
+    it('«Aplicar» con los mismos filtros vuelve a consultar', async () => {
       await crear(false, pagina(variadas), '/?estado=CANCELADO');
       expect(listar).toHaveBeenCalledTimes(1);
       q<HTMLButtonElement>('button[aria-controls="panel-filtros"]')?.click();
@@ -740,7 +792,7 @@ describe('ListaVuelos', () => {
       expect(TestBed.inject(Router).url).toBe('/?estado=CANCELADO');
     });
 
-    it('m6: «Aplicar» sin filtros ni cambios también vuelve a consultar', async () => {
+    it('«Aplicar» sin filtros ni cambios también vuelve a consultar', async () => {
       await crear();
       q<HTMLButtonElement>('button[aria-controls="panel-filtros"]')?.click();
       await asentar();
@@ -750,7 +802,7 @@ describe('ListaVuelos', () => {
       expect(listar).toHaveBeenLastCalledWith(FILTROS_VACIOS, 1);
     });
 
-    it('A3.7: los filtros de fecha siguen siendo escribibles y aceptan fechas pasadas', async () => {
+    it('los filtros de fecha siguen siendo escribibles y aceptan fechas pasadas', async () => {
       await crear();
       q<HTMLButtonElement>('button[aria-controls="panel-filtros"]')?.click();
       await asentar();
@@ -779,6 +831,7 @@ describe('ListaVuelos', () => {
     it('Atrás del navegador restablece filtros y formulario desde la URL', async () => {
       await crear(false, pagina(variadas), '/?estado=REALIZADO');
       const router = TestBed.inject(Router);
+      listar.mockResolvedValue(pagina(variadas, 26, 2));
       await router.navigateByUrl('/?tipo=NACIONAL&pagina=2');
       await asentar();
       expect(listar).toHaveBeenLastCalledWith({ ...FILTROS_VACIOS, tipo: 'NACIONAL' }, 2);

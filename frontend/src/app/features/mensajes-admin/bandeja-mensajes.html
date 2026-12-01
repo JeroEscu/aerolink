@@ -1,6 +1,6 @@
 <section class="contenedor">
   <h1 class="titulo-pagina">Mensajes</h1>
-  <p class="subtitulo-pagina">Mensajes de los clientes, del más antiguo al más reciente.</p>
+  <p class="subtitulo-pagina">{{ subtitulo() }}</p>
 
   <mat-button-toggle-group
     class="selector-pildora filtro"
@@ -55,10 +55,25 @@
       <ul class="mensajes" [class.mensajes--cargando]="cargando()">
         @for (fila of d.elementos; track fila.id) {
           <li>
-            <a class="fila" [routerLink]="rutaMensaje(fila.id)" [state]="estadoAbrir()">
+            <a
+              class="fila"
+              [class.fila--con-por]="fila.estado === 'RESPONDIDO'"
+              [routerLink]="rutaMensaje(fila.id)"
+              [state]="estadoAbrir()"
+            >
               <span class="fila__cliente">
-                <span class="fila__nombre">{{ fila.cliente.nombre }}</span>
-                <span class="fila__usuario">&#64;{{ fila.cliente.usuario }}</span>
+                <span class="fila__nombre" [attr.title]="fila.cliente.nombre">
+                  @for (parte of partes(fila.cliente.nombre); track $index) {
+                    @if (parte.larga) {
+                      <span class="palabra--larga">{{ parte.texto }}</span>
+                    } @else {
+                      <ng-container>{{ parte.texto }}</ng-container>
+                    }
+                  }
+                </span>
+                <span class="fila__usuario" [attr.title]="'@' + fila.cliente.usuario"
+                  >&#64;{{ fila.cliente.usuario }}</span
+                >
               </span>
               <time class="fila__fecha" [attr.datetime]="fila.fechaHora">{{
                 fecha(fila.fechaHora)
@@ -74,10 +89,6 @@
                     >
                     Respondido
                   </span>
-                  <span class="fila__por"
-                    >{{ fila.sinRespuesta ? 'Marcado como atendido por' : 'Respondido por' }}
-                    {{ fila.respondidoPor }}</span
-                  >
                 } @else {
                   <span class="insignia insignia--pendiente">
                     <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
@@ -87,6 +98,29 @@
                   </span>
                 }
               </span>
+              @if (fila.estado === 'RESPONDIDO') {
+                <span
+                  class="fila__por"
+                  [attr.title]="
+                    (fila.sinRespuesta ? 'Marcado como atendido por ' : 'Respondido por ') +
+                    fila.respondidoPor
+                  "
+                >
+                  @for (
+                    parte of partes(
+                      (fila.sinRespuesta ? 'Marcado como atendido por ' : 'Respondido por ') +
+                        fila.respondidoPor
+                    );
+                    track $index
+                  ) {
+                    @if (parte.larga) {
+                      <span class="palabra--larga">{{ parte.texto }}</span>
+                    } @else {
+                      <ng-container>{{ parte.texto }}</ng-container>
+                    }
+                  }
+                </span>
+              }
               <mat-icon class="fila__flecha" fontSet="material-symbols-outlined" aria-hidden="true"
                 >chevron_right</mat-icon
               >

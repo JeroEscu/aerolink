@@ -138,6 +138,30 @@
   font-weight: 700;
 }
 
+// Pantalla media: imagen y cuerpo arriba; precio y acción en una fila propia debajo.
+@media (min-width: 600px) and (max-width: 1023px) {
+  .tarjeta {
+    grid-template-columns: 160px minmax(0, 1fr);
+  }
+
+  .tarjeta__lado {
+    grid-column: 1 / -1;
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .precio {
+    min-width: 0;
+    max-width: 100%;
+    text-align: left;
+  }
+
+  .tarjeta__ver {
+    margin-top: 0;
+  }
+}
+
 // Móvil: columna con la imagen arriba, el precio y la acción debajo.
 @media (max-width: 599px) {
   .tarjeta {
@@ -154,6 +178,7 @@
 
   .tarjeta__lado {
     align-items: flex-start;
+    min-width: 0;
   }
 
   .precio {

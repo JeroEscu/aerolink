@@ -1,18 +1,20 @@
 <div class="acceso">
   <aside class="acceso__marca">
-    <img class="acceso__logo" src="logo.png" alt="Aerolink" />
-    <div class="acceso__mensaje">
-      <p class="acceso__titular">{{ titular() }}</p>
-      <p class="acceso__texto">{{ texto() }}</p>
-    </div>
-    <div class="acceso__ruta" aria-hidden="true">
-      <svg viewBox="0 0 400 200" focusable="false">
-        <path class="acceso__trazo" d="M 14 188 Q 190 -10 386 112" />
-        <circle class="acceso__origen" cx="14" cy="188" r="9" />
-        <circle class="acceso__destino" cx="386" cy="112" r="9" />
-      </svg>
-      <mat-icon class="acceso__avion" fontSet="material-symbols-outlined">flight</mat-icon>
-    </div>
+    <a class="acceso__enlace" routerLink="/" aria-label="Ir al inicio de Aerolink">
+      <img class="acceso__logo" src="logo.png" alt="" />
+      <div class="acceso__mensaje">
+        <p class="acceso__titular">{{ titular() }}</p>
+        <p class="acceso__texto">{{ texto() }}</p>
+      </div>
+      <div class="acceso__ruta" aria-hidden="true">
+        <svg viewBox="0 0 400 200" focusable="false">
+          <path class="acceso__trazo" d="M 14 188 Q 190 -10 386 112" />
+          <circle class="acceso__origen" cx="14" cy="188" r="9" />
+          <circle class="acceso__destino" cx="386" cy="112" r="9" />
+        </svg>
+        <mat-icon class="acceso__avion" fontSet="material-symbols-outlined">flight</mat-icon>
+      </div>
+    </a>
   </aside>
   <section class="acceso__formulario">
     <div class="acceso__contenido">

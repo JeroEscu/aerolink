@@ -15,6 +15,20 @@
   padding: 24px 16px 0;
 }
 
+// El enlace cubre el logotipo (móvil) o todo el panel (escritorio); conserva el aspecto del texto.
+.acceso__enlace {
+  display: inline-flex;
+  border-radius: var(--mat-sys-corner-small);
+  color: inherit;
+  cursor: pointer;
+  text-decoration: none;
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+  }
+}
+
 .acceso__logo {
   display: block;
   width: auto;
@@ -50,12 +64,24 @@
     position: relative;
     flex-direction: column;
     justify-content: flex-start;
-    padding: 48px;
+    padding: 0;
     background: linear-gradient(
       to bottom,
       var(--mat-sys-primary-container),
       var(--mat-sys-surface)
     );
+  }
+
+  .acceso__enlace {
+    box-sizing: border-box;
+    flex: 1 1 auto;
+    flex-direction: column;
+    padding: 48px;
+    border-radius: 0;
+
+    &:focus-visible {
+      outline-offset: -4px;
+    }
   }
 
   .acceso__logo {

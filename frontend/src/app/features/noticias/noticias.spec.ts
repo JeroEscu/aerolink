@@ -43,9 +43,17 @@ describe('Noticias', () => {
   const el = () => fixture.nativeElement as HTMLElement;
   const texto = () => (el().textContent ?? '').replace(/\s+/g, ' ');
 
-  async function abrir(inicial: PaginaNoticias | Error, url = '/') {
+  type Respuesta = (pagina: number, tipo: string | null) => Promise<PaginaNoticias>;
+
+  async function abrir(
+    inicial: PaginaNoticias | Error | Respuesta,
+    url = '/',
+    antes?: (router: Router) => void,
+  ) {
     listar.mockReset();
-    if (inicial instanceof Error) {
+    if (typeof inicial === 'function') {
+      listar.mockImplementation(inicial);
+    } else if (inicial instanceof Error) {
       listar.mockRejectedValue(inicial);
     } else {
       listar.mockResolvedValue(inicial);
@@ -53,6 +61,7 @@ describe('Noticias', () => {
     TestBed.configureTestingModule({
       providers: [provideRouter([]), { provide: NoticiasApiService, useValue: { listar } }],
     });
+    antes?.(TestBed.inject(Router));
     await TestBed.inject(Router).navigateByUrl(url);
     fixture = TestBed.createComponent(Noticias);
     await fixture.whenStable();
@@ -122,7 +131,9 @@ describe('Noticias', () => {
     await abrir(pagina([noticia({ id: 'a' })]), '/?tipo=otro');
     expect(listar).toHaveBeenCalledWith(1, null);
     expect(
-      botonesFiltro().find((b) => b.getAttribute('aria-checked') === 'true')?.textContent?.trim(),
+      botonesFiltro()
+        .find((b) => b.getAttribute('aria-checked') === 'true')
+        ?.textContent?.trim(),
     ).toBe('Todas');
   });
 
@@ -140,7 +151,7 @@ describe('Noticias', () => {
     expect(listar).toHaveBeenLastCalledWith(1, null);
   });
 
-  it('U14: el estado hacia la ficha incluye el tipo y la página', async () => {
+  it('el estado hacia la ficha incluye el tipo y la página', async () => {
     await abrir(pagina([noticia({ id: 'a' })], 27, 2), '/?tipo=avisos&pagina=2');
     const enlace = fixture.debugElement.query(By.css('a.tarjeta__ver'));
     expect(enlace.injector.get(RouterLink).state).toEqual({
@@ -148,7 +159,7 @@ describe('Noticias', () => {
     });
   });
 
-  it('U14: sin filtro ni página el estado es /noticias; solo con tipo, sin pagina', async () => {
+  it('sin filtro ni página el estado es /noticias; solo con tipo, sin pagina', async () => {
     await abrir(pagina([noticia({ id: 'a' })]));
     let enlace = fixture.debugElement.query(By.css('a.tarjeta__ver'));
     expect(enlace.injector.get(RouterLink).state).toEqual({ volverA: '/noticias' });
@@ -158,7 +169,7 @@ describe('Noticias', () => {
     expect(enlace.injector.get(RouterLink).state).toEqual({ volverA: '/noticias?tipo=vuelos' });
   });
 
-  it('U14: un valor no válido de pagina se trata como la 1', async () => {
+  it('un valor no válido de pagina se trata como la 1', async () => {
     for (const url of ['/?pagina=abc', '/?pagina=0', '/?pagina=-3', '/?pagina=2.5']) {
       TestBed.resetTestingModule();
       await abrir(pagina([noticia({ id: 'a' })], 27), url);
@@ -205,5 +216,57 @@ describe('Noticias', () => {
     el().querySelector<HTMLButtonElement>('.carga-error button')?.click();
     await esperar();
     expect(el().querySelectorAll('app-tarjeta-noticia').length).toBe(1);
+  });
+
+  describe('página que no existe', () => {
+    /** Como el backend: pasada la última página, la lista llega vacía con el total real. */
+    const conTotal =
+      (total: number): Respuesta =>
+      (numero) =>
+        Promise.resolve(
+          numero > Math.max(1, Math.ceil(total / 10))
+            ? pagina([], total, numero)
+            : pagina([noticia({ id: 'a' })], total, numero),
+        );
+
+    it('pagina=99 con 26 noticias pasa a la 3, reemplaza la URL y no pinta un contador imposible', async () => {
+      await abrir(conTotal(26), '/?pagina=99');
+      const router = TestBed.inject(Router);
+      expect(router.url).toBe('/?pagina=3');
+      expect(listar).toHaveBeenCalledTimes(2);
+      expect(listar).toHaveBeenLastCalledWith(3, null);
+      expect(texto()).toContain('Mostrando 21–26 de 26');
+      expect(texto()).not.toContain('de 26 · 99');
+    });
+
+    it('conserva el filtro por tipo al corregir', async () => {
+      await abrir(conTotal(26), '/?tipo=promociones&pagina=99');
+      expect(TestBed.inject(Router).url).toBe('/?tipo=promociones&pagina=3');
+      expect(listar).toHaveBeenLastCalledWith(3, 'PROMOCION');
+    });
+
+    it('lista vacía con pagina=5: sin página en la URL, sin bucle', async () => {
+      await abrir(conTotal(0), '/?tipo=avisos&pagina=5');
+      expect(TestBed.inject(Router).url).toBe('/?tipo=avisos');
+      expect(listar).toHaveBeenCalledTimes(2);
+      expect(el().querySelector('.vacio')).not.toBeNull();
+    });
+
+    it('con una página válida no navega', async () => {
+      await abrir(conTotal(26), '/?pagina=3');
+      expect(TestBed.inject(Router).url).toBe('/?pagina=3');
+      expect(listar).toHaveBeenCalledTimes(1);
+    });
+
+    it('la corrección usa replaceUrl: Atrás no vuelve a la página inexistente', async () => {
+      let navegar!: ReturnType<typeof vi.spyOn>;
+      await abrir(conTotal(26), '/?pagina=99', (router) => {
+        navegar = vi.spyOn(router, 'navigate');
+      });
+      expect(navegar).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({ replaceUrl: true, queryParams: { pagina: 3 } }),
+      );
+    });
   });
 });

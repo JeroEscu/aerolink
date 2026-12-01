@@ -127,6 +127,12 @@
   font-weight: 700;
 }
 
+.ficha__accion {
+  display: flex;
+  justify-content: flex-start;
+  margin: 24px 0 96px;
+}
+
 .tenue {
   color: var(--mat-sys-on-surface-variant);
 }
@@ -158,5 +164,15 @@
 
   .clases__precio {
     font-size: 16px;
+  }
+
+  // Barra inferior (64 px) y las dos burbujas fijas (2 × 56 px y 12 px entre ellas): el botón del
+  // final de la ficha debe quedar por encima de ellas aunque se desplace hasta el fondo.
+  .ficha__accion {
+    margin-bottom: 128px;
+
+    a {
+      width: 100%;
+    }
   }
 }

@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router, RouterLink } from '@angular/router';
+import { By } from '@angular/platform-browser';
 import { AvisoRecomendaciones } from './aviso-recomendaciones';
 
 describe('AvisoRecomendaciones', () => {
@@ -28,5 +29,32 @@ describe('AvisoRecomendaciones', () => {
     expect(el.textContent).not.toContain('¡Tienes recomendaciones nuevas!');
     expect(el.querySelector('app-aviso')?.getAttribute('role')).toBe('status');
     expect(el.querySelector('a')?.getAttribute('href')).toBe('/recomendaciones');
+  });
+
+  it('el botón lleva en el estado la URL actual, también tras cambiar parámetros', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: 'vuelos', children: [] },
+          { path: '', children: [] },
+        ]),
+      ],
+    });
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/vuelos?origen=c-1&pagina=2');
+    const fixture = TestBed.createComponent(AvisoRecomendaciones);
+    fixture.detectChanges();
+    const enlace = () => fixture.debugElement.query(By.css('a'));
+    expect(enlace().injector.get(RouterLink).state).toEqual({
+      volverA: '/vuelos?origen=c-1&pagina=2',
+    });
+
+    await router.navigateByUrl('/vuelos?origen=c-2');
+    fixture.detectChanges();
+    expect(enlace().injector.get(RouterLink).state).toEqual({ volverA: '/vuelos?origen=c-2' });
+
+    await router.navigateByUrl('/');
+    fixture.detectChanges();
+    expect(enlace().injector.get(RouterLink).state).toEqual({ volverA: '/' });
   });
 });

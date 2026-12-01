@@ -19,7 +19,7 @@ La aplicación distingue tres tipos de usuario: **cliente**, **administrador** y
 ## En línea
 
 - Backend: https://aerolink-api-5689.onrender.com/api (estado en `/api/salud`).
-- URL del frontend: pendiente de publicar.
+- URL del frontend: https://aerolink-ak3.pages.dev
 
 ## Tecnologías
 

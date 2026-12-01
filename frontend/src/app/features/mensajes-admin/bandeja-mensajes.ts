@@ -16,6 +16,9 @@ import { RUTA_MENSAJES_ADMIN, rutaMensajeAdmin } from '../../core/rutas';
 /** Pestaña de la bandeja en la URL (`?estado=respondidos`); sin valor son los pendientes. */
 type Pestana = 'pendientes' | 'respondidos';
 
+/** Desde esta cantidad de letras una palabra se aísla para recortarse con «…» si no cabe. */
+const PALABRA_LARGA = 14;
+
 const ESTADO_DE: Record<Pestana, EstadoMensaje> = {
   pendientes: 'PENDIENTE',
   respondidos: 'RESPONDIDO',
@@ -23,7 +26,9 @@ const ESTADO_DE: Record<Pestana, EstadoMensaje> = {
 
 /**
  * Bandeja de mensajes del administrador (HU-29, `HU29-V1`, `V2`, `V7`): dos pestañas excluyentes,
- * Pendientes y Respondidos, del más antiguo al más reciente, 10 por página. Pestaña y página van
+ * 10 por página. Los pendientes van del más antiguo al más reciente (por la fecha del mensaje) y
+ * los respondidos del más reciente al más antiguo (por la fecha de la atención; la fecha que muestra
+ * cada fila sigue siendo la del mensaje). Pestaña y página van
  * en la URL (`?estado=respondidos&pagina=N`), como en noticias; un valor no válido es Pendientes o
  * la página 1.
  */
@@ -54,6 +59,12 @@ export class BandejaMensajes {
   protected readonly cargando = signal(true);
   protected readonly error = signal<string | null>(null);
 
+  protected readonly subtitulo = computed(() =>
+    this.pestana() === 'respondidos'
+      ? 'Mensajes respondidos, del más reciente al más antiguo.'
+      : 'Mensajes de los clientes, del más antiguo al más reciente.',
+  );
+
   protected readonly rango = computed(() => {
     const d = this.datos();
     if (d === null || d.total === 0) {
@@ -61,7 +72,9 @@ export class BandejaMensajes {
     }
     const inicio = (d.pagina - 1) * d.tamano + 1;
     const fin = Math.min(d.pagina * d.tamano, d.total);
-    return `Mostrando ${inicio}–${fin} de ${d.total} · más antiguos primero`;
+    const orden =
+      this.pestana() === 'respondidos' ? 'más recientes primero' : 'más antiguos primero';
+    return `Mostrando ${inicio}–${fin} de ${d.total} · ${orden}`;
   });
 
   /** Estado de la navegación al mensaje abierto: la URL de esta bandeja con su pestaña y página. */
@@ -91,6 +104,36 @@ export class BandejaMensajes {
 
   protected rutaMensaje(id: string): string {
     return rutaMensajeAdmin(id);
+  }
+
+  /**
+   * Parte un texto en tramos de texto normal y palabras largas. Las normales siguen como texto
+   * (con sus espacios, para que el nombre accesible se lea completo y el recorte a dos líneas
+   * ponga «…» al final); solo la palabra más ancha que la columna va aparte, para recortarse con
+   * «…» sin partirse.
+   */
+  protected partes(texto: string | null): { texto: string; larga: boolean }[] {
+    const partes: { texto: string; larga: boolean }[] = [];
+    let normal = '';
+    (texto ?? '')
+      .split(/\s+/)
+      .filter((p) => p !== '')
+      .forEach((palabra, i) => {
+        const espacio = i > 0 ? ' ' : '';
+        if (palabra.length >= PALABRA_LARGA) {
+          if (normal + espacio !== '') {
+            partes.push({ texto: normal + espacio, larga: false });
+          }
+          partes.push({ texto: palabra, larga: true });
+          normal = '';
+        } else {
+          normal += espacio + palabra;
+        }
+      });
+    if (normal !== '') {
+      partes.push({ texto: normal, larga: false });
+    }
+    return partes;
   }
 
   protected fecha(iso: string): string {

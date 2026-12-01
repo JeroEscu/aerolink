@@ -1,4 +1,9 @@
 <section class="contenedor">
+  <a class="miga" [routerLink]="enlaceVolver">
+    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_left</mat-icon>
+    Volver
+  </a>
+
   <div class="cabecera">
     <div>
       <h1 class="titulo-pagina" tabindex="-1" #encabezado>Recomendaciones</h1>
@@ -36,9 +41,7 @@
   }
 
   @if (mostrarSinNovedad()) {
-    <app-aviso class="novedad" tipo="informacion"
-      >No hay vuelos nuevos para recomendarte</app-aviso
-    >
+    <app-aviso class="novedad" tipo="informacion">No hay vuelos nuevos para recomendarte</app-aviso>
   }
 
   @if (datos(); as d) {

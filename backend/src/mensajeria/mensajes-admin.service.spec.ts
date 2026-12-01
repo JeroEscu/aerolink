@@ -127,12 +127,14 @@ const fila = (n: number, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-describe('MensajesAdminService.bandeja (MS5)', () => {
+describe('MensajesAdminService.bandeja', () => {
   it('por defecto trae PENDIENTE, página 1, del más antiguo al más reciente', async () => {
     const { servicio, sentencias } = crear({ total: 12, bandeja: [fila(1)] });
     const pagina = await servicio.bandeja({});
     const consulta = sentencias.find((s) => s.texto.includes('LIMIT'))!;
-    expect(consulta.texto).toContain('ORDER BY m.fecha_hora ASC');
+    expect(consulta.texto).toContain(
+      'ORDER BY m.fecha_hora ASC, m.id_mensaje ASC',
+    );
     expect(consulta.parametros).toEqual(['PENDIENTE', 10, 0]);
     expect(pagina).toEqual({
       elementos: [
@@ -162,11 +164,15 @@ describe('MensajesAdminService.bandeja (MS5)', () => {
     const pagina = await servicio.bandeja({ estado: 'RESPONDIDO', pagina: 2 });
     const consulta = sentencias.find((s) => s.texto.includes('LIMIT'))!;
     expect(consulta.parametros).toEqual(['RESPONDIDO', 10, 10]);
+    expect(consulta.texto).toContain(
+      'ORDER BY r.fecha_hora DESC, m.id_mensaje DESC',
+    );
+    expect(consulta.texto).not.toContain('m.fecha_hora ASC');
     expect(pagina.elementos[0].respondidoPor).toBe('Luis Mora');
     expect(pagina.pagina).toBe(2);
   });
 
-  it('una marca sale con `sinRespuesta` y el nombre de quien marcó (MS7)', async () => {
+  it('una marca sale con `sinRespuesta` y el nombre de quien marcó', async () => {
     const { servicio } = crear({
       total: 1,
       bandeja: [
@@ -232,7 +238,7 @@ describe('MensajesAdminService.abrir', () => {
   });
 });
 
-describe('MensajesAdminService.responder (MS3)', () => {
+describe('MensajesAdminService.responder', () => {
   it('actualiza con UPDATE condicionado, inserta la respuesta y envía el correo', async () => {
     const { servicio, sentencias, enviar } = crear({ mensaje: respondida });
     const resultado = await servicio.responder('a1', ID, {
@@ -324,7 +330,7 @@ const marcada = filaMuro({
   apellidos: 'Mora',
 });
 
-describe('MensajesAdminService.marcar (MS7)', () => {
+describe('MensajesAdminService.marcar', () => {
   it('actualiza condicionado, inserta una respuesta de contenido nulo y no envía correo', async () => {
     const { servicio, sentencias, enviar } = crear({ mensaje: marcada });
     const resultado = await servicio.marcar('a1', ID);

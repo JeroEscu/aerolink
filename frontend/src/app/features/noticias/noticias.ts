@@ -8,6 +8,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { Aviso } from '../../compartido/aviso/aviso';
 import { PaginadorNumerado } from '../../compartido/paginador-numerado/paginador-numerado';
 import { mensajeDeError } from '../../core/errores/error-api';
+import { paginaCorregida } from '../../core/paginacion/pagina-corregida';
 import { PaginaNoticias } from '../../core/modelos/noticia';
 import { NoticiasApiService } from '../../core/noticias/noticias-api.service';
 import { RUTA_NOTICIAS } from '../../core/rutas';
@@ -24,7 +25,8 @@ import { TarjetaNoticia } from './tarjeta-noticia/tarjeta-noticia';
  * Noticias públicas (HU-25, CU-28): filtro por tipo, contador, lista de tarjetas de solo lectura
  * de la más reciente a la más antigua, 10 por página. La vigencia la decide el backend. El filtro
  * y la página van en la URL (`?tipo=vuelos|promociones|avisos&pagina=N`): Atrás, recargar y el
- * enlace de volver de la ficha los conservan; un valor no válido es Todas o la página 1 (U14).
+ * enlace de volver de la ficha los conservan; un valor no válido es Todas o la página 1. Si la
+ * página pedida no existe, se reemplaza en la URL por la última (o por la 1 si no hay noticias).
  */
 @Component({
   selector: 'app-noticias',
@@ -70,7 +72,7 @@ export class Noticias {
     return `Mostrando ${inicio}–${fin} de ${d.total} · más recientes primero`;
   });
 
-  /** Estado de la navegación hacia la ficha: la URL de esta página con filtro y página (U14). */
+  /** Estado de la navegación hacia la ficha: la URL de esta página con filtro y página. */
   protected readonly estadoFicha = computed(() => ({
     volverA: this.router.serializeUrl(
       this.router.createUrlTree([RUTA_NOTICIAS], {
@@ -97,19 +99,32 @@ export class Noticias {
 
   protected async cargar(): Promise<void> {
     const solicitud = ++this.solicitud;
+    let corrigiendo = false;
     this.cargando.set(true);
     this.error.set(null);
     try {
       const datos = await this.api.listar(this.pagina(), tipoDeFiltro(this.filtro()));
       if (solicitud === this.solicitud) {
-        this.datos.set(datos);
+        const corregida = paginaCorregida(this.pagina(), datos.total, datos.tamano);
+        if (corregida !== null) {
+          // La página no existe: no se pinta y la URL pasa a la última, sin dejar rastro en Atrás.
+          corrigiendo = true;
+          void this.router.navigate([], {
+            relativeTo: this.ruta,
+            queryParams: { pagina: corregida > 1 ? corregida : null },
+            queryParamsHandling: 'merge',
+            replaceUrl: true,
+          });
+        } else {
+          this.datos.set(datos);
+        }
       }
     } catch (err) {
       if (solicitud === this.solicitud) {
         this.error.set(mensajeDeError(err));
       }
     } finally {
-      if (solicitud === this.solicitud) {
+      if (solicitud === this.solicitud && !corrigiendo) {
         this.cargando.set(false);
         if (this.enfocarAlCargar) {
           this.enfocarAlCargar = false;
