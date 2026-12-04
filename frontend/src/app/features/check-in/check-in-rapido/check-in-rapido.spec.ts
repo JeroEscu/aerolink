@@ -54,9 +54,8 @@ describe('CheckInRapido (HU23-V1, HU23-V2)', () => {
     expect(el().querySelector('label[for="check-in-documento"]')?.textContent).toContain(
       'Número de documento',
     );
-    expect(texto()).toContain(
-      'Puede ser el documento de cualquiera de los viajeros de la reserva.',
-    );
+    expect(texto()).toContain('Una letra y 6 números.');
+    expect(texto()).toContain('Cualquiera de tu reserva.');
     expect(continuar().textContent).toContain('Continuar');
     expect(el().querySelector('img')?.getAttribute('alt')).toBe('');
   });

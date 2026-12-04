@@ -50,9 +50,9 @@ function rutaDe(v: VueloContinuacion): string {
 }
 
 /**
- * Viajeros de un vuelo del carrito (`HU17-V6`, `V7`, N1, N2): una página por cada ítem seleccionado, en
+ * Viajeros de un vuelo del carrito (`HU17-V6`, `V7`): una página por cada ítem seleccionado, en
  * el orden del carrito, con «Vuelo k de n», un bloque por pasajero, «Usar mis datos» en el primero y
- * «Usar los mismos viajeros del vuelo NNNN» por cada vuelo anterior con la misma cantidad de pasajeros.
+ * «Usar los mismos del vuelo NNNN» por cada vuelo anterior con la misma cantidad de pasajeros.
  * «Continuar» valida en el servidor con la ruta de la 017 y pasa al vuelo siguiente o al paso final.
  * Los viajeros viven solo en memoria (`RecorridoCarritoService`): sin ellos (recarga) vuelve al carrito.
  */
@@ -108,7 +108,7 @@ export class ViajerosCarrito {
       : `Ingresa los viajeros de este vuelo. Después seguirás con el vuelo ${siguiente.codigo}.`;
   });
 
-  /** Vuelos anteriores con la misma cantidad de pasajeros y viajeros ya guardados (N2). */
+  /** Vuelos anteriores con la misma cantidad de pasajeros y viajeros ya guardados. */
   protected readonly reutilizables = computed(() => {
     this.recorrido.viajeros();
     return this.recorrido.vuelosReutilizables(this.paso() - 1);
@@ -150,7 +150,7 @@ export class ViajerosCarrito {
     const cotizacion = this.recorrido.cotizacion();
     const paso = pasoDeUrl(params);
     if (cotizacion === null || paso === null || paso > cotizacion.vuelos.length) {
-      // Recarga o enlace directo: no se guardó nada (N6); se vuelve al carrito.
+      // Recarga o enlace directo: no se guardó nada; se vuelve al carrito.
       await this.router.navigateByUrl(RUTA_CARRITO, { replaceUrl: true });
       return;
     }
@@ -222,7 +222,7 @@ export class ViajerosCarrito {
     }
   }
 
-  /** «Usar los mismos viajeros del vuelo NNNN»: copia los datos y deja la insignia (N2). */
+  /** «Usar los mismos del vuelo NNNN»: copia los datos y deja la insignia. */
   protected usarLosMismos(origen: VueloContinuacion): void {
     const lista = this.viajeros();
     const guardados = this.recorrido.viajerosDe(origen.idItem);

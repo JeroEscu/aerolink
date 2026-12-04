@@ -10,7 +10,7 @@ import { rutaFichaVuelo } from '../../../core/rutas';
 const TIPOS: Record<TipoNoticia, { texto: string; icono: string }> = {
   VUELO: { texto: 'Nuevo vuelo', icono: 'flight' },
   PROMOCION: { texto: 'Promoción', icono: 'sell' },
-  CANCELACION: { texto: 'Cancelación por fuerza mayor', icono: 'block' },
+  CANCELACION: { texto: 'Cancelado', icono: 'block' },
 };
 
 /**

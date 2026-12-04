@@ -111,8 +111,8 @@ export class ConfirmarCarrito {
 
   protected readonly ayudaTotal = computed(() =>
     (this.cotizacion()?.vuelos.length ?? 0) > 1
-      ? 'Suma de los vuelos, con los precios por tiquete ya con promoción.'
-      : 'Precio por tiquete ya con promoción.',
+      ? 'Suma de los vuelos, con los precios por tiquete.'
+      : 'Precio por tiquete.',
   );
 
   private solicitud = 0;

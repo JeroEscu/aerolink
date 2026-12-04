@@ -76,6 +76,16 @@ describe('FiltrosBusqueda', () => {
     expect(texto(el().querySelector('.filtros__limpiar')!)).toBe(' Limpiar filtros ');
   });
 
+  it('la etiqueta del campo de código invita a escribirlo y la píldora sigue siendo «Código del vuelo»', async () => {
+    await crear();
+    caja('Código del vuelo').querySelector<HTMLButtonElement>('.filtro__boton')!.click();
+    await asentar();
+    expect(texto(panel()!.querySelector('label[for="filtro-codigo"]')!)).toBe(
+      'Ingresa el código del vuelo',
+    );
+    expect(nombresDeCajas()).toContain('Código del vuelo');
+  });
+
   it('con conCodigo=false no hay caja de «Código del vuelo»', async () => {
     await crear(CRITERIOS_VACIOS, false);
     expect(nombresDeCajas()).toEqual(['Hora', 'Precio', 'Clase', 'Tipo de vuelo', 'Duración']);

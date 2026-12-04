@@ -10,7 +10,7 @@ export interface ErrorPendiente {
 }
 
 /**
- * Estado del recorrido del carrito (plan 018 §8.4), solo en memoria (N6, RNF-12): la continuación
+ * Estado del recorrido del carrito (plan 018 §8.4), solo en memoria (RNF-12): la continuación
  * (los vuelos elegidos con su cotización) y los viajeros ya validados de cada vuelo. Si la página se
  * recarga queda vacío y las pantallas del recorrido mandan de vuelta al carrito; no se cobra ni
  * se crea nada.
@@ -57,7 +57,7 @@ export class RecorridoCarritoService {
 
   /**
    * Vuelos anteriores al paso `indice` (desde 0) que ya tienen viajeros guardados y la misma
-   * cantidad de pasajeros: los que ofrece «Usar los mismos viajeros del vuelo NNNN» (N2).
+   * cantidad de pasajeros: los que ofrece «Usar los mismos del vuelo NNNN».
    */
   vuelosReutilizables(indice: number): VueloContinuacion[] {
     const c = this.cotizacion();

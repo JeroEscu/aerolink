@@ -11,7 +11,7 @@ export interface OpcionFiltro {
 
 export const OPCIONES_FILTRO: OpcionFiltro[] = [
   { valor: 'todas', texto: 'Todas' },
-  { valor: 'vuelos', texto: 'Nuevos vuelos' },
+  { valor: 'vuelos', texto: 'Nuevos' },
   { valor: 'promociones', texto: 'Promociones' },
   { valor: 'avisos', texto: 'Avisos' },
 ];

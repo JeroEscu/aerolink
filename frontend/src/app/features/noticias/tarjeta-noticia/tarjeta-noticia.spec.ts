@@ -86,7 +86,7 @@ describe('TarjetaNoticia', () => {
         motivo: 'Cierre del aeropuerto por tormentas.',
       }),
     );
-    expect(el().querySelector('.tipo')?.textContent).toContain('Cancelación por fuerza mayor');
+    expect(el().querySelector('.tipo')?.textContent).toContain('Cancelado');
     expect(el().querySelector('.motivo')?.textContent).toContain('Motivo');
     expect(el().querySelector('.motivo')?.textContent).toContain('Cierre del aeropuerto');
     expect(el().querySelector('.precio')).toBeNull();

@@ -49,7 +49,7 @@
           <mat-icon fontSet="material-symbols-outlined" aria-hidden="true"
             >airplane_ticket</mat-icon
           >
-          Check-in online
+          Check-in
         </a>
       } @else if (checkinCompleto()) {
         <button
@@ -59,7 +59,7 @@
           (click)="pasabordos.emit()"
         >
           <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">download</mat-icon>
-          Descargar pasabordo
+          Pasabordo
         </button>
       }
       @if (pendiente()) {

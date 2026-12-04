@@ -58,7 +58,7 @@ export interface PedidoReserva {
 }
 
 /**
- * Etiqueta derivada de una reserva o compra (L4); REALIZADA y CANCELADA_AEROLINEA llegan con la 019,
+ * Etiqueta derivada de una reserva o compra; REALIZADA y CANCELADA_AEROLINEA llegan con la 019,
  * ELIGE_SOLUCION y REEMBOLSADA_AUTOMATICAMENTE con la 020.
  */
 export type EtiquetaReserva =
@@ -227,7 +227,7 @@ export interface ReservaLista {
   venceHoy: boolean;
 }
 
-/** Un viajero con el check-in confirmado, para «Descargar pasabordo» (`HU23-V13`). */
+/** Un viajero con el check-in confirmado, para «Pasabordo» (`HU23-V13`). */
 export interface PasabordoCompra {
   idTiquete: string;
   nombre: string;
@@ -236,8 +236,8 @@ export interface PasabordoCompra {
 }
 
 /**
- * Check-in de una compra (plan 022 §6.8): `DISPONIBLE` muestra «Check-in online»; `NO_HABILITADO`, la
- * fecha de apertura; `COMPLETO`, «Descargar pasabordo»; `NO_APLICA`, nada (ventana cerrada o vuelo cancelado).
+ * Check-in de una compra (plan 022 §6.8): `DISPONIBLE` muestra «Check-in»; `NO_HABILITADO`, la
+ * fecha de apertura; `COMPLETO`, «Pasabordo»; `NO_APLICA`, nada (ventana cerrada o vuelo cancelado).
  */
 export interface CheckinCompra {
   estado: 'DISPONIBLE' | 'NO_HABILITADO' | 'COMPLETO' | 'NO_APLICA';
@@ -257,7 +257,7 @@ export interface CompraLista {
   clase: ClaseVuelo;
   pasajeros: number;
   total: string;
-  /** Faltan más de 1 hora para la salida (L2); falso en ELIGE_SOLUCION */
+  /** Faltan más de 1 hora para la salida; falso en ELIGE_SOLUCION */
   cancelable: boolean;
   /** PAGADA, o ELIGE_SOLUCION si el vuelo se canceló y aún puede elegir (020) */
   etiqueta: EtiquetaCompra;

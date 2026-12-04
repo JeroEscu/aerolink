@@ -108,8 +108,8 @@ export class ConfirmarReserva {
 
   protected readonly ayudaTotal = computed(() =>
     (this.cotizacion()?.vuelos.length ?? 0) > 1
-      ? 'Suma de los dos vuelos, con los precios por tiquete ya con promoción.'
-      : 'Precios por tiquete ya con promoción.',
+      ? 'Suma de los dos vuelos, con los precios por tiquete.'
+      : 'Precios por tiquete.',
   );
 
   private solicitud = 0;
