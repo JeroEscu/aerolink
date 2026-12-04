@@ -171,6 +171,7 @@ describe('ConfirmarReserva (HU-15, R3)', () => {
     expect(texto(filas[0])).toContain('Cédula de ciudadanía · 1088254763');
     expect(texto(filas[1])).toContain('Pasaporte · PE084512');
     expect(texto(el().querySelector('.total')!)).toContain('Total de la reserva$420.000');
+    expect(el().querySelector('.total__ayuda')).toBeNull();
     expect(texto(el().querySelector('.confirmar__contenido')!)).toContain('Editar viajeros');
   });
 
@@ -306,7 +307,7 @@ describe('ConfirmarReserva (HU-15, R3)', () => {
     await asentar();
   });
 
-  describe('R3.6: el precio cambió (clarificación 2)', () => {
+  describe('el precio cambió', () => {
     const nueva: Cotizacion = {
       vuelos: [
         vuelo(1001, 'Pereira', 'Bogotá', {

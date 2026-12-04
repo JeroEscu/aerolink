@@ -109,12 +109,6 @@ export class ConfirmarCarrito {
       : 'Confirmar la reserva';
   });
 
-  protected readonly ayudaTotal = computed(() =>
-    (this.cotizacion()?.vuelos.length ?? 0) > 1
-      ? 'Suma de los vuelos, con los precios por tiquete.'
-      : 'Precio por tiquete.',
-  );
-
   private solicitud = 0;
 
   constructor() {
@@ -123,7 +117,7 @@ export class ConfirmarCarrito {
 
   private async iniciar(): Promise<void> {
     if (!this.recorrido.estanTodosLosViajeros()) {
-      // Recarga o enlace directo: los viajeros no se guardan (N6), se vuelve al carrito.
+      // Recarga o enlace directo: los viajeros no se guardan, se vuelve al carrito.
       await this.router.navigateByUrl(RUTA_CARRITO, { replaceUrl: true });
       return;
     }
@@ -148,7 +142,7 @@ export class ConfirmarCarrito {
     void this.router.navigate([RUTA_CARRITO_VIAJEROS], { queryParams: { paso: 1 } });
   }
 
-  /** «Completar el pago»: lleva al pago con estos vuelos y viajeros; todavía no se crea nada (N3). */
+  /** «Completar el pago»: lleva al pago con estos vuelos y viajeros; todavía no se crea nada. */
   protected completarPago(): void {
     const c = this.cotizacion();
     if (c === null || this.confirmando()) {
