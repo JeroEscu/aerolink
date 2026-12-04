@@ -294,12 +294,7 @@ export class NoticiasService {
         return {
           id: f.id_noticia,
           tipo: f.tipo,
-          titulo: tituloVisibleNoticia(
-            f.tipo,
-            f.origen,
-            f.destino,
-            f.codigo_vuelo,
-          ),
+          titulo: tituloVisibleNoticia(f.tipo, f.origen, f.destino),
           codigoVuelo: f.codigo_vuelo,
           tipoVuelo: f.tipo_vuelo,
           origen: f.origen,

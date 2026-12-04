@@ -15,10 +15,11 @@
         {{ tipo().texto }}
       </span>
       <span class="neutra">Vuelo {{ noticia().codigoVuelo }}</span>
-      <span class="neutra">{{ noticia().tipoVuelo === 'NACIONAL' ? 'Nacional' : 'Internacional' }}</span>
+      <span class="neutra">{{
+        noticia().tipoVuelo === 'NACIONAL' ? 'Nacional' : 'Internacional'
+      }}</span>
     </p>
     <h2 class="tarjeta__titulo">{{ noticia().titulo }}</h2>
-    <p class="tarjeta__ruta">{{ noticia().origen }} → {{ noticia().destino }}</p>
     <p class="tarjeta__detalle">{{ detalle() }}</p>
 
     @if (esAviso()) {

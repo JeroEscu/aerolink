@@ -125,14 +125,12 @@ describe('motivoDeContenidoCancelacion (019, plan §3.1)', () => {
   });
 });
 
-describe('tituloVisibleNoticia (023, D1)', () => {
+describe('tituloVisibleNoticia', () => {
   it.each([
     [TipoNoticia.VUELO, 'Nuevo vuelo Pereira → Cartagena'],
     [TipoNoticia.PROMOCION, 'Promoción Pereira → Cartagena'],
-    [TipoNoticia.CANCELACION, 'Vuelo 1040 cancelado por fuerza mayor'],
+    [TipoNoticia.CANCELACION, 'Vuelo Pereira → Cartagena cancelado'],
   ])('%s', (tipo, esperado) => {
-    expect(tituloVisibleNoticia(tipo, 'Pereira', 'Cartagena', 1040)).toBe(
-      esperado,
-    );
+    expect(tituloVisibleNoticia(tipo, 'Pereira', 'Cartagena')).toBe(esperado);
   });
 });

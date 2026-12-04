@@ -331,7 +331,7 @@ describe('NoticiasService', () => {
         ]);
       const { servicio } = crear(query);
       const [n] = (await servicio.listar(1)).elementos;
-      expect(n.titulo).toBe('Vuelo 1040 cancelado por fuerza mayor');
+      expect(n.titulo).toBe('Vuelo Pereira → Cartagena cancelado');
       expect(n.precio).toBeNull();
       expect(n.motivo).toBe(motivo);
     });

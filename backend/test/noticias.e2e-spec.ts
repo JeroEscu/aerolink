@@ -391,7 +391,7 @@ describe('Noticias (e2e, CU-28, HU-25)', () => {
       expect(n).toMatchObject({
         tipo: 'CANCELACION',
         codigoVuelo: v.codigo,
-        titulo: `Vuelo ${v.codigo} cancelado por fuerza mayor`,
+        titulo: 'Vuelo Pereira → Bogotá cancelado',
         precio: null,
         motivo: 'Cierre del aeropuerto por tormenta',
       });

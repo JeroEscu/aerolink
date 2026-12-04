@@ -82,15 +82,14 @@ export function motivoDeContenidoCancelacion(contenido: string): string | null {
 }
 
 /**
- * Título que ve el público (HU25-V1, D1): se arma al leer, sin tocar el título
- * guardado. «Nuevo vuelo Origen → Destino», «Promoción Origen → Destino» o el
- * de la cancelación por fuerza mayor.
+ * Título que ve el público: se arma al leer, sin tocar el título
+ * guardado. «Nuevo vuelo Origen → Destino», «Promoción Origen → Destino» o
+ * «Vuelo Origen → Destino cancelado».
  */
 export function tituloVisibleNoticia(
   tipo: TipoNoticia,
   origen: string,
   destino: string,
-  codigoVuelo: number,
 ): string {
   switch (tipo) {
     case TipoNoticia.VUELO:
@@ -98,6 +97,6 @@ export function tituloVisibleNoticia(
     case TipoNoticia.PROMOCION:
       return `Promoción ${origen} → ${destino}`;
     case TipoNoticia.CANCELACION:
-      return tituloNoticiaCancelacion(codigoVuelo);
+      return `Vuelo ${origen} → ${destino} cancelado`;
   }
 }

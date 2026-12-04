@@ -14,9 +14,9 @@ const TIPOS: Record<TipoNoticia, { texto: string; icono: string }> = {
 };
 
 /**
- * Tarjeta de una noticia (`HU25-V1`): imagen, insignias, título, ruta, salida con zona,
+ * Tarjeta de una noticia: imagen, insignias, título (que ya trae la ruta), salida con zona,
  * publicación y, según el tipo, el precio de económica o el motivo de la cancelación. Es de
- * presentación: la página le pasa la noticia y el estado de navegación hacia la ficha (U14).
+ * presentación: la página le pasa la noticia y el estado de navegación hacia la ficha.
  */
 @Component({
   selector: 'app-tarjeta-noticia',
