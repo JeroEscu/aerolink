@@ -85,3 +85,8 @@
   gap: 8px;
   margin-top: 16px;
 }
+
+// Bajo 600 px las píldoras no se ven: el botón «Filtrar por» del padre abre el panel.
+:host(.filtro-host--oculto) {
+  display: none;
+}

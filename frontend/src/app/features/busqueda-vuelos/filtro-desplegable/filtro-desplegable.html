@@ -4,7 +4,6 @@
     type="button"
     class="filtro__boton"
     cdkOverlayOrigin
-    #origen="cdkOverlayOrigin"
     aria-haspopup="dialog"
     [attr.aria-expanded]="abierto()"
     (click)="alternar()"
@@ -28,7 +27,7 @@
 
 <ng-template
   cdkConnectedOverlay
-  [cdkConnectedOverlayOrigin]="origen"
+  [cdkConnectedOverlayOrigin]="origenPanel()"
   [cdkConnectedOverlayOpen]="abierto()"
   [cdkConnectedOverlayPositions]="posiciones"
   [cdkConnectedOverlayViewportMargin]="16"

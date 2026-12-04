@@ -44,9 +44,20 @@
   flex-direction: column;
 }
 
-@media (max-width: 599px) {
-  .filtros__cajas {
-    flex-basis: 100%;
-    order: 3;
-  }
+// Bajo 600 px las píldoras no se ven: quedan «Filtrar por» y «Limpiar filtros».
+.filtros__cajas--ocultas {
+  display: none;
+}
+
+.filtros__boton {
+  min-height: 44px;
+}
+
+.filtros__opcion {
+  flex: 1 1 auto;
+}
+
+.filtros__marca {
+  display: inline-flex;
+  align-items: center;
 }

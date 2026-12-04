@@ -1,5 +1,8 @@
-import { Component, signal } from '@angular/core';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { CdkOverlayOrigin } from '@angular/cdk/overlay';
+import { Component, signal, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
 import { FiltroDesplegable } from './filtro-desplegable';
 
 @Component({
@@ -135,5 +138,100 @@ describe('FiltroDesplegable', () => {
 
   it('sin valor no hay «×»', () => {
     expect(raiz().querySelector('.filtro__quitar')).toBeNull();
+  });
+});
+
+@Component({
+  imports: [FiltroDesplegable, CdkOverlayOrigin],
+  template: `
+    <button #filtrar cdkOverlayOrigin type="button" id="filtrar">Filtrar por</button>
+    <app-filtro-desplegable
+      etiqueta="Precio"
+      [origenMovil]="origen() ?? null"
+      (aplicar)="eventos.push('aplicar')"
+      (descartar)="eventos.push('descartar')"
+    >
+      <input id="campo" aria-label="Precio máximo" />
+    </app-filtro-desplegable>
+  `,
+})
+class AnfitrionMovil {
+  readonly origen = viewChild('filtrar', { read: CdkOverlayOrigin });
+  readonly desplegable = viewChild.required(FiltroDesplegable);
+  readonly eventos: string[] = [];
+}
+
+describe('FiltroDesplegable con el ancho de móvil', () => {
+  let fixture: ComponentFixture<AnfitrionMovil>;
+  const panel = () => document.querySelector<HTMLElement>('.cdk-overlay-container .filtro__panel');
+  const filtrar = () =>
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('#filtrar')!;
+
+  async function estabilizar(): Promise<void> {
+    for (let i = 0; i < 3; i++) {
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+  }
+
+  function montar(movil: boolean) {
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: BreakpointObserver,
+          useValue: { observe: () => of({ matches: movil, breakpoints: {} }) },
+        },
+      ],
+    });
+    fixture = TestBed.createComponent(AnfitrionMovil);
+  }
+
+  afterEach(() => fixture.destroy());
+
+  it('abrir() abre el panel anclado al botón «Filtrar por»', async () => {
+    montar(true);
+    await estabilizar();
+    fixture.componentInstance.desplegable().abrir();
+    await estabilizar();
+    expect(panel()).not.toBeNull();
+    const caja = panel()!.getBoundingClientRect();
+    const origen = filtrar().getBoundingClientRect();
+    expect(Math.abs(caja.top - origen.bottom)).toBeLessThan(40);
+  });
+
+  it('al aplicar y al cerrar, el foco vuelve al botón «Filtrar por»', async () => {
+    montar(true);
+    await estabilizar();
+    fixture.componentInstance.desplegable().abrir();
+    await estabilizar();
+    Array.from(panel()!.querySelectorAll('button'))
+      .find((b) => b.textContent?.trim() === 'Aplicar')!
+      .click();
+    await estabilizar();
+    expect(panel()).toBeNull();
+    expect(document.activeElement).toBe(filtrar());
+
+    fixture.componentInstance.desplegable().abrir();
+    await estabilizar();
+    panel()!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }),
+    );
+    await estabilizar();
+    expect(panel()).toBeNull();
+    expect(fixture.componentInstance.eventos).toEqual(['aplicar', 'descartar']);
+    expect(document.activeElement).toBe(filtrar());
+  });
+
+  it('en escritorio el foco vuelve a la píldora aunque haya un origen móvil', async () => {
+    montar(false);
+    await estabilizar();
+    fixture.componentInstance.desplegable().abrir();
+    await estabilizar();
+    Array.from(panel()!.querySelectorAll('button'))
+      .find((b) => b.textContent?.trim() === 'Aplicar')!
+      .click();
+    await estabilizar();
+    const pildora = (fixture.nativeElement as HTMLElement).querySelector('.filtro__boton');
+    expect(document.activeElement).toBe(pildora);
   });
 });

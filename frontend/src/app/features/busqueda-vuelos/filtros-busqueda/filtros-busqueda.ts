@@ -1,9 +1,15 @@
-import { Component, computed, effect, input, output } from '@angular/core';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { CdkOverlayOrigin } from '@angular/cdk/overlay';
+import { Component, computed, effect, inject, input, output, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
 import { MatFormField, MatPrefix, MatSuffix } from '@angular/material/form-field';
+import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
+import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatRadioButton, MatRadioGroup } from '@angular/material/radio';
+import { map } from 'rxjs';
 import {
   CRITERIOS_VACIOS,
   CriteriosBusqueda,
@@ -32,11 +38,12 @@ function textoPrecio(minimo: number | null, maximo: number | null): string | nul
 }
 
 /**
- * «Filtrar por» de la búsqueda (`HU14-V2`, `HU14-V4`): las cajas de hora, precio, clase, duración y,
+ * «Filtrar por» de la búsqueda: las cajas de hora, precio, clase, duración y,
  * si `conTipo`, tipo de vuelo y, si `conCodigo`, código del vuelo, y «Limpiar filtros». Cada caja tiene su borrador;
  * `criterios` (lo que hay en la URL) los restaura cada vez que cambia. Al aplicar o quitar una caja
  * emite `aplicar` con todos los filtros juntos; el padre decide qué hacer con ellos. «Limpiar
- * filtros» emite `limpiarTodo`: qué se quita lo decide el padre (Clarificación 8 de la 013).
+ * filtros» emite `limpiarTodo`: qué se quita lo decide el padre. Bajo 600 px las píldoras se ocultan y
+ * «Filtrar por» es un botón con un menú; elegir una opción abre el recuadro de esa caja.
  */
 @Component({
   selector: 'app-filtros-busqueda',
@@ -44,11 +51,16 @@ function textoPrecio(minimo: number | null, maximo: number | null): string | nul
     ReactiveFormsModule,
     MatButton,
     MatFormField,
+    MatIcon,
     MatInput,
+    MatMenu,
+    MatMenuItem,
+    MatMenuTrigger,
     MatPrefix,
     MatRadioButton,
     MatRadioGroup,
     MatSuffix,
+    CdkOverlayOrigin,
     FiltroDesplegable,
   ],
   templateUrl: './filtros-busqueda.html',
@@ -64,6 +76,51 @@ export class FiltrosBusqueda {
 
   readonly aplicar = output<FiltrosAplicados>();
   readonly limpiarTodo = output<void>();
+
+  protected readonly movil = toSignal(
+    inject(BreakpointObserver)
+      .observe('(max-width: 599px)')
+      .pipe(map((estado) => estado.matches)),
+    { initialValue: false },
+  );
+  /** El botón «Filtrar por» de móvil: el origen de los paneles. */
+  protected readonly origenMovil = viewChild('botonFiltrar', { read: CdkOverlayOrigin });
+
+  private readonly cajaHora = viewChild<FiltroDesplegable>('cajaHora');
+  private readonly cajaPrecio = viewChild<FiltroDesplegable>('cajaPrecio');
+  private readonly cajaClase = viewChild<FiltroDesplegable>('cajaClase');
+  private readonly cajaTipo = viewChild<FiltroDesplegable>('cajaTipo');
+  private readonly cajaDuracion = viewChild<FiltroDesplegable>('cajaDuracion');
+  private readonly cajaCodigo = viewChild<FiltroDesplegable>('cajaCodigo');
+  private cajaPendiente: CajaFiltro | null = null;
+
+  /** Las opciones del menú de móvil: una por caja visible. */
+  protected readonly opciones = computed(() => {
+    const todas: { caja: CajaFiltro; nombre: string }[] = [
+      { caja: 'hora', nombre: 'Hora' },
+      { caja: 'precio', nombre: 'Precio' },
+      { caja: 'clase', nombre: 'Clase' },
+      { caja: 'tipo', nombre: 'Tipo de vuelo' },
+      { caja: 'duracion', nombre: 'Duración' },
+      { caja: 'codigo', nombre: 'Código del vuelo' },
+    ];
+    return todas.filter(
+      (o) => (o.caja !== 'tipo' || this.conTipo()) && (o.caja !== 'codigo' || this.conCodigo()),
+    );
+  });
+
+  protected readonly activos = computed(() => {
+    const etiquetas = this.etiquetas();
+    return this.opciones().filter((o) => etiquetas[o.caja] !== null).length;
+  });
+
+  protected readonly nombreBoton = computed(() => {
+    const n = this.activos();
+    if (n === 0) {
+      return 'Filtrar por';
+    }
+    return `Filtrar por, ${n} ${n === 1 ? 'filtro activo' : 'filtros activos'}`;
+  });
 
   /** Borrador de cada panel. */
   protected readonly filtros = new FormGroup({
@@ -132,6 +189,27 @@ export class FiltrosBusqueda {
       case 'codigo':
         f.codigo.setValue(c.codigo === null ? '' : String(c.codigo));
         break;
+    }
+  }
+
+  /** Se eligió una opción del menú: el recuadro se abre cuando el menú termina de cerrarse. */
+  protected elegirOpcion(caja: CajaFiltro): void {
+    this.cajaPendiente = caja;
+  }
+
+  protected alCerrarMenu(): void {
+    const caja = this.cajaPendiente;
+    this.cajaPendiente = null;
+    if (caja !== null) {
+      const cajas: Record<CajaFiltro, FiltroDesplegable | undefined> = {
+        hora: this.cajaHora(),
+        precio: this.cajaPrecio(),
+        clase: this.cajaClase(),
+        tipo: this.cajaTipo(),
+        duracion: this.cajaDuracion(),
+        codigo: this.cajaCodigo(),
+      };
+      cajas[caja]?.abrir();
     }
   }
 
