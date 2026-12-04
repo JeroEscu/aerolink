@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { MatButton } from '@angular/material/button';
+import { MatButton, MatIconButton } from '@angular/material/button';
 import {
   MatDialogActions,
   MatDialogClose,
@@ -13,13 +13,22 @@ import { RUTA_INICIAR_SESION, RUTA_REGISTRO } from '../../../core/rutas';
 import { SesionService } from '../../../core/sesion/sesion.service';
 
 /**
- * Diálogo del visitante al pulsar «Reservar» (`HU15-V3`): «Iniciar sesión», «Crear cuenta» o
- * «Cancelar». Antes de ir a la otra pantalla guarda la URL del resumen (con vuelos, pasajeros y
- * clases) en `SesionService.volverTrasEntrar`: al entrar como cliente se vuelve a ella (plan §9.2).
+ * Diálogo del visitante al pulsar «Reservar» o «Agregar al carrito»: «Iniciar sesión», «Crear
+ * cuenta» o «Cancelar» (con texto desde 600 px; bajo ese ancho, un botón de icono arriba a la
+ * derecha). Antes de ir a la otra pantalla guarda la URL del resumen (con vuelos, pasajeros y
+ * clases) en `SesionService.volverTrasEntrar`: al entrar como cliente se vuelve a ella.
  */
 @Component({
   selector: 'app-dialogo-pedir-sesion',
-  imports: [MatButton, MatDialogActions, MatDialogClose, MatDialogContent, MatDialogTitle, MatIcon],
+  imports: [
+    MatButton,
+    MatDialogActions,
+    MatDialogClose,
+    MatDialogContent,
+    MatDialogTitle,
+    MatIcon,
+    MatIconButton,
+  ],
   templateUrl: './dialogo-pedir-sesion.html',
   styleUrl: './dialogo-pedir-sesion.scss',
 })
