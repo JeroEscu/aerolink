@@ -46,6 +46,7 @@ import { RUTA_BUSCAR_VUELOS, RUTA_INICIO, RUTA_NOTICIAS, rutaFichaVuelo } from '
 import { RecomendacionesApiService } from '../../core/recomendaciones/recomendaciones-api.service';
 import { mostrarAvisosDeSesion } from '../../core/sesion/avisos-sesion';
 import { SesionService } from '../../core/sesion/sesion.service';
+import { parametrosDeUrl } from '../../core/vuelos/criterios-url';
 import { mensajeFueraDeRango, rangoFechasVuelo } from '../../core/vuelos/horizonte';
 import {
   esModoViaje,
@@ -63,12 +64,13 @@ function fechaDeIso(iso: string): Date | null {
 }
 
 /**
- * Inicio público (AP-V1): buscador del flujo 1 (U15), los 6 vuelos más recientes y enlaces a la
- * búsqueda y a las noticias. Es el mismo para todos los roles. El buscador pide todos los campos
- * (origen, destino, fecha o salida y regreso, pasajeros) y abre `/vuelos?viaje=SOLO_IDA|IDA_Y_VUELTA`
- * con sus parámetros. Los errores aparecen solo al pulsar «Buscar vuelos», en una línea bajo cada
- * campo, y el foco va al primero. Si el inicio se abre con `?viaje=…` («Modificar búsqueda»), el
- * formulario aparece precargado. «Ver todos los vuelos» lleva al flujo 2.
+ * Inicio público: buscador del flujo 1, los 6 vuelos más recientes y enlaces a la búsqueda y a las
+ * noticias. Es el mismo para todos los roles. «Ida y vuelta» pide origen, destino, salida, regreso y
+ * pasajeros, y abre `/vuelos?viaje=IDA_Y_VUELTA` con sus parámetros. «Solo ida» no obliga a nada: con
+ * origen, destino y fecha abre `/vuelos?viaje=SOLO_IDA`; con alguno vacío abre la búsqueda general
+ * (`/vuelos`) solo con lo que se llenó. Los errores aparecen solo al pulsar «Buscar vuelos», en una
+ * línea bajo cada campo, y el foco va al primero. Si el inicio se abre con `?viaje=…` («Modificar
+ * búsqueda»), el formulario aparece precargado. «Ver todos los vuelos» lleva a la búsqueda general.
  */
 @Component({
   selector: 'app-inicio',
@@ -118,19 +120,19 @@ export class Inicio {
   protected readonly rutaNoticias = RUTA_NOTICIAS;
   protected readonly maxPasajeros = MAX_PASAJEROS;
 
-  /** Primer y último día elegibles: hoy en Colombia y 365 días más (U13). */
+  /** Primer y último día elegibles: hoy en Colombia y 365 días más. */
   protected readonly rango = rangoFechasVuelo();
   protected readonly mensajeRango = mensajeFueraDeRango(this.rango.max);
 
   protected readonly formulario = new FormGroup({
     tipoViaje: new FormControl<TipoViaje>('SOLO_IDA', { nonNullable: true }),
-    /** Solo ida: un día exacto, obligatorio */
-    fecha: new FormControl<Date | null>(null, Validators.required),
+    /** Solo ida: un día exacto, opcional */
+    fecha: new FormControl<Date | null>(null),
     /** Ida y vuelta: las dos fechas son obligatorias */
     ida: new FormControl<Date | null>(null, Validators.required),
     regreso: new FormControl<Date | null>(null, Validators.required),
   });
-  /** Se pulsó «Buscar vuelos» al menos una vez: solo entonces se muestran los errores (U15). */
+  /** Se pulsó «Buscar vuelos» al menos una vez: solo entonces se muestran los errores. */
   protected readonly intentado = signal(false);
   /** Errores de los campos de fecha: solo tras intentar buscar. */
   protected readonly errorAlBuscar: ErrorStateMatcher = {
@@ -148,15 +150,15 @@ export class Inicio {
       ? ida
       : this.rango.min;
   });
-  /** Id de ciudad; vacío = sin elegir (el inicio no ofrece «Cualquier…»). */
+  /** Id de ciudad; vacío = sin elegir (en «Solo ida» se ofrece «Cualquier…»). */
   protected readonly origen = signal('');
   protected readonly destino = signal('');
   protected readonly pasajeros = signal(1);
   protected readonly errorOrigen = computed(() =>
-    this.intentado() && this.origen() === '' ? 'Elige el origen' : '',
+    this.intentado() && this.idaYVuelta() && this.origen() === '' ? 'Elige el origen' : '',
   );
   protected readonly errorDestino = computed(() =>
-    this.intentado() && this.destino() === '' ? 'Elige el destino' : '',
+    this.intentado() && this.idaYVuelta() && this.destino() === '' ? 'Elige el destino' : '',
   );
 
   protected readonly ciudades = signal<Ciudad[]>([]);
@@ -168,7 +170,7 @@ export class Inicio {
   private avisoPedido = false;
 
   constructor() {
-    // Tras crear la cuenta de cliente, aviso de una sola vez (HU-1.7).
+    // Tras crear la cuenta de cliente, aviso de una sola vez.
     mostrarAvisosDeSesion();
     this.aplicarModo('SOLO_IDA');
     this.formulario.controls.tipoViaje.valueChanges
@@ -183,7 +185,7 @@ export class Inicio {
     });
     this.precargar();
     void this.cargar();
-    // Aviso de recomendaciones (HU-27): solo el cliente lo pide, una vez; un fallo no muestra nada.
+    // Aviso de recomendaciones: solo el cliente lo pide, una vez; un fallo no muestra nada.
     effect(() => {
       if (this.sesion.rol() !== 'CLIENTE' || this.avisoPedido) {
         return;
@@ -245,7 +247,7 @@ export class Inicio {
     this.aplicarModo(modo);
   }
 
-  /** Dentro del horizonte de U13; si no, se descarta. */
+  /** Dentro del horizonte de fechas; si no, se descarta. */
   private fechaPermitida(iso: string): Date | null {
     const fecha = fechaDeIso(iso);
     return fecha !== null && fecha >= this.rango.min && fecha <= this.rango.max ? fecha : null;
@@ -281,17 +283,23 @@ export class Inicio {
   }
 
   /**
-   * «Buscar vuelos»: con algún campo vacío o inválido no navega, muestra los errores y lleva el foco
-   * al primero (m4). Si todo está completo, abre `/vuelos` en el flujo 1 con el tipo de viaje, la
-   * ruta, las fechas (días exactos) y los pasajeros en la URL.
+   * «Buscar vuelos». «Ida y vuelta» con algún campo vacío o inválido no navega, muestra los errores y
+   * lleva el foco al primero; completo, abre `/vuelos` en el flujo 1. «Solo ida» solo se detiene ante
+   * una fecha fuera del rango; con los tres campos llenos abre el flujo 1 y, si falta alguno, la
+   * búsqueda general con lo que haya.
    */
   protected buscar(): void {
     this.intentado.set(true);
-    if (this.formulario.invalid || this.origen() === '' || this.destino() === '') {
+    const incompleto = this.origen() === '' || this.destino() === '';
+    if (this.formulario.invalid || (this.idaYVuelta() && incompleto)) {
       afterNextRender(
         () => enfocarPrimerInvalido(this.anfitrion.nativeElement.querySelector('form.buscador')!),
         { injector: this.injector },
       );
+      return;
+    }
+    if (!this.idaYVuelta() && (incompleto || this.formulario.controls.fecha.value === null)) {
+      this.buscarEnGeneral();
       return;
     }
     const tipoViaje = this.modo();
@@ -326,7 +334,26 @@ export class Inicio {
     void this.router.navigate([RUTA_BUSCAR_VUELOS], { queryParams });
   }
 
-  /** Estado de la navegación hacia la ficha: el inicio (U14). */
+  /** «Solo ida» con campos vacíos: búsqueda general con origen, destino, pasajeros y el día elegido. */
+  private buscarEnGeneral(): void {
+    const fecha = this.formulario.controls.fecha.value;
+    const dia = fecha instanceof Date ? fechaAIso(fecha) : '';
+    const queryParams = parametrosDeUrl(
+      {
+        ...CRITERIOS_VACIOS,
+        origen: this.origen(),
+        destino: this.destino(),
+        pasajeros: this.pasajeros(),
+        fechaDesde: dia,
+        fechaHasta: dia,
+      },
+      'SALIDA',
+      1,
+    );
+    void this.router.navigate([RUTA_BUSCAR_VUELOS], { queryParams });
+  }
+
+  /** Estado de la navegación hacia la ficha: el inicio. */
   protected readonly estadoFicha = { volverA: RUTA_INICIO };
 
   protected ficha(codigo: number): string {
