@@ -1,15 +1,13 @@
 import { TestBed } from '@angular/core/testing';
-import { vi } from 'vitest';
 import { CheckInApiService } from '../../../core/check-in/check-in-api.service';
 import { resumenCheckin, viajeroCheckin } from '../../../core/check-in/check-in-prueba';
 import { EstadoResumenCheckin } from '../../../core/check-in/check-in.modelos';
 import { EstadoCheckin } from '../../../core/check-in/estado-check-in.service';
 import { avisoDeEstado, FlujoCheckin } from './flujo-check-in';
 
-describe('FlujoCheckin (HU23-V3, V8, V9, V6, V7)', () => {
+describe('FlujoCheckin', () => {
   let estado: EstadoCheckin;
   let fixture: ReturnType<typeof TestBed.createComponent<FlujoCheckin>>;
-  const buscarOtra = vi.fn();
 
   const el = () => fixture.nativeElement as HTMLElement;
   const texto = () => (el().textContent ?? '').replace(/\s+/g, ' ');
@@ -24,21 +22,20 @@ describe('FlujoCheckin (HU23-V3, V8, V9, V6, V7)', () => {
   async function montar(parcial: Parameters<typeof resumenCheckin>[0] = {}): Promise<void> {
     estado.abrir(resumenCheckin(parcial));
     fixture = TestBed.createComponent(FlujoCheckin);
-    fixture.componentInstance.buscarOtra.subscribe(buscarOtra);
     await asentar();
   }
 
   beforeEach(() => {
-    buscarOtra.mockReset();
     TestBed.configureTestingModule({
       providers: [EstadoCheckin, { provide: CheckInApiService, useValue: {} }],
     });
     estado = TestBed.inject(EstadoCheckin);
   });
 
-  it('paso 1: «Paso 1 de 2 · Iniciar check-in», un solo h1, el resumen del vuelo y el código de reserva', async () => {
+  it('paso 1: sin indicador de avance, un solo h1, el resumen del vuelo y el código de reserva', async () => {
     await montar();
-    expect(texto()).toContain('Paso 1 de 2 · Iniciar check-in');
+    expect(texto()).not.toContain('Paso 1 de 2');
+    expect(el().querySelector('.avance')).toBeNull();
     expect(el().querySelectorAll('h1')).toHaveLength(1);
     expect(el().querySelector('h1')?.textContent).toContain('Check-in online');
     expect(texto()).toContain('Marca a los viajeros que harán el check-in.');
@@ -49,18 +46,17 @@ describe('FlujoCheckin (HU23-V3, V8, V9, V6, V7)', () => {
     expect(texto()).toContain('10:30 · Pereira, UTC-5');
     expect(texto()).toContain('Código de reserva');
     expect(texto()).toContain('R000123');
-    expect(el().querySelectorAll('.avance__segmento--hecho')).toHaveLength(1);
     // El foco inicial va al título.
     expect(document.activeElement).toBe(el().querySelector('h1'));
   });
 
-  it('paso 2: dos segmentos hechos y «Revisa las sillas asignadas y confirma.»', async () => {
+  it('paso 2: sin indicador de avance y «Revisa las sillas asignadas y confirma.»', async () => {
     await montar();
     estado.alIniciar({ token: 't2', viajeros: [viajeroCheckin({ silla: '14C' })] }, ['t1']);
     await asentar();
-    expect(texto()).toContain('Paso 2 de 2 · Confirmar check-in');
+    expect(texto()).not.toContain('Paso 2 de 2');
     expect(texto()).toContain('Revisa las sillas asignadas y confirma.');
-    expect(el().querySelectorAll('.avance__segmento--hecho')).toHaveLength(2);
+    expect(el().querySelector('.avance__segmento')).toBeNull();
     expect(el().querySelector('app-paso-sillas')).not.toBeNull();
   });
 
@@ -113,7 +109,7 @@ describe('FlujoCheckin (HU23-V3, V8, V9, V6, V7)', () => {
       'El vuelo 1032 fue cancelado, así que no hay check-in.',
     ],
   ] as const)(
-    '%s: aviso con su título y texto, sin pasos, sin viajeros y con «Buscar otra reserva»',
+    '%s: aviso con su título y texto, sin pasos, sin viajeros y sin «Buscar otra reserva»',
     async (estadoResumen, titulo, detalle) => {
       await montar({ estado: estadoResumen as EstadoResumenCheckin, viajeros: [] });
       expect(texto()).toContain(titulo);
@@ -121,15 +117,11 @@ describe('FlujoCheckin (HU23-V3, V8, V9, V6, V7)', () => {
       expect(el().querySelector('.avance')).toBeNull();
       expect(el().querySelector('app-paso-viajeros')).toBeNull();
       expect(el().querySelector('app-resumen-vuelo-checkin')).not.toBeNull();
-      const otra = Array.from(el().querySelectorAll('button')).find((b) =>
-        b.textContent?.includes('Buscar otra reserva'),
-      )!;
-      otra.click();
-      expect(buscarOtra).toHaveBeenCalledTimes(1);
+      expect(texto()).not.toContain('Buscar otra reserva');
     },
   );
 
-  it('cada caso usa su icono y su tipo de aviso (HU23-V8, V9)', () => {
+  it('cada caso usa su icono y su tipo de aviso', () => {
     const r = (e: EstadoResumenCheckin) => avisoDeEstado(resumenCheckin({ estado: e }));
     expect(r('NO_HABILITADO')).toMatchObject({ tipo: 'informacion', icono: 'schedule' });
     expect(r('CERRADO')).toMatchObject({ tipo: 'aviso', icono: 'event_busy' });
@@ -148,10 +140,5 @@ describe('FlujoCheckin (HU23-V3, V8, V9, V6, V7)', () => {
     expect(texto()).toContain('Descargar pasabordo');
     expect(texto()).not.toContain('Iniciar check-in');
     expect(el().querySelector('.avance')).toBeNull();
-  });
-
-  it('en el identificado no hay «Buscar otra reserva»', async () => {
-    await montar({ modalidad: 'IDENTIFICADO' });
-    expect(texto()).not.toContain('Buscar otra reserva');
   });
 });

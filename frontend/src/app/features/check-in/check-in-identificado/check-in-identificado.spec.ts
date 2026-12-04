@@ -5,6 +5,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
 import { CheckInApiService } from '../../../core/check-in/check-in-api.service';
 import { resumenCheckin, viajeroCheckin } from '../../../core/check-in/check-in-prueba';
+import { EstadoCheckin } from '../../../core/check-in/estado-check-in.service';
 import { CheckInIdentificado } from './check-in-identificado';
 
 const ID = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b';
@@ -16,7 +17,7 @@ function errorApi(estado: number, codigo: string, mensaje: string): HttpErrorRes
   });
 }
 
-describe('CheckInIdentificado (HU23-V11, V17)', () => {
+describe('CheckInIdentificado', () => {
   const abrirCompra = vi.fn();
   const iniciar = vi.fn();
   let harness: RouterTestingHarness;
@@ -48,14 +49,15 @@ describe('CheckInIdentificado (HU23-V11, V17)', () => {
     });
   });
 
-  it('pide la compra por su id y muestra el flujo en el paso 1 con un enlace a Mis viajes', async () => {
+  it('pide la compra por su id y muestra el flujo en el paso 1 con «Volver» a Mis viajes', async () => {
     abrirCompra.mockResolvedValue(resumenCheckin({ modalidad: 'IDENTIFICADO' }));
     await abrir();
     expect(abrirCompra).toHaveBeenCalledWith(ID);
-    expect(texto()).toContain('Paso 1 de 2 · Iniciar check-in');
+    expect(texto()).not.toContain('Paso 1 de 2');
     expect(texto()).not.toContain('Buscar otra reserva');
-    const volver = el().querySelector<HTMLAnchorElement>('a.enlace-flecha')!;
-    expect(volver.textContent).toContain('Mis viajes');
+    const volver = el().querySelector<HTMLAnchorElement>('a.miga')!;
+    expect(volver.textContent).toContain('Volver');
+    expect(volver.textContent).not.toContain('Mis viajes');
     expect(volver.getAttribute('href')).toBe('/mis-viajes?pestana=compras');
     expect(el().querySelectorAll('h1')).toHaveLength(1);
   });
@@ -102,10 +104,10 @@ describe('CheckInIdentificado (HU23-V11, V17)', () => {
     reintentar.click();
     await asentar();
     expect(abrirCompra).toHaveBeenCalledTimes(2);
-    expect(texto()).toContain('Paso 1 de 2 · Iniciar check-in');
+    expect(texto()).not.toContain('Paso 1 de 2');
   });
 
-  it('con un estado no disponible muestra el aviso en lugar de la lista (no hay «Buscar otra reserva»)', async () => {
+  it('con un estado no disponible muestra el aviso en lugar de la lista', async () => {
     abrirCompra.mockResolvedValue(
       resumenCheckin({ modalidad: 'IDENTIFICADO', estado: 'CERRADO', viajeros: [] }),
     );
@@ -130,6 +132,30 @@ describe('CheckInIdentificado (HU23-V11, V17)', () => {
     await asentar();
     expect(abrirCompra).toHaveBeenCalledTimes(2);
     expect(texto()).toContain('Tu check-in se venció. Busca tu reserva otra vez.');
-    expect(texto()).toContain('Paso 1 de 2 · Iniciar check-in');
+    expect(texto()).not.toContain('Paso 1 de 2');
+  });
+
+  it('en el paso 2, «Volver» es un botón que regresa al paso 1', async () => {
+    abrirCompra.mockResolvedValue(resumenCheckin({ modalidad: 'IDENTIFICADO' }));
+    await abrir();
+    const estado = harness.routeDebugElement!.injector.get(EstadoCheckin);
+    estado.alIniciar({ token: 't2', viajeros: [viajeroCheckin({ silla: '14C' })] }, ['t1']);
+    await asentar();
+    expect(el().querySelector('a.miga')).toBeNull();
+    el().querySelector<HTMLButtonElement>('button.miga')!.click();
+    await asentar();
+    expect(estado.paso()).toBe(1);
+    expect(el().querySelector('app-paso-viajeros')).not.toBeNull();
+    expect(el().querySelector<HTMLAnchorElement>('a.miga')?.getAttribute('href')).toBe(
+      '/mis-viajes?pestana=compras',
+    );
+  });
+
+  it('mientras carga y con error, «Volver» es el enlace a Mis viajes', async () => {
+    abrirCompra.mockReturnValue(new Promise(() => undefined));
+    await abrir();
+    expect(el().querySelector<HTMLAnchorElement>('a.miga')?.getAttribute('href')).toBe(
+      '/mis-viajes?pestana=compras',
+    );
   });
 });

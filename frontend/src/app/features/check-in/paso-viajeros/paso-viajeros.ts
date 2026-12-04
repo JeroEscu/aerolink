@@ -44,11 +44,11 @@ export interface FilaViajero {
 }
 
 /**
- * Paso 1 del check-in (`HU23-V3` a `V5`, `V8`, `V9`, `V11`, `V17`): una tarjeta por viajero. El
+ * Paso 1 del check-in: una tarjeta por viajero. El
  * elegible tiene su recuadro (sin marcar) y, al marcarlo, su bloque con número de documento y correo;
- * el que ya hizo el check-in muestra «Check-in hecho», su silla y «Descargar pasabordo» (RV9, también
+ * el que ya hizo el check-in muestra «Check-in hecho», su silla y «Descargar pasabordo» (también
  * en el rápido); el que no puede, su motivo. «Iniciar check-in» verifica todo a la vez y asigna las
- * sillas. El backend valida siempre (CK6, CK13): aquí solo se ayuda a corregir antes de enviar.
+ * sillas. El backend valida siempre: aquí solo se ayuda a corregir antes de enviar.
  */
 @Component({
   selector: 'app-paso-viajeros',
@@ -83,10 +83,12 @@ export class PasoViajeros {
     const resumen = this.estado.resumen();
     const codigo = resumen?.reserva.codigo ?? '';
     const autocompletar = resumen?.autocompletar ?? null;
+    const borrador = this.estado.borrador();
     this.filas = this.estado.viajeros().map((viajero) => {
       const esTu = autocompletar !== null && autocompletar.idTiquete === viajero.idTiquete;
       const elegible = viajero.estado === 'ELEGIBLE';
-      const grupo = elegible ? this.crearGrupo(esTu ? autocompletar : null) : null;
+      const propio = borrador[viajero.idTiquete] ?? (esTu ? autocompletar : null);
+      const grupo = elegible ? this.crearGrupo(propio) : null;
       return {
         viajero,
         grupo,
@@ -164,6 +166,11 @@ export class PasoViajeros {
     this.enviando.set(true);
     try {
       const avance = await this.api.iniciar(this.estado.token() ?? '', bloques);
+      this.estado.borrador.set(
+        Object.fromEntries(
+          bloques.map((b) => [b.idTiquete, { documento: b.documento, correo: b.correo }]),
+        ),
+      );
       this.estado.alIniciar(
         avance,
         marcadas.map((f) => f.viajero.idTiquete),

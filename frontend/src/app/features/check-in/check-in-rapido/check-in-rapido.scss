@@ -2,7 +2,26 @@
   display: block;
 }
 
-// Tarjeta del formulario rápido (`HU23-V1`): la ilustración a la izquierda y el formulario a la derecha;
+.miga {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-bottom: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mat-sys-tertiary);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+// Tarjeta del formulario rápido: la ilustración a la izquierda y el formulario a la derecha;
 // en móvil, la imagen arriba.
 .tarjeta {
   display: grid;

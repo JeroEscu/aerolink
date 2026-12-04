@@ -3,32 +3,6 @@
   max-width: 800px;
 }
 
-// «Paso 1 de 2» con barra de segmentos: hechos en Cian, pendientes en Línea (DESIGN.md §5, §7.4).
-.avance {
-  margin-bottom: 16px;
-}
-
-.avance__texto {
-  margin: 0 0 8px;
-  font-weight: 700;
-}
-
-.avance__barra {
-  display: flex;
-  gap: 8px;
-}
-
-.avance__segmento {
-  flex: 1 1 0;
-  height: 8px;
-  border-radius: var(--mat-sys-corner-full);
-  background-color: var(--mat-sys-outline-variant);
-}
-
-.avance__segmento--hecho {
-  background-color: var(--aero-cian);
-}
-
 .flujo__titulo {
   margin-bottom: 8px;
 }
@@ -43,9 +17,5 @@
 }
 
 app-aviso {
-  display: flex;
-}
-
-.flujo__otra {
   display: flex;
 }

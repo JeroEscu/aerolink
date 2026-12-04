@@ -1,6 +1,10 @@
 @if (estado.resumen()) {
   <section class="contenedor">
-    <app-flujo-check-in (buscarOtra)="buscarOtra()" />
+    <button class="miga" type="button" (click)="volver()">
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_left</mat-icon>
+      Volver
+    </button>
+    <app-flujo-check-in />
   </section>
 } @else {
   <section class="contenedor">
