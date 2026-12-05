@@ -37,9 +37,9 @@ interface AvisoFormulario {
 }
 
 /**
- * Check-in rápido (`HU23-V1`, `HU23-V2`), en `/check-in`, con o sin sesión (CK12): código de reserva
+ * Check-in rápido, en `/check-in`, con o sin sesión: código de reserva
  * y documento de cualquiera de los viajeros. Al encontrar la reserva, el formulario se reemplaza por
- * el flujo de dos pasos sin cambiar de ruta. «Buscar otra reserva» y un token vencido vuelven aquí.
+ * el flujo de dos pasos sin cambiar de ruta. «Volver» (salvo en el paso 2) y un token vencido vuelven aquí.
  * El estado del check-in vive solo en esta página (en memoria; nunca en `localStorage`).
  */
 @Component({
@@ -103,8 +103,16 @@ export class CheckInRapido {
     }
   }
 
-  /** «Buscar otra reserva»: vuelve al formulario, con los campos vacíos. */
-  protected buscarOtra(): void {
+  /** «Volver»: del paso 2 al paso 1 de la misma reserva; en cualquier otro caso, al formulario vacío. */
+  protected volver(): void {
+    if (this.estado.resumen() !== null && this.estado.paso() === 2) {
+      this.estado.volverAlPaso1();
+      return;
+    }
+    this.volverAlFormulario();
+  }
+
+  private volverAlFormulario(): void {
     this.estado.reiniciar();
     this.form.reset();
     this.aviso.set(null);
@@ -114,7 +122,7 @@ export class CheckInRapido {
     });
   }
 
-  /** Cada error del servidor, con el aviso que le corresponde (`HU23-V2`); el 429 lleva su título. */
+  /** Cada error del servidor, con el aviso que le corresponde; el 429 lleva su título. */
   private avisoDeError(err: unknown): AvisoFormulario {
     const mensaje = mensajeDeError(err);
     if (err instanceof HttpErrorResponse && err.status === 429) {

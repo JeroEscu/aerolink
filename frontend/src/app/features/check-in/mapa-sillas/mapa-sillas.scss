@@ -2,6 +2,7 @@
   --silla-ancho: 44px;
   --silla-alto: 44px;
   --pasillo-ancho: 24px;
+  --numero-ancho: 29px;
   --max-alto: 90vh;
   display: flex;
   flex-direction: column;
@@ -99,16 +100,30 @@
 }
 
 .fila {
-  display: flex;
+  // Una rejilla común a todas las filas: el nacional usa una columna por silla y el internacional,
+  // dos medias columnas por silla de económica, para alinear la primera clase (columnas-mapa.ts).
+  --silla-columna: calc(var(--silla-ancho) + 2px);
+  --pasillo-columna: calc(var(--pasillo-ancho) + 2px);
+  --media-columna: calc(var(--silla-columna) / 2);
+  display: grid;
+  grid-template-columns:
+    var(--numero-ancho) repeat(3, minmax(0, var(--silla-columna)))
+    minmax(0, var(--pasillo-columna)) repeat(3, minmax(0, var(--silla-columna)));
   align-items: center;
   justify-content: center;
-  gap: 2px;
   width: 100%;
   max-width: 560px;
 }
 
+.fila--internacional {
+  grid-template-columns:
+    var(--numero-ancho) repeat(6, minmax(0, var(--media-columna)))
+    minmax(0, var(--pasillo-columna)) repeat(6, minmax(0, var(--media-columna)))
+    minmax(0, var(--pasillo-columna)) repeat(6, minmax(0, var(--media-columna)));
+}
+
 .fila__numero {
-  flex: 0 0 28px;
+  grid-column: 1;
   padding-right: 4px;
   box-sizing: border-box;
   color: var(--mat-sys-on-surface-variant);
@@ -118,15 +133,13 @@
 }
 
 .fila__espacio {
-  flex: 1 1 0;
   min-width: 0;
-  max-width: var(--silla-ancho);
   height: var(--silla-alto);
 }
 
-.fila__espacio--pasillo {
-  flex: 0.5 1 0;
-  max-width: var(--pasillo-ancho);
+.fila .silla {
+  justify-self: stretch;
+  margin-inline: 1px;
 }
 
 .silla {
@@ -240,6 +253,7 @@ mat-spinner {
   :host {
     --max-alto: 92dvh;
     --pasillo-ancho: 12px;
+    --numero-ancho: 25px;
     padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
   }
 
@@ -250,10 +264,6 @@ mat-spinner {
 
   .mapa__caja {
     padding: 8px 4px;
-  }
-
-  .fila__numero {
-    flex-basis: 24px;
   }
 
   .mapa__insignias {

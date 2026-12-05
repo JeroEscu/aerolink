@@ -1,15 +1,4 @@
 @if (resumen(); as r) {
-  @if (conPasos()) {
-    <div class="avance">
-      <p class="avance__texto">{{ textoPaso() }}</p>
-      <div class="avance__barra" aria-hidden="true">
-        @for (hecho of segmentos(); track $index) {
-          <span class="avance__segmento" [class.avance__segmento--hecho]="hecho"></span>
-        }
-      </div>
-    </div>
-  }
-
   <h1 class="titulo-pagina flujo__titulo" tabindex="-1" #encabezado>{{ tituloPagina() }}</h1>
   @if (ayuda()) {
     <p class="subtitulo-pagina flujo__ayuda">{{ ayuda() }}</p>
@@ -50,15 +39,6 @@
       }
     } @else if (r.estado === 'COMPLETO') {
       <app-paso-viajeros />
-    }
-
-    @if (esRapido()) {
-      <div class="flujo__otra">
-        <button mat-stroked-button type="button" (click)="buscarOtra.emit()">
-          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">search</mat-icon>
-          Buscar otra reserva
-        </button>
-      </div>
     }
   </div>
 }

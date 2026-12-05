@@ -2,7 +2,7 @@ import { HoraVuelo, TipoVuelo } from './vuelo';
 
 export type TipoNoticia = 'VUELO' | 'PROMOCION' | 'CANCELACION';
 
-/** Precio de económica de una noticia con la mejor promoción vigente (P1, P3). */
+/** Precio de económica de una noticia con la mejor promoción vigente. */
 export interface PrecioNoticia {
   /** Dígitos: costo de la clase económica */
   costo: string;
@@ -16,13 +16,13 @@ export interface PrecioNoticia {
 export interface Noticia {
   id: string;
   tipo: TipoNoticia;
-  /** «Nuevo vuelo Pereira → Cartagena», «Promoción Bogotá → Miami», «Vuelo 1040 cancelado por fuerza mayor» */
+  /** Título visible, con la ruta: «Nuevo vuelo Pereira → Cartagena», «Promoción Bogotá → Miami», «Vuelo Origen → Destino cancelado» */
   titulo: string;
   codigoVuelo: number;
   tipoVuelo: TipoVuelo;
   origen: string;
   destino: string;
-  /** Salida en la hora del origen con su zona (M2) */
+  /** Salida en la hora del origen con su zona */
   salida: HoraVuelo;
   /** dd/MM/aaaa HH:mm en hora de Colombia */
   fechaPublicacion: string;

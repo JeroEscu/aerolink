@@ -123,7 +123,7 @@ describe('Inicio', () => {
     expect(tarjetas[0].querySelector('a')?.getAttribute('href')).toBe('/vuelos/1029');
   });
 
-  it('U14: el enlace de cada vuelo destacado pasa el inicio como origen', async () => {
+  it('el enlace de cada vuelo destacado pasa el inicio como origen', async () => {
     await crear([vuelo({ codigo: 1029 }), vuelo({ codigo: 1030 })]);
     const enlaces = fixture.debugElement.queryAll(By.css('a.tarjeta__enlace'));
     expect(enlaces.length).toBe(2);
@@ -132,7 +132,7 @@ describe('Inicio', () => {
     }
   });
 
-  it('con promoción muestra el costo base tachado, el porcentaje y el precio final (C2)', async () => {
+  it('con promoción muestra el costo base tachado, el porcentaje y el precio final', async () => {
     await crear([
       vuelo({ codigo: 1011, costoDesde: 210000, promocion: 25, precioDesde: 157500 }),
       vuelo({ codigo: 1012 }),
@@ -146,7 +146,7 @@ describe('Inicio', () => {
     expect(tarjetas[1].querySelector('.promo')).toBeNull();
   });
 
-  it('R7.5: ninguna tarjeta dice «Agotado» y cada una muestra su precio «desde»', async () => {
+  it('ninguna tarjeta dice «Agotado» y cada una muestra su precio «desde»', async () => {
     await crear([
       vuelo({ codigo: 1023 }),
       vuelo({ codigo: 1022, costoDesde: 900000, precioDesde: 900000 }),
@@ -163,7 +163,7 @@ describe('Inicio', () => {
     expect(el().querySelector('li.tarjeta img')?.getAttribute('src')).toContain('vuelo1.jpg');
   });
 
-  it('R7.4: sin vuelos con cupo muestra el vacío con el enlace «Ver todos los vuelos»', async () => {
+  it('sin vuelos con cupo muestra el vacío con el enlace «Ver todos los vuelos»', async () => {
     await crear([]);
     const vacio = el().querySelector('.vacio')!;
     expect(vacio.textContent).toContain('No hay vuelos con cupos por ahora');
@@ -225,16 +225,20 @@ describe('Inicio', () => {
     });
   });
 
-  it('B2.1: origen y destino no ofrecen «Cualquier origen» ni «Cualquier destino»', async () => {
+  it('en «Solo ida» origen y destino ofrecen «Cualquier origen» y «Cualquier destino» primero', async () => {
     await crear([]);
     const selectores =
       await TestbedHarnessEnvironment.loader(fixture).getAllHarnesses(MatSelectHarness);
     expect(selectores.length).toBe(2);
-    for (const selector of selectores) {
+    const esperado = [
+      ['Cualquier origen', 'Medellín', 'Bogotá'],
+      ['Cualquier destino', 'Medellín', 'Bogotá'],
+    ];
+    for (const [i, selector] of selectores.entries()) {
       await selector.open();
       const textos = await Promise.all((await selector.getOptions()).map((o) => o.getText()));
       await selector.close();
-      expect(textos).toEqual(['Medellín', 'Bogotá']);
+      expect(textos).toEqual(esperado[i]);
     }
   });
 
@@ -262,7 +266,7 @@ describe('Inicio', () => {
     expect(componente.ciudades().map((c) => c.nombre)).toEqual(['Medellín', 'Bogotá']);
   });
 
-  describe('fecha por calendario (U13)', () => {
+  describe('fecha por calendario', () => {
     const campo = () => el().querySelector<HTMLInputElement>('#inicio-fecha') as HTMLInputElement;
     const borrar = () =>
       el().querySelector<HTMLButtonElement>('button[aria-label="Borrar la fecha"]');
@@ -274,7 +278,7 @@ describe('Inicio', () => {
         };
       };
 
-    it('A3.1: el campo es de solo lectura y Enter no envía el formulario', async () => {
+    it('el campo es de solo lectura y Enter no envía el formulario', async () => {
       await crear([]);
       const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
       expect(campo().readOnly).toBe(true);
@@ -287,7 +291,7 @@ describe('Inicio', () => {
       expect(navegar).not.toHaveBeenCalled();
     });
 
-    it('A3.2: una fecha antes de hoy o después de hoy + 365 es inválida; los extremos sí valen', async () => {
+    it('una fecha antes de hoy o después de hoy + 365 es inválida; los extremos sí valen', async () => {
       await crear([]);
       const { min, max } = rangoFechasVuelo();
       const dia = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
@@ -302,7 +306,7 @@ describe('Inicio', () => {
       expect(errores(dia(max, 1))).not.toBeNull();
     });
 
-    it('A3.8: «Borrar la fecha» solo aparece con fecha y vacía el campo', async () => {
+    it('«Borrar la fecha» solo aparece con fecha y vacía el campo', async () => {
       await crear([]);
       expect(borrar()).toBeNull();
       comp().formulario.patchValue({ fecha: rangoFechasVuelo().min });
@@ -322,7 +326,7 @@ describe('Inicio', () => {
       fixture.detectChanges();
       expect(navegar).not.toHaveBeenCalled();
       expect(texto()).toContain('Elige una fecha entre hoy y el ');
-      // m4: el error de rango lleva icono y texto (DESIGN.md §9).
+      // El error de rango lleva icono y texto.
       const error = el()
         .querySelector('label[for="inicio-fecha"]')!
         .closest('.campo')!
@@ -334,7 +338,7 @@ describe('Inicio', () => {
   });
 });
 
-describe('Inicio: flujo 1 (U12, U15)', () => {
+describe('Inicio: flujo 1', () => {
   const ID_BOG = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b';
   const ID_MED = '8a7b6c5d-4e3f-4a2b-8c1d-0e9f8a7b6c5d';
   const { min, max } = rangoFechasVuelo();
@@ -396,7 +400,7 @@ describe('Inicio: flujo 1 (U12, U15)', () => {
 
   afterEach(() => harness?.fixture.destroy());
 
-  it('B2.1: abre en «Solo ida», con un solo campo de fecha y el grupo con nombre accesible', async () => {
+  it('abre en «Solo ida», con un solo campo de fecha y el grupo con nombre accesible', async () => {
     await abrir();
     const grupo = el().querySelector('mat-button-toggle-group')!;
     expect(grupo.getAttribute('aria-label')).toBe('Tipo de viaje');
@@ -428,28 +432,35 @@ describe('Inicio: flujo 1 (U12, U15)', () => {
       (e.textContent ?? '').replace(/\s+/g, ' ').replace('error', '').trim(),
     );
 
-  it('B2.2: con el formulario vacío, «Buscar vuelos» muestra un error por campo, no navega y el foco va al origen', async () => {
+  it('«Ida y vuelta» vacío: «Buscar vuelos» muestra un error por campo, no navega y el foco va al origen', async () => {
     await abrir();
+    await elegirModo('Ida y vuelta');
     const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     botonBuscar().click();
     await harness.fixture.whenStable();
     harness.detectChanges();
     expect(navegar).not.toHaveBeenCalled();
-    expect(mensajes()).toEqual(['Elige el origen', 'Elige el destino', 'Elige la fecha']);
+    expect(mensajes()).toEqual([
+      'Elige el origen',
+      'Elige el destino',
+      'Elige la fecha',
+      'Elige el regreso',
+    ]);
     expect(el().querySelector('mat-error mat-icon')?.textContent?.trim()).toBe('error');
     expect(el().querySelector('mat-error mat-icon')?.getAttribute('aria-hidden')).toBe('true');
     expect(document.activeElement?.id).toBe('inicio-origen');
   });
 
-  it('B2.2: el error desaparece al completar el campo y el foco va al siguiente con error', async () => {
+  it('el error desaparece al completar el campo y el foco va al siguiente con error', async () => {
     await abrir();
+    await elegirModo('Ida y vuelta');
     const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     botonBuscar().click();
     await harness.fixture.whenStable();
     harness.detectChanges();
     comp().origen.set(ID_BOG);
     harness.detectChanges();
-    expect(mensajes()).toEqual(['Elige el destino', 'Elige la fecha']);
+    expect(mensajes()).toEqual(['Elige el destino', 'Elige la fecha', 'Elige el regreso']);
     botonBuscar().click();
     await harness.fixture.whenStable();
     harness.detectChanges();
@@ -459,11 +470,11 @@ describe('Inicio: flujo 1 (U12, U15)', () => {
     botonBuscar().click();
     await harness.fixture.whenStable();
     harness.detectChanges();
-    expect(mensajes()).toEqual(['Elige la fecha']);
-    expect(document.activeElement?.id).toBe('inicio-fecha');
+    expect(mensajes()).toEqual(['Elige la fecha', 'Elige el regreso']);
+    expect(document.activeElement?.id).toBe('inicio-ida');
   });
 
-  it('B2.3: «Ida y vuelta» sin regreso muestra «Elige el regreso» bajo ese campo y no navega', async () => {
+  it('«Ida y vuelta» sin regreso muestra «Elige el regreso» bajo ese campo y no navega', async () => {
     await abrir();
     const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     await elegirModo('Ida y vuelta');
@@ -502,14 +513,15 @@ describe('Inicio: flujo 1 (U12, U15)', () => {
 
   it('al cambiar de tipo de viaje los errores vuelven a esconderse hasta el próximo envío', async () => {
     await abrir();
+    await elegirModo('Ida y vuelta');
     botonBuscar().click();
     harness.detectChanges();
-    expect(mensajes().length).toBe(3);
-    await elegirModo('Ida y vuelta');
+    expect(mensajes().length).toBe(4);
+    await elegirModo('Solo ida');
     expect(mensajes()).toEqual([]);
   });
 
-  it('B2.3: el regreso no admite días antes de la ida ni después de hoy + 365; la ida sí vale', async () => {
+  it('el regreso no admite días antes de la ida ni después de hoy + 365; la ida sí vale', async () => {
     await abrir();
     await elegirModo('Ida y vuelta');
     const ida = dia(5);
@@ -543,7 +555,7 @@ describe('Inicio: flujo 1 (U12, U15)', () => {
     expect(campo('inicio-regreso')!.getAttribute('min')).toBe(iso(dia(8)));
   });
 
-  it('B2.4: «Buscar» de ida y vuelta abre /vuelos?viaje=IDA_Y_VUELTA con ruta, fechas y pasajeros en la URL', async () => {
+  it('«Buscar» de ida y vuelta abre /vuelos?viaje=IDA_Y_VUELTA con ruta, fechas y pasajeros en la URL', async () => {
     await abrir();
     const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     await elegirModo('Ida y vuelta');
@@ -564,7 +576,7 @@ describe('Inicio: flujo 1 (U12, U15)', () => {
     });
   });
 
-  it('B2.6: solo ida abre /vuelos con viaje=SOLO_IDA, la ruta, la fecha y los pasajeros, aunque antes se haya elegido ida y vuelta', async () => {
+  it('solo ida abre /vuelos con viaje=SOLO_IDA, la ruta, la fecha y los pasajeros, aunque antes se haya elegido ida y vuelta', async () => {
     await abrir();
     const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     await elegirModo('Ida y vuelta');
@@ -585,7 +597,7 @@ describe('Inicio: flujo 1 (U12, U15)', () => {
     });
   });
 
-  it('B2.4: el destino no ofrece el origen; sin origen lista todas las ciudades; un origen sin ruta lo vacía', async () => {
+  it('el destino no ofrece el origen; sin origen lista todas las ciudades; un origen sin ruta lo vacía', async () => {
     await abrir();
     const selectores = await TestbedHarnessEnvironment.loader(harness.fixture).getAllHarnesses(
       MatSelectHarness,
@@ -596,12 +608,87 @@ describe('Inicio: flujo 1 (U12, U15)', () => {
       await selectores[i].close();
       return textos;
     };
-    expect(await opciones(1)).toEqual(['Medellín', 'Bogotá']);
+    expect(await opciones(1)).toEqual(['Cualquier destino', 'Medellín', 'Bogotá']);
     await selectores[0].clickOptions({ text: 'Medellín' });
-    expect(await opciones(1)).toEqual(['Bogotá']);
+    expect(await opciones(1)).toEqual(['Cualquier destino', 'Bogotá']);
   });
 
-  it('B2.7: abierto con los parámetros de «Modificar búsqueda» (ida y vuelta) aparece precargado', async () => {
+  it('«Ida y vuelta» no ofrece «Cualquier origen» ni «Cualquier destino»', async () => {
+    await abrir();
+    await elegirModo('Ida y vuelta');
+    const selectores = await TestbedHarnessEnvironment.loader(harness.fixture).getAllHarnesses(
+      MatSelectHarness,
+    );
+    for (const selector of selectores) {
+      await selector.open();
+      const textos = await Promise.all((await selector.getOptions()).map((o) => o.getText()));
+      await selector.close();
+      expect(textos).toEqual(['Medellín', 'Bogotá']);
+    }
+  });
+
+  it('«Solo ida» completo abre el flujo 1 (modo viaje)', async () => {
+    await abrir();
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    comp().origen.set(ID_BOG);
+    comp().destino.set(ID_MED);
+    comp().formulario.patchValue({ fecha: dia(2) });
+    botonBuscar().click();
+    expect(navegar).toHaveBeenCalledWith(['/vuelos'], {
+      queryParams: {
+        viaje: 'SOLO_IDA',
+        origen: ID_BOG,
+        destino: ID_MED,
+        fechaIda: iso(dia(2)),
+      },
+    });
+  });
+
+  it('«Solo ida» solo con origen abre /vuelos con el origen', async () => {
+    await abrir();
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    comp().origen.set(ID_BOG);
+    botonBuscar().click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(navegar).toHaveBeenCalledWith(['/vuelos'], { queryParams: { origen: ID_BOG } });
+    expect(el().querySelector('mat-error')).toBeNull();
+  });
+
+  it('«Solo ida» solo con fecha y 2 pasajeros abre /vuelos con el mismo día en «desde» y «hasta»', async () => {
+    await abrir();
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    comp().formulario.patchValue({ fecha: dia(3) });
+    el().querySelector<HTMLButtonElement>('button[aria-label="Agregar un pasajero"]')!.click();
+    botonBuscar().click();
+    expect(navegar).toHaveBeenCalledWith(['/vuelos'], {
+      queryParams: { fechaDesde: iso(dia(3)), fechaHasta: iso(dia(3)), pasajeros: '2' },
+    });
+  });
+
+  it('«Solo ida» vacío abre /vuelos sin parámetros y sin errores', async () => {
+    await abrir();
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    botonBuscar().click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(navegar).toHaveBeenCalledWith(['/vuelos'], { queryParams: {} });
+    expect(el().querySelector('mat-error')).toBeNull();
+  });
+
+  it('«Solo ida» con la fecha fuera del rango no navega y muestra el error', async () => {
+    await abrir();
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    comp().origen.set(ID_BOG);
+    comp().formulario.patchValue({ fecha: new Date(2000, 0, 1) });
+    botonBuscar().click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(navegar).not.toHaveBeenCalled();
+    expect(mensajes()[0]).toContain('Elige una fecha entre hoy y el ');
+  });
+
+  it('abierto con los parámetros de «Modificar búsqueda» (ida y vuelta) aparece precargado', async () => {
     await abrir(
       `/?viaje=IDA_Y_VUELTA&origen=${ID_BOG}&destino=${ID_MED}&fechaIda=${iso(dia(3))}&fechaRegreso=${iso(dia(6))}&pasajeros=2`,
     );
@@ -618,7 +705,7 @@ describe('Inicio: flujo 1 (U12, U15)', () => {
     expect(campo('inicio-fecha')!.value).toBe(dmy(dia(3)));
   });
 
-  it('B2.7: abierto con viaje=SOLO_IDA aparece en «Solo ida» con la ruta, la fecha y los pasajeros', async () => {
+  it('abierto con viaje=SOLO_IDA aparece en «Solo ida» con la ruta, la fecha y los pasajeros', async () => {
     await abrir(
       `/?viaje=SOLO_IDA&origen=${ID_BOG}&destino=${ID_MED}&fechaIda=${iso(dia(3))}&pasajeros=3`,
     );
@@ -634,13 +721,13 @@ describe('Inicio: flujo 1 (U12, U15)', () => {
     expect(campo('inicio-ida')!.value).toBe(dmy(dia(3)));
   });
 
-  it('B2.7: un regreso antes de la ida se descarta', async () => {
+  it('un regreso antes de la ida se descarta', async () => {
     await abrir(`/?viaje=IDA_Y_VUELTA&fechaIda=${iso(dia(6))}&fechaRegreso=${iso(dia(3))}`);
     expect(campo('inicio-ida')!.value).toBe(dmy(dia(6)));
     expect(campo('inicio-regreso')!.value).toBe('');
   });
 
-  it('B2.7: las fechas fuera del horizonte se descartan', async () => {
+  it('las fechas fuera del horizonte se descartan', async () => {
     const lejana = new Date(max.getFullYear(), max.getMonth(), max.getDate() + 10);
     await abrir(`/?viaje=IDA_Y_VUELTA&fechaIda=${iso(dia(-2))}&fechaRegreso=${iso(lejana)}`);
     expect(campo('inicio-ida')!.value).toBe('');
@@ -654,7 +741,7 @@ describe('Inicio: flujo 1 (U12, U15)', () => {
   });
 });
 
-describe('Inicio: aviso de recomendaciones (HU-27)', () => {
+describe('Inicio: aviso de recomendaciones', () => {
   const aviso = vi.fn();
   let fixture: ComponentFixture<Inicio>;
 

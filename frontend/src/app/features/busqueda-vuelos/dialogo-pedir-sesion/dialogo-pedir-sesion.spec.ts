@@ -5,7 +5,7 @@ import { vi } from 'vitest';
 import { SesionService } from '../../../core/sesion/sesion.service';
 import { DialogoPedirSesion } from './dialogo-pedir-sesion';
 
-describe('DialogoPedirSesion (HU15-V3)', () => {
+describe('DialogoPedirSesion', () => {
   const URL_RESUMEN = '/vuelos?viaje=SOLO_IDA&ida=1001&claseIda=PRIMERA&pasajeros=2';
   let dialogo: MatDialog;
   let navegar: ReturnType<typeof vi.spyOn>;
@@ -52,5 +52,22 @@ describe('DialogoPedirSesion (HU15-V3)', () => {
     boton('Cancelar').click();
     expect(TestBed.inject(SesionService).volverTrasEntrar()).toBeNull();
     expect(navegar).not.toHaveBeenCalled();
+  });
+
+  it('el botón de icono «Cancelar» cierra el diálogo sin guardar nada ni navegar', async () => {
+    const icono = document.querySelector<HTMLButtonElement>('button.cerrar')!;
+    expect(icono.getAttribute('aria-label')).toBe('Cancelar');
+    expect(icono.hasAttribute('mat-dialog-close')).toBe(true);
+    expect(icono.querySelector('mat-icon')?.textContent?.trim()).toBe('close');
+    icono.click();
+    await vi.waitFor(() => expect(dialogo.openDialogs.length).toBe(0));
+    expect(TestBed.inject(SesionService).volverTrasEntrar()).toBeNull();
+    expect(navegar).not.toHaveBeenCalled();
+  });
+
+  it('marca «Iniciar sesión» como foco inicial', () => {
+    // jsdom no calcula tamaños, así que el foco real se comprueba en el navegador.
+    expect(boton('Iniciar sesión').hasAttribute('cdkfocusinitial')).toBe(true);
+    expect(botones().filter((b) => b.hasAttribute('cdkfocusinitial'))).toHaveLength(1);
   });
 });

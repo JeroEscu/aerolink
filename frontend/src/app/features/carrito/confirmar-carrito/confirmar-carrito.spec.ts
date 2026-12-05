@@ -152,6 +152,7 @@ describe('ConfirmarCarrito (HU-17, C3)', () => {
     expect(el().querySelectorAll('.viajero').length).toBe(4);
     expect(t).toContain('Editar viajeros');
     expect(texto(el().querySelector('.total')!)).toContain('Total a pagar$636.000');
+    expect(el().querySelector('.total__ayuda')).toBeNull();
   });
 
   it('muestra las dos opciones, «Confirmar la reserva» (secundario) y «Completar el pago» (relleno)', async () => {
@@ -189,7 +190,7 @@ describe('ConfirmarCarrito (HU-17, C3)', () => {
     expect(recorrido().viajerosDe('i1')).toHaveLength(2);
   });
 
-  describe('«Confirmar la reserva» (N4)', () => {
+  describe('«Confirmar la reserva»', () => {
     it('C3.5: envía los ítems con su precio y viajeros, limpia, refresca el contador y navega sin dejar historial', async () => {
       reservar.mockResolvedValue({ reservas: [{ id: 'r1' }, { id: 'r2' }] });
       await abrir();
@@ -311,7 +312,7 @@ describe('ConfirmarCarrito (HU-17, C3)', () => {
       expect(botonReservar()!.disabled).toBe(false);
     });
 
-    it('REGLAS_VIAJEROS (J4) vuelve al vuelo señalado con el error en su campo', async () => {
+    it('REGLAS_VIAJEROS vuelve al vuelo señalado con el error en su campo', async () => {
       reservar.mockRejectedValue(
         error(409, 'REGLAS_VIAJEROS', 'Un viajero ya tiene tiquete.', [
           {
@@ -345,7 +346,7 @@ describe('ConfirmarCarrito (HU-17, C3)', () => {
     });
   });
 
-  describe('«Completar el pago» (N3)', () => {
+  describe('«Completar el pago»', () => {
     it('guarda el pago del carrito con la cotización y los viajeros y navega a /pago?origen=carrito', async () => {
       await abrir();
       const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);

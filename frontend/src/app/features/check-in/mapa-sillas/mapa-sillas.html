@@ -39,7 +39,12 @@
       (keydown)="alTeclear($event)"
     >
       @for (fila of filas(); track fila.fila) {
-        <div class="fila" role="group" [attr.aria-label]="'Fila ' + fila.fila">
+        <div
+          class="fila"
+          [class.fila--internacional]="internacional()"
+          role="group"
+          [attr.aria-label]="'Fila ' + fila.fila"
+        >
           <span class="fila__numero" aria-hidden="true">{{ fila.fila }}</span>
           @for (e of fila.elementos; track $index) {
             @if (e.tipo === 'SILLA') {
@@ -47,6 +52,7 @@
                 type="button"
                 class="silla"
                 [class]="'silla silla--' + e.estado.toLowerCase().replace('_', '-')"
+                [style.grid-column]="e.columna"
                 [attr.data-silla]="e.etiqueta"
                 [attr.aria-label]="e.nombre"
                 [attr.aria-disabled]="e.seleccionable ? null : 'true'"
@@ -74,6 +80,7 @@
               <span
                 class="fila__espacio"
                 [class.fila__espacio--pasillo]="e.tipo === 'PASILLO'"
+                [style.grid-column]="e.columna"
                 aria-hidden="true"
               ></span>
             }

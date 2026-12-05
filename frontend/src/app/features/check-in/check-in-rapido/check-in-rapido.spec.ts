@@ -3,7 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { CheckInApiService } from '../../../core/check-in/check-in-api.service';
-import { resumenCheckin } from '../../../core/check-in/check-in-prueba';
+import { resumenCheckin, viajeroCheckin } from '../../../core/check-in/check-in-prueba';
+import { EstadoCheckin } from '../../../core/check-in/estado-check-in.service';
 import { CheckInRapido } from './check-in-rapido';
 
 function error(estado: number, codigo: string, mensaje: string): HttpErrorResponse {
@@ -13,7 +14,7 @@ function error(estado: number, codigo: string, mensaje: string): HttpErrorRespon
   });
 }
 
-describe('CheckInRapido (HU23-V1, HU23-V2)', () => {
+describe('CheckInRapido', () => {
   const buscar = vi.fn();
   let fixture: ReturnType<typeof TestBed.createComponent<CheckInRapido>>;
 
@@ -54,9 +55,8 @@ describe('CheckInRapido (HU23-V1, HU23-V2)', () => {
     expect(el().querySelector('label[for="check-in-documento"]')?.textContent).toContain(
       'Número de documento',
     );
-    expect(texto()).toContain(
-      'Puede ser el documento de cualquiera de los viajeros de la reserva.',
-    );
+    expect(texto()).toContain('Una letra y 6 números.');
+    expect(texto()).toContain('Cualquiera de tu reserva.');
     expect(continuar().textContent).toContain('Continuar');
     expect(el().querySelector('img')?.getAttribute('alt')).toBe('');
   });
@@ -89,7 +89,7 @@ describe('CheckInRapido (HU23-V1, HU23-V2)', () => {
     expect(buscar).toHaveBeenCalledWith({ codigoReserva: 'R000123', documento: '1088000002' });
     expect(el().querySelector('app-flujo-check-in')).not.toBeNull();
     expect(el().querySelector('#check-in-codigo')).toBeNull();
-    expect(texto()).toContain('Paso 1 de 2 · Iniciar check-in');
+    expect(texto()).not.toContain('Paso 1 de 2');
     expect(texto()).toContain('Camila Restrepo Gil');
   });
 
@@ -156,20 +156,62 @@ describe('CheckInRapido (HU23-V1, HU23-V2)', () => {
     expect(continuar().disabled).toBe(false);
   });
 
-  it('«Buscar otra reserva» vuelve al formulario vacío', async () => {
+  it('el formulario no tiene «Volver»', () => {
+    expect(el().querySelector('.miga')).toBeNull();
+  });
+
+  async function abrirFlujo(): Promise<void> {
     buscar.mockResolvedValue(resumenCheckin());
     await escribir('R000123', '1088000002');
     continuar().click();
     await asentar();
-    const otra = Array.from(el().querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Buscar otra reserva'),
-    )!;
-    otra.click();
+  }
+
+  const volver = () => el().querySelector<HTMLButtonElement>('button.miga')!;
+
+  it('en el paso 1, «Volver» lleva al formulario vacío con el foco en el código', async () => {
+    await abrirFlujo();
+    expect(volver().textContent).toContain('Volver');
+    expect(texto()).not.toContain('Buscar otra reserva');
+    volver().click();
     await asentar();
     expect(el().querySelector('app-flujo-check-in')).toBeNull();
     expect(campo('check-in-codigo').value).toBe('');
     expect(campo('check-in-documento').value).toBe('');
-    // El foco no se pierde con el botón que desapareció: va al primer campo.
     expect(document.activeElement).toBe(campo('check-in-codigo'));
+  });
+
+  it('en el paso 2, «Volver» regresa al paso 1 sin buscar otra vez', async () => {
+    await abrirFlujo();
+    const estado = fixture.debugElement.injector.get(EstadoCheckin);
+    estado.alIniciar({ token: 't2', viajeros: [viajeroCheckin({ silla: '14C' })] }, ['t1']);
+    await asentar();
+    expect(el().querySelector('app-paso-sillas')).not.toBeNull();
+    volver().click();
+    await asentar();
+    expect(estado.paso()).toBe(1);
+    expect(el().querySelector('app-paso-viajeros')).not.toBeNull();
+    expect(el().querySelector('app-flujo-check-in')).not.toBeNull();
+    expect(buscar).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(el().querySelector('h1'));
+  });
+
+  it('en la confirmación y en un estado sin pasos, «Volver» lleva al formulario vacío', async () => {
+    await abrirFlujo();
+    const estado = fixture.debugElement.injector.get(EstadoCheckin);
+    estado.alConfirmar({ token: 't3', viajeros: [viajeroCheckin({ estado: 'HECHO' })] });
+    await asentar();
+    volver().click();
+    await asentar();
+    expect(el().querySelector('app-flujo-check-in')).toBeNull();
+
+    buscar.mockResolvedValue(resumenCheckin({ estado: 'NO_HABILITADO', viajeros: [] }));
+    await escribir('R000123', '1088000002');
+    continuar().click();
+    await asentar();
+    expect(texto()).toContain('El check-in aún no está habilitado.');
+    volver().click();
+    await asentar();
+    expect(campo('check-in-codigo').value).toBe('');
   });
 });

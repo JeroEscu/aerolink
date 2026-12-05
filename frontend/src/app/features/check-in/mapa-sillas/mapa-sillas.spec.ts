@@ -65,7 +65,7 @@ function errorApi(estado: number, codigo: string, mensaje: string): HttpErrorRes
   });
 }
 
-describe('MapaSillas (HU24-V1 a V7)', () => {
+describe('MapaSillas', () => {
   const mapa = vi.fn();
   const cambiarSilla = vi.fn();
   const cerrar = vi.fn();
@@ -179,7 +179,7 @@ describe('MapaSillas (HU24-V1 a V7)', () => {
     expect(deshabilitado(boton('Confirmar silla'))).toBe(false);
   });
 
-  it('HU24-V2: al elegir, la elegida pasa a «Tu silla», la anterior vuelve a estar disponible y sale el aviso', async () => {
+  it('al elegir, la elegida pasa a «Tu silla», la anterior vuelve a estar disponible y sale el aviso', async () => {
     await montar();
     sillaBtn('3D').click();
     await asentar();
@@ -221,7 +221,7 @@ describe('MapaSillas (HU24-V1 a V7)', () => {
     expect(cambiarSilla).not.toHaveBeenCalled();
   });
 
-  it('HU24-V6: si otro pasajero tomó la silla, recarga el mapa, avisa y no gasta el cambio', async () => {
+  it('si otro pasajero tomó la silla, recarga el mapa, avisa y no gasta el cambio', async () => {
     cambiarSilla.mockRejectedValue(
       errorApi(409, 'SILLA_NO_DISPONIBLE', 'Otro pasajero tomó esa silla. Elige otra.'),
     );
@@ -260,7 +260,7 @@ describe('MapaSillas (HU24-V1 a V7)', () => {
     expect(texto()).toContain('Esa silla no es de tu clase.');
   });
 
-  it('HU24-V7: sin mapa si la ventana cerró o el tiquete no es apto, con «Volver»', async () => {
+  it('sin mapa si la ventana cerró o el tiquete no es apto, con «Volver»', async () => {
     const mensaje =
       'El check-in de este vuelo cerró el 29/11/2026 a las 09:30, hora de Pereira (UTC−5).';
     mapa.mockRejectedValue(errorApi(409, 'CHECKIN_NO_DISPONIBLE', mensaje));
@@ -372,5 +372,81 @@ describe('MapaSillas (HU24-V1 a V7)', () => {
     await montar();
     expect(el().classList.contains('mapa--internacional')).toBe(true);
     expect(texto()).toContain('Primera clase');
+  });
+
+  describe('plano internacional', () => {
+    const P = { tipo: 'PASILLO' } as const;
+    const H = { tipo: 'HUECO' } as const;
+    const mapaInternacional = (): MapaSillasDto =>
+      mapaPrueba({
+        tipoVuelo: 'INTERNACIONAL',
+        sillaActual: '14B',
+        filas: [
+          {
+            fila: 1,
+            elementos: [
+              silla('1A', 'NO_DISPONIBLE'),
+              P,
+              silla('1D', 'NO_DISPONIBLE'),
+              silla('1G', 'NO_DISPONIBLE'),
+              P,
+              silla('1K', 'NO_DISPONIBLE'),
+            ],
+          },
+          {
+            fila: 13,
+            elementos: [silla('13A', 'NO_DISPONIBLE'), P, H, H, P, silla('13K', 'NO_DISPONIBLE')],
+          },
+          {
+            fila: 14,
+            elementos: [
+              silla('14A', 'DISPONIBLE'),
+              silla('14B', 'TUYA'),
+              silla('14C', 'DISPONIBLE'),
+              P,
+              silla('14D', 'DISPONIBLE'),
+              silla('14E', 'DISPONIBLE'),
+              silla('14G', 'DISPONIBLE'),
+              P,
+              silla('14H', 'DISPONIBLE'),
+              silla('14J', 'DISPONIBLE'),
+              silla('14K', 'DISPONIBLE'),
+            ],
+          },
+        ],
+      });
+    const columna = (etiqueta: string) =>
+      el().querySelector<HTMLElement>(`[data-silla="${etiqueta}"]`)!.style.gridColumn;
+
+    it('1A y 13A caen en la columna de 14B, y 1K y 13K en la de 14J', async () => {
+      mapa.mockResolvedValue(mapaInternacional());
+      await montar();
+      expect(columna('1A')).toBe(columna('14B'));
+      expect(columna('13A')).toBe(columna('14B'));
+      expect(columna('1K')).toBe(columna('14J'));
+      expect(columna('13K')).toBe(columna('14J'));
+      expect(columna('1D')).not.toBe(columna('14D'));
+    });
+
+    it('el orden de los botones y sus nombres accesibles no cambian', async () => {
+      mapa.mockResolvedValue(mapaInternacional());
+      await montar();
+      const nombres = Array.from(el().querySelectorAll('.mapa__caja button')).map((b) =>
+        b.getAttribute('aria-label'),
+      );
+      expect(nombres.slice(0, 4)).toEqual([
+        'Silla 1A, no disponible, es de otra clase',
+        'Silla 1D, no disponible, es de otra clase',
+        'Silla 1G, no disponible, es de otra clase',
+        'Silla 1K, no disponible, es de otra clase',
+      ]);
+      expect(nombres).toContain('Silla 14B, tu silla actual');
+    });
+
+    it('el mapa nacional conserva una columna por elemento', async () => {
+      await montar();
+      expect(columna('2A')).toBe('2 / span 1');
+      expect(columna('2D')).toBe('5 / span 1');
+    });
   });
 });

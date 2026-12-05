@@ -397,7 +397,7 @@ describe('MisViajes (HU-15, R5; HU-16, R6)', () => {
       expect(enlace.getAttribute('href')).toBe('/check-in');
     });
 
-    it('V12: cada compra muestra «Check-in online», la fecha de apertura o «Descargar pasabordo» según su estado', async () => {
+    it('cada compra muestra «Check-in», la fecha de apertura o «Pasabordo» según su estado', async () => {
       const apertura = {
         instante: 'x',
         fecha: '06/12/2026',
@@ -430,16 +430,16 @@ describe('MisViajes (HU-15, R5; HU-16, R6)', () => {
       );
       const [a, b, c] = Array.from(el().querySelectorAll('app-tarjeta-compra'));
       expect(a.querySelector('a[href="/mis-viajes/a/check-in"]')?.textContent).toContain(
-        'Check-in online',
+        'Check-in',
       );
       expect(texto(b)).toContain(
         'El check-in abre el 06/12/2026 a las 19:40 (hora de Cali, UTC-5).',
       );
       expect(b.querySelector('a[href$="/check-in"]')).toBeNull();
-      expect(texto(c)).toContain('Descargar pasabordo');
+      expect(texto(c)).toContain('Pasabordo');
     });
 
-    it('V13: «Descargar pasabordo» abre el diálogo con un botón por viajero y su silla', async () => {
+    it('«Pasabordo» abre el diálogo con un botón por viajero y su silla', async () => {
       await abrir(
         pagina([]),
         '/mis-viajes?pestana=compras',
@@ -460,7 +460,7 @@ describe('MisViajes (HU-15, R5; HU-16, R6)', () => {
       );
       const boton = Array.from(
         el().querySelectorAll<HTMLButtonElement>('app-tarjeta-compra button'),
-      ).find((b) => b.textContent?.includes('Descargar pasabordo'))!;
+      ).find((b) => b.textContent?.includes('Pasabordo'))!;
       expect(boton.getAttribute('aria-label')).toBe('Descargar pasabordos de la compra R000118');
       boton.click();
       await vi.waitFor(() =>

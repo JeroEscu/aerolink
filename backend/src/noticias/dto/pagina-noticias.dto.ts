@@ -16,7 +16,7 @@ export class PrecioNoticiaDto {
 export class NoticiaDto {
   id: string;
   tipo: TipoNoticia;
-  /** «Nuevo vuelo Pereira → Cartagena», «Promoción Bogotá → Miami», «Vuelo 1040 cancelado por fuerza mayor». */
+  /** «Nuevo vuelo Pereira → Cartagena», «Promoción Bogotá → Miami», «Vuelo Pereira → Cartagena cancelado». */
   titulo: string;
   codigoVuelo: number;
   tipoVuelo: TipoVuelo;

@@ -27,7 +27,7 @@
     <app-selector-ruta
       prefijo="inicio"
       [ciudades]="ciudades()"
-      [conCualquiera]="false"
+      [conCualquiera]="!idaYVuelta()"
       [espacioFijo]="true"
       [errorOrigen]="errorOrigen()"
       [errorDestino]="errorDestino()"
@@ -152,9 +152,7 @@
           @if (formulario.controls.fecha.invalid) {
             <mat-error>
               <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
-              <span>{{
-                formulario.controls.fecha.hasError('required') ? 'Elige la fecha' : mensajeRango
-              }}</span>
+              <span>{{ mensajeRango }}</span>
             </mat-error>
           }
         </mat-form-field>

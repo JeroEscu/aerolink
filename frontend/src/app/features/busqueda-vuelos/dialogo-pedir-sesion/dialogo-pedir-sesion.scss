@@ -18,3 +18,44 @@
   color: var(--mat-sys-on-surface-variant);
   overflow-wrap: anywhere;
 }
+
+:host {
+  position: relative;
+  display: block;
+}
+
+.acciones {
+  flex-wrap: nowrap;
+
+  button {
+    min-width: 0;
+  }
+}
+
+/* Desde 600 px el icono de cierre no se muestra: «Cancelar» va con texto en la línea de botones. */
+.cerrar {
+  display: none;
+}
+
+/* Bajo 600 px «Cancelar» pasa a un icono arriba a la derecha y los otros dos botones se reparten la línea. */
+@media (max-width: 599px) {
+  .cerrar {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    z-index: 1;
+    display: inline-flex;
+  }
+
+  .cancelar {
+    display: none;
+  }
+
+  /* Si el texto no cabe (zoom alto), el botón crece en alto en vez de encimar las letras. */
+  .acciones button {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 48px;
+    padding: 8px 12px;
+  }
+}

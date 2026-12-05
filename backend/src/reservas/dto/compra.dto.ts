@@ -23,7 +23,7 @@ export class CompraConfirmadaDto {
   tarjeta: TarjetaCompraDto;
 }
 
-/** Un viajero con el check-in confirmado, para «Descargar pasabordo» (HU23-V13). */
+/** Un viajero con el check-in confirmado, para «Pasabordo». */
 export class PasabordoCompraDto {
   idTiquete: string;
   nombre: string;
@@ -32,8 +32,8 @@ export class PasabordoCompraDto {
 }
 
 /**
- * Check-in de una compra (HU-23, CK5): `DISPONIBLE` muestra «Check-in online»;
- * `NO_HABILITADO`, la fecha de apertura; `COMPLETO`, «Descargar pasabordo»;
+ * Check-in de una compra (HU-23): `DISPONIBLE` muestra «Check-in»;
+ * `NO_HABILITADO`, la fecha de apertura; `COMPLETO`, «Pasabordo»;
  * `NO_APLICA` si el vuelo se canceló o la ventana ya cerró.
  */
 export class CheckinCompraDto {

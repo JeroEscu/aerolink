@@ -8,7 +8,7 @@ import { viajeroCheckin } from '../../../core/check-in/check-in-prueba';
 import { AbrirMapaSillas, CONSULTA_ESCRITORIO } from './abrir-mapa-sillas';
 import { DatosMapaSillas, MapaSillas } from './mapa-sillas';
 
-describe('AbrirMapaSillas (HU24-V1: diálogo en escritorio, hoja inferior en móvil)', () => {
+describe('AbrirMapaSillas', () => {
   const datos: DatosMapaSillas = {
     token: 't',
     viajero: viajeroCheckin(),

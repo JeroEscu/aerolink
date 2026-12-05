@@ -1,4 +1,6 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
 import {
   CRITERIOS_VACIOS,
   CriteriosBusqueda,
@@ -74,6 +76,16 @@ describe('FiltrosBusqueda', () => {
     ]);
     expect(el().querySelector('[aria-label="Filtrar por"]')).not.toBeNull();
     expect(texto(el().querySelector('.filtros__limpiar')!)).toBe(' Limpiar filtros ');
+  });
+
+  it('la etiqueta del campo de código invita a escribirlo y la píldora sigue siendo «Código del vuelo»', async () => {
+    await crear();
+    caja('Código del vuelo').querySelector<HTMLButtonElement>('.filtro__boton')!.click();
+    await asentar();
+    expect(texto(panel()!.querySelector('label[for="filtro-codigo"]')!)).toBe(
+      'Ingresa el código del vuelo',
+    );
+    expect(nombresDeCajas()).toContain('Código del vuelo');
   });
 
   it('con conCodigo=false no hay caja de «Código del vuelo»', async () => {
@@ -265,5 +277,150 @@ describe('FiltrosBusqueda', () => {
     el().querySelector<HTMLButtonElement>('.filtros__limpiar')!.click();
     expect(limpiezas).toBe(1);
     expect(aplicados).toEqual([]);
+  });
+});
+
+describe('FiltrosBusqueda con el ancho de móvil', () => {
+  let fixture: ComponentFixture<FiltrosBusqueda>;
+  const aplicados: FiltrosAplicados[] = [];
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const boton = () => el().querySelector<HTMLButtonElement>('button.filtros__boton')!;
+  const menu = () => document.querySelector<HTMLElement>('.mat-mdc-menu-panel');
+  const opciones = () =>
+    Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-panel .mat-mdc-menu-item'),
+    );
+  const panel = () => document.querySelector<HTMLElement>('.cdk-overlay-container .filtro__panel');
+
+  async function asentar(): Promise<void> {
+    // Sin `whenStable`: el cierre animado del menú no avisa a la zona.
+    for (let i = 0; i < 6; i++) {
+      fixture.detectChanges();
+      await new Promise((r) => setTimeout(r, 60));
+    }
+  }
+
+  async function crear(
+    criterios: CriteriosBusqueda = CRITERIOS_VACIOS,
+    conTipo = true,
+    conCodigo = true,
+  ) {
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: BreakpointObserver,
+          useValue: { observe: () => of({ matches: true, breakpoints: {} }) },
+        },
+      ],
+    });
+    fixture = TestBed.createComponent(FiltrosBusqueda);
+    fixture.componentRef.setInput('criterios', criterios);
+    fixture.componentRef.setInput('conTipo', conTipo);
+    fixture.componentRef.setInput('conCodigo', conCodigo);
+    fixture.componentInstance.aplicar.subscribe((f) => aplicados.push(f));
+    await asentar();
+  }
+
+  async function abrirMenu(): Promise<void> {
+    boton().click();
+    await asentar();
+  }
+
+  beforeEach(() => {
+    aplicados.length = 0;
+  });
+
+  afterEach(() => fixture?.destroy());
+
+  it('«Filtrar por» es un botón con icono y sin «Filtrar por:» ni píldoras visibles', async () => {
+    await crear();
+    expect(boton().textContent).toContain('Filtrar por');
+    expect(boton().querySelector('mat-icon')?.textContent).toContain('filter_list');
+    expect(el().querySelector('.filtros__titulo')).toBeNull();
+    expect(el().querySelector('.filtros__cajas--ocultas')).not.toBeNull();
+    expect(getComputedStyle(el().querySelector('app-filtro-desplegable')!).display).toBe('none');
+    expect(el().querySelector('.filtros__limpiar')).not.toBeNull();
+  });
+
+  it('el menú trae seis opciones con código y tipo', async () => {
+    await crear();
+    await abrirMenu();
+    expect(opciones().map((o) => o.textContent?.trim())).toEqual([
+      'Hora',
+      'Precio',
+      'Clase',
+      'Tipo de vuelo',
+      'Duración',
+      'Código del vuelo',
+    ]);
+  });
+
+  it('el menú trae cuatro opciones en el modo viaje y en el regreso', async () => {
+    await crear(CRITERIOS_VACIOS, false, false);
+    await abrirMenu();
+    expect(opciones().map((o) => o.textContent?.trim())).toEqual([
+      'Hora',
+      'Precio',
+      'Clase',
+      'Duración',
+    ]);
+  });
+
+  it('una opción activa muestra su valor, la marca y lo dice con texto', async () => {
+    await crear({ ...CRITERIOS_VACIOS, precioMaximo: 500000 });
+    await abrirMenu();
+    const precio = opciones()[1];
+    expect(precio.textContent).toContain('Precio: hasta $500.000');
+    expect(precio.querySelector('mat-icon')?.textContent).toContain('check');
+    expect(precio.querySelector('.solo-lectores')?.textContent).toContain('activo');
+    expect(opciones()[0].querySelector('mat-icon')).toBeNull();
+  });
+
+  it('el nombre accesible cuenta los filtros activos', async () => {
+    await crear();
+    expect(boton().getAttribute('aria-label')).toBe('Filtrar por');
+    fixture.componentRef.setInput('criterios', { ...CRITERIOS_VACIOS, precioMaximo: 500000 });
+    await asentar();
+    expect(boton().getAttribute('aria-label')).toBe('Filtrar por, 1 filtro activo');
+    fixture.componentRef.setInput('criterios', {
+      ...CRITERIOS_VACIOS,
+      precioMaximo: 500000,
+      clase: 'PRIMERA',
+    });
+    await asentar();
+    expect(boton().getAttribute('aria-label')).toBe('Filtrar por, 2 filtros activos');
+  });
+
+  it('elegir «Precio» abre su panel tras cerrar el menú y «Aplicar» emite', async () => {
+    await crear();
+    await abrirMenu();
+    opciones()[1].click();
+    await asentar();
+    expect(menu()).toBeNull();
+    expect(panel()).not.toBeNull();
+    expect(panel()!.querySelector('.filtro__titulo')?.textContent).toContain('Precio');
+    const entrada = panel()!.querySelector<HTMLInputElement>('#filtro-precio-maximo')!;
+    entrada.value = '300000';
+    entrada.dispatchEvent(new Event('input'));
+    Array.from(panel()!.querySelectorAll('button'))
+      .find((b) => b.textContent?.trim() === 'Aplicar')!
+      .click();
+    await asentar();
+    expect(aplicados).toHaveLength(1);
+    expect(aplicados[0].precioMaximo).toBe(300000);
+    expect(panel()).toBeNull();
+    expect(document.activeElement).toBe(boton());
+  });
+
+  it('cerrar el menú sin elegir no abre ningún panel', async () => {
+    await crear();
+    await abrirMenu();
+    menu()!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }),
+    );
+    await asentar();
+    expect(menu()).toBeNull();
+    expect(panel()).toBeNull();
   });
 });

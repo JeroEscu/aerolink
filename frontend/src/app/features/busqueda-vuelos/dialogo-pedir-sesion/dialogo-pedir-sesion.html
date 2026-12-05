@@ -1,3 +1,6 @@
+<button mat-icon-button type="button" class="cerrar" aria-label="Cancelar" mat-dialog-close>
+  <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">close</mat-icon>
+</button>
 <mat-dialog-content class="contenido">
   <div class="icono" aria-hidden="true">
     <mat-icon fontSet="material-symbols-outlined">lock</mat-icon>
@@ -5,8 +8,8 @@
   <h2 mat-dialog-title class="titulo">Inicia sesión para continuar</h2>
   <p class="texto">Para reservar necesitas una cuenta. Al entrar, volverás a este mismo resumen.</p>
 </mat-dialog-content>
-<mat-dialog-actions>
-  <button mat-button type="button" mat-dialog-close>Cancelar</button>
+<mat-dialog-actions class="acciones">
+  <button mat-button type="button" class="cancelar" mat-dialog-close>Cancelar</button>
   <button mat-stroked-button type="button" (click)="crearCuenta()">Crear cuenta</button>
   <button mat-flat-button type="button" cdkFocusInitial (click)="iniciarSesion()">
     Iniciar sesión

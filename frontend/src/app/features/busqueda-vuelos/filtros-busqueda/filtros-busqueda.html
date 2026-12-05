@@ -1,8 +1,38 @@
 <div class="filtros" role="group" aria-label="Filtrar por" [formGroup]="filtros">
-  <span class="filtros__titulo" aria-hidden="true">Filtrar por:</span>
-  <div class="filtros__cajas">
+  @if (movil()) {
+    <button
+      #botonFiltrar
+      mat-stroked-button
+      type="button"
+      class="filtros__boton"
+      cdkOverlayOrigin
+      [matMenuTriggerFor]="menuFiltros"
+      [attr.aria-label]="nombreBoton()"
+    >
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">filter_list</mat-icon>
+      Filtrar por
+    </button>
+    <mat-menu #menuFiltros="matMenu" (closed)="alCerrarMenu()">
+      @for (o of opciones(); track o.caja) {
+        <button mat-menu-item type="button" (click)="elegirOpcion(o.caja)">
+          <span class="filtros__opcion">{{ etiquetas()[o.caja] ?? o.nombre }}</span>
+          @if (etiquetas()[o.caja] !== null) {
+            <span class="filtros__marca">
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">check</mat-icon>
+              <span class="solo-lectores">, activo</span>
+            </span>
+          }
+        </button>
+      }
+    </mat-menu>
+  } @else {
+    <span class="filtros__titulo" aria-hidden="true">Filtrar por:</span>
+  }
+  <div class="filtros__cajas" [class.filtros__cajas--ocultas]="movil()">
     <app-filtro-desplegable
+      #cajaHora
       etiqueta="Hora"
+      [origenMovil]="origenMovil() ?? null"
       [valor]="etiquetas().hora"
       [validar]="validarHora"
       (aplicar)="aplicarCaja()"
@@ -28,7 +58,9 @@
     </app-filtro-desplegable>
 
     <app-filtro-desplegable
+      #cajaPrecio
       etiqueta="Precio"
+      [origenMovil]="origenMovil() ?? null"
       [valor]="etiquetas().precio"
       [validar]="validarPrecio"
       (aplicar)="aplicarCaja()"
@@ -74,7 +106,9 @@
     </app-filtro-desplegable>
 
     <app-filtro-desplegable
+      #cajaClase
       etiqueta="Clase"
+      [origenMovil]="origenMovil() ?? null"
       [valor]="etiquetas().clase"
       (aplicar)="aplicarCaja()"
       (limpiar)="limpiarCaja('clase')"
@@ -90,7 +124,9 @@
 
     @if (conTipo()) {
       <app-filtro-desplegable
+        #cajaTipo
         etiqueta="Tipo de vuelo"
+        [origenMovil]="origenMovil() ?? null"
         [valor]="etiquetas().tipo"
         (aplicar)="aplicarCaja()"
         (limpiar)="limpiarCaja('tipo')"
@@ -106,7 +142,9 @@
     }
 
     <app-filtro-desplegable
+      #cajaDuracion
       etiqueta="Duración"
+      [origenMovil]="origenMovil() ?? null"
       [valor]="etiquetas().duracion"
       [validar]="validarDuracion"
       (aplicar)="aplicarCaja()"
@@ -133,7 +171,9 @@
 
     @if (conCodigo()) {
       <app-filtro-desplegable
+        #cajaCodigo
         etiqueta="Código del vuelo"
+        [origenMovil]="origenMovil() ?? null"
         [valor]="etiquetas().codigo"
         [validar]="validarCodigo"
         (aplicar)="aplicarCaja()"
@@ -141,7 +181,7 @@
         (descartar)="descartar('codigo')"
         (quitar)="quitarCaja('codigo')"
       >
-        <label class="campo__etiqueta" for="filtro-codigo">Código del vuelo</label>
+        <label class="campo__etiqueta" for="filtro-codigo">Ingresa el código del vuelo</label>
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <input
             matInput

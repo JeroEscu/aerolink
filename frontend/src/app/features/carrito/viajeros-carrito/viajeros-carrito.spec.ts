@@ -203,14 +203,14 @@ describe('ViajerosCarrito (HU-17, C3)', () => {
     expect(TestBed.inject(Router).url).toBe('/carrito/viajeros?paso=1');
   });
 
-  describe('C3.2: «Usar los mismos viajeros del vuelo NNNN» (N2)', () => {
+  describe('«Usar los mismos del vuelo NNNN»', () => {
     it('con la misma cantidad copia los datos y muestra la insignia', async () => {
       recorrido().iniciar(COT);
       recorrido().guardarViajeros('i1', [viajero(1), viajero(2)]);
       await abrir('/carrito/viajeros?paso=2', false);
-      expect(boton('Usar los mismos viajeros del vuelo 1056')).toBeTruthy();
+      expect(boton('Usar los mismos del vuelo 1056')).toBeTruthy();
       expect(el().querySelector('.mismos__insignia')).toBeNull();
-      boton('Usar los mismos viajeros del vuelo 1056')!.click();
+      boton('Usar los mismos del vuelo 1056')!.click();
       await asentar();
       expect(lista().at(0).controls.documento.value).toBe('1088254761');
       expect(lista().at(1).controls.nombres.value).toBe('Julián');
@@ -223,7 +223,7 @@ describe('ViajerosCarrito (HU-17, C3)', () => {
       recorrido().iniciar(COT);
       recorrido().guardarViajeros('i1', [viajero(1), viajero(2)]);
       await abrir('/carrito/viajeros?paso=2', false);
-      boton('Usar los mismos viajeros del vuelo 1056')!.click();
+      boton('Usar los mismos del vuelo 1056')!.click();
       await asentar();
       lista().at(0).controls.nombres.setValue('Otra');
       await asentar();
@@ -235,12 +235,12 @@ describe('ViajerosCarrito (HU-17, C3)', () => {
       recorrido().guardarViajeros('i1', [viajero(1), viajero(2)]);
       recorrido().guardarViajeros('i2', [viajero(1), viajero(2)]);
       await abrir('/carrito/viajeros?paso=3', false);
-      expect(boton('Usar los mismos viajeros')).toBeUndefined();
+      expect(boton('Usar los mismos del vuelo')).toBeUndefined();
     });
 
     it('el vuelo 1 nunca lo ofrece', async () => {
       await abrir('/carrito/viajeros?paso=1');
-      expect(boton('Usar los mismos viajeros')).toBeUndefined();
+      expect(boton('Usar los mismos del vuelo')).toBeUndefined();
     });
   });
 

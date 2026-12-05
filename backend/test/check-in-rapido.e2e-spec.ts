@@ -372,6 +372,59 @@ describe('Check-in rápido (e2e, HU-23)', () => {
       expect(await sillasOcupadas(ds, e.codigoVuelo)).toBe(2);
     });
 
+    it('volver a iniciar con el token que devolvió el cambio de silla conserva las sillas y no gasta el cambio otra vez', async () => {
+      const e = await crearEscenario(ds);
+      const primera = await iniciarAlgunos(e, [0, 1]);
+      const cambiar = (token: string, i: number, silla: string) =>
+        http()
+          .put(`/api/check-in/tiquetes/${e.idsTiquete[i]}/silla`)
+          .set('X-Checkin-Token', token)
+          .send({ silla });
+      // Una silla de económica que ninguno de los dos tiene.
+      const destino = ['18D', '19F'].find(
+        (s) => !primera.viajeros.some((v) => v.silla === s),
+      ) as string;
+
+      const cambio = await cambiar(primera.token, 0, destino).expect(200);
+      const tokenDelCambio = (cambio.body as { token: string }).token;
+      const sillas = (
+        await Promise.all(
+          [0, 1].map((i) => sillaDeTiquete(ds, e.idsTiquete[i])),
+        )
+      ).map((s) => s?.numero);
+
+      // Lo que hace la pantalla al volver al paso 1 y reiniciar.
+      const segunda = await iniciar(
+        tokenDelCambio,
+        [0, 1].map((i) => bloqueDe(e, i)),
+      ).expect(200);
+      const viajeros = (segunda.body as Avance).viajeros;
+      expect(viajeros[0]).toMatchObject({
+        silla: destino,
+        cambioSillaUsado: true,
+      });
+      expect(viajeros[1]).toMatchObject({
+        silla: primera.viajeros[1].silla,
+        cambioSillaUsado: false,
+      });
+      const despues = (
+        await Promise.all(
+          [0, 1].map((i) => sillaDeTiquete(ds, e.idsTiquete[i])),
+        )
+      ).map((s) => s?.numero);
+      expect(despues).toEqual(sillas);
+      expect(await sillasOcupadas(ds, e.codigoVuelo)).toBe(2);
+      expect(await infraccionesDeSillas(ds)).toBe(0);
+
+      const nuevoToken = (segunda.body as Avance).token;
+      const otro = ['20B', '21C'].find(
+        (s) => !viajeros.some((v) => v.silla === s),
+      ) as string;
+      const repetido = await cambiar(nuevoToken, 0, otro).expect(409);
+      expect(repetido.body).toMatchObject({ codigo: 'CAMBIO_SILLA_USADO' });
+      await cambiar(nuevoToken, 1, otro).expect(200);
+    });
+
     it('devuelve un token nuevo que sirve para confirmar y no es el de la búsqueda', async () => {
       const e = await crearEscenario(ds);
       const { token } = await abrir(e);

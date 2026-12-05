@@ -20,9 +20,9 @@ import { rutaCheckInCompra, rutaDetalleReserva, rutaSolucionReserva } from '../.
  * (`ELIGE_SOLUCION`, 020) lleva su insignia, «Elige antes del DD/MM/AAAA, HH:MM» y «Elegir solución»
  * hacia `/mis-viajes/:id/solucion`; sin «Cancelar compra».
  *
- * Check-in (`HU23-V12`): con `checkin.estado` `DISPONIBLE` lleva «Check-in online» (a
- * `/mis-viajes/:id/check-in`); con `NO_HABILITADO`, la fecha de apertura; con `COMPLETO`, «Descargar
- * pasabordo» (emite `pasabordos` para abrir el diálogo de `HU23-V13`); con `NO_APLICA`, nada.
+ * Check-in (`HU23-V12`): con `checkin.estado` `DISPONIBLE` lleva «Check-in» (a
+ * `/mis-viajes/:id/check-in`); con `NO_HABILITADO`, la fecha de apertura; con `COMPLETO`, «Pasabordo»
+ * (emite `pasabordos` para abrir el diálogo de `HU23-V13`); con `NO_APLICA`, nada.
  */
 @Component({
   selector: 'app-tarjeta-compra',
@@ -34,7 +34,7 @@ export class TarjetaCompra {
   readonly compra = input.required<CompraLista>();
   /** El cliente pulsó «Cancelar compra» (solo existe si la compra es cancelable). */
   readonly cancelar = output<void>();
-  /** El cliente pulsó «Descargar pasabordo» (solo con el check-in completo) */
+  /** El cliente pulsó «Pasabordo» (solo con el check-in completo) */
   readonly pasabordos = output<void>();
 
   protected readonly rutaCheckIn = computed(() => rutaCheckInCompra(this.compra().id));

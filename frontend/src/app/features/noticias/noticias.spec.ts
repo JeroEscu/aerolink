@@ -84,7 +84,7 @@ describe('Noticias', () => {
     expect(texto()).toContain('Nuevos vuelos, promociones y avisos de Aerolink');
     expect(botonesFiltro().map((b) => b.textContent?.trim())).toEqual([
       'Todas',
-      'Nuevos vuelos',
+      'Nuevos',
       'Promociones',
       'Avisos',
     ]);
@@ -123,7 +123,7 @@ describe('Noticias', () => {
     const activa = botonesFiltro().filter((b) => b.getAttribute('aria-checked') === 'true');
     expect(activa.length).toBe(1);
     expect(activa[0].textContent?.trim()).toBe(
-      { vuelos: 'Nuevos vuelos', promociones: 'Promociones', avisos: 'Avisos' }[url],
+      { vuelos: 'Nuevos', promociones: 'Promociones', avisos: 'Avisos' }[url],
     );
   });
 

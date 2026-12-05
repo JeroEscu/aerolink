@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatAnchor, MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -13,7 +13,7 @@ import { RUTA_MIS_VIAJES } from '../../../core/rutas';
 import { FlujoCheckin } from '../flujo-check-in/flujo-check-in';
 
 /**
- * Check-in identificado (`HU23-V11`), en `/mis-viajes/:id/check-in`: pide la compra del cliente y
+ * Check-in identificado, en `/mis-viajes/:id/check-in`: pide la compra del cliente y
  * usa el mismo flujo de dos pasos del rápido. Si el documento de la cuenta es el de un viajero, su
  * bloque viene marcado y escrito (chip «Tú»). Si el token vence, vuelve a cargar la compra con el
  * aviso. El estado vive solo en esta página, en memoria.
@@ -30,6 +30,9 @@ export class CheckInIdentificado {
   private readonly ruta = inject(ActivatedRoute);
   protected readonly estado = inject(EstadoCheckin);
 
+  protected readonly enPaso2 = computed(
+    () => this.estado.resumen() !== null && this.estado.paso() === 2,
+  );
   protected readonly rutaMisViajes = RUTA_MIS_VIAJES;
   protected readonly cargando = signal(true);
   protected readonly error = signal<string | null>(null);

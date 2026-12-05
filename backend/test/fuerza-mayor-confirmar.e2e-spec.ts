@@ -920,7 +920,7 @@ describe('Cancelación por fuerza mayor del administrador (e2e, HU-12, E5 a E8)'
       ).elementos;
       expect(elementos[0]).toMatchObject({
         tipo: 'CANCELACION',
-        titulo: `Vuelo ${m.v.codigo} cancelado por fuerza mayor`,
+        titulo: 'Vuelo Bogotá → Medellín cancelado',
         codigoVuelo: m.v.codigo,
       });
       expect(

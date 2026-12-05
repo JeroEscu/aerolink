@@ -41,14 +41,15 @@ describe('TarjetaNoticia', () => {
     fixture.detectChanges();
   }
 
-  it('nuevo vuelo sin promoción: insignias, ruta, salida con zona, «Desde» y el costo sin tachar', () => {
+  it('nuevo vuelo sin promoción: insignias, título con la ruta, salida con zona, «Desde» y el costo sin tachar', () => {
     abrir(noticia());
     expect(texto()).toContain('Nuevo vuelo Pereira → Cartagena');
     expect(el().querySelector('.tipo')?.textContent).toContain('Nuevo vuelo');
     expect(el().querySelector('.tipo mat-icon')).not.toBeNull();
     expect(texto()).toContain('Vuelo 1058');
     expect(texto()).toContain('Nacional');
-    expect(texto()).toContain('Pereira → Cartagena');
+    expect(el().querySelector('.tarjeta__ruta')).toBeNull();
+    expect(el().querySelector('.tarjeta__titulo')?.textContent).toContain('Pereira → Cartagena');
     expect(texto()).toContain('12/12/2026 · 08:15 · Pereira, UTC-5 · Publicada el 27/11/2026');
     expect(texto()).toContain('Desde · Económica');
     expect(texto()).toContain('$285.000');
@@ -86,7 +87,7 @@ describe('TarjetaNoticia', () => {
         motivo: 'Cierre del aeropuerto por tormentas.',
       }),
     );
-    expect(el().querySelector('.tipo')?.textContent).toContain('Cancelación por fuerza mayor');
+    expect(el().querySelector('.tipo')?.textContent).toContain('Cancelado');
     expect(el().querySelector('.motivo')?.textContent).toContain('Motivo');
     expect(el().querySelector('.motivo')?.textContent).toContain('Cierre del aeropuerto');
     expect(el().querySelector('.precio')).toBeNull();

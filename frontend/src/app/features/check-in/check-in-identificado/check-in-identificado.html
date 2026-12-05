@@ -1,12 +1,15 @@
 <section class="contenedor">
-  <a
-    class="enlace-flecha identificado__volver"
-    [routerLink]="rutaMisViajes"
-    [queryParams]="{ pestana: 'compras' }"
-  >
-    <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_left</mat-icon>
-    Mis viajes
-  </a>
+  @if (enPaso2()) {
+    <button class="miga" type="button" (click)="estado.volverAlPaso1()">
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_left</mat-icon>
+      Volver
+    </button>
+  } @else {
+    <a class="miga" [routerLink]="rutaMisViajes" [queryParams]="{ pestana: 'compras' }">
+      <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_left</mat-icon>
+      Volver
+    </a>
+  }
 
   <div class="progreso">
     @if (cargando()) {

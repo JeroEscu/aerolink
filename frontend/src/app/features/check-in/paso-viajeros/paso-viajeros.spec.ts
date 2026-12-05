@@ -26,7 +26,7 @@ function errorApi(
   });
 }
 
-describe('PasoViajeros (HU23-V3 a V5, V8, V9, V11, V17)', () => {
+describe('PasoViajeros', () => {
   const iniciar = vi.fn();
   const descargarPasabordo = vi.fn();
   let estado: EstadoCheckin;
@@ -153,6 +153,34 @@ describe('PasoViajeros (HU23-V3 a V5, V8, V9, V11, V17)', () => {
     expect(estado.paso()).toBe(2);
     expect(estado.token()).toBe('token-2');
     expect(estado.iniciados()).toEqual(['t1', 't2']);
+  });
+
+  it('al volver del paso 2 al 1 conserva los viajeros marcados con su documento y correo', async () => {
+    iniciar.mockResolvedValue({
+      token: 'token-2',
+      viajeros: [
+        viajeroCheckin({ idTiquete: 't1', silla: '14C' }),
+        viajeroCheckin({ idTiquete: 't2', nombre: 'Laura Gómez Ríos', silla: '22A' }),
+        viajeroCheckin({ idTiquete: 't3', estado: 'HECHO', silla: '12B' }),
+      ],
+    });
+    await montar();
+    await marcar(0);
+    await escribir('documento-t1', '1088-000001');
+    await escribir('correo-t1', 'camila@correo.co');
+    boton().click();
+    await asentar();
+    expect(estado.paso()).toBe(2);
+
+    estado.volverAlPaso1();
+    fixture.destroy();
+    fixture = TestBed.createComponent(PasoViajeros);
+    await asentar();
+
+    expect(casillas().map((c) => c.checked)).toEqual([true, false]);
+    expect(campo('documento-t1').value).toBe('1088000001');
+    expect(campo('correo-t1').value).toBe('camila@correo.co');
+    expect(campo('documento-t2')).toBeNull();
   });
 
   it('mientras verifica bloquea el botón con «Verificando los datos…»', async () => {

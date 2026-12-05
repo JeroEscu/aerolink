@@ -26,10 +26,12 @@ export class EstadoCheckin {
   readonly paso = signal<PasoCheckin>(1);
   /** Los viajeros que verificó «Iniciar» (los del paso 2) */
   readonly iniciados = signal<string[]>([]);
-  /** Aviso en línea del paso en curso (`HU23-V5`, `HU23-V10`); se borra al avanzar */
+  /** Aviso en línea del paso en curso; se borra al avanzar */
   readonly avisoPaso = signal<AvisoPaso | null>(null);
   /** Aviso cuando el token venció y hay que empezar de nuevo (`CHECKIN_VENCIDO`) */
   readonly avisoVencido = signal<string | null>(null);
+  /** Los viajeros marcados en el paso 1 con su documento y correo, para recuperarlos al volver */
+  readonly borrador = signal<Record<string, { documento: string; correo: string }>>({});
 
   /** Los viajeros del paso 2: los que se iniciaron, con la silla que tienen. */
   readonly viajerosIniciados = computed(() => {
@@ -46,6 +48,14 @@ export class EstadoCheckin {
     this.iniciados.set([]);
     this.avisoPaso.set(null);
     this.avisoVencido.set(null);
+    this.borrador.set({});
+  }
+
+  /** Vuelve del paso 2 al 1 conservando el resumen, el token y los viajeros con su silla. */
+  volverAlPaso1(): void {
+    this.iniciados.set([]);
+    this.avisoPaso.set(null);
+    this.paso.set(1);
   }
 
   /** «Iniciar» salió bien: sillas asignadas, paso 2. */
@@ -65,7 +75,7 @@ export class EstadoCheckin {
     this.paso.set(3);
   }
 
-  /** Cambio de silla de un viajero (HU-24): token nuevo y su fila actualizada. */
+  /** Cambio de silla de un viajero: token nuevo y su fila actualizada. */
   alCambiarSilla(token: string, viajero: ViajeroCheckin): void {
     this.token.set(token);
     this.viajeros.update((lista) =>
@@ -87,5 +97,6 @@ export class EstadoCheckin {
     this.iniciados.set([]);
     this.avisoPaso.set(null);
     this.avisoVencido.set(null);
+    this.borrador.set({});
   }
 }

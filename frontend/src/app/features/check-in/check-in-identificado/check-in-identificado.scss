@@ -2,8 +2,23 @@
   display: block;
 }
 
-.identificado__volver {
+.miga {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   margin-bottom: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mat-sys-tertiary);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
 }
 
 .identificado__aviso {

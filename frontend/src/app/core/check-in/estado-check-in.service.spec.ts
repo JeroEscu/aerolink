@@ -95,4 +95,33 @@ describe('EstadoCheckin', () => {
     estado.alIniciar({ token: 'secreto', viajeros: [] }, []);
     expect(localStorage.length).toBe(0);
   });
+
+  it('volverAlPaso1() conserva el resumen, el token y las sillas, y vacía iniciados y aviso', () => {
+    estado.abrir(resumenCheckin());
+    estado.alIniciar(
+      { token: 'token-2', viajeros: [viajeroCheckin({ idTiquete: 't1', silla: '14C' })] },
+      ['t1'],
+    );
+    estado.avisoPaso.set({ tipo: 'error', texto: 'x' });
+    estado.volverAlPaso1();
+    expect(estado.paso()).toBe(1);
+    expect(estado.iniciados()).toEqual([]);
+    expect(estado.avisoPaso()).toBeNull();
+    expect(estado.resumen()?.reserva.codigo).toBe('R000123');
+    expect(estado.token()).toBe('token-2');
+    expect(estado.viajeros()[0].silla).toBe('14C');
+  });
+
+  it('el borrador se vacía al abrir, reiniciar y vencer', () => {
+    const lleno = { t1: { documento: '123', correo: 'a@b.co' } };
+    estado.borrador.set(lleno);
+    estado.abrir(resumenCheckin());
+    expect(estado.borrador()).toEqual({});
+    estado.borrador.set(lleno);
+    estado.reiniciar();
+    expect(estado.borrador()).toEqual({});
+    estado.borrador.set(lleno);
+    estado.vencer('x');
+    expect(estado.borrador()).toEqual({});
+  });
 });

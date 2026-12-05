@@ -72,7 +72,7 @@ describe('TarjetaCompra (HU19-V2, HU18)', () => {
       zona: 'UTC-5',
     };
 
-    it('DISPONIBLE: «Check-in online» a /mis-viajes/:id/check-in, junto a «Cancelar compra»', () => {
+    it('DISPONIBLE: «Check-in» a /mis-viajes/:id/check-in, junto a «Cancelar compra»', () => {
       const { el } = crear(
         compraLista({
           checkin: { estado: 'DISPONIBLE', apertura: null, conCheckin: false, pasabordos: [] },
@@ -80,7 +80,7 @@ describe('TarjetaCompra (HU19-V2, HU18)', () => {
       );
       const enlace = el.querySelector<HTMLAnchorElement>('a[href$="/check-in"]')!;
       expect(enlace.getAttribute('href')).toBe('/mis-viajes/c1/check-in');
-      expect(enlace.textContent).toContain('Check-in online');
+      expect(enlace.textContent).toContain('Check-in');
       expect(enlace.getAttribute('aria-label')).toBe('Check-in online de la compra R000200');
       expect(el.querySelector('button')?.textContent).toContain('Cancelar compra');
     });
@@ -95,7 +95,7 @@ describe('TarjetaCompra (HU19-V2, HU18)', () => {
       expect(el.querySelector('a[href$="/check-in"]')).toBeNull();
     });
 
-    it('COMPLETO: «Descargar pasabordo» emite para abrir el diálogo', () => {
+    it('COMPLETO: «Pasabordo» emite para abrir el diálogo', () => {
       const { fixture, el } = crear(
         compraLista({
           checkin: {
@@ -108,7 +108,7 @@ describe('TarjetaCompra (HU19-V2, HU18)', () => {
       );
       expect(el.querySelector('a[href$="/check-in"]')).toBeNull();
       const boton = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
-        b.textContent?.includes('Descargar pasabordo'),
+        b.textContent?.includes('Pasabordo'),
       )!;
       expect(boton.getAttribute('aria-label')).toBe('Descargar pasabordos de la compra R000200');
       boton.click();

@@ -216,7 +216,7 @@ describe('BusquedaVuelos', () => {
       expect(el().querySelector('.pasajeros output')?.textContent).toBe('1');
       expect(el().querySelectorAll('app-tarjeta-resultado').length).toBe(2);
       expect(texto(el().querySelector('.resultados__conteo')!)).toBe('Mostrando 1–10 de 23 vuelos');
-      expect(texto()).toContain(
+      expect(texto()).not.toContain(
         'Las horas de salida están en la zona de la ciudad de origen y las de llegada, en la del destino.',
       );
     });

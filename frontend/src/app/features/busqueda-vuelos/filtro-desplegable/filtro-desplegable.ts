@@ -1,8 +1,20 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { CdkConnectedOverlay, CdkOverlayOrigin, ConnectedPosition } from '@angular/cdk/overlay';
-import { Component, ElementRef, input, output, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
+import { map } from 'rxjs';
 
 const POSICIONES: ConnectedPosition[] = [
   { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 8 },
@@ -10,10 +22,11 @@ const POSICIONES: ConnectedPosition[] = [
 ];
 
 /**
- * Caja de «Filtrar por» (`HU14-V2`, `HU14-V4`): píldora que abre un panel con los campos del filtro,
+ * Caja de «Filtrar por»: píldora que abre un panel con los campos del filtro,
  * proyectados como contenido. Con un valor aplicado, la píldora pasa a Cian suave con borde Marino,
  * muestra el valor y un «×» para quitarlo. El panel atrapa el foco; Escape o un clic fuera lo cierran
- * sin aplicar y el foco vuelve a la píldora. Enter dentro de un campo equivale a «Aplicar».
+ * sin aplicar y el foco vuelve a la píldora. Bajo 600 px la píldora se oculta: el panel se ancla a
+ * `origenMovil` (el botón «Filtrar por» del padre), se abre con `abrir()` y el foco vuelve a ese botón. Enter dentro de un campo equivale a «Aplicar».
  *
  * El padre es dueño de los valores: escucha `aplicar` (leer los campos), `limpiar` (vaciar los
  * campos del panel), `descartar` (el panel se cerró sin aplicar: restaurar los campos) y `quitar`.
@@ -23,6 +36,7 @@ const POSICIONES: ConnectedPosition[] = [
   imports: [CdkConnectedOverlay, CdkOverlayOrigin, CdkTrapFocus, MatButton, MatIcon],
   templateUrl: './filtro-desplegable.html',
   styleUrl: './filtro-desplegable.scss',
+  host: { '[class.filtro-host--oculto]': 'oculta()' },
 })
 export class FiltroDesplegable {
   /** Nombre de la caja: «Precio», «Hora»… */
@@ -36,6 +50,9 @@ export class FiltroDesplegable {
    */
   readonly validar = input<() => string | null>(() => null);
 
+  /** Bajo 600 px el panel se ancla a este origen (el botón «Filtrar por»), porque la píldora se oculta. */
+  readonly origenMovil = input<CdkOverlayOrigin | null>(null);
+
   readonly aplicar = output<void>();
   readonly limpiar = output<void>();
   readonly descartar = output<void>();
@@ -46,13 +63,36 @@ export class FiltroDesplegable {
   protected readonly posiciones = POSICIONES;
 
   private readonly boton = viewChild.required<ElementRef<HTMLButtonElement>>('boton');
+  private readonly origenPildora = viewChild.required('boton', { read: CdkOverlayOrigin });
+  private readonly movil = toSignal(
+    inject(BreakpointObserver)
+      .observe('(max-width: 599px)')
+      .pipe(map((estado) => estado.matches)),
+    { initialValue: false },
+  );
+
+  /** Bajo 600 px, con un botón «Filtrar por» que lo abre, la píldora no se ve. */
+  protected readonly oculta = computed(() => this.movil() && this.origenMovil() !== null);
+
+  /** El elemento al que se ancla el panel: la píldora, o el botón «Filtrar por» en móvil. */
+  protected readonly origenPanel = computed(() => {
+    const movil = this.origenMovil();
+    return this.movil() && movil !== null ? movil : this.origenPildora();
+  });
+
+  /** Abre el panel (lo usa el menú «Filtrar por» de móvil). */
+  abrir(): void {
+    if (!this.abierto()) {
+      this.error.set(null);
+      this.abierto.set(true);
+    }
+  }
 
   protected alternar(): void {
     if (this.abierto()) {
       this.alCerrar();
     } else {
-      this.error.set(null);
-      this.abierto.set(true);
+      this.abrir();
     }
   }
 
@@ -79,7 +119,9 @@ export class FiltroDesplegable {
 
   protected alClicFuera(evento: MouseEvent): void {
     // Un clic en la propia píldora lo maneja `alternar`.
-    if (!this.boton().nativeElement.contains(evento.target as Node)) {
+    const objetivo = evento.target as Node;
+    const origenMovil = this.origenMovil()?.elementRef.nativeElement;
+    if (!this.boton().nativeElement.contains(objetivo) && !origenMovil?.contains(objetivo)) {
       this.alCerrar();
     }
   }
@@ -90,6 +132,7 @@ export class FiltroDesplegable {
   }
 
   private enfocarBoton(): void {
-    this.boton().nativeElement.focus();
+    const origen = this.origenPanel().elementRef.nativeElement as HTMLElement;
+    origen.focus();
   }
 }

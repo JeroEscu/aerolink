@@ -23,6 +23,7 @@ import {
 } from '../../../core/check-in/check-in.modelos';
 import { codigoDeError, mensajeDeError } from '../../../core/errores/error-api';
 import { TEXTO_CLASE } from '../../../core/modelos/reserva';
+import { columnasMapa, tipoDeFila } from './columnas-mapa';
 import { PosicionSilla, siguienteSilla, TECLAS_MAPA, TeclaMapa } from './navegacion-mapa';
 
 /** Lo que recibe el mapa al abrirse (diálogo o hoja inferior). */
@@ -56,8 +57,9 @@ interface SillaVista {
   estado: EstadoSillaMapa;
   nombre: string;
   seleccionable: boolean;
+  columna: string;
 }
-type ElementoVista = SillaVista | { tipo: 'HUECO' | 'PASILLO' };
+type ElementoVista = SillaVista | { tipo: 'HUECO' | 'PASILLO'; columna: string };
 interface FilaVista {
   fila: number;
   elementos: ElementoVista[];
@@ -71,7 +73,7 @@ export const TEXTO_ESTADO: Record<EstadoSillaMapa, string> = {
 };
 
 /**
- * Mapa de sillas (HU-24, `HU24-V1` a `V7`): diálogo en escritorio, hoja inferior en móvil. Pide el
+ * Mapa de sillas: diálogo en escritorio, hoja inferior en móvil. Pide el
  * mapa armado por el servidor, deja elegir una silla disponible de la clase del viajero y la cambia
  * con «Confirmar silla». La tabla de la cabina nunca vive aquí: solo se dibuja lo que llega. El
  * foco se mueve por el mapa con las flechas (un solo tope de tabulación); cada silla es un botón
@@ -123,30 +125,36 @@ export class MapaSillas implements OnInit {
     }
     const actual = m.sillaActual;
     const elegida = this.elegida();
-    return m.filas.map((f) => ({
-      fila: f.fila,
-      elementos: f.elementos.map((e): ElementoVista => {
-        if (e.tipo !== 'SILLA') {
-          return { tipo: e.tipo };
-        }
-        let estado = e.estado;
-        if (estado === 'DISPONIBLE' || estado === 'TUYA') {
-          estado = e.etiqueta === elegida ? 'TUYA' : 'DISPONIBLE';
-        }
-        let nombre = `Silla ${e.etiqueta}, ${TEXTO_ESTADO[estado]}`;
-        if (estado === 'TUYA') {
-          nombre = `Silla ${e.etiqueta}, tu silla ${e.etiqueta === actual ? 'actual' : 'elegida'}`;
-        }
-        return {
-          tipo: 'SILLA',
-          etiqueta: e.etiqueta,
-          letra: e.etiqueta.slice(String(f.fila).length),
-          estado,
-          nombre,
-          seleccionable: estado === 'DISPONIBLE' || estado === 'TUYA',
-        };
-      }),
-    }));
+    const internacional = m.tipoVuelo === 'INTERNACIONAL';
+    return m.filas.map((f) => {
+      const tipo = tipoDeFila(internacional, f.elementos.length);
+      return {
+        fila: f.fila,
+        elementos: f.elementos.map((e, indice): ElementoVista => {
+          const columna = columnasMapa(tipo, indice);
+          if (e.tipo !== 'SILLA') {
+            return { tipo: e.tipo, columna };
+          }
+          let estado = e.estado;
+          if (estado === 'DISPONIBLE' || estado === 'TUYA') {
+            estado = e.etiqueta === elegida ? 'TUYA' : 'DISPONIBLE';
+          }
+          let nombre = `Silla ${e.etiqueta}, ${TEXTO_ESTADO[estado]}`;
+          if (estado === 'TUYA') {
+            nombre = `Silla ${e.etiqueta}, tu silla ${e.etiqueta === actual ? 'actual' : 'elegida'}`;
+          }
+          return {
+            tipo: 'SILLA',
+            etiqueta: e.etiqueta,
+            letra: e.etiqueta.slice(String(f.fila).length),
+            estado,
+            nombre,
+            seleccionable: estado === 'DISPONIBLE' || estado === 'TUYA',
+            columna,
+          };
+        }),
+      };
+    });
   });
 
   protected readonly avisoSeleccion = computed<AvisoMapa | null>(() =>
@@ -225,7 +233,7 @@ export class MapaSillas implements OnInit {
     }
   }
 
-  /** `HU24-V7`: sin mapa, el motivo y «Volver». */
+  /** Sin mapa, el motivo y «Volver». */
   private noPuede(motivo: string): void {
     this.avisoError.set({
       tipo: 'error',
@@ -286,7 +294,7 @@ export class MapaSillas implements OnInit {
         this.noPuede(mensaje);
         return;
       case 'SILLA_NO_DISPONIBLE':
-        // `HU24-V6`: el mapa se recarga con esa silla ocupada y el cambio no se gasta.
+        // el mapa se recarga con esa silla ocupada y el cambio no se gasta.
         await this.recargarTrasError({
           tipo: 'error',
           icono: 'event_seat',

@@ -58,7 +58,7 @@ const NOMBRE_DOCUMENTO = new Map(TIPOS_DOCUMENTO.map((t) => [t.valor, t.nombre])
 
 /**
  * Paso final (HU-15, R3): «Revisa y confirma tu viaje». Muestra la cotización, los viajeros y
- * dos opciones: «Confirmar la reserva» y «Completar el pago» (pago directo, N3). Si el precio cambió,
+ * dos opciones: «Confirmar la reserva» y «Completar el pago» (pago directo). Si el precio cambió,
  * se detiene y pide confirmar con el total nuevo; cualquier otro error del servidor dice que no se creó nada ni se
  * guardó ningún cupo. Sin viajeros en memoria (recarga) vuelve al formulario con los mismos
  * parámetros.
@@ -105,12 +105,6 @@ export class ConfirmarReserva {
       ? `Confirmar por ${pesosDeCadena(c.total)}`
       : 'Confirmar la reserva';
   });
-
-  protected readonly ayudaTotal = computed(() =>
-    (this.cotizacion()?.vuelos.length ?? 0) > 1
-      ? 'Suma de los dos vuelos, con los precios por tiquete ya con promoción.'
-      : 'Precios por tiquete ya con promoción.',
-  );
 
   private solicitud = 0;
 
@@ -175,7 +169,7 @@ export class ConfirmarReserva {
     }
   }
 
-  /** «Completar el pago»: lleva al pago con estos vuelos y viajeros; todavía no se crea nada (N3). */
+  /** «Completar el pago»: lleva al pago con estos vuelos y viajeros; todavía no se crea nada. */
   protected completarPago(): void {
     const pedido = this.pedido();
     const cotizacion = this.cotizacion();
