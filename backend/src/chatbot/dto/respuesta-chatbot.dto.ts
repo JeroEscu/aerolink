@@ -78,6 +78,15 @@ export interface CiudadRespuesta {
   nombre: string;
 }
 
+/** Valor del contexto de la búsqueda guiada cuando se elige «Cualquier ciudad». */
+export const CUALQUIERA = 'CUALQUIERA';
+
+/** Cómo se ve «Cualquier ciudad» en el contexto y en la conversación. */
+export const CUALQUIER_CIUDAD: CiudadRespuesta = {
+  id: CUALQUIERA,
+  nombre: 'Cualquier ciudad',
+};
+
 /** Paso de la búsqueda guiada que el navegador guarda y devuelve (CB4); `null` = terminó o se abandonó. */
 export interface BusquedaRespuesta {
   paso: PasoBusqueda;

@@ -771,6 +771,195 @@ describe('ChatbotService (CU-29, plan 025 §4.2)', () => {
     });
   });
 
+  describe('«Cualquier ciudad»', () => {
+    const CUALQUIER = { id: 'CUALQUIERA', nombre: 'Cualquier ciudad' };
+    const cualquierOrigen = {
+      paso: 'DESTINO',
+      origen: 'CUALQUIERA',
+    } as const;
+    const origenYCualquierDestino = {
+      paso: 'FECHA',
+      origen: ID.pereira,
+      destino: 'CUALQUIERA',
+    } as const;
+    const cualquierOrigenYDestino = {
+      paso: 'FECHA',
+      origen: 'CUALQUIERA',
+      destino: 'CUALQUIERA',
+    } as const;
+    const ultimaConsulta = () => buscar.mock.calls.at(-1)![0];
+
+    it.each([
+      ['Cualquier ciudad'],
+      ['cualquiera'],
+      ['CUALQUIER ORIGEN'],
+      ['cualquier destino'],
+    ])(
+      'en ORIGEN, «%s» responde el paso y pregunta el destino',
+      async (frase) => {
+        const r = await texto(frase, enOrigen);
+        expect(plano(r.bloques)).toEqual(['¿A qué ciudad vas?']);
+        expect(r.busqueda).toEqual({ paso: 'DESTINO', origen: CUALQUIER });
+        expect(buscar).not.toHaveBeenCalled();
+      },
+    );
+
+    it('en DESTINO, con origen concreto, pasa a FECHA con «Omitir fecha»', async () => {
+      const r = await texto('Cualquier ciudad', enDestino);
+      expect(r.busqueda).toEqual({
+        paso: 'FECHA',
+        origen: por(ID.pereira),
+        destino: CUALQUIER,
+      });
+      expect(plano(r.bloques)).toEqual([
+        '¿Para qué fecha? Es opcional: si no eliges una, te muestro los próximos vuelos.',
+      ]);
+      expect(tipos(r)).toEqual(['OMITIR_FECHA']);
+    });
+
+    it('en DESTINO, con «Cualquier ciudad» de origen, una ciudad concreta pasa a FECHA con «Omitir fecha»', async () => {
+      const r = await texto('Madrid', cualquierOrigen);
+      expect(r.busqueda).toEqual({
+        paso: 'FECHA',
+        origen: CUALQUIER,
+        destino: por(ID.madrid),
+      });
+      expect(tipos(r)).toEqual(['OMITIR_FECHA']);
+    });
+
+    it('con «Cualquier ciudad» en los dos, la fecha es obligatoria y no hay «Omitir fecha»', async () => {
+      const r = await texto('cualquiera', cualquierOrigen);
+      expect(plano(r.bloques)).toEqual([
+        '¿Para qué fecha? Como no elegiste origen ni destino, necesito una.',
+      ]);
+      expect(r.busqueda).toEqual({
+        paso: 'FECHA',
+        origen: CUALQUIER,
+        destino: CUALQUIER,
+      });
+      expect(r.acciones).toEqual([]);
+    });
+
+    it.each([['omitir'], ['sin fecha'], ['No importa']])(
+      'con los dos «cualquier», «%s» pide la fecha y repite el paso',
+      async (frase) => {
+        const r = await texto(frase, cualquierOrigenYDestino);
+        expect(plano(r.bloques)).toEqual([
+          'Necesito una fecha porque no elegiste origen ni destino.',
+        ]);
+        expect(r.busqueda?.paso).toBe('FECHA');
+        expect(r.acciones).toEqual([]);
+        expect(buscar).not.toHaveBeenCalled();
+      },
+    );
+
+    it('con los dos «cualquier», «Omitir fecha» da 400', async () => {
+      await expect(
+        responder({ omitirFecha: true, busqueda: cualquierOrigenYDestino }),
+      ).rejects.toMatchObject({
+        estadoHttp: 400,
+        errores: [
+          {
+            campo: 'omitirFecha',
+            mensaje: 'Necesito una fecha porque no elegiste origen ni destino.',
+          },
+        ],
+      });
+      expect(buscar).not.toHaveBeenCalled();
+    });
+
+    it('con los dos «cualquier», una fecha busca sin ciudades', async () => {
+      const r = await texto('12/12/2026', cualquierOrigenYDestino);
+      expect(ultimaConsulta()).toMatchObject({
+        fechaDesde: '2026-12-12',
+        fechaHasta: '2026-12-12',
+      });
+      expect(ultimaConsulta().origen).toBeUndefined();
+      expect(ultimaConsulta().destino).toBeUndefined();
+      expect(plano(r.bloques)).toEqual([
+        'Encontré estos vuelos el 12/12/2026:',
+      ]);
+      expect(r.acciones[0]).toEqual({
+        tipo: 'VER_TODOS',
+        criterios: { fechaDesde: '2026-12-12', fechaHasta: '2026-12-12' },
+      });
+    });
+
+    it('con una fecha que no sirve y los dos «cualquier», repite el paso sin «Omitir fecha»', async () => {
+      const r = await texto('28/11/2026', cualquierOrigenYDestino);
+      expect(plano(r.bloques)).toEqual(['Esa fecha ya pasó. Escribe otra.']);
+      expect(r.acciones).toEqual([]);
+    });
+
+    it('con los dos «cualquier», un texto que no es fecha no menciona «Omitir fecha»', async () => {
+      const r = await texto('pronto', cualquierOrigenYDestino);
+      expect(plano(r.bloques)).toEqual([
+        'No entendí la fecha. Escríbela como 12/12/2026, «hoy» o «mañana».',
+      ]);
+      expect(r.busqueda?.paso).toBe('FECHA');
+      expect(r.acciones).toEqual([]);
+    });
+
+    it('con un solo «cualquier», el mensaje sigue invitando a «Omitir fecha»', async () => {
+      const r = await texto('pronto', origenYCualquierDestino);
+      expect(plano(r.bloques)[0]).toContain('Omitir fecha');
+      expect(tipos(r)).toEqual(['OMITIR_FECHA']);
+    });
+
+    it('«Omitir fecha» con un solo «cualquier» busca solo por la ciudad elegida', async () => {
+      const r = await responder({
+        omitirFecha: true,
+        busqueda: origenYCualquierDestino,
+      });
+      expect(ultimaConsulta()).toMatchObject({ origen: ID.pereira });
+      expect(ultimaConsulta().destino).toBeUndefined();
+      expect(plano(r.bloques)).toEqual([
+        'Encontré estos vuelos desde Pereira:',
+      ]);
+      expect(r.acciones[0]).toEqual({
+        tipo: 'VER_TODOS',
+        criterios: { origen: ID.pereira },
+      });
+    });
+
+    it('una fecha con filtros busca por la ciudad elegida', async () => {
+      await texto('el viernes en la tarde', {
+        paso: 'FECHA',
+        origen: 'CUALQUIERA',
+        destino: ID.madrid,
+      });
+      expect(ultimaConsulta()).toMatchObject({
+        destino: ID.madrid,
+        fechaDesde: '2026-12-04',
+        horaDesde: '12:00',
+      });
+      expect(ultimaConsulta().origen).toBeUndefined();
+    });
+
+    it('«Cualquier ciudad» en los dos no cuenta como origen igual a destino', async () => {
+      await expect(
+        texto('hoy', cualquierOrigenYDestino),
+      ).resolves.toBeDefined();
+    });
+
+    it('origen y destino concretos e iguales siguen sin valer', async () => {
+      const r = await texto('Pereira', enDestino);
+      expect(plano(r.bloques)).toEqual([
+        'El destino debe ser distinto del origen.',
+      ]);
+    });
+
+    it('una ciudad que no existe en el contexto sigue siendo 400', async () => {
+      await expect(
+        texto('hoy', {
+          paso: 'FECHA',
+          origen: 'CUALQUIERA',
+          destino: '99999999-9999-4999-8999-999999999999',
+        }),
+      ).rejects.toMatchObject({ estadoHttp: 400 });
+    });
+  });
+
   describe('resultados', () => {
     it('muestra como mucho 5 vuelos', async () => {
       buscar.mockResolvedValue(

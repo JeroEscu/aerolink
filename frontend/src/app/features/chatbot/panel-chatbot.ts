@@ -32,7 +32,7 @@ import {
 import { ConversacionChatbotService } from '../../core/chatbot/conversacion-chatbot.service';
 import { parametrosVerTodos } from '../../core/chatbot/criterios-ver-todos';
 import { DESTINOS_ENLACE } from '../../core/chatbot/destinos-enlace';
-import { sugerirCiudades } from '../../core/chatbot/sugerencias-ciudad';
+import { sugerenciasDePaso } from '../../core/chatbot/sugerencias-ciudad';
 import {
   BloqueChatbot,
   CriteriosVerTodos,
@@ -118,7 +118,7 @@ export class PanelChatbot implements OnDestroy {
     if (busqueda?.paso !== 'ORIGEN' && busqueda?.paso !== 'DESTINO') {
       return [];
     }
-    return sugerirCiudades(
+    return sugerenciasDePaso(
       this.valor(),
       this.ciudades(),
       busqueda.paso === 'DESTINO' ? busqueda.origen?.id : undefined,

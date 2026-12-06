@@ -1,4 +1,4 @@
-import { sugerirCiudades } from './sugerencias-ciudad';
+import { sugerenciasDePaso, sugerirCiudades } from './sugerencias-ciudad';
 
 const ciudades = [
   { id: '1', nombre: 'Bogotá' },
@@ -55,5 +55,23 @@ describe('sugerirCiudades', () => {
     expect(nombres('')).toEqual([]);
     expect(nombres('   ')).toEqual([]);
     expect(nombres('zzz')).toEqual([]);
+  });
+});
+
+describe('sugerenciasDePaso', () => {
+  it('«Cualquier ciudad» va primera, también con el campo vacío', () => {
+    expect(sugerenciasDePaso('', ciudades)).toEqual([
+      { id: 'CUALQUIERA', nombre: 'Cualquier ciudad' },
+    ]);
+  });
+
+  it('con texto, le siguen las ciudades que encajan', () => {
+    const lista = sugerenciasDePaso('mad', ciudades).map((c) => c.nombre);
+    expect(lista).toEqual(['Cualquier ciudad', 'Madrid']);
+  });
+
+  it('el origen se excluye en el destino pero «Cualquier ciudad» sigue', () => {
+    const lista = sugerenciasDePaso('mad', ciudades, '2').map((c) => c.nombre);
+    expect(lista).toEqual(['Cualquier ciudad']);
   });
 });

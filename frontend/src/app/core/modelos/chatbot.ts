@@ -6,7 +6,7 @@ export type BotonChatbot =
 
 export type PasoBusqueda = 'ORIGEN' | 'DESTINO' | 'FECHA';
 
-/** Contexto que se envía: los pasos con las ciudades como UUID (el backend responde 400 si no lo son). */
+/** Contexto que se envía: los pasos con las ciudades como UUID o `CUALQUIERA` (el backend responde 400 si no). */
 export interface ContextoBusqueda {
   paso: PasoBusqueda;
   origen?: string;
@@ -65,6 +65,9 @@ export type AccionChatbot =
   | { tipo: 'ENLACE'; destino: DestinoEnlace }
   | { tipo: 'BUSCAR_DE_NUEVO' }
   | { tipo: 'OMITIR_FECHA' };
+
+/** Valor del contexto (y `id` de la ciudad) cuando se elige «Cualquier ciudad». */
+export const CUALQUIERA = 'CUALQUIERA';
 
 export interface CiudadChatbot {
   id: string;

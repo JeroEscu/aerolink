@@ -231,7 +231,7 @@ describe('PanelChatbot (HU-26)', () => {
       [...el().querySelectorAll('.sugerencia')].map((b) =>
         b.textContent?.replace(/\s+/g, ' ').trim(),
       ),
-    ).toEqual(['flight_land Madrid', 'flight_land Manizales']);
+    ).toEqual(['flight_land Cualquier ciudad', 'flight_land Madrid', 'flight_land Manizales']);
   });
 
   it('5: elegir una sugerencia envía su nombre como texto (cuenta como mensaje) con el contexto', async () => {
@@ -241,7 +241,7 @@ describe('PanelChatbot (HU-26)', () => {
     http.expectOne(`${environment.apiUrl}/ciudades`).flush(ciudades);
     await asentar();
     await escribir('ma');
-    (q('.sugerencia') as HTMLButtonElement).click();
+    (el().querySelectorAll('.sugerencia')[1] as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(q('.usuario')?.textContent?.trim()).toBe('Madrid');
     const req = http.expectOne(URL);
@@ -270,7 +270,50 @@ describe('PanelChatbot (HU-26)', () => {
     await escribir('ma');
     expect(
       [...el().querySelectorAll('.sugerencia')].map((b) => b.textContent?.includes('Manizales')),
-    ).toEqual([true]);
+    ).toEqual([false, true]);
+  });
+
+  it('«Cualquier ciudad» se ve primera con el campo vacío y envía ese texto', async () => {
+    await montar();
+    servicio.busqueda.set({ paso: 'ORIGEN' });
+    fixture.detectChanges();
+    http.expectOne(`${environment.apiUrl}/ciudades`).flush(ciudades);
+    await asentar();
+    const pildoras = el().querySelectorAll<HTMLButtonElement>('.sugerencia');
+    expect(pildoras).toHaveLength(1);
+    expect(pildoras[0].textContent).toContain('Cualquier ciudad');
+    pildoras[0].click();
+    fixture.detectChanges();
+    expect(q('.usuario')?.textContent?.trim()).toBe('Cualquier ciudad');
+    const req = http.expectOne(URL);
+    expect(req.request.body).toEqual({ texto: 'Cualquier ciudad', busqueda: { paso: 'ORIGEN' } });
+    req.flush(
+      respuesta({
+        busqueda: { paso: 'DESTINO', origen: { id: 'CUALQUIERA', nombre: 'Cualquier ciudad' } },
+      }),
+    );
+    await asentar();
+    expect(el().querySelectorAll('.sugerencia')[0].textContent).toContain('Cualquier ciudad');
+  });
+
+  it('con origen «cualquiera» el contexto reenvía solo el id y FECHA sin acciones no muestra «Omitir fecha»', async () => {
+    await montar();
+    const cualquiera = { id: 'CUALQUIERA', nombre: 'Cualquier ciudad' };
+    servicio.busqueda.set({ paso: 'DESTINO', origen: cualquiera });
+    fixture.detectChanges();
+    http.expectOne(`${environment.apiUrl}/ciudades`).flush(ciudades);
+    await asentar();
+    (q('.sugerencia') as HTMLButtonElement).click();
+    const req = http.expectOne(URL);
+    expect(req.request.body.busqueda).toEqual({ paso: 'DESTINO', origen: 'CUALQUIERA' });
+    req.flush(
+      respuesta({
+        busqueda: { paso: 'FECHA', origen: cualquiera, destino: cualquiera },
+        acciones: [],
+      }),
+    );
+    await asentar();
+    expect(botones().some((b) => b.textContent?.includes('Omitir fecha'))).toBe(false);
   });
 
   it('5: en FECHA el campo trae el marcador del ejemplo y «Omitir fecha» envía omitirFecha', async () => {

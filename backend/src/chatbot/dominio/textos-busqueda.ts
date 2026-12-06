@@ -12,11 +12,17 @@ import { parrafo } from './temas';
 export const PREGUNTA_DESTINO = '¿A qué ciudad vas?';
 export const PREGUNTA_FECHA =
   '¿Para qué fecha? Es opcional: si no eliges una, te muestro los próximos vuelos.';
+/** Con «Cualquier ciudad» en origen y en destino la fecha deja de ser opcional. */
+export const PREGUNTA_FECHA_OBLIGATORIA =
+  '¿Para qué fecha? Como no elegiste origen ni destino, necesito una.';
+export const MENSAJE_FECHA_OBLIGATORIA =
+  'Necesito una fecha porque no elegiste origen ni destino.';
 export const AVISO_IDA_Y_VUELTA =
   'Te muestro los vuelos de ida; el regreso lo eliges en Buscar vuelos.';
 
 export const preguntaDestino = (): Bloque => parrafo(PREGUNTA_DESTINO);
-export const preguntaFecha = (): Bloque => parrafo(PREGUNTA_FECHA);
+export const preguntaFecha = (obligatoria = false): Bloque =>
+  parrafo(obligatoria ? PREGUNTA_FECHA_OBLIGATORIA : PREGUNTA_FECHA);
 
 /** Texto plano sin interpretar marcas: lleva lo que escribió el usuario. */
 export function textoPlano(texto: string): Bloque {

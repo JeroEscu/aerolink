@@ -35,6 +35,7 @@ import {
   bloquesResultados,
   bloquesSinResultados,
   ciudadNoEncontrada,
+  MENSAJE_FECHA_OBLIGATORIA,
   preguntaDestino,
   preguntaFecha,
   textoPlano,
@@ -46,6 +47,8 @@ import {
   Bloque,
   BusquedaRespuesta,
   CodigoTema,
+  CUALQUIER_CIUDAD,
+  CUALQUIERA,
   PasoBusqueda,
   RespuestaChatbotDto,
   TemaRespuesta,
@@ -71,6 +74,24 @@ const TEXTOS_OMITIR = new Set([
   'cualquier fecha',
   'no importa',
 ]);
+
+/** Frases que equivalen a elegir «Cualquier ciudad» (ya normalizadas). */
+const TEXTOS_CUALQUIER_CIUDAD = new Set([
+  'cualquier ciudad',
+  'cualquiera',
+  'cualquier origen',
+  'cualquier destino',
+]);
+
+const esCualquiera = (c: CiudadChatbot | undefined): boolean =>
+  c?.id === CUALQUIERA;
+/** La ciudad, o `undefined` si es «Cualquier ciudad» (no filtra). */
+const concreta = (c: CiudadChatbot | undefined): CiudadChatbot | undefined =>
+  esCualquiera(c) ? undefined : c;
+
+/** El mensaje sin la invitación a «Omitir fecha», para cuando esa acción no se ofrece. */
+const sinOmitir = (mensaje: string): string =>
+  mensaje.replace(/,? o elige «Omitir fecha»/, '');
 
 const ACCIONES_FECHA: Accion[] = [{ tipo: 'OMITIR_FECHA' }];
 const VOLVER: Accion[] = [{ tipo: 'VOLVER_AL_MENU' }];
@@ -135,8 +156,11 @@ export class ChatbotService {
       if (contexto?.paso !== 'FECHA' || !contexto.origen || !contexto.destino) {
         throw errorCampo('omitirFecha', MENSAJE_OMITIR_FUERA_DE_FECHA);
       }
+      if (esCualquiera(contexto.origen) && esCualquiera(contexto.destino)) {
+        throw errorCampo('omitirFecha', MENSAJE_FECHA_OBLIGATORIA);
+      }
       return this.buscar(
-        consultaGuiada(contexto.origen, contexto.destino),
+        consultaGuiada(concreta(contexto.origen), concreta(contexto.destino)),
         ahora,
       );
     }
@@ -162,12 +186,14 @@ export class ChatbotService {
 
     // 3.1. Paso ORIGEN o DESTINO: el texto es exactamente una ciudad.
     if (contexto?.paso === 'ORIGEN' || contexto?.paso === 'DESTINO') {
-      const ciudad = ciudadPorNombre(texto, ciudades);
+      const ciudad = TEXTOS_CUALQUIER_CIUDAD.has(texto)
+        ? CUALQUIER_CIUDAD
+        : ciudadPorNombre(texto, ciudades);
       if (ciudad && contexto.paso === 'ORIGEN') {
         return this.pedirDestino(ciudad);
       }
       if (ciudad && contexto.origen) {
-        return ciudad.id === contexto.origen.id
+        return ciudad.id === contexto.origen.id && !esCualquiera(ciudad)
           ? this.mismoOrigenYDestino(contexto.origen)
           : this.pedirFecha(contexto.origen, ciudad);
       }
@@ -190,12 +216,20 @@ export class ChatbotService {
       const { origen, destino } = contexto;
       if (destino) {
         if (TEXTOS_OMITIR.has(texto)) {
-          return this.buscar(consultaGuiada(origen, destino), ahora);
+          return esCualquiera(origen) && esCualquiera(destino)
+            ? this.pedirFecha(origen, destino, MENSAJE_FECHA_OBLIGATORIA)
+            : this.buscar(
+                consultaGuiada(concreta(origen), concreta(destino)),
+                ahora,
+              );
         }
         const { fechas } = lectura;
         if (fechas && 'desde' in fechas) {
           return this.buscar(
-            consultaDeLectura(lectura, { origen, destino }),
+            consultaDeLectura(lectura, {
+              origen: concreta(origen),
+              destino: concreta(destino),
+            }),
             ahora,
           );
         }
@@ -282,8 +316,11 @@ export class ChatbotService {
     destino: CiudadChatbot,
     error?: string,
   ): RespuestaChatbotDto {
-    const bloques = error ? [textoPlano(error)] : [preguntaFecha()];
-    return respuesta('BUSQUEDA', bloques, ACCIONES_FECHA, {
+    const obligatoria = esCualquiera(origen) && esCualquiera(destino);
+    const bloques = error
+      ? [textoPlano(obligatoria ? sinOmitir(error) : error)]
+      : [preguntaFecha(obligatoria)];
+    return respuesta('BUSQUEDA', bloques, obligatoria ? [] : ACCIONES_FECHA, {
       paso: 'FECHA',
       origen,
       destino,
@@ -368,6 +405,9 @@ export class ChatbotService {
       return undefined;
     }
     const buscar = (id: string | undefined, campo: string) => {
+      if (id === CUALQUIERA) {
+        return { ...CUALQUIER_CIUDAD };
+      }
       const ciudad = ciudades.find((c) => c.id === id?.toLowerCase());
       if (!ciudad) {
         throw errorCampo(campo, MENSAJE_CIUDAD_INEXISTENTE);
@@ -380,7 +420,10 @@ export class ChatbotService {
     }
     if (busqueda.paso === 'FECHA') {
       contexto.destino = buscar(busqueda.destino, 'busqueda.destino');
-      if (contexto.origen?.id === contexto.destino.id) {
+      if (
+        contexto.origen?.id === contexto.destino.id &&
+        !esCualquiera(contexto.destino)
+      ) {
         throw errorCampo('busqueda.destino', MENSAJE_DESTINO_IGUAL_ORIGEN);
       }
     }
