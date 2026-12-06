@@ -30,11 +30,17 @@ import {
   OpcionMenu,
 } from '../../core/chatbot/constantes-chatbot';
 import { ConversacionChatbotService } from '../../core/chatbot/conversacion-chatbot.service';
+import { parametrosVerTodos } from '../../core/chatbot/criterios-ver-todos';
 import { DESTINOS_ENLACE } from '../../core/chatbot/destinos-enlace';
 import { sugerirCiudades } from '../../core/chatbot/sugerencias-ciudad';
-import { BloqueChatbot, DestinoEnlace, MensajeConversacion } from '../../core/modelos/chatbot';
+import {
+  BloqueChatbot,
+  CriteriosVerTodos,
+  DestinoEnlace,
+  MensajeConversacion,
+} from '../../core/modelos/chatbot';
 import { Ciudad } from '../../core/modelos/vuelo';
-import { rutaFichaVuelo } from '../../core/rutas';
+import { RUTA_BUSCAR_VUELOS, rutaFichaVuelo } from '../../core/rutas';
 import { VuelosApiService } from '../../core/vuelos/vuelos-api.service';
 import { RespuestaChatbot } from './respuesta-chatbot';
 
@@ -286,6 +292,14 @@ export class PanelChatbot implements OnDestroy {
       this.chatbot.cerrar();
     }
     void this.router.navigate([datos.ruta], { queryParams: datos.consulta });
+  }
+
+  /** «Ver todos en Buscar vuelos»: abre `/vuelos` con los criterios de la consulta. */
+  protected verTodos(criterios: CriteriosVerTodos): void {
+    if (this.movil()) {
+      this.chatbot.cerrar();
+    }
+    void this.router.navigate([RUTA_BUSCAR_VUELOS], { queryParams: parametrosVerTodos(criterios) });
   }
 
   /** «Ver vuelo»: abre la ficha y, al volver, regresa a la pantalla desde la que se abrió. */

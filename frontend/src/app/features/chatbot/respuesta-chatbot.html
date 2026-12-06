@@ -96,6 +96,17 @@
             {{ destinos[accion.destino].texto }}
           </button>
         }
+        @case ('VER_TODOS') {
+          <button
+            mat-stroked-button
+            type="button"
+            class="accion"
+            (click)="verTodos.emit(accion.criterios)"
+          >
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">search</mat-icon>
+            Ver todos en Buscar vuelos
+          </button>
+        }
         @case ('BUSCAR_DE_NUEVO') {
           <button mat-stroked-button type="button" class="accion" (click)="buscarDeNuevo.emit()">
             <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">search</mat-icon>

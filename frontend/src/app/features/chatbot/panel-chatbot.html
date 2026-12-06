@@ -41,6 +41,7 @@
             (elegirOpcion)="elegirOpcion($event)"
             (volverAlMenu)="chatbot.volverAlMenu()"
             (abrirEnlace)="abrirEnlace($event)"
+            (verTodos)="verTodos($event)"
             (buscarDeNuevo)="buscarDeNuevo()"
             (omitirFecha)="omitirFecha()"
             (verVuelo)="verVuelo($event)"
@@ -99,7 +100,9 @@
           </ul>
         }
         @if (enPasoDeCiudad()) {
-          <p class="pie__atajo">Atajo: también puedes escribir «vuelos de Pereira a Madrid».</p>
+          <p class="pie__atajo">
+            Atajo: también puedes escribir «vuelos de Pereira a Madrid el viernes en la tarde».
+          </p>
         }
         <button
           mat-icon-button

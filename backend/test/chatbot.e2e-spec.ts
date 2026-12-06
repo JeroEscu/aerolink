@@ -341,10 +341,20 @@ describe('Chatbot (e2e, HU-26)', () => {
         ).expect(200),
       );
       expect(plano(resultado.bloques)).toEqual([
-        'Encontré estos vuelos de Pereira a Bogotá (hasta 5):',
+        'Encontré estos vuelos de Pereira a Bogotá:',
       ]);
       expect(resultado.busqueda).toBeNull();
-      expect(destinos(resultado.acciones)).toEqual(['VOLVER_AL_MENU']);
+      expect(destinos(resultado.acciones)).toEqual([
+        'VER_TODOS',
+        'VOLVER_AL_MENU',
+      ]);
+      expect(resultado.acciones[0]).toEqual({
+        tipo: 'VER_TODOS',
+        criterios: {
+          origen: destino.busqueda?.origen?.id,
+          destino: destino.busqueda?.destino?.id,
+        },
+      });
       expect(resultado.vuelos).toHaveLength(5);
       // Los 5 de salida más próxima, ordenados por salida.
       const esperados = [...validos]
@@ -418,8 +428,31 @@ describe('Chatbot (e2e, HU-26)', () => {
       );
       expect(r.vuelos.map((v) => v.codigo)).toEqual([buscado.codigo]);
       expect(plano(r.bloques)).toEqual([
-        `Encontré estos vuelos de Pereira a Bogotá el ${comoEscrita(dia)} (hasta 5):`,
+        `Encontré estos vuelos de Pereira a Bogotá el ${comoEscrita(dia)}:`,
       ]);
+    });
+
+    it('en FECHA acepta la fecha con filtros de hora', async () => {
+      const dia = fechaRelativa(12);
+      const mañana = await vueloEl(dia);
+      const tarde = await crearVuelo(ds, {
+        salida: aInstante(dia, '15:00', 'America/Bogota') as Date,
+      });
+      const pereira = await ciudadPorNombre(ds, 'Pereira');
+      const bogota = await ciudadPorNombre(ds, 'Bogotá');
+      const r = comoRespuesta(
+        await enviar({
+          texto: `el ${comoEscrita(dia)} después de las 12 pm`,
+          busqueda: { paso: 'FECHA', origen: pereira.id, destino: bogota.id },
+        }).expect(200),
+      );
+      expect(r.vuelos.map((v) => v.codigo)).toEqual([tarde.codigo]);
+      expect(r.vuelos.map((v) => v.codigo)).not.toContain(mañana.codigo);
+      expect(plano(r.bloques)).toEqual([
+        `Encontré estos vuelos de Pereira a Bogotá el ${comoEscrita(dia)}:`,
+        'Con: salida desde las 12:00.',
+      ]);
+      expect(r.busqueda).toBeNull();
     });
 
     it('una ciudad desconocida y un destino igual al origen se rechazan y se repite el paso', async () => {
@@ -528,7 +561,8 @@ describe('Chatbot (e2e, HU-26)', () => {
           texto: 'Quiero vuelos de Pereira a Madrid, por favor',
         }).expect(200),
       );
-      expect(r.vuelos).toEqual([]);
+      // Lo que no entiende («por favor») se ignora y busca igual.
+      expect(r.vuelos.map((x) => x.codigo)).toEqual([v.codigo]);
       const ok = comoRespuesta(
         await enviar({ texto: 'Quiero vuelos de Pereira a Madrid' }).expect(
           200,
@@ -775,5 +809,229 @@ describe('Chatbot (e2e, HU-26)', () => {
       `SELECT count(*) AS n FROM busqueda`,
     );
     expect(Number(total[0].n)).toBe(0);
+  });
+
+  describe('búsqueda en texto libre', () => {
+    const buscarTexto = async (texto: string, token?: string) =>
+      comoRespuesta(await enviar({ texto }, token).expect(200));
+    const codigos = (r: RespuestaChatbotDto) => r.vuelos.map((v) => v.codigo);
+    const enHora = (iso: string, hora: string) =>
+      aInstante(iso, hora, 'America/Bogota') as Date;
+
+    it('filtra por hora de salida en la zona del origen y describe lo buscado', async () => {
+      const dia = fechaRelativa(10);
+      const temprano = await crearVuelo(ds, { salida: enHora(dia, '07:00') });
+      const medio = await crearVuelo(ds, { salida: enHora(dia, '15:00') });
+      const noche = await crearVuelo(ds, { salida: enHora(dia, '21:30') });
+
+      const r = await buscarTexto(
+        `vuelos de Pereira a Bogotá el ${comoEscrita(dia)} entre las 2 y las 5`,
+      );
+      expect(codigos(r)).toEqual([medio.codigo]);
+      expect(plano(r.bloques)).toEqual([
+        `Encontré estos vuelos de Pereira a Bogotá el ${comoEscrita(dia)}:`,
+        'Con: salida de 14:00 a 17:00.',
+      ]);
+
+      const franja = await buscarTexto(
+        `vuelos a Bogotá el ${comoEscrita(dia)} de noche`,
+      );
+      expect(codigos(franja)).toEqual([noche.codigo]);
+      const antes = await buscarTexto(
+        `vuelos a Bogotá el ${comoEscrita(dia)} antes de las 10`,
+      );
+      expect(codigos(antes)).toEqual([temprano.codigo]);
+    });
+
+    it('filtra por precio y ordena por precio con «barato»', async () => {
+      const caro = await crearVuelo(ds, {
+        salida: dentroDe(2 * DIA),
+        costoEconomica: 300000,
+        costoPrimera: 600000,
+      });
+      const barato = await crearVuelo(ds, {
+        salida: dentroDe(4 * DIA),
+        costoEconomica: 100000,
+        costoPrimera: 200000,
+      });
+      const medio = await crearVuelo(ds, {
+        salida: dentroDe(3 * DIA),
+        costoEconomica: 200000,
+        costoPrimera: 400000,
+      });
+
+      expect(
+        codigos(await buscarTexto('vuelos a Bogotá por menos de 250.000')),
+      ).toEqual([medio.codigo, barato.codigo]);
+      expect(
+        codigos(await buscarTexto('vuelos a Bogotá desde $150.000')),
+      ).toEqual([caro.codigo, medio.codigo]);
+      expect(
+        codigos(await buscarTexto('vuelos a Bogotá entre 150 y 250 mil')),
+      ).toEqual([medio.codigo]);
+      const ordenados = await buscarTexto('vuelos baratos de Pereira a Bogotá');
+      expect(codigos(ordenados)).toEqual([
+        barato.codigo,
+        medio.codigo,
+        caro.codigo,
+      ]);
+      expect(plano(ordenados.bloques)).toEqual([
+        'Encontré estos vuelos de Pereira a Bogotá:',
+        'Con: primero los más baratos.',
+      ]);
+    });
+
+    it('filtra por tipo, por código y por clase', async () => {
+      const nacional = await crearVuelo(ds, { salida: dentroDe(2 * DIA) });
+      const internacional = await crearVuelo(ds, {
+        destino: 'Madrid',
+        salida: dentroDe(3 * DIA),
+      });
+      expect(
+        codigos(await buscarTexto('vuelos internacionales desde Pereira')),
+      ).toEqual([internacional.codigo]);
+      expect(
+        codigos(await buscarTexto('vuelos nacionales desde Pereira')),
+      ).toEqual([nacional.codigo]);
+      expect(
+        codigos(await buscarTexto(`vuelo ${internacional.codigo}`)),
+      ).toEqual([internacional.codigo]);
+      expect(codigos(await buscarTexto(`#${nacional.codigo}`))).toEqual([
+        nacional.codigo,
+      ]);
+      const primera = await buscarTexto('vuelos nacionales en primera');
+      expect(codigos(primera)).toEqual([nacional.codigo]);
+      // «Desde $…» sigue siendo el precio de económica aunque pida primera.
+      expect(primera.vuelos[0].precioDesde).toBe(100000);
+      expect(plano(primera.bloques)).toEqual([
+        'Encontré estos vuelos:',
+        'Con: Primera · Nacional.',
+      ]);
+    });
+
+    it('«Ver todos» lleva los criterios con los ids de las ciudades', async () => {
+      const dia = fechaRelativa(10);
+      await crearVuelo(ds, { salida: enHora(dia, '15:00') });
+      const pereira = await ciudadPorNombre(ds, 'Pereira');
+      const bogota = await ciudadPorNombre(ds, 'Bogotá');
+      const r = await buscarTexto(
+        `vuelos de Pereira a Bogotá el ${comoEscrita(dia)} entre las 2 y las 5 hasta $500.000 en primera nacional`,
+      );
+      expect(r.acciones).toEqual([
+        {
+          tipo: 'VER_TODOS',
+          criterios: {
+            origen: pereira.id,
+            destino: bogota.id,
+            fechaDesde: dia,
+            fechaHasta: dia,
+            horaDesde: '14:00',
+            horaHasta: '17:00',
+            precioMaximo: 500000,
+            clase: 'PRIMERA',
+            tipo: 'NACIONAL',
+          },
+        },
+        { tipo: 'VOLVER_AL_MENU' },
+      ]);
+    });
+
+    it('un rango de fechas trae los vuelos de esos días', async () => {
+      const a = await vueloEl(fechaRelativa(10));
+      const b = await vueloEl(fechaRelativa(12));
+      await vueloEl(fechaRelativa(14));
+      const r = await buscarTexto(
+        `vuelos a Bogotá del ${comoEscrita(fechaRelativa(10)).slice(0, 2)} al ${comoEscrita(fechaRelativa(12)).slice(0, 2)} de ${['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][Number(fechaRelativa(12).slice(5, 7)) - 1]}`,
+      );
+      expect(codigos(r)).toEqual([a.codigo, b.codigo]);
+    });
+
+    it('sin resultados dice «con esos filtros» y ofrece buscar de nuevo', async () => {
+      await crearVuelo(ds, { salida: dentroDe(2 * DIA) });
+      const r = await buscarTexto(
+        'vuelos de Pereira a Bogotá por menos de 50 mil',
+      );
+      expect(r.vuelos).toEqual([]);
+      expect(plano(r.bloques)).toEqual([
+        'No encontré vuelos de Pereira a Bogotá con esos filtros por ahora. Prueba con otra fecha u otro destino, o mira las noticias para ver los nuevos vuelos.',
+      ]);
+      expect(destinos(r.acciones)).toEqual([
+        'BUSCAR_DE_NUEVO',
+        'VOLVER_AL_MENU',
+      ]);
+    });
+
+    it('una fecha pasada con las dos ciudades pasa al paso FECHA; sin ellas, solo el mensaje', async () => {
+      const pereira = await ciudadPorNombre(ds, 'Pereira');
+      const bogota = await ciudadPorNombre(ds, 'Bogotá');
+      const pasada = comoEscrita(fechaRelativa(-3));
+      const conRuta = await buscarTexto(
+        `vuelos de Pereira a Bogotá el ${pasada}`,
+      );
+      expect(plano(conRuta.bloques)[0]).toContain('Esa fecha ya pasó');
+      expect(contexto(conRuta.busqueda)).toEqual({
+        paso: 'FECHA',
+        origen: pereira.id,
+        destino: bogota.id,
+      });
+      expect(destinos(conRuta.acciones)).toEqual(['OMITIR_FECHA']);
+
+      const sinRuta = await buscarTexto(`vuelos a Bogotá el ${pasada}`);
+      expect(plano(sinRuta.bloques)[0]).toContain('Esa fecha ya pasó');
+      expect(sinRuta.busqueda).toBeNull();
+      expect(destinos(sinRuta.acciones)).toEqual(['VOLVER_AL_MENU']);
+    });
+
+    it('una frase con intención y datos abandona la búsqueda guiada', async () => {
+      await crearVuelo(ds, { salida: dentroDe(2 * DIA) });
+      const r = comoRespuesta(
+        await enviar({
+          texto: 'quiero vuelos a Bogotá',
+          busqueda: { paso: 'ORIGEN' },
+        }).expect(200),
+      );
+      expect(r.vuelos).toHaveLength(1);
+      expect(r.busqueda).toBeNull();
+    });
+
+    it('«ida y vuelta» con ruta busca la ida y avisa; sin ruta sigue su tema', async () => {
+      await crearVuelo(ds, { salida: dentroDe(2 * DIA) });
+      const conRuta = await buscarTexto('ida y vuelta de Pereira a Bogotá');
+      expect(plano(conRuta.bloques)).toEqual([
+        'Encontré estos vuelos de Pereira a Bogotá:',
+        'Te muestro los vuelos de ida; el regreso lo eliges en Buscar vuelos.',
+      ]);
+      expect((await buscarTexto('ida y vuelta')).tema).toBe('IDA_Y_VUELTA');
+    });
+
+    it.each([
+      'cancelar mi vuelo de Pereira a Bogotá',
+      'vuelos de Pereira a Bogotá y mi silla',
+      'check-in del vuelo a Bogotá',
+      'mensajes sobre vuelos a Bogotá',
+    ])('«%s» no busca: da la excepción', async (texto) => {
+      await crearVuelo(ds, { salida: dentroDe(2 * DIA) });
+      const r = await buscarTexto(texto);
+      expect(r.tema).toBe('FUERA_DE_ALCANCE');
+      expect(r.vuelos).toEqual([]);
+    });
+
+    it('«¿cómo compro tiquetes?» responde el tema, sin buscar', async () => {
+      const r = await buscarTexto('¿cómo compro tiquetes?');
+      expect(r.tema).not.toBe('BUSQUEDA');
+      expect(r.vuelos).toEqual([]);
+    });
+
+    it('no guarda la búsqueda ni para un cliente con sesión, con filtros', async () => {
+      const cuenta = await crearCuenta(ds);
+      const token = firmarToken(cuenta.id);
+      await crearVuelo(ds, { salida: dentroDe(2 * DIA) });
+      const r = await buscarTexto(
+        'vuelos de Pereira a Bogotá por menos de 500 mil en la tarde',
+        token,
+      );
+      expect(r.tema).toBe('BUSQUEDA');
+      expect(await filasBusqueda(cuenta.id)).toBe(0);
+    });
   });
 });

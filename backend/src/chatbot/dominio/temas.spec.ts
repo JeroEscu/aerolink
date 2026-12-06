@@ -11,6 +11,7 @@ import {
   respuestaDeBoton,
   respuestaDeTema,
   respuestaExcepcion,
+  temaPrioritario,
   TEMAS,
   TEXTO_BOTON,
 } from './temas';
@@ -132,6 +133,37 @@ describe('InterpretadorPorReglas (plan 025 §5.2 y §5.3)', () => {
     it('no confunde palabras que solo contienen una exclusión', () => {
       expect(contieneExclusion('mensajeria')).toBe(false);
       expect(contieneExclusion('quiero reservar')).toBe(false);
+    });
+  });
+
+  describe('prioridad antes de la búsqueda en texto libre', () => {
+    const prioritario = (frase: string) =>
+      temaPrioritario(normalizarTexto(frase));
+
+    it.each([
+      ['¿en qué silla voy en el check-in?'],
+      ['vuelos de Pereira a Madrid y mi silla'],
+      ['quiero el pasabordo del vuelo a Cali'],
+      ['mensajes de vuelos a Madrid'],
+      ['hablar con un asesor sobre vuelos a Cali'],
+      ['cancelar mi vuelo de Pereira a Madrid'],
+      ['¿cómo cancelo mi reserva?'],
+      ['vuelos de Pereira a Madrid para el check-in'],
+      ['mi saldo para vuelos a Madrid'],
+      ['mis compras de tiquetes a Cali'],
+      ['quiero un reembolso'],
+    ])('«%s» es excepción, no búsqueda', (frase) => {
+      expect(prioritario(frase)).toBe('FUERA_DE_ALCANCE');
+    });
+
+    it.each([
+      ['vuelos de Pereira a Madrid'],
+      ['hola'],
+      ['plazos'],
+      ['quiero reservar un vuelo'],
+      ['vuelos mañana en la tarde'],
+    ])('«%s» sigue su camino', (frase) => {
+      expect(prioritario(frase)).toBeUndefined();
     });
   });
 });

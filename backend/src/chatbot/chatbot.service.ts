@@ -6,31 +6,37 @@ import {
   BusquedaVuelosService,
   MENSAJE_DESTINO_IGUAL_ORIGEN,
 } from '../vuelos/busqueda-vuelos.service';
-import { limiteHorizonte } from '../vuelos/dominio/horizonte';
-import {
-  BuscarVuelosDto,
-  OrdenBusqueda,
-} from '../vuelos/dto/buscar-vuelos.dto';
 import type { ResultadoBusquedaDto } from '../vuelos/dto/pagina-busqueda.dto';
 import { CiudadesService } from '../vuelos/ciudades.service';
 import { CHATBOT_MAX_VUELOS } from './constantes-chatbot';
-import { CiudadChatbot, ciudadPorNombre, leerAtajo } from './dominio/atajo';
-import { leerFecha } from './dominio/fecha-chatbot';
+import { CiudadChatbot, ciudadPorNombre } from './dominio/atajo';
+import {
+  aBuscarVuelos,
+  consultaDeLectura,
+  consultaGuiada,
+  criteriosVerTodos,
+  type ConsultaChatbot,
+} from './dominio/consulta-chatbot';
 import { INTERPRETADOR, type Interpretador } from './dominio/interpretador';
+import {
+  debeBuscar,
+  leerBusqueda,
+  type Lectura,
+} from './dominio/lector/lector-busqueda';
 import { normalizarTexto } from './dominio/normalizar';
 import {
-  contieneExclusion,
   respuestaDeBoton,
   respuestaDeTema,
   respuestaExcepcion,
+  temaPrioritario,
   TEMA_DE_BOTON,
 } from './dominio/temas';
 import {
+  bloquesResultados,
+  bloquesSinResultados,
   ciudadNoEncontrada,
-  encabezadoResultados,
   preguntaDestino,
   preguntaFecha,
-  sinResultados,
   textoPlano,
 } from './dominio/textos-busqueda';
 import { MENSAJE_FECHA_NO_ENTENDIDA } from './dominio/fecha-chatbot';
@@ -129,7 +135,10 @@ export class ChatbotService {
       if (contexto?.paso !== 'FECHA' || !contexto.origen || !contexto.destino) {
         throw errorCampo('omitirFecha', MENSAJE_OMITIR_FUERA_DE_FECHA);
       }
-      return this.buscar(contexto.origen, contexto.destino, undefined, ahora);
+      return this.buscar(
+        consultaGuiada(contexto.origen, contexto.destino),
+        ahora,
+      );
     }
 
     // 3. Texto.
@@ -151,22 +160,7 @@ export class ChatbotService {
   ): Promise<RespuestaChatbotDto> {
     const texto = normalizarTexto(escrito);
 
-    // 3.1. Atajo, en cualquier paso o fuera de la búsqueda. Como se busca
-    // dentro de cualquier frase, una palabra de exclusión (8.3) gana sobre él.
-    const atajo = contieneExclusion(texto)
-      ? null
-      : leerAtajo(escrito, ciudades, ahora);
-    if (atajo) {
-      if (atajo.origen.id === atajo.destino.id) {
-        return this.mismoOrigenYDestino(atajo.origen);
-      }
-      if (atajo.errorFecha) {
-        return this.pedirFecha(atajo.origen, atajo.destino, atajo.errorFecha);
-      }
-      return this.buscar(atajo.origen, atajo.destino, atajo.fecha, ahora);
-    }
-
-    // 3.2. Paso ORIGEN o DESTINO: el texto es exactamente una ciudad.
+    // 3.1. Paso ORIGEN o DESTINO: el texto es exactamente una ciudad.
     if (contexto?.paso === 'ORIGEN' || contexto?.paso === 'DESTINO') {
       const ciudad = ciudadPorNombre(texto, ciudades);
       if (ciudad && contexto.paso === 'ORIGEN') {
@@ -179,31 +173,41 @@ export class ChatbotService {
       }
     }
 
-    // 3.3. Paso FECHA: omitir, o una fecha. Un texto que no es fecha sigue su camino.
-    if (contexto?.paso === 'FECHA' && contexto.origen && contexto.destino) {
-      if (TEXTOS_OMITIR.has(texto)) {
-        return this.buscar(contexto.origen, contexto.destino, undefined, ahora);
-      }
-      const fecha = leerFecha(texto, ahora);
-      if ('fecha' in fecha) {
-        return this.buscar(
-          contexto.origen,
-          contexto.destino,
-          fecha.fecha,
-          ahora,
-        );
-      }
-      if (fecha.motivo !== 'FORMATO') {
-        return this.pedirFecha(contexto.origen, contexto.destino, fecha.error);
-      }
+    // 3.2. Lo que gana a cualquier búsqueda y a los demás temas: abandona la
+    // búsqueda guiada y da la excepción.
+    const prioritario = temaPrioritario(texto);
+    if (prioritario) {
+      return prioritario === 'FUERA_DE_ALCANCE'
+        ? this.excepcion(esCliente)
+        : this.deTema(prioritario, esCliente);
     }
 
-    // 3.4. Exclusiones: abandonan la búsqueda y dan la excepción.
-    if (contieneExclusion(texto)) {
-      return this.excepcion(esCliente);
+    // 3.3. Búsqueda en texto libre, y en el paso FECHA la fecha o el rango
+    // (con los demás filtros de la frase) para el origen y el destino del paso.
+    const lectura = leerBusqueda(escrito, ciudades, ahora);
+    const propiaRuta = Boolean(lectura.ruta.origen ?? lectura.ruta.destino);
+    if (contexto?.paso === 'FECHA' && contexto.origen && !propiaRuta) {
+      const { origen, destino } = contexto;
+      if (destino) {
+        if (TEXTOS_OMITIR.has(texto)) {
+          return this.buscar(consultaGuiada(origen, destino), ahora);
+        }
+        const { fechas } = lectura;
+        if (fechas && 'desde' in fechas) {
+          return this.buscar(
+            consultaDeLectura(lectura, { origen, destino }),
+            ahora,
+          );
+        }
+        if (fechas && fechas.motivo !== 'FORMATO') {
+          return this.pedirFecha(origen, destino, fechas.error);
+        }
+      }
+    } else if (debeBuscar(lectura)) {
+      return this.buscarTextoLibre(lectura, ahora);
     }
 
-    // 3.5. Tema: abandona la búsqueda (el de buscar vuelos la reinicia).
+    // 3.4. Tema: abandona la búsqueda (el de buscar vuelos la reinicia).
     const tema = this.interpretador.interpretar(texto);
     if (tema === 'BUSCAR_VUELOS') {
       return this.iniciarBusqueda(esCliente);
@@ -212,7 +216,7 @@ export class ChatbotService {
       return this.deTema(tema, esCliente);
     }
 
-    // 3.6. Dentro de un paso, sin tema: se repite la pregunta.
+    // 3.5. Dentro de un paso, sin tema: se repite la pregunta.
     if (contexto?.paso === 'ORIGEN') {
       return respuesta('BUSQUEDA', [ciudadNoEncontrada(escrito)], [], {
         paso: 'ORIGEN',
@@ -232,7 +236,7 @@ export class ChatbotService {
       );
     }
 
-    // 3.7. Fuera de la búsqueda, sin tema.
+    // 3.6. Fuera de la búsqueda, sin tema.
     return this.excepcion(esCliente);
   }
 
@@ -287,42 +291,68 @@ export class ChatbotService {
   }
 
   /**
-   * Hasta 5 vuelos del origen al destino, por salida. Con fecha, ese día (hora
-   * local del origen, M2); sin ella, los próximos dentro del horizonte (U13).
-   * El segundo argumento de `buscar` es siempre `undefined`: así no se guarda
-   * en `BUSQUEDA` ni siquiera para un cliente con sesión (RV12).
+   * Una búsqueda escrita en texto libre: con origen y destino iguales, el
+   * mensaje de siempre; con una fecha que no sirve, el motivo (con origen y
+   * destino concretos, en el paso FECHA para elegir otra); si no, busca.
+   */
+  private buscarTextoLibre(
+    lectura: Lectura,
+    ahora: Date,
+  ): Promise<RespuestaChatbotDto> | RespuestaChatbotDto {
+    const { origen, destino } = lectura.ruta;
+    if (origen && destino && origen.id === destino.id) {
+      return this.mismoOrigenYDestino(origen);
+    }
+    const { fechas } = lectura;
+    if (fechas && 'error' in fechas) {
+      return origen && destino
+        ? this.pedirFecha(origen, destino, fechas.error)
+        : respuesta('BUSQUEDA', [textoPlano(fechas.error)], VOLVER);
+    }
+    return this.buscar(consultaDeLectura(lectura), ahora);
+  }
+
+  /**
+   * Hasta 5 vuelos que cumplen la consulta, por salida (o del más barato al
+   * más caro si pidió «barato»). Con fecha, ese día o rango (hora local del
+   * origen); sin ella, los próximos dentro del horizonte. El segundo
+   * argumento de `buscar` es siempre `undefined`: así no se guarda en
+   * `BUSQUEDA` ni siquiera para un cliente con sesión.
    */
   private async buscar(
-    origen: CiudadChatbot,
-    destino: CiudadChatbot,
-    fecha: string | undefined,
+    consulta: ConsultaChatbot,
     ahora: Date,
   ): Promise<RespuestaChatbotDto> {
-    const consulta: BuscarVuelosDto = {
-      origen: origen.id,
-      destino: destino.id,
-      fechaDesde: fecha,
-      fechaHasta: fecha ?? limiteHorizonte(ahora),
-      pasajeros: 1,
-      orden: OrdenBusqueda.SALIDA,
-      pagina: 1,
-      tamano: CHATBOT_MAX_VUELOS,
-    };
-    const pagina = await this.busqueda.buscar(consulta, undefined, ahora);
-
-    if (pagina.elementos.length === 0) {
-      return respuesta(
-        'BUSQUEDA',
-        [sinResultados(origen.nombre, destino.nombre, fecha)],
-        [{ tipo: 'BUSCAR_DE_NUEVO' }, ...VOLVER],
+    let elementos: ResultadoBusquedaDto[] = [];
+    try {
+      const pagina = await this.busqueda.buscar(
+        aBuscarVuelos(consulta, ahora),
+        undefined,
+        ahora,
       );
+      elementos = pagina.elementos.slice(0, CHATBOT_MAX_VUELOS);
+    } catch (e) {
+      // El lector ya evita las consultas que la búsqueda rechaza; esto es una defensa.
+      if (!(e instanceof ErrorApi && e.estadoHttp === 400)) {
+        throw e;
+      }
+    }
+
+    if (elementos.length === 0) {
+      return respuesta('BUSQUEDA', bloquesSinResultados(consulta), [
+        { tipo: 'BUSCAR_DE_NUEVO' },
+        ...VOLVER,
+      ]);
     }
     return respuesta(
       'BUSQUEDA',
-      [encabezadoResultados(origen.nombre, destino.nombre, fecha)],
-      VOLVER,
+      bloquesResultados(consulta),
+      [
+        { tipo: 'VER_TODOS', criterios: criteriosVerTodos(consulta) },
+        ...VOLVER,
+      ],
       null,
-      pagina.elementos.slice(0, CHATBOT_MAX_VUELOS).map(aVuelo),
+      elementos.map(aVuelo),
     );
   }
 

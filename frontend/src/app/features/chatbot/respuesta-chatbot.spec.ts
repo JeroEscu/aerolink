@@ -147,6 +147,18 @@ describe('RespuestaChatbot', () => {
     expect(eventos).toEqual(['enlace:CARRITO', 'buscar', 'omitir', 'volver']);
   });
 
+  it('«Ver todos en Buscar vuelos» emite sus criterios', () => {
+    montar({
+      bloques: [],
+      acciones: [{ tipo: 'VER_TODOS', criterios: { codigo: 12 } }],
+      vuelos: [],
+    });
+    const recibidos: object[] = [];
+    fixture.componentInstance.verTodos.subscribe((c) => recibidos.push(c));
+    boton('Ver todos en Buscar vuelos').click();
+    expect(recibidos).toEqual([{ codigo: 12 }]);
+  });
+
   it('una tarjeta de vuelo muestra ruta, código, salida con zona, precio y «Ver vuelo»', () => {
     montar({ bloques: [], acciones: [], vuelos: [vuelo(1044)] });
     const texto = el().querySelector('.vuelo')?.textContent?.replace(/\s+/g, ' ') ?? '';

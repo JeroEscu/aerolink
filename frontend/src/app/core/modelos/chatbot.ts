@@ -41,8 +41,26 @@ export type DestinoEnlace =
   | 'INICIAR_SESION'
   | 'REGISTRARSE';
 
+/** Criterios de «Ver todos»: solo las claves usadas, con los nombres de la pantalla de búsqueda. */
+export interface CriteriosVerTodos {
+  origen?: string;
+  destino?: string;
+  fechaDesde?: string;
+  fechaHasta?: string;
+  horaDesde?: string;
+  horaHasta?: string;
+  precioMinimo?: number;
+  precioMaximo?: number;
+  clase?: 'ECONOMICA' | 'PRIMERA';
+  tipo?: 'NACIONAL' | 'INTERNACIONAL';
+  duracionMaxima?: number;
+  codigo?: number;
+  orden?: 'PRECIO_ASC';
+}
+
 export type AccionChatbot =
   | { tipo: 'VOLVER_AL_MENU' }
+  | { tipo: 'VER_TODOS'; criterios: CriteriosVerTodos }
   | { tipo: 'MENU' }
   | { tipo: 'ENLACE'; destino: DestinoEnlace }
   | { tipo: 'BUSCAR_DE_NUEVO' }

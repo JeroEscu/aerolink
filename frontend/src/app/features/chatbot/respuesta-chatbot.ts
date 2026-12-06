@@ -3,7 +3,7 @@ import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { DESTINOS_ENLACE } from '../../core/chatbot/destinos-enlace';
 import { OPCIONES_MENU, OpcionMenu } from '../../core/chatbot/constantes-chatbot';
-import { ContenidoBot, DestinoEnlace } from '../../core/modelos/chatbot';
+import { ContenidoBot, CriteriosVerTodos, DestinoEnlace } from '../../core/modelos/chatbot';
 import { formatoPesos } from '../../core/modelos/vuelo';
 
 /**
@@ -23,6 +23,7 @@ export class RespuestaChatbot {
   readonly elegirOpcion = output<OpcionMenu>();
   readonly volverAlMenu = output<void>();
   readonly abrirEnlace = output<DestinoEnlace>();
+  readonly verTodos = output<CriteriosVerTodos>();
   readonly buscarDeNuevo = output<void>();
   readonly omitirFecha = output<void>();
   readonly verVuelo = output<number>();

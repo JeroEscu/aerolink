@@ -202,17 +202,8 @@ export const TEMAS: readonly DefinicionTema[] = [
  * Toda mención de estas palabras da la excepción, también si pregunta un plazo
  * (8.3). Se evalúan antes que los temas. «check-in» llega ya como «check in».
  */
-export const PALABRAS_EXCLUSION: readonly string[] = [
-  'cancelar',
-  'cancelo',
-  'cancela',
-  'cancelacion',
-  'cancelaciones',
-  'anular',
-  'reembolso',
-  'devolucion',
-  'check in',
-  'checkin',
+/** Lo que el chatbot no resuelve de ninguna forma: siempre es excepción. */
+const PALABRAS_SIN_RESPUESTA: readonly string[] = [
   'silla',
   'sillas',
   'asiento',
@@ -223,6 +214,23 @@ export const PALABRAS_EXCLUSION: readonly string[] = [
   'mensajes',
   'administrador',
   'asesor',
+];
+
+const PALABRAS_CANCELACION: readonly string[] = [
+  'cancelar',
+  'cancelo',
+  'cancela',
+  'cancelacion',
+  'cancelaciones',
+  'anular',
+  'reembolso',
+  'devolucion',
+];
+
+const PALABRAS_CHECKIN: readonly string[] = ['check in', 'checkin'];
+
+/** Consultas sobre datos de la cuenta, que el chatbot no puede ver. */
+const PALABRAS_DATOS_PROPIOS: readonly string[] = [
   'mi saldo',
   'cuanto saldo tengo',
   'cuanto tengo',
@@ -230,6 +238,13 @@ export const PALABRAS_EXCLUSION: readonly string[] = [
   'mis reservas',
   'mi reserva',
   'estado de mi',
+];
+
+export const PALABRAS_EXCLUSION: readonly string[] = [
+  ...PALABRAS_CANCELACION,
+  ...PALABRAS_CHECKIN,
+  ...PALABRAS_SIN_RESPUESTA,
+  ...PALABRAS_DATOS_PROPIOS,
 ];
 
 /** La frase o palabra aparece completa (separada por espacios) en el texto normalizado. */
@@ -240,6 +255,29 @@ function aparece(texto: string, frase: string): boolean {
 /** El texto normalizado menciona alguna palabra de exclusión. */
 export function contieneExclusion(textoNormalizado: string): boolean {
   return PALABRAS_EXCLUSION.some((p) => aparece(textoNormalizado, p));
+}
+
+/**
+ * Lo que decide antes de leer una búsqueda en texto libre, en este orden:
+ * lo que no se resuelve (silla, pasabordo, mensajes, administrador, asesor),
+ * cancelaciones, check-in y datos propios. Devuelve el resultado o
+ * `undefined` si el texto sigue a la búsqueda y a los demás temas.
+ */
+export function temaPrioritario(
+  textoNormalizado: string,
+): ResultadoInterpretacion | undefined {
+  const hay = (palabras: readonly string[]) =>
+    palabras.some((p) => aparece(textoNormalizado, p));
+  if (hay(PALABRAS_SIN_RESPUESTA)) {
+    return 'FUERA_DE_ALCANCE';
+  }
+  if (hay(PALABRAS_CANCELACION) || hay(PALABRAS_CHECKIN)) {
+    return 'FUERA_DE_ALCANCE';
+  }
+  if (hay(PALABRAS_DATOS_PROPIOS)) {
+    return 'FUERA_DE_ALCANCE';
+  }
+  return undefined;
 }
 
 /** Puntaje de cada tema con alguna coincidencia (las exclusiones no se miran aquí). */

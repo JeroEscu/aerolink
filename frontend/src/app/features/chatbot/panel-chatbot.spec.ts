@@ -194,13 +194,36 @@ describe('PanelChatbot (HU-26)', () => {
     expect(servicio.abierto()).toBe(true);
   });
 
+  it('«Ver todos» navega a /vuelos con los criterios como texto y deja el panel abierto', async () => {
+    await montar();
+    const navegar = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    boton('Promociones').click();
+    await responder(
+      respuesta({
+        acciones: [
+          {
+            tipo: 'VER_TODOS',
+            criterios: { destino: 'abc', precioMaximo: 500000, orden: 'PRECIO_ASC' },
+          },
+        ],
+      }),
+    );
+    boton('Ver todos en Buscar vuelos').click();
+    expect(navegar).toHaveBeenCalledWith(['/vuelos'], {
+      queryParams: { destino: 'abc', precioMaximo: '500000', orden: 'PRECIO_ASC' },
+    });
+    expect(servicio.abierto()).toBe(true);
+  });
+
   it('5: en ORIGEN muestra la ayuda del atajo y sugiere ciudades desde GET /ciudades', async () => {
     await montar();
     boton('Buscar vuelos').click();
     await responder(
       respuesta({ tema: 'BUSCAR_VUELOS', busqueda: { paso: 'ORIGEN' }, acciones: [] }),
     );
-    expect(q('.pie__atajo')?.textContent).toContain('«vuelos de Pereira a Madrid»');
+    expect(q('.pie__atajo')?.textContent).toContain(
+      '«vuelos de Pereira a Madrid el viernes en la tarde»',
+    );
     http.expectOne(`${environment.apiUrl}/ciudades`).flush(ciudades);
     await asentar();
     await escribir('ma');
@@ -501,6 +524,18 @@ describe('PanelChatbot (HU-26)', () => {
       expect(servicio.abierto()).toBe(false);
       expect(navegar).toHaveBeenCalled();
       expect(servicio.mensajes().length).toBeGreaterThan(2);
+    });
+
+    it('«Ver todos» cierra el panel antes de navegar', async () => {
+      await montar(true);
+      const navegar = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      boton('Promociones').click();
+      await responder(
+        respuesta({ acciones: [{ tipo: 'VER_TODOS', criterios: { clase: 'PRIMERA' } }] }),
+      );
+      boton('Ver todos en Buscar vuelos').click();
+      expect(servicio.abierto()).toBe(false);
+      expect(navegar).toHaveBeenCalledWith(['/vuelos'], { queryParams: { clase: 'PRIMERA' } });
     });
 
     it('al navegar por otro medio se cierra', async () => {
