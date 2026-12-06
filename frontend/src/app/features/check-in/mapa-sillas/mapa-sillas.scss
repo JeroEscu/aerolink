@@ -100,15 +100,16 @@
 }
 
 .fila {
-  // Una rejilla común a todas las filas: el nacional usa una columna por silla y el internacional,
-  // dos medias columnas por silla de económica, para alinear la primera clase (columnas-mapa.ts).
+  // Una rejilla común a todas las filas, en medias columnas: cada silla de económica ocupa dos y el
+  // internacional suma una tercera sección. Así la primera clase cae centrada sobre la económica
+  // (columnas-mapa.ts).
   --silla-columna: calc(var(--silla-ancho) + 2px);
   --pasillo-columna: calc(var(--pasillo-ancho) + 2px);
   --media-columna: calc(var(--silla-columna) / 2);
   display: grid;
   grid-template-columns:
-    var(--numero-ancho) repeat(3, minmax(0, var(--silla-columna)))
-    minmax(0, var(--pasillo-columna)) repeat(3, minmax(0, var(--silla-columna)));
+    var(--numero-ancho) repeat(6, minmax(0, var(--media-columna)))
+    minmax(0, var(--pasillo-columna)) repeat(6, minmax(0, var(--media-columna)));
   align-items: center;
   justify-content: center;
   width: 100%;
@@ -135,6 +136,10 @@
 .fila__espacio {
   min-width: 0;
   height: var(--silla-alto);
+}
+
+.fila__espacio--oculto {
+  display: none;
 }
 
 .fila .silla {

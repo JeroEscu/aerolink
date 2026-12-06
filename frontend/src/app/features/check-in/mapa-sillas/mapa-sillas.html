@@ -80,6 +80,7 @@
               <span
                 class="fila__espacio"
                 [class.fila__espacio--pasillo]="e.tipo === 'PASILLO'"
+                [class.fila__espacio--oculto]="e.columna === null"
                 [style.grid-column]="e.columna"
                 aria-hidden="true"
               ></span>
