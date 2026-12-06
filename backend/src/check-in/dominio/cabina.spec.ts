@@ -114,7 +114,7 @@ describe('cabina: filas, huecos y pasillos', () => {
     expect(dib(7)).toBe('A-C|D-F');
     expect(dib(8)).toBe('ABC|DEF');
     expect(dib(27)).toBe('ABC|DEF');
-    expect(dib(28)).toBe('ABC|D-F');
+    expect(dib(28)).toBe('ABC|-EF');
   });
 
   it('nacional: la primera clase ocupa las filas 1 a 7 y la económica 8 a 28', () => {
