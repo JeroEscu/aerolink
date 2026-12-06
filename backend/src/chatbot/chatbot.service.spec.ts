@@ -198,9 +198,9 @@ describe('ChatbotService (CU-29, plan 025 §4.2)', () => {
 
     it('una exclusión gana sobre el atajo dentro de la frase', async () => {
       for (const frase of [
-        'quiero cancelar mi vuelo de Pereira a Madrid',
+        'quiero mis mensajes de Pereira a Madrid',
         'vuelos de Pereira a Madrid, y mi silla?',
-        'cambiar check-in de Cali a Bogotá',
+        'cambiar mi pasabordo de Cali a Bogotá',
       ]) {
         const r = await texto(frase);
         expect(r.tema).toBe('FUERA_DE_ALCANCE');
@@ -210,7 +210,7 @@ describe('ChatbotService (CU-29, plan 025 §4.2)', () => {
     });
 
     it('la excepción del visitante trae sus acciones', async () => {
-      const r = await servicio.responder({ texto: 'cancelar' }, false, AHORA);
+      const r = await servicio.responder({ texto: 'mi silla' }, false, AHORA);
       expect(r.tema).toBe('FUERA_DE_ALCANCE');
       expect(tipos(r)).toEqual([
         'INICIAR_SESION',
@@ -250,6 +250,74 @@ describe('ChatbotService (CU-29, plan 025 §4.2)', () => {
       expect(plano(v.bloques).at(-1)).toBe(
         'Para verlo, inicia sesión o regístrate.',
       );
+    });
+  });
+
+  describe('check-in y cancelaciones', () => {
+    it.each([
+      ['¿cómo hago el check-in?', 'CHECKIN'],
+      ['quiero cancelar mi reserva', 'CANCELACIONES'],
+      ['¿cómo cancelo mi reserva?', 'CANCELACIONES'],
+      ['plazo para cancelar', 'CANCELACIONES'],
+      ['cancelar mi vuelo de Pereira a Madrid', 'CANCELACIONES'],
+      ['reembolso', 'CANCELACIONES'],
+      ['vuelos de Pereira a Madrid para el check-in', 'CHECKIN'],
+      ['check-in y cancelar', 'CANCELACIONES'],
+    ] as const)('«%s» responde %s y no busca', async (frase, tema) => {
+      const r = await texto(frase);
+      expect(r.tema).toBe(tema);
+      expect(r.vuelos).toEqual([]);
+      expect(r.busqueda).toBeNull();
+      expect(buscar).not.toHaveBeenCalled();
+    });
+
+    it('al cliente le ofrece el check-in y Mis viajes; al visitante, iniciar sesión', async () => {
+      expect(tipos(await texto('check-in'))).toEqual([
+        'CHECK_IN',
+        'MIS_VIAJES',
+        'VOLVER_AL_MENU',
+      ]);
+      const v = await servicio.responder({ texto: 'check-in' }, false, AHORA);
+      expect(tipos(v)).toEqual([
+        'CHECK_IN',
+        'INICIAR_SESION',
+        'REGISTRARSE',
+        'VOLVER_AL_MENU',
+      ]);
+      expect(tipos(await texto('cancelar'))).toEqual([
+        'MIS_VIAJES',
+        'VOLVER_AL_MENU',
+      ]);
+      const c = await servicio.responder({ texto: 'cancelar' }, false, AHORA);
+      expect(tipos(c)).toEqual([
+        'INICIAR_SESION',
+        'REGISTRARSE',
+        'VOLVER_AL_MENU',
+      ]);
+      expect(plano(c.bloques).at(-1)).toBe(
+        'Para verlo, inicia sesión o regístrate.',
+      );
+    });
+
+    it('abandonan la búsqueda guiada en cualquier paso', async () => {
+      for (const busqueda of [enOrigen, enDestino, enFecha]) {
+        const r = await texto('quiero cancelar', busqueda);
+        expect(r.tema).toBe('CANCELACIONES');
+        expect(r.busqueda).toBeNull();
+      }
+    });
+
+    it('silla, pasabordo y datos propios siguen siendo excepción, aunque traigan ruta', async () => {
+      for (const frase of [
+        '¿en qué silla voy en el check-in?',
+        'mi silla de Pereira a Madrid',
+        'mi saldo',
+        'mis compras de vuelos a Cali',
+      ]) {
+        const r = await texto(frase);
+        expect(r.tema).toBe('FUERA_DE_ALCANCE');
+      }
+      expect(buscar).not.toHaveBeenCalled();
     });
   });
 
@@ -392,7 +460,7 @@ describe('ChatbotService (CU-29, plan 025 §4.2)', () => {
 
     it('una exclusión abandona la búsqueda y da la excepción', async () => {
       for (const busqueda of [enOrigen, enDestino, enFecha]) {
-        const r = await texto('quiero cancelar', busqueda);
+        const r = await texto('quiero cambiar mi silla', busqueda);
         expect(r.tema).toBe('FUERA_DE_ALCANCE');
         expect(r.busqueda).toBeNull();
       }
@@ -672,10 +740,9 @@ describe('ChatbotService (CU-29, plan 025 §4.2)', () => {
 
     describe('prioridad', () => {
       it.each([
-        'cancelar mi vuelo de Pereira a Madrid',
         'vuelos de Pereira a Madrid y mi silla',
         'vuelos a Madrid para mi reserva',
-        'check-in del vuelo a Madrid',
+        'pasabordo del vuelo a Madrid',
       ])('«%s» no busca: da la excepción', async (frase) => {
         const r = await texto(frase);
         expect(buscar).not.toHaveBeenCalled();

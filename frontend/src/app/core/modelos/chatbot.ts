@@ -38,6 +38,7 @@ export type DestinoEnlace =
   | 'CARRITO'
   | 'BILLETERA'
   | 'MIS_VIAJES'
+  | 'CHECK_IN'
   | 'INICIAR_SESION'
   | 'REGISTRARSE';
 

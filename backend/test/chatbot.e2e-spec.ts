@@ -216,8 +216,7 @@ describe('Chatbot (e2e, HU-26)', () => {
       'Eso no lo puedo hacer. Puedo ayudarte con: Buscar vuelos, Cómo reservar y comprar, Promociones, Plazos y límites y Pagos.';
     const frases = [
       'quiero cambiar mi silla',
-      '¿hasta cuándo puedo cancelar?',
-      'cuándo abre el check-in',
+      'quiero mi pasabordo',
       'asdf qwerty',
     ];
 
@@ -228,6 +227,7 @@ describe('Chatbot (e2e, HU-26)', () => {
         expect(plano(r.bloques)).toEqual([
           lista,
           'Para lo demás, escríbele a un administrador. Para hacerlo, inicia sesión o regístrate.',
+          'También te explico el check-in y las cancelaciones.',
         ]);
         expect(destinos(r.acciones)).toEqual([
           'INICIAR_SESION',
@@ -246,6 +246,7 @@ describe('Chatbot (e2e, HU-26)', () => {
         expect(plano(r.bloques)).toEqual([
           lista,
           'Para lo demás, escríbele a un administrador con la burbuja de mensajes.',
+          'También te explico el check-in y las cancelaciones.',
         ]);
         expect(destinos(r.acciones)).toEqual(['VOLVER_AL_MENU']);
       }
@@ -515,10 +516,17 @@ describe('Chatbot (e2e, HU-26)', () => {
       expect(tema.tema).toBe('PROMOCIONES');
       expect(tema.busqueda).toBeNull();
       const excepcion = comoRespuesta(
-        await enviar({ texto: 'quiero cancelar', busqueda }).expect(200),
+        await enviar({ texto: 'quiero cambiar mi silla', busqueda }).expect(
+          200,
+        ),
       );
       expect(excepcion.tema).toBe('FUERA_DE_ALCANCE');
       expect(excepcion.busqueda).toBeNull();
+      const cancelar = comoRespuesta(
+        await enviar({ texto: 'quiero cancelar', busqueda }).expect(200),
+      );
+      expect(cancelar.tema).toBe('CANCELACIONES');
+      expect(cancelar.busqueda).toBeNull();
     });
   });
 
@@ -571,7 +579,7 @@ describe('Chatbot (e2e, HU-26)', () => {
       expect(ok.vuelos.map((x) => x.codigo)).toEqual([v.codigo]);
       const excepcion = comoRespuesta(
         await enviar({
-          texto: 'quiero cancelar mi vuelo de Pereira a Madrid',
+          texto: 'quiero mi pasabordo de Pereira a Madrid',
         }).expect(200),
       );
       expect(excepcion.tema).toBe('FUERA_DE_ALCANCE');
@@ -1005,9 +1013,8 @@ describe('Chatbot (e2e, HU-26)', () => {
     });
 
     it.each([
-      'cancelar mi vuelo de Pereira a Bogotá',
+      'vuelos de Pereira a Bogotá y mi pasabordo',
       'vuelos de Pereira a Bogotá y mi silla',
-      'check-in del vuelo a Bogotá',
       'mensajes sobre vuelos a Bogotá',
     ])('«%s» no busca: da la excepción', async (texto) => {
       await crearVuelo(ds, { salida: dentroDe(2 * DIA) });
@@ -1170,6 +1177,105 @@ describe('Chatbot (e2e, HU-26)', () => {
       expect(r.errores).toEqual([
         { campo: 'busqueda.origen', mensaje: 'Elige una ciudad válida.' },
       ]);
+    });
+  });
+
+  describe('check-in y cancelaciones como temas', () => {
+    const cifras = {
+      checkin:
+        'El check-in abre 24 horas antes de la salida y cierra 1 hora antes en vuelos nacionales y 3 horas antes en internacionales.',
+      cancelacion: 'hasta 1 hora antes de la salida: se cancela completa',
+    };
+    const hablar = async (texto: string, token?: string) =>
+      comoRespuesta(await enviar({ texto }, token).expect(200));
+
+    it('el cliente recibe el check-in con «Hacer check-in» y «Ir a Mis viajes»', async () => {
+      const cuenta = await crearCuenta(ds);
+      for (const frase of [
+        '¿cómo hago el check-in?',
+        '¿cuándo abre el check-in?',
+      ]) {
+        const r = await hablar(frase, firmarToken(cuenta.id));
+        expect(r.tema).toBe('CHECKIN');
+        expect(plano(r.bloques)[0]).toContain(cifras.checkin);
+        expect(destinos(r.acciones)).toEqual([
+          'CHECK_IN',
+          'MIS_VIAJES',
+          'VOLVER_AL_MENU',
+        ]);
+      }
+    });
+
+    it('el visitante recibe el check-in y la invitación a iniciar sesión', async () => {
+      const r = await hablar('check-in');
+      expect(r.tema).toBe('CHECKIN');
+      expect(plano(r.bloques).at(-1)).toBe(
+        'Para hacerlo desde Mis viajes, inicia sesión o regístrate.',
+      );
+      expect(destinos(r.acciones)).toEqual([
+        'CHECK_IN',
+        'INICIAR_SESION',
+        'REGISTRARSE',
+        'VOLVER_AL_MENU',
+      ]);
+    });
+
+    it('cancelaciones: cliente a Mis viajes y visitante a iniciar sesión', async () => {
+      const cuenta = await crearCuenta(ds);
+      for (const frase of [
+        'quiero cancelar mi reserva',
+        '¿cómo cancelo mi reserva?',
+        'reembolso',
+        'plazo para cancelar',
+      ]) {
+        const cliente = await hablar(frase, firmarToken(cuenta.id));
+        expect(cliente.tema).toBe('CANCELACIONES');
+        expect(plano(cliente.bloques)[0]).toContain(cifras.cancelacion);
+        expect(destinos(cliente.acciones)).toEqual([
+          'MIS_VIAJES',
+          'VOLVER_AL_MENU',
+        ]);
+      }
+      const visitante = await hablar('devolución');
+      expect(visitante.tema).toBe('CANCELACIONES');
+      expect(plano(visitante.bloques).at(-1)).toBe(
+        'Para verlo, inicia sesión o regístrate.',
+      );
+      expect(destinos(visitante.acciones)).toEqual([
+        'INICIAR_SESION',
+        'REGISTRARSE',
+        'VOLVER_AL_MENU',
+      ]);
+    });
+
+    it('con ruta o «mi reserva» responde el tema y no busca', async () => {
+      await crearVuelo(ds, { salida: dentroDe(2 * DIA) });
+      for (const frase of [
+        'cancelar mi vuelo de Pereira a Bogotá',
+        'vuelos de Pereira a Bogotá para el check-in',
+      ]) {
+        const r = await hablar(frase);
+        expect(['CANCELACIONES', 'CHECKIN']).toContain(r.tema);
+        expect(r.vuelos).toEqual([]);
+      }
+    });
+
+    it('«silla» sigue en excepción, también dentro de una frase de check-in', async () => {
+      const r = await hablar('¿en qué silla voy en el check-in?');
+      expect(r.tema).toBe('FUERA_DE_ALCANCE');
+    });
+
+    it('el menú explica además el check-in y las cancelaciones', async () => {
+      const r = await hablar('menú');
+      expect(plano(r.bloques).at(-1)).toBe(
+        'También te explico el check-in y las cancelaciones.',
+      );
+    });
+
+    it('«Plazos y límites» no cambia', async () => {
+      const r = comoRespuesta(await enviar({ boton: 'PLAZOS' }).expect(200));
+      expect(r.tema).toBe('PLAZOS');
+      expect(plano(r.bloques).join(' ')).toContain('check-in abre');
     });
   });
 });

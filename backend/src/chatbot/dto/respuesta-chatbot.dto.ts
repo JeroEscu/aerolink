@@ -1,6 +1,6 @@
 import type { HoraVuelo } from '../../vuelos/dominio/hora-vuelo';
 
-/** Los 12 temas del texto libre (plan 025 §5.2). */
+/** Los temas del texto libre (plan 025 §5.2). */
 export type CodigoTema =
   | 'SALUDO'
   | 'MENU'
@@ -13,7 +13,9 @@ export type CodigoTema =
   | 'PLAZOS'
   | 'PAGOS_TARJETA'
   | 'SALDO_RECARGAS'
-  | 'GRACIAS';
+  | 'GRACIAS'
+  | 'CHECKIN'
+  | 'CANCELACIONES';
 
 export type TemaRespuesta = CodigoTema | 'BUSQUEDA' | 'FUERA_DE_ALCANCE';
 
@@ -36,6 +38,7 @@ export type DestinoEnlace =
   | 'CARRITO'
   | 'BILLETERA'
   | 'MIS_VIAJES'
+  | 'CHECK_IN'
   | 'INICIAR_SESION'
   | 'REGISTRARSE';
 

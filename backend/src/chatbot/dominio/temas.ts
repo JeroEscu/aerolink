@@ -198,10 +198,6 @@ export const TEMAS: readonly DefinicionTema[] = [
   },
 ];
 
-/**
- * Toda mención de estas palabras da la excepción, también si pregunta un plazo
- * (8.3). Se evalúan antes que los temas. «check-in» llega ya como «check in».
- */
 /** Lo que el chatbot no resuelve de ninguna forma: siempre es excepción. */
 const PALABRAS_SIN_RESPUESTA: readonly string[] = [
   'silla',
@@ -223,8 +219,12 @@ const PALABRAS_CANCELACION: readonly string[] = [
   'cancelacion',
   'cancelaciones',
   'anular',
+  'anulo',
   'reembolso',
+  'reembolsos',
   'devolucion',
+  'devoluciones',
+  'vuelo cancelado',
 ];
 
 const PALABRAS_CHECKIN: readonly string[] = ['check in', 'checkin'];
@@ -240,9 +240,8 @@ const PALABRAS_DATOS_PROPIOS: readonly string[] = [
   'estado de mi',
 ];
 
+/** Lo que sigue siendo excepción: lo que no se resuelve y los datos propios. */
 export const PALABRAS_EXCLUSION: readonly string[] = [
-  ...PALABRAS_CANCELACION,
-  ...PALABRAS_CHECKIN,
   ...PALABRAS_SIN_RESPUESTA,
   ...PALABRAS_DATOS_PROPIOS,
 ];
@@ -259,8 +258,10 @@ export function contieneExclusion(textoNormalizado: string): boolean {
 
 /**
  * Lo que decide antes de leer una búsqueda en texto libre, en este orden:
- * lo que no se resuelve (silla, pasabordo, mensajes, administrador, asesor),
- * cancelaciones, check-in y datos propios. Devuelve el resultado o
+ * lo que no se resuelve (silla, pasabordo, mensajes, administrador, asesor)
+ * da la excepción; luego gana el tema de cancelaciones, luego el de check-in
+ * (aunque la frase traiga ruta o datos propios), y al final los datos propios
+ * dan la excepción. Devuelve el resultado o
  * `undefined` si el texto sigue a la búsqueda y a los demás temas.
  */
 export function temaPrioritario(
@@ -271,8 +272,11 @@ export function temaPrioritario(
   if (hay(PALABRAS_SIN_RESPUESTA)) {
     return 'FUERA_DE_ALCANCE';
   }
-  if (hay(PALABRAS_CANCELACION) || hay(PALABRAS_CHECKIN)) {
-    return 'FUERA_DE_ALCANCE';
+  if (hay(PALABRAS_CANCELACION)) {
+    return 'CANCELACIONES';
+  }
+  if (hay(PALABRAS_CHECKIN)) {
+    return 'CHECKIN';
   }
   if (hay(PALABRAS_DATOS_PROPIOS)) {
     return 'FUERA_DE_ALCANCE';
@@ -300,14 +304,15 @@ export function puntuarTemas(
 }
 
 /**
- * Reglas del plan §5.3: las exclusiones ganan a cualquier tema; luego gana el
+ * Las exclusiones y los temas de check-in y cancelaciones ganan a cualquier otro tema; luego gana el
  * único tema con el puntaje máximo. Un empate o un puntaje 0 es excepción.
  */
 @Injectable()
 export class InterpretadorPorReglas implements Interpretador {
   interpretar(textoNormalizado: string): ResultadoInterpretacion {
-    if (contieneExclusion(textoNormalizado)) {
-      return 'FUERA_DE_ALCANCE';
+    const prioritario = temaPrioritario(textoNormalizado);
+    if (prioritario) {
+      return prioritario;
     }
     const puntajes = puntuarTemas(textoNormalizado);
     const maximo = Math.max(0, ...puntajes.values());
@@ -345,6 +350,10 @@ const pesos = (n: number): string => `$${formatoPesos(n)}`;
 export const TEXTO_TEMAS_DEL_MENU =
   '**Buscar vuelos**, **Cómo reservar y comprar**, **Promociones**, **Plazos y límites** y **Pagos**';
 
+/** Lo que el chatbot explica además de los botones del menú. */
+export const TEXTO_TAMBIEN_EXPLICO =
+  'También te explico el **check-in** y las **cancelaciones**.';
+
 export const FRASE_SESION = 'Para verlo, inicia sesión o regístrate.';
 
 /** Textos de un tema con las cifras indicadas. */
@@ -355,7 +364,10 @@ function textoTema(codigo: CodigoTema, c: CifrasChatbot): Bloque[] {
     case 'SALUDO':
       return [parrafo('¡Hola! ¿Con qué te ayudo?')];
     case 'MENU':
-      return [parrafo(`Puedo ayudarte con: ${TEXTO_TEMAS_DEL_MENU}.`)];
+      return [
+        parrafo(`Puedo ayudarte con: ${TEXTO_TEMAS_DEL_MENU}.`),
+        parrafo(TEXTO_TAMBIEN_EXPLICO),
+      ];
     case 'BUSCAR_VUELOS':
       return [parrafo('¿Desde qué ciudad sales?')];
     case 'IDA_Y_VUELTA':
@@ -426,6 +438,18 @@ function textoTema(codigo: CodigoTema, c: CifrasChatbot): Bloque[] {
       ];
     case 'GRACIAS':
       return [parrafo('¡Con gusto! Si tienes otra duda, aquí estoy.')];
+    case 'CHECKIN':
+      return [
+        parrafo(
+          `El check-in abre **${horas(c.aperturaCheckinHoras)} antes** de la salida y cierra **${horas(nacional)} antes** en vuelos nacionales y **${horas(internacional)} antes** en internacionales. Puedes hacerlo de dos formas: con el **check-in rápido**, con tu código de reserva y el documento de un viajero, sin iniciar sesión, o desde **Mis viajes**, con tu sesión iniciada.`,
+        ),
+      ];
+    case 'CANCELACIONES':
+      return [
+        parrafo(
+          `Una **reserva sin pagar** la cancelas desde **Mis viajes** mientras esté vigente, sin costo. Una **compra** la cancelas desde **Mis viajes** hasta **${horas(c.horasCancelacionCompra)} antes** de la salida: se cancela completa, con todos sus tiquetes (en ida y vuelta, cada trayecto por separado), y te devolvemos el **100 %** a la tarjeta con la que pagaste. Si ya hiciste el check-in, el pasabordo queda anulado. Si la aerolínea cancela tu vuelo, eliges en **Mis viajes** otro vuelo o el reembolso hasta ${horas(nacional)} antes de la salida (${internacional} en internacionales); si no eliges a tiempo, te reembolsamos.`,
+        ),
+      ];
   }
 }
 
@@ -444,6 +468,8 @@ function enlaceTema(codigo: CodigoTema, esCliente: boolean): EnlaceTema {
     case 'RESERVAR':
     case 'PLAZOS':
       return esCliente ? 'MIS_VIAJES' : 'BUSCAR_VUELOS';
+    case 'CANCELACIONES':
+      return esCliente ? 'MIS_VIAJES' : 'SESION';
     case 'CARRITO':
       return esCliente ? 'CARRITO' : 'SESION';
     case 'PROMOCIONES':
@@ -485,6 +511,27 @@ function armar(
 }
 
 /**
+ * Check-in: «Hacer check-in» (el rápido no pide sesión) y, al cliente, «Ir a
+ * Mis viajes»; el visitante recibe la invitación a iniciar sesión o registrarse.
+ */
+function respuestaCheckin(
+  bloques: Bloque[],
+  esCliente: boolean,
+): RespuestaDeTema {
+  const hacer: Accion = { tipo: 'ENLACE', destino: 'CHECK_IN' };
+  if (esCliente) {
+    return {
+      bloques,
+      acciones: [hacer, { tipo: 'ENLACE', destino: 'MIS_VIAJES' }, ...VOLVER],
+    };
+  }
+  bloques.push(
+    parrafo('Para hacerlo desde Mis viajes, inicia sesión o regístrate.'),
+  );
+  return { bloques, acciones: [hacer, ...ACCIONES_SESION, ...VOLVER] };
+}
+
+/**
  * Respuesta de un tema. `BUSCAR_VUELOS` solo trae la pregunta del origen: el
  * servicio deja abierto el paso. El visitante (y todo rol que no es cliente)
  * recibe los enlaces de sesión donde la página la exige.
@@ -500,6 +547,9 @@ export function respuestaDeTema(
   }
   const cierre: Accion[] =
     codigo === 'SALUDO' || codigo === 'MENU' ? [{ tipo: 'MENU' }] : VOLVER;
+  if (codigo === 'CHECKIN') {
+    return respuestaCheckin(bloques, esCliente);
+  }
   return armar(bloques, enlaceTema(codigo, esCliente), cierre);
 }
 
@@ -553,6 +603,7 @@ export function respuestaExcepcion(esCliente: boolean): RespuestaDeTema {
         ? 'Para lo demás, escríbele a un administrador con la burbuja de mensajes.'
         : 'Para lo demás, escríbele a un administrador. Para hacerlo, inicia sesión o regístrate.',
     ),
+    parrafo(TEXTO_TAMBIEN_EXPLICO),
   ];
   return {
     bloques,

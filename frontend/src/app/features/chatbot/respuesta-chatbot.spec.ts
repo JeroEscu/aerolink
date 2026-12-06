@@ -104,6 +104,7 @@ describe('RespuestaChatbot', () => {
     montar({
       bloques: [],
       acciones: [
+        { tipo: 'ENLACE', destino: 'CHECK_IN' },
         { tipo: 'ENLACE', destino: 'INICIAR_SESION' },
         { tipo: 'ENLACE', destino: 'REGISTRARSE' },
         { tipo: 'ENLACE', destino: 'PROMOCIONES' },
@@ -114,6 +115,7 @@ describe('RespuestaChatbot', () => {
       vuelos: [],
     });
     expect(botones().map((b) => b.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      'airplane_ticket Hacer check-in',
       'person Iniciar sesión',
       'how_to_reg Registrarse',
       'sell Ver promociones',
