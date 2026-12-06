@@ -36,6 +36,27 @@ const FORMATO_TELEFONO = /^\+?[0-9]{7,15}$/;
 
 const textoDe = (valor: unknown): string => (typeof valor === 'string' ? valor : '');
 
+const MAXIMO_DIGITOS_TELEFONO = 15;
+
+/**
+ * Corta el texto al llegar al dígito 16: el «+» inicial y los demás caracteres se conservan y solo
+ * se descartan los dígitos de más. El mensaje de formato lo sigue dando `telefonoValido`.
+ */
+export function recortarTelefono(texto: string): string {
+  let digitos = 0;
+  let salida = '';
+  for (const caracter of texto) {
+    if (caracter >= '0' && caracter <= '9') {
+      digitos++;
+      if (digitos > MAXIMO_DIGITOS_TELEFONO) {
+        continue;
+      }
+    }
+    salida += caracter;
+  }
+  return salida;
+}
+
 /** Teléfono de 7 a 15 dígitos con `+` opcional; el campo vacío lo resuelve «obligatorio». */
 export const telefonoValido: ValidatorFn = (control) => {
   const texto = textoDe(control.value).trim();

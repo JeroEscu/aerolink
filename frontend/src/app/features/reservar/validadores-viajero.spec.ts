@@ -8,6 +8,7 @@ import {
   nombreContactoValido,
   ponerDatosDelPerfil,
   ponerViajero,
+  recortarTelefono,
   revalidarDocumentos,
   telefonoValido,
   viajeroDeGrupo,
@@ -52,6 +53,21 @@ describe('validadores del viajero (R2)', () => {
 
     it('el vacío lo resuelve «obligatorio», no este validador', () => {
       expect(telefonoValido(new FormControl(''))).toBeNull();
+    });
+  });
+
+  describe('recortarTelefono', () => {
+    it.each([
+      ['12345678901234567', '123456789012345'],
+      ['+12345678901234567', '+123456789012345'],
+      ['123456789012345', '123456789012345'],
+      ['+123456789012345', '+123456789012345'],
+      ['3001234567', '3001234567'],
+      ['abc1234567890123456789', 'abc123456789012345'],
+      ['300 123 4567 8901 2345 6', '300 123 4567 8901 2 '],
+      ['', ''],
+    ])('%s pasa a %s', (entrada, esperado) => {
+      expect(recortarTelefono(entrada)).toBe(esperado);
     });
   });
 
