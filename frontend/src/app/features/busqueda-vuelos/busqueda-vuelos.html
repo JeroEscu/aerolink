@@ -143,7 +143,20 @@
       </div>
       <div class="campo buscador__enviar">
         <span class="campo__etiqueta campo__etiqueta--vacia" aria-hidden="true">&nbsp;</span>
-        <button mat-flat-button type="submit" class="buscador__accion">Buscar vuelos</button>
+        <button
+          mat-flat-button
+          type="submit"
+          class="buscador__accion"
+          [disabled]="buscando()"
+          [attr.aria-busy]="buscando()"
+        >
+          @if (buscando()) {
+            <mat-spinner diameter="20" aria-hidden="true" />
+            Buscando…
+          } @else {
+            Buscar vuelos
+          }
+        </button>
       </div>
     </form>
 
@@ -200,7 +213,7 @@
     </div>
 
     @if (error(); as texto) {
-      <div class="carga-error">
+      <div class="carga-error" tabindex="-1" #cargaError>
         <app-aviso tipo="error">{{ texto }}</app-aviso>
         <button mat-flat-button type="button" (click)="reintentar()">Reintentar</button>
       </div>

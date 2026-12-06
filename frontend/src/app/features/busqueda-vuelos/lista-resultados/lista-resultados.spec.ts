@@ -91,6 +91,16 @@ describe('ListaResultados', () => {
     expect(el().querySelector('.vacio-del-padre')).toBeNull();
   });
 
+  it('trae un encabezado enfocable «Resultados de la búsqueda», también sin vuelos', async () => {
+    await crear();
+    const h2 = () => el().querySelector<HTMLElement>('h2.solo-lectores')!;
+    expect(texto(h2())).toBe('Resultados de la búsqueda');
+    expect(h2().getAttribute('tabindex')).toBe('-1');
+    expect(el().querySelector('.resultados__cabecera')).not.toBeNull();
+    await cambiar((a) => a.datos.set(pagina([])));
+    expect(texto(h2())).toBe('Resultados de la búsqueda');
+  });
+
   it('con pocos resultados dice «N vuelos encontrados» y con uno, «1 vuelo encontrado»', async () => {
     await crear();
     await cambiar((a) => a.datos.set(pagina([1, 2, 3, 4, 5, 6])));

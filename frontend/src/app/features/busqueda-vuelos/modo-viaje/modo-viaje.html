@@ -66,7 +66,7 @@
     </div>
 
     @if (error(); as texto) {
-      <div class="carga-error">
+      <div class="carga-error" tabindex="-1" #cargaError>
         <app-aviso tipo="error">{{ texto }}</app-aviso>
         <button mat-flat-button type="button" (click)="reintentar()">Reintentar</button>
       </div>

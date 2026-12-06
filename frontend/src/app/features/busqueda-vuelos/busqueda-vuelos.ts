@@ -1,7 +1,9 @@
+import { Location } from '@angular/common';
 import {
   afterNextRender,
   Component,
   computed,
+  DestroyRef,
   effect,
   ElementRef,
   inject,
@@ -23,6 +25,7 @@ import { MatError, MatFormField, MatPrefix, MatSuffix } from '@angular/material/
 import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
 import { MatProgressBar } from '@angular/material/progress-bar';
+import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AbrirCalendario } from '../../compartido/abrir-calendario/abrir-calendario';
 import { Aviso } from '../../compartido/aviso/aviso';
@@ -46,6 +49,7 @@ import {
 import { VueloRecomendado } from '../../core/modelos/recomendacion';
 import { Ciudad } from '../../core/modelos/vuelo';
 import { RecomendacionesApiService } from '../../core/recomendaciones/recomendaciones-api.service';
+import { esperarMinimo, irAResultados } from '../../core/navegacion/ir-a-resultados';
 import { paginaCorregida } from '../../core/paginacion/pagina-corregida';
 import { RUTA_BUSCAR_VUELOS, RUTA_RECOMENDACIONES } from '../../core/rutas';
 import { SesionService } from '../../core/sesion/sesion.service';
@@ -73,6 +77,13 @@ function fechaDeIso(iso: string): Date | null {
   return m === null ? null : new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
 }
 
+/** Quita el indicador del estado del historial, para que recargar o volver no repitan el desplazamiento. */
+function quitarEstadoIrAResultados(location: Location): void {
+  const resto = { ...(location.getState() as Record<string, unknown> | null) };
+  delete resto['irAResultados'];
+  location.replaceState(location.path(), '', resto);
+}
+
 /**
  * Mensaje del error de la búsqueda. Si el 400 señala una fecha (`fechaDesde` o `fechaHasta`),
  * se muestra el mensaje de ese campo, que dice qué corregir.
@@ -82,6 +93,12 @@ function mensajeDeBusqueda(err: unknown): string {
     (e) => (e.campo === 'fechaDesde' || e.campo === 'fechaHasta') && e.mensaje.trim() !== '',
   );
   return delCampo === undefined ? mensajeDeError(err) : delCampo.mensaje;
+}
+
+/** El estado de navegación que deja el inicio: bajar a los resultados al llegar. */
+function estadoIrAResultados(location: Location): boolean {
+  const estado = location.getState() as { irAResultados?: boolean } | null;
+  return estado?.irAResultados === true;
 }
 
 /**
@@ -107,6 +124,7 @@ function mensajeDeBusqueda(err: unknown): string {
     MatInput,
     MatPrefix,
     MatProgressBar,
+    MatProgressSpinner,
     MatSuffix,
     RouterLink,
     Aviso,
@@ -135,6 +153,8 @@ export class BusquedaVuelos {
   private readonly recomendaciones = inject(RecomendacionesApiService);
   private readonly sesion = inject(SesionService);
   private readonly injector = inject(Injector);
+  private readonly location = inject(Location);
+  private destruido = false;
 
   protected readonly maxPasajeros = MAX_PASAJEROS_BUSQUEDA;
   protected readonly rol = this.sesion.rol;
@@ -228,12 +248,22 @@ export class BusquedaVuelos {
   /** `ViajeAbierto` debe llevar el foco a su `h1` al abrirse (se eligió un vuelo). */
   protected readonly enfocarViaje = signal(false);
 
+  /** «Buscar vuelos» está en curso: el botón muestra la carga hasta que llegan los resultados. */
+  protected readonly buscando = signal(false);
+
   private readonly encabezado = viewChild<ElementRef<HTMLElement>>('encabezado');
+  private readonly lista = viewChild(ListaResultados);
+  private readonly cargaError = viewChild<ElementRef<HTMLElement>>('cargaError');
   private secuencia = 0;
+  /** Quien espera a que termine la consulta en curso (el botón «Buscar vuelos»). */
+  private alTerminarConsulta: (() => void) | null = null;
+  /** El inicio pidió bajar a los resultados al terminar la primera consulta. */
+  private bajarAlTerminar = estadoIrAResultados(this.location);
   /** «Cambiar ida» volvió a la lista: al terminar la carga, el foco va a su `h1`. */
   private enfocarListaAlTerminar = false;
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => (this.destruido = true));
     this.vuelosApi.ciudades().then(
       (lista) => this.ciudades.set(lista),
       () => undefined, // Sin catálogo, la fila queda vacía; la búsqueda funciona igual.
@@ -356,12 +386,34 @@ export class BusquedaVuelos {
   }
 
   /** «Buscar vuelos»: aplica la fila principal (con los filtros de la URL) y vuelve a la página 1. */
-  protected buscar(): void {
+  protected async buscar(): Promise<void> {
     this.fechas.markAllAsTouched();
-    if (this.fechas.invalid) {
+    if (this.fechas.invalid || this.buscando()) {
       return;
     }
-    this.buscarConPantalla(this.estado().criterios);
+    this.buscando.set(true);
+    const criterios = this.criteriosDePantalla(this.estado().criterios);
+    const terminada = new Promise<void>((resolver) => (this.alTerminarConsulta = resolver));
+    const destino = this.router.serializeUrl(
+      this.router.createUrlTree([RUTA_BUSCAR_VUELOS], {
+        queryParams: parametrosDeUrl(criterios, this.estado().orden, 1),
+      }),
+    );
+    if (destino === this.urlActual()) {
+      // La URL no cambia y no habría consulta: se vuelve a pedir la misma búsqueda.
+      this.noDisponible.set(null);
+      void this.consultar(this.estado(), ++this.secuencia);
+    } else if (!(await this.navegar(criterios, this.estado().orden, 1))) {
+      this.alTerminarConsulta = null;
+      this.buscando.set(false);
+      return;
+    }
+    await esperarMinimo(terminada);
+    if (this.destruido) {
+      return;
+    }
+    this.buscando.set(false);
+    this.bajarALosResultados();
   }
 
   /** Una caja de filtro se aplicó o se quitó: aplica la fila principal con los filtros nuevos. */
@@ -469,8 +521,35 @@ export class BusquedaVuelos {
     } finally {
       if (mia === this.secuencia && !corrigiendo) {
         this.enfocarTitulo();
+        this.alTerminarConsulta?.();
+        this.alTerminarConsulta = null;
+        if (this.bajarAlTerminar) {
+          this.bajarAlTerminar = false;
+          quitarEstadoIrAResultados(this.location);
+          this.bajarALosResultados();
+        }
       }
     }
+  }
+
+  /** Baja a la cabecera de los resultados y enfoca su encabezado; con error, al aviso. */
+  private bajarALosResultados(): void {
+    afterNextRender(
+      () => {
+        const lista = this.lista();
+        const cabecera = lista?.cabecera()?.nativeElement;
+        const encabezado = lista?.encabezado()?.nativeElement;
+        if (cabecera && encabezado && this.error() === null) {
+          irAResultados(cabecera, encabezado);
+          return;
+        }
+        const aviso = this.cargaError()?.nativeElement;
+        if (aviso) {
+          irAResultados(aviso, aviso);
+        }
+      },
+      { injector: this.injector },
+    );
   }
 
   /** Tras «Cambiar ida», lleva el foco al `h1` de la lista. */

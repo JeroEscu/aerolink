@@ -22,6 +22,12 @@ const salida = (fecha: string, hora: string, zona = 'UTC-5') => ({
   zona,
 });
 
+/** Estado con el que el inicio abre la búsqueda: bajar a los resultados. */
+const ESTADO_BUSQUEDA = { irAResultados: true };
+
+/** Deja pasar el tiempo mínimo de la carga del botón. */
+const esperarCarga = () => new Promise<void>((r) => setTimeout(r, 550));
+
 function vuelo(parcial: Partial<VueloDestacado> & Pick<VueloDestacado, 'codigo'>): VueloDestacado {
   return {
     tipo: 'NACIONAL',
@@ -215,6 +221,7 @@ describe('Inicio', () => {
     const iso = `${dia.getFullYear()}-${String(dia.getMonth() + 1).padStart(2, '0')}-${String(dia.getDate()).padStart(2, '0')}`;
     componente.formulario.patchValue({ fecha: dia });
     el().querySelector<HTMLButtonElement>('button.buscador__accion')?.click();
+    await esperarCarga();
     expect(navegar).toHaveBeenCalledWith(['/vuelos'], {
       queryParams: {
         viaje: 'SOLO_IDA',
@@ -222,6 +229,7 @@ describe('Inicio', () => {
         destino: 'c-bog',
         fechaIda: iso,
       },
+      state: ESTADO_BUSQUEDA,
     });
   });
 
@@ -256,6 +264,7 @@ describe('Inicio', () => {
     componente.formulario.patchValue({ fecha: min });
     el().querySelector<HTMLButtonElement>('button[aria-label="Agregar un pasajero"]')?.click();
     el().querySelector<HTMLButtonElement>('button.buscador__accion')?.click();
+    await esperarCarga();
     const { queryParams } = navegar.mock.calls[0][1] as { queryParams: Record<string, string> };
     expect(queryParams['pasajeros']).toBe('2');
   });
@@ -564,6 +573,7 @@ describe('Inicio: flujo 1', () => {
     comp().destino.set(ID_MED);
     el().querySelector<HTMLButtonElement>('button[aria-label="Agregar un pasajero"]')!.click();
     botonBuscar().click();
+    await esperarCarga();
     expect(navegar).toHaveBeenCalledWith(['/vuelos'], {
       queryParams: {
         viaje: 'IDA_Y_VUELTA',
@@ -573,6 +583,7 @@ describe('Inicio: flujo 1', () => {
         fechaRegreso: iso(dia(6)),
         pasajeros: '2',
       },
+      state: ESTADO_BUSQUEDA,
     });
   });
 
@@ -586,6 +597,7 @@ describe('Inicio: flujo 1', () => {
     comp().formulario.patchValue({ fecha: dia(4) });
     el().querySelector<HTMLButtonElement>('button[aria-label="Agregar un pasajero"]')!.click();
     botonBuscar().click();
+    await esperarCarga();
     expect(navegar).toHaveBeenCalledWith(['/vuelos'], {
       queryParams: {
         viaje: 'SOLO_IDA',
@@ -594,6 +606,7 @@ describe('Inicio: flujo 1', () => {
         fechaIda: iso(dia(4)),
         pasajeros: '2',
       },
+      state: ESTADO_BUSQUEDA,
     });
   });
 
@@ -634,6 +647,7 @@ describe('Inicio: flujo 1', () => {
     comp().destino.set(ID_MED);
     comp().formulario.patchValue({ fecha: dia(2) });
     botonBuscar().click();
+    await esperarCarga();
     expect(navegar).toHaveBeenCalledWith(['/vuelos'], {
       queryParams: {
         viaje: 'SOLO_IDA',
@@ -641,6 +655,7 @@ describe('Inicio: flujo 1', () => {
         destino: ID_MED,
         fechaIda: iso(dia(2)),
       },
+      state: ESTADO_BUSQUEDA,
     });
   });
 
@@ -649,9 +664,13 @@ describe('Inicio: flujo 1', () => {
     const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     comp().origen.set(ID_BOG);
     botonBuscar().click();
+    await esperarCarga();
     await harness.fixture.whenStable();
     harness.detectChanges();
-    expect(navegar).toHaveBeenCalledWith(['/vuelos'], { queryParams: { origen: ID_BOG } });
+    expect(navegar).toHaveBeenCalledWith(['/vuelos'], {
+      queryParams: { origen: ID_BOG },
+      state: ESTADO_BUSQUEDA,
+    });
     expect(el().querySelector('mat-error')).toBeNull();
   });
 
@@ -661,18 +680,50 @@ describe('Inicio: flujo 1', () => {
     comp().formulario.patchValue({ fecha: dia(3) });
     el().querySelector<HTMLButtonElement>('button[aria-label="Agregar un pasajero"]')!.click();
     botonBuscar().click();
+    await esperarCarga();
     expect(navegar).toHaveBeenCalledWith(['/vuelos'], {
       queryParams: { fechaDesde: iso(dia(3)), fechaHasta: iso(dia(3)), pasajeros: '2' },
+      state: ESTADO_BUSQUEDA,
     });
+  });
+
+  it('«Buscar vuelos» muestra «Buscando…» 500 ms, no navega antes y un segundo clic no navega otra vez', async () => {
+    await abrir();
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    comp().origen.set(ID_BOG);
+    comp().destino.set(ID_MED);
+    comp().formulario.patchValue({ fecha: dia(2) });
+    botonBuscar().click();
+    harness.detectChanges();
+    expect(botonBuscar().disabled).toBe(true);
+    expect(botonBuscar().getAttribute('aria-busy')).toBe('true');
+    expect(botonBuscar().textContent).toContain('Buscando…');
+    expect(botonBuscar().querySelector('mat-spinner')).not.toBeNull();
+    botonBuscar().click();
+    expect(navegar).not.toHaveBeenCalled();
+    await esperarCarga();
+    expect(navegar).toHaveBeenCalledTimes(1);
+  });
+
+  it('con errores no hay carga y el foco va al primero', async () => {
+    await abrir();
+    await elegirModo('Ida y vuelta');
+    botonBuscar().click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(botonBuscar().disabled).toBe(false);
+    expect(botonBuscar().textContent).toContain('Buscar vuelos');
+    expect(document.activeElement?.id).toBe('inicio-origen');
   });
 
   it('«Solo ida» vacío abre /vuelos sin parámetros y sin errores', async () => {
     await abrir();
     const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     botonBuscar().click();
+    await esperarCarga();
     await harness.fixture.whenStable();
     harness.detectChanges();
-    expect(navegar).toHaveBeenCalledWith(['/vuelos'], { queryParams: {} });
+    expect(navegar).toHaveBeenCalledWith(['/vuelos'], { queryParams: {}, state: ESTADO_BUSQUEDA });
     expect(el().querySelector('mat-error')).toBeNull();
   });
 
