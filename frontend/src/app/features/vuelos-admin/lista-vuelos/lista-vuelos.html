@@ -150,7 +150,27 @@
             <mat-datepicker #hasta />
           </mat-form-field>
         </div>
+        <div class="campo">
+          <label class="campo__etiqueta" for="filtro-codigo">Código del vuelo</label>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <input
+              matInput
+              id="filtro-codigo"
+              formControlName="codigo"
+              inputmode="numeric"
+              autocomplete="off"
+              [attr.aria-invalid]="errorCodigo() ? 'true' : null"
+              [attr.aria-describedby]="errorCodigo() ? 'error-codigo' : null"
+            />
+          </mat-form-field>
+        </div>
       </div>
+      @if (errorCodigo(); as texto) {
+        <p class="campo__error" id="error-codigo" role="alert">
+          <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>
+          <span>{{ texto }}</span>
+        </p>
+      }
       @if (errorFechas(); as texto) {
         <p class="campo__error" id="error-fechas" role="alert">
           <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">error</mat-icon>

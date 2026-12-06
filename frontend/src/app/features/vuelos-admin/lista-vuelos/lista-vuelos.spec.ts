@@ -11,7 +11,14 @@ import { Ciudad, FilaVuelo, FILTROS_VACIOS, PaginaVuelos } from '../../../core/m
 import { PromocionesApiService } from '../../../core/vuelos/promociones-api.service';
 import { VuelosApiService } from '../../../core/vuelos/vuelos-api.service';
 import { FuerzaMayorApiService } from '../../../core/vuelos/fuerza-mayor-api.service';
-import { ListaVuelos, MENSAJE_FECHAS, textoResultadoFuerzaMayor } from './lista-vuelos';
+import {
+  estadoListaDeUrl,
+  ListaVuelos,
+  MENSAJE_CODIGO,
+  MENSAJE_FECHAS,
+  parametrosDeLista,
+  textoResultadoFuerzaMayor,
+} from './lista-vuelos';
 
 const hora = (fecha: string, h: string, zona = 'UTC-5') => ({
   instante: '2026-11-05T10:00:00.000Z',
@@ -571,6 +578,7 @@ describe('ListaVuelos', () => {
         idDestino: null,
         fechaDesde: '2026-12-01',
         fechaHasta: '2026-12-15',
+        codigo: null,
       },
       1,
     );
@@ -717,6 +725,7 @@ describe('ListaVuelos', () => {
           idDestino: 'c-per',
           fechaDesde: '2026-12-01',
           fechaHasta: '2026-12-31',
+          codigo: null,
         },
         3,
       );
@@ -837,6 +846,77 @@ describe('ListaVuelos', () => {
       expect(listar).toHaveBeenLastCalledWith({ ...FILTROS_VACIOS, tipo: 'NACIONAL' }, 2);
       expect(formulario()['estado']).toBe('');
       expect(formulario()['tipo']).toBe('NACIONAL');
+    });
+
+    describe('código del vuelo', () => {
+      const deUrl = (consulta: string) =>
+        estadoListaDeUrl(new URLSearchParams(consulta)).filtros.codigo;
+
+      it('la URL acepta un entero positivo y descarta lo demás', () => {
+        expect(deUrl('codigo=1003')).toBe(1003);
+        expect(deUrl('codigo=abc')).toBeNull();
+        expect(deUrl('codigo=0')).toBeNull();
+        expect(deUrl('codigo=1.5')).toBeNull();
+        expect(deUrl('codigo=1234567890')).toBeNull();
+        expect(deUrl('')).toBeNull();
+      });
+
+      it('parametrosDeLista incluye el código solo si hay uno', () => {
+        expect(parametrosDeLista({ ...FILTROS_VACIOS, codigo: 7 }, 1)).toEqual({ codigo: '7' });
+        expect(parametrosDeLista(FILTROS_VACIOS, 1)).toEqual({});
+      });
+
+      it('aplicar envía el código a la API y crea el chip; quitarlo lo borra', async () => {
+        await crear(false, pagina(variadas, 26));
+        const router = TestBed.inject(Router);
+        q<HTMLButtonElement>('button[aria-controls="panel-filtros"]')?.click();
+        await asentar();
+        const campo = q<HTMLInputElement>('#filtro-codigo')!;
+        expect(q('label[for="filtro-codigo"]')?.textContent).toContain('Código del vuelo');
+        campo.value = '1003';
+        campo.dispatchEvent(new Event('input'));
+        q<HTMLButtonElement>('button[type="submit"]')?.click();
+        await asentar();
+        expect(router.url).toBe('/?codigo=1003');
+        expect(listar).toHaveBeenLastCalledWith({ ...FILTROS_VACIOS, codigo: 1003 }, 1);
+        expect(q('mat-chip-row')?.textContent).toContain('Código: 1003');
+        expect(formulario()['codigo']).toBe('1003');
+        q<HTMLButtonElement>('button[aria-label="Quitar filtro Código: 1003"]')?.click();
+        await asentar();
+        expect(router.url).toBe('/');
+        expect(listar).toHaveBeenLastCalledWith(FILTROS_VACIOS, 1);
+        expect(formulario()['codigo']).toBe('');
+      });
+
+      it('un código inválido muestra el error y no navega', async () => {
+        await crear();
+        const router = TestBed.inject(Router);
+        q<HTMLButtonElement>('button[aria-controls="panel-filtros"]')?.click();
+        await asentar();
+        for (const texto of ['abc', '0']) {
+          const campo = q<HTMLInputElement>('#filtro-codigo')!;
+          campo.value = texto;
+          campo.dispatchEvent(new Event('input'));
+          q<HTMLButtonElement>('button[type="submit"]')?.click();
+          await asentar();
+          expect(q('#error-codigo')?.textContent).toContain(MENSAJE_CODIGO);
+          expect(q('#filtro-codigo')?.getAttribute('aria-describedby')).toBe('error-codigo');
+          expect(router.url).toBe('/');
+        }
+        expect(listar).toHaveBeenCalledTimes(1);
+      });
+
+      it('«Limpiar filtros» borra el código', async () => {
+        await crear(false, pagina(variadas), '/?codigo=55');
+        q<HTMLButtonElement>('button[aria-controls="panel-filtros"]')?.click();
+        await asentar();
+        expect(q<HTMLInputElement>('#filtro-codigo')?.value).toBe('55');
+        const limpiar = qa<HTMLButtonElement>('.panel__acciones button')[1];
+        limpiar.click();
+        await asentar();
+        expect(TestBed.inject(Router).url).toBe('/');
+        expect(listar).toHaveBeenLastCalledWith(FILTROS_VACIOS, 1);
+      });
     });
 
     it('«Ver detalle» pasa en el estado la URL actual con filtros y página', async () => {

@@ -184,6 +184,8 @@ export interface FiltrosVuelos {
   /** AAAA-MM-DD */
   fechaDesde: string | null;
   fechaHasta: string | null;
+  /** Código exacto del vuelo. */
+  codigo: number | null;
 }
 
 export const FILTROS_VACIOS: FiltrosVuelos = {
@@ -193,6 +195,7 @@ export const FILTROS_VACIOS: FiltrosVuelos = {
   idDestino: null,
   fechaDesde: null,
   fechaHasta: null,
+  codigo: null,
 };
 
 /** Formato «$3.350.000» (pesos, sin decimales). */

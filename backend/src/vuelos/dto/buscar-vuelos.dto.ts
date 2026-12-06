@@ -10,8 +10,11 @@ import {
 } from '../constantes-vuelos';
 import {
   MENSAJE_FECHA,
+  MENSAJE_CODIGO_VUELO,
   MENSAJE_HORA,
   MENSAJE_ID_CIUDAD,
+  aNumero,
+  entreEnteros,
   esFechaIso,
   esHoraHHmm,
   esIdCiudad,
@@ -32,18 +35,6 @@ export enum TipoViaje {
   SOLO_IDA = 'SOLO_IDA',
   IDA_Y_VUELTA = 'IDA_Y_VUELTA',
 }
-
-/** Los parámetros de la URL llegan como texto: se convierten a número antes de validar. */
-const aNumero = ({ value }: { value: unknown }): unknown =>
-  typeof value === 'string' && /^\d{1,15}$/.test(value) ? Number(value) : value;
-
-const entreEnteros =
-  (minimo: number, maximo: number) =>
-  (valor: unknown): boolean =>
-    typeof valor === 'number' &&
-    Number.isInteger(valor) &&
-    valor >= minimo &&
-    valor <= maximo;
 
 /** Consulta de GET /api/vuelos: todos los criterios son opcionales (U1). */
 export class BuscarVuelosDto {
@@ -121,10 +112,7 @@ export class BuscarVuelosDto {
 
   @IsOptional()
   @Transform(aNumero)
-  @Cumple(
-    entreEnteros(1, 999_999_999),
-    'El código del vuelo debe ser un número entero positivo.',
-  )
+  @Cumple(entreEnteros(1, 999_999_999), MENSAJE_CODIGO_VUELO)
   codigo?: number;
 
   /** Flujo 1: exige día exacto, origen y destino; `IDA_Y_VUELTA` exige además `fechaRegreso` (U12, U15). */
