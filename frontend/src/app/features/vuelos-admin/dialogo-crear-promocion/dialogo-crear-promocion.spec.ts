@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { vi } from 'vitest';
 import { PromocionesVuelo } from '../../../core/modelos/promocion';
 import { PromocionesApiService } from '../../../core/vuelos/promociones-api.service';
@@ -213,5 +213,44 @@ describe('DialogoCrearPromocion', () => {
   it('el foco inicial queda en el campo de porcentaje al terminar de cargar', async () => {
     const { el } = await abrir();
     expect(document.activeElement).toBe(el.querySelector('input'));
+  });
+});
+
+describe('DialogoCrearPromocion con MatDialog real', () => {
+  async function abrirReal(estado: PromocionesVuelo['estado']) {
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: PromocionesApiService,
+          useValue: { obtener: vi.fn().mockResolvedValue({ ...vuelo, estado }), crear: vi.fn() },
+        },
+      ],
+    });
+    const ref = TestBed.inject(MatDialog).open(DialogoCrearPromocion, { data: { codigo: 1011 } });
+    const resultados: unknown[] = [];
+    ref.afterClosed().subscribe((r) => resultados.push(r));
+    await vi.waitFor(() =>
+      expect(
+        document.querySelector('mat-dialog-container input, mat-dialog-container .aviso--error'),
+      ).not.toBeNull(),
+    );
+    return resultados;
+  }
+
+  const pulsar = (texto: string) =>
+    Array.from(document.querySelectorAll<HTMLButtonElement>('mat-dialog-container button'))
+      .find((b) => b.textContent?.includes(texto))
+      ?.click();
+
+  it('«Cancelar» cierra sin resultado', async () => {
+    const resultados = await abrirReal('PROGRAMADO');
+    pulsar('Cancelar');
+    await vi.waitFor(() => expect(resultados).toEqual([undefined]));
+  });
+
+  it('«Cerrar» cierra sin resultado', async () => {
+    const resultados = await abrirReal('REALIZADO');
+    pulsar('Cerrar');
+    await vi.waitFor(() => expect(resultados).toEqual([undefined]));
   });
 });

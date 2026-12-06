@@ -20,7 +20,6 @@ import { ErrorStateMatcher } from '@angular/material/core';
 import {
   MAT_DIALOG_DATA,
   MatDialogActions,
-  MatDialogClose,
   MatDialogContent,
   MatDialogRef,
   MatDialogTitle,
@@ -78,7 +77,6 @@ type Fase = 'cargando' | 'listo' | 'error';
     ReactiveFormsModule,
     MatButton,
     MatDialogActions,
-    MatDialogClose,
     MatDialogContent,
     MatDialogTitle,
     MatFormField,
@@ -188,6 +186,11 @@ export class DialogoCrearPromocion {
   private bloquear(mensaje: string): void {
     this.bloqueo.set(mensaje);
     this.control.disable();
+  }
+
+  /** «Cancelar» y «Cerrar»: se cierra sin resultado, así quien lo abre no hace nada. */
+  protected cerrar(): void {
+    this.ref.close();
   }
 
   protected async crear(): Promise<void> {

@@ -124,10 +124,10 @@
 </mat-dialog-content>
 <mat-dialog-actions>
   @if (fase() === 'error') {
-    <button mat-stroked-button type="button" mat-dialog-close>Cerrar</button>
+    <button mat-stroked-button type="button" (click)="cerrar()">Cerrar</button>
     <button mat-flat-button type="button" (click)="cargar()">Reintentar</button>
   } @else {
-    <button mat-stroked-button type="button" mat-dialog-close>
+    <button mat-stroked-button type="button" (click)="cerrar()">
       {{ bloqueo() !== null ? 'Cerrar' : 'Cancelar' }}
     </button>
     <button
