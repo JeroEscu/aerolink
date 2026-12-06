@@ -53,11 +53,26 @@
   min-height: 44px;
 }
 
+// Texto y marca de la opción activa, centrados entre sí en la altura de la opción.
+.filtros__fila {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
 .filtros__opcion {
   flex: 1 1 auto;
+  min-width: 0;
 }
 
 .filtros__marca {
-  display: inline-flex;
+  display: flex;
+  flex: none;
   align-items: center;
+
+  .mat-icon {
+    flex: none;
+    margin: 0;
+  }
 }

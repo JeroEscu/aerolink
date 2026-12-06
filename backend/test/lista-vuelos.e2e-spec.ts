@@ -335,6 +335,63 @@ describe('Lista de vuelos del administrador (e2e, HU-9)', () => {
     }
   });
 
+  it('filtra por código exacto y lo combina con tipo y estado', async () => {
+    const nacional = await crearVuelo(ds, { salida: enDias(3) });
+    const internacional = await crearVuelo(ds, {
+      origen: 'Medellín',
+      destino: 'Londres',
+      salida: enDias(4),
+    });
+    const realizado = await crearVuelo(ds, {
+      salida: enDias(-2),
+      estado: EstadoVuelo.REALIZADO,
+    });
+    expect(
+      codigos(await lista({ codigo: String(nacional.codigo) }).expect(200)),
+    ).toEqual([nacional.codigo]);
+    expect(
+      codigos(
+        await lista({
+          codigo: String(nacional.codigo),
+          tipo: 'NACIONAL',
+          estado: 'PROGRAMADO',
+        }).expect(200),
+      ),
+    ).toEqual([nacional.codigo]);
+    expect(
+      codigos(
+        await lista({
+          codigo: String(internacional.codigo),
+          tipo: 'NACIONAL',
+        }).expect(200),
+      ),
+    ).toEqual([]);
+    // El realizado sigue oculto sin estado y aparece con estado=REALIZADO.
+    expect(
+      codigos(await lista({ codigo: String(realizado.codigo) }).expect(200)),
+    ).toEqual([]);
+    expect(
+      codigos(
+        await lista({
+          codigo: String(realizado.codigo),
+          estado: 'REALIZADO',
+        }).expect(200),
+      ),
+    ).toEqual([realizado.codigo]);
+  });
+
+  it('un código no válido da 400 VALIDACION en codigo', async () => {
+    for (const codigo of ['abc', '0', '1.5']) {
+      const r = await lista({ codigo }).expect(400);
+      const cuerpo = r.body as CuerpoError;
+      expect(cuerpo.codigo).toBe('VALIDACION');
+      expect(cuerpo.errores?.[0]).toMatchObject({
+        campo: 'codigo',
+        mensaje: 'El código del vuelo debe ser un número entero positivo.',
+      });
+    }
+  });
+
   it('B4.6: sin filtros no aparecen REALIZADO (ni los PROGRAMADO con salida pasada) y sí los CANCELADO; al filtrar REALIZADO aparecen', async () => {
     const programado = await crearVuelo(ds, { salida: enDias(3) });
     const cancelado = await crearVuelo(ds, {

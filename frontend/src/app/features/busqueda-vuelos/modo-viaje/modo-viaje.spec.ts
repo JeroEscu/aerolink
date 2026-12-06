@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -1236,6 +1237,52 @@ describe('ModoViaje (flujo 1, dentro de /vuelos)', () => {
       expect(enTitulo()).toBe(false);
       await aplicarEnCaja('Precio', '#filtro-precio-maximo', '500000');
       expect(enTitulo()).toBe(false);
+    });
+  });
+  describe('bajar a los resultados al llegar desde el inicio', () => {
+    let desplazar: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      desplazar = vi.fn();
+      Element.prototype.scrollIntoView = desplazar as never;
+    });
+
+    async function abrirDesdeInicio(url: string): Promise<void> {
+      harness = await RouterTestingHarness.create();
+      await TestBed.inject(Router).navigateByUrl(url, { state: { irAResultados: true } });
+      await asentar();
+    }
+
+    it('con el estado, baja una vez, enfoca el encabezado de resultados y limpia el estado', async () => {
+      await abrirDesdeInicio(`/vuelos?${SOLO}`);
+      expect(desplazar).toHaveBeenCalledTimes(1);
+      expect(desplazar.mock.contexts[0]).toBe(el().querySelector('.resultados__cabecera'));
+      expect(document.activeElement).toBe(el().querySelector('h2.solo-lectores'));
+      expect(
+        (TestBed.inject(Location).getState() as Record<string, unknown>)['irAResultados'],
+      ).toBeUndefined();
+      boton('Elegir vuelo: vuelo 101')!.click();
+      await asentar();
+      expect(desplazar).toHaveBeenCalledTimes(1);
+    });
+
+    it('sin el estado no baja', async () => {
+      await abrir(`/vuelos?${SOLO}`);
+      expect(desplazar).not.toHaveBeenCalled();
+    });
+
+    it('con error de carga, baja al aviso, que es enfocable', async () => {
+      consultar.mockRejectedValue(
+        new HttpErrorResponse({
+          status: 500,
+          error: { codigo: 'ERROR', mensaje: 'Algo falló.', detalles: [] },
+        }),
+      );
+      await abrirDesdeInicio(`/vuelos?${SOLO}`);
+      const aviso = el().querySelector<HTMLElement>('.carga-error')!;
+      expect(aviso.getAttribute('tabindex')).toBe('-1');
+      expect(desplazar.mock.contexts[0]).toBe(aviso);
+      expect(document.activeElement).toBe(aviso);
     });
   });
 });

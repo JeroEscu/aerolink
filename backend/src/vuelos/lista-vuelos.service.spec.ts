@@ -126,6 +126,15 @@ describe('ListaVuelosService', () => {
     ]);
   });
 
+  it('el código del vuelo es una condición parametrizada', async () => {
+    const { servicio, query } = crear();
+    await servicio.listar({ codigo: 1234 });
+    const [sql, parametros] = query.mock.calls[1] as [string, unknown[]];
+    expect(sql).toContain('v.codigo_vuelo = $1');
+    expect(sql).not.toContain('1234');
+    expect(parametros).toEqual([1234, 0]);
+  });
+
   it('una fecha final anterior a la inicial es error de fechaHasta', async () => {
     const { servicio } = crear();
     const error = await servicio

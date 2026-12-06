@@ -1,4 +1,4 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, ElementRef, input, output, viewChild } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
 import { PaginadorNumerado } from '../../../compartido/paginador-numerado/paginador-numerado';
 import { OrdenBusqueda, PaginaBusqueda } from '../../../core/modelos/busqueda';
@@ -24,6 +24,11 @@ export class ListaResultados {
   readonly volverA = input<string>(RUTA_BUSCAR_VUELOS);
   /** Acción principal de cada tarjeta; por defecto ninguna (solo «Ver detalle»). */
   readonly accion = input<AccionTarjeta>('NINGUNA');
+
+  /** Cabecera visible de los resultados: a ella baja el desplazamiento tras buscar. */
+  readonly cabecera = viewChild<ElementRef<HTMLElement>>('cabecera');
+  /** Encabezado para lectores de pantalla: recibe el foco tras buscar. */
+  readonly encabezado = viewChild<ElementRef<HTMLElement>>('encabezado');
 
   /** «Salida», o «Precio» (el segundo clic invierte el sentido, lo decide el padre). */
   readonly ordenar = output<'SALIDA' | 'PRECIO'>();

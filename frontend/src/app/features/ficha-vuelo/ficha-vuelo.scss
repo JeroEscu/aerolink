@@ -127,10 +127,37 @@
   font-weight: 700;
 }
 
+.resultado {
+  margin-bottom: 24px;
+
+  app-aviso {
+    display: flex;
+  }
+}
+
+.carga-error {
+  display: flex;
+  max-width: 480px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  margin: 24px 0 96px;
+}
+
 .ficha__accion {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-start;
+  gap: 16px;
   margin: 24px 0 96px;
+}
+
+// «Cancelar» y «Cancelar por fuerza mayor»: mismo color de peligro que «Cancelar vuelo» del menú.
+.ficha__peligro {
+  --mat-button-outlined-label-text-color: var(--mat-sys-error);
+  --mat-button-outlined-outline-color: var(--mat-sys-error);
+  --mat-button-outlined-state-layer-color: var(--mat-sys-error);
+  --mat-button-outlined-ripple-color: var(--mat-sys-error);
 }
 
 .tenue {
@@ -169,10 +196,16 @@
   // Barra inferior (64 px) y las dos burbujas fijas (2 × 56 px y 12 px entre ellas): el botón del
   // final de la ficha debe quedar por encima de ellas aunque se desplace hasta el fondo.
   .ficha__accion {
+    flex-direction: column;
     margin-bottom: 128px;
 
-    a {
+    a,
+    button {
       width: 100%;
     }
+  }
+
+  .carga-error {
+    margin-bottom: 128px;
   }
 }

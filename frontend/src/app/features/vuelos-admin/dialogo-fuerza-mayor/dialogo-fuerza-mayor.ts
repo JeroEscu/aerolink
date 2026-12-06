@@ -26,7 +26,7 @@ import { map, startWith } from 'rxjs';
 import { Aviso } from '../../../compartido/aviso/aviso';
 import { codigoDeError, mensajeDeError } from '../../../core/errores/error-api';
 import { ResultadoFuerzaMayor } from '../../../core/modelos/fuerza-mayor';
-import { FilaVuelo, VentasVuelo } from '../../../core/modelos/vuelo';
+import { VentasVuelo, VueloDialogo } from '../../../core/modelos/vuelo';
 import { FuerzaMayorApiService } from '../../../core/vuelos/fuerza-mayor-api.service';
 import {
   LISTA_MOTIVOS,
@@ -37,7 +37,7 @@ import {
 import { VuelosApiService } from '../../../core/vuelos/vuelos-api.service';
 
 export interface DatosDialogoFuerzaMayor {
-  fila: FilaVuelo;
+  fila: VueloDialogo;
 }
 
 /** Resultado: el vuelo cancelado, o `recargar` si la lista quedó desactualizada. */

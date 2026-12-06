@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import {
   afterNextRender,
   Component,
@@ -34,6 +35,7 @@ import {
   ResultadoBusqueda,
 } from '../../../core/modelos/busqueda';
 import { ClaseVuelo, Ciudad } from '../../../core/modelos/vuelo';
+import { irAResultados } from '../../../core/navegacion/ir-a-resultados';
 import { RUTA_BUSCAR_VUELOS, RUTA_INICIO } from '../../../core/rutas';
 import { SesionService } from '../../../core/sesion/sesion.service';
 import { BusquedaApiService } from '../../../core/vuelos/busqueda-api.service';
@@ -109,6 +111,7 @@ export class ModoViaje {
   private readonly vuelosApi = inject(VuelosApiService);
   private readonly sesion = inject(SesionService);
   private readonly injector = inject(Injector);
+  private readonly location = inject(Location);
   protected readonly reserva = inject(IniciarReserva);
 
   /** Aviso de recomendaciones que decide `BusquedaVuelos`; aquí solo en los pasos de lista. */
@@ -217,7 +220,12 @@ export class ModoViaje {
   protected readonly noDisponible = signal<string | null>(null);
 
   private readonly encabezado = viewChild<ElementRef<HTMLElement>>('encabezado');
+  private readonly lista = viewChild(ListaResultados);
+  private readonly cargaError = viewChild<ElementRef<HTMLElement>>('cargaError');
   private secuencia = 0;
+  /** El inicio pidió bajar a los resultados al terminar la primera consulta. */
+  private bajarAlTerminar =
+    (this.location.getState() as { irAResultados?: boolean } | null)?.irAResultados === true;
   private pasoCargado: PasoModoViaje | null = null;
   /** Una acción cambió de paso: al terminar la carga, el foco va al `h1` del paso nuevo. */
   private enfocarAlTerminar = false;
@@ -515,8 +523,40 @@ export class ModoViaje {
       if (mia === this.secuencia && !corrigiendo) {
         this.cargando.set(false);
         this.enfocarTitulo();
+        if (this.bajarAlTerminar) {
+          this.bajarAlTerminar = false;
+          this.quitarEstadoDeNavegacion();
+          this.bajarALosResultados();
+        }
       }
     }
+  }
+
+  /** Quita el indicador del historial, para que recargar o volver no repitan el desplazamiento. */
+  private quitarEstadoDeNavegacion(): void {
+    const resto = { ...(this.location.getState() as Record<string, unknown> | null) };
+    delete resto['irAResultados'];
+    this.location.replaceState(this.location.path(), '', resto);
+  }
+
+  /** Baja a la cabecera de los resultados y enfoca su encabezado; sin lista, al título o al aviso. */
+  private bajarALosResultados(): void {
+    afterNextRender(
+      () => {
+        const lista = this.lista();
+        const cabecera = lista?.cabecera()?.nativeElement;
+        const encabezado = lista?.encabezado()?.nativeElement;
+        if (cabecera && encabezado && this.error() === null) {
+          irAResultados(cabecera, encabezado);
+          return;
+        }
+        const destino = this.cargaError()?.nativeElement ?? this.encabezado()?.nativeElement;
+        if (destino) {
+          irAResultados(destino, destino);
+        }
+      },
+      { injector: this.injector },
+    );
   }
 
   private consultarRegresoElegido(e: EstadoModoViaje): Promise<PaginaBusqueda> {

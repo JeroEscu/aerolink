@@ -13,10 +13,6 @@
       Vuelo {{ reserva().vuelo.codigo }} · {{ reserva().vuelo.origen }} →
       {{ reserva().vuelo.destino }}
     </h2>
-    <p class="tarjeta__detalle">
-      {{ reserva().vuelo.salida.fecha }} · {{ reserva().vuelo.salida.hora }}
-      {{ reserva().vuelo.salida.zona }} · {{ clase() }} · {{ pasajeros() }}
-    </p>
     <p class="tarjeta__plazo">
       <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">schedule</mat-icon>
       {{ plazo() }}

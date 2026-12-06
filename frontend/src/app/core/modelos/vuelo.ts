@@ -93,6 +93,15 @@ export interface FilaVuelo {
   version: number;
 }
 
+/**
+ * Datos del vuelo que necesitan los diálogos de cancelar y de fuerza mayor. Los cumplen tanto una
+ * fila de la lista como el vuelo de la pantalla de edición.
+ */
+export type VueloDialogo = Pick<
+  FilaVuelo,
+  'codigo' | 'origen' | 'destino' | 'tipo' | 'salida' | 'version'
+>;
+
 /** Qué se puede hacer en la pantalla de edición (`GET /api/admin/vuelos/:codigo`). */
 export type ModoEdicion = 'DATOS' | 'CON_VENTAS' | 'LECTURA';
 
@@ -175,6 +184,8 @@ export interface FiltrosVuelos {
   /** AAAA-MM-DD */
   fechaDesde: string | null;
   fechaHasta: string | null;
+  /** Código exacto del vuelo. */
+  codigo: number | null;
 }
 
 export const FILTROS_VACIOS: FiltrosVuelos = {
@@ -184,6 +195,7 @@ export const FILTROS_VACIOS: FiltrosVuelos = {
   idDestino: null,
   fechaDesde: null,
   fechaHasta: null,
+  codigo: null,
 };
 
 /** Formato «$3.350.000» (pesos, sin decimales). */

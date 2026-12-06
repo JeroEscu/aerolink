@@ -99,7 +99,16 @@ const TIPOS: { valor: TipoVuelo; nombre: string }[] = [
   { valor: 'INTERNACIONAL', nombre: 'Internacional' },
 ];
 
-type ClaveFiltro = 'estado' | 'tipo' | 'idOrigen' | 'idDestino' | 'fechas';
+type ClaveFiltro = 'estado' | 'tipo' | 'idOrigen' | 'idDestino' | 'fechas' | 'codigo';
+
+export const MENSAJE_CODIGO = 'El código del vuelo es un número entero positivo.';
+
+/** Código escrito: entero de 1 a 999.999.999, o `null` si no lo es. */
+function codigoDeTexto(texto: string | null): number | null {
+  if (texto === null || !/^\d{1,9}$/.test(texto)) return null;
+  const n = Number(texto);
+  return n >= 1 ? n : null;
+}
 
 const ID_CIUDAD = /^[\w-]{1,64}$/;
 
@@ -126,6 +135,7 @@ export function estadoListaDeUrl(params: ParametrosUrl): {
   if (desde !== null && hasta !== null && hasta < desde) {
     hasta = null;
   }
+  const codigo = codigoDeTexto(params.get('codigo'));
   const pagina = params.get('pagina');
   const numero = pagina !== null && /^\d{1,7}$/.test(pagina) ? Number(pagina) : 1;
   return {
@@ -136,6 +146,7 @@ export function estadoListaDeUrl(params: ParametrosUrl): {
       idDestino: destino !== null && ID_CIUDAD.test(destino) ? destino : null,
       fechaDesde: desde,
       fechaHasta: hasta,
+      codigo,
     },
     pagina: numero >= 1 ? numero : 1,
   };
@@ -150,6 +161,7 @@ export function parametrosDeLista(f: FiltrosVuelos, pagina: number): Record<stri
   if (f.idDestino) salida['destino'] = f.idDestino;
   if (f.fechaDesde) salida['desde'] = f.fechaDesde;
   if (f.fechaHasta) salida['hasta'] = f.fechaHasta;
+  if (f.codigo !== null) salida['codigo'] = String(f.codigo);
   if (pagina > 1) salida['pagina'] = String(pagina);
   return salida;
 }
@@ -275,6 +287,7 @@ export class ListaVuelos {
     idDestino: new FormControl('', { nonNullable: true }),
     fechaDesde: new FormControl<Date | null>(null),
     fechaHasta: new FormControl<Date | null>(null),
+    codigo: new FormControl('', { nonNullable: true }),
   });
 
   protected readonly ciudades = signal<Ciudad[]>([]);
@@ -285,6 +298,7 @@ export class ListaVuelos {
   protected readonly errorCarga = signal<string | null>(null);
   protected readonly panelAbierto = signal(false);
   protected readonly errorFechas = signal<string | null>(null);
+  protected readonly errorCodigo = signal<string | null>(null);
   /** Código del vuelo cuyo menú de acciones está abierto (se resalta su fila). */
   protected readonly menuAbierto = signal<number | null>(null);
   /** Resultado de la última cancelación (HU11-V3) y la fila que se resalta. */
@@ -334,6 +348,9 @@ export class ListaVuelos {
             : `Hasta: ${hasta}`;
       lista.push({ clave: 'fechas', texto });
     }
+    if (f.codigo !== null) {
+      lista.push({ clave: 'codigo', texto: `Código: ${f.codigo}` });
+    }
     return lista;
   });
 
@@ -379,6 +396,7 @@ export class ListaVuelos {
         idDestino: filtros.idDestino ?? '',
         fechaDesde: filtros.fechaDesde ? fechaIsoADate(filtros.fechaDesde) : null,
         fechaHasta: filtros.fechaHasta ? fechaIsoADate(filtros.fechaHasta) : null,
+        codigo: filtros.codigo === null ? '' : String(filtros.codigo),
       });
       void this.cargar();
     });
@@ -417,11 +435,15 @@ export class ListaVuelos {
     const v = this.formulario.getRawValue();
     const desde = v.fechaDesde instanceof Date ? fechaAIso(v.fechaDesde) : null;
     const hasta = v.fechaHasta instanceof Date ? fechaAIso(v.fechaHasta) : null;
-    if (desde !== null && hasta !== null && hasta < desde) {
-      this.errorFechas.set(MENSAJE_FECHAS);
+    const textoCodigo = v.codigo.trim();
+    const codigo = codigoDeTexto(textoCodigo);
+    const fechasMal = desde !== null && hasta !== null && hasta < desde;
+    const codigoMal = textoCodigo !== '' && codigo === null;
+    this.errorFechas.set(fechasMal ? MENSAJE_FECHAS : null);
+    this.errorCodigo.set(codigoMal ? MENSAJE_CODIGO : null);
+    if (fechasMal || codigoMal) {
       return;
     }
-    this.errorFechas.set(null);
     this.panelAbierto.set(false);
     void this.navegar(
       {
@@ -431,6 +453,7 @@ export class ListaVuelos {
         idDestino: v.idDestino || null,
         fechaDesde: desde,
         fechaHasta: hasta,
+        codigo,
       },
       1,
     );
@@ -439,6 +462,7 @@ export class ListaVuelos {
   protected limpiar(): void {
     this.formulario.reset();
     this.errorFechas.set(null);
+    this.errorCodigo.set(null);
     this.panelAbierto.set(false);
     void this.navegar({ ...FILTROS_VACIOS }, 1);
   }
@@ -448,6 +472,8 @@ export class ListaVuelos {
     if (clave === 'fechas') {
       actual.fechaDesde = null;
       actual.fechaHasta = null;
+    } else if (clave === 'codigo') {
+      actual.codigo = null;
     } else {
       actual[clave] = null;
     }

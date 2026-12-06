@@ -28,6 +28,7 @@ import { MatError, MatFormField, MatPrefix, MatSuffix } from '@angular/material/
 import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
 import { MatProgressBar } from '@angular/material/progress-bar';
+import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AbrirCalendario } from '../../compartido/abrir-calendario/abrir-calendario';
 import { Aviso } from '../../compartido/aviso/aviso';
@@ -40,6 +41,7 @@ import { mensajeDeError } from '../../core/errores/error-api';
 import { AdaptadorFecha, FORMATOS_FECHA } from '../../core/formularios/adaptador-fecha';
 import { enfocarPrimerInvalido } from '../../core/formularios/foco';
 import { fechaAIso } from '../../core/formularios/validadores';
+import { esperarMinimo } from '../../core/navegacion/ir-a-resultados';
 import { CRITERIOS_VACIOS, FILTROS_REGRESO_VACIOS, TipoViaje } from '../../core/modelos/busqueda';
 import { Ciudad, VueloDestacado } from '../../core/modelos/vuelo';
 import { RUTA_BUSCAR_VUELOS, RUTA_INICIO, RUTA_NOTICIAS, rutaFichaVuelo } from '../../core/rutas';
@@ -90,6 +92,7 @@ function fechaDeIso(iso: string): Date | null {
     MatInput,
     MatPrefix,
     MatProgressBar,
+    MatProgressSpinner,
     MatSuffix,
     AbrirCalendario,
     Aviso,
@@ -138,6 +141,8 @@ export class Inicio {
   protected readonly errorAlBuscar: ErrorStateMatcher = {
     isErrorState: (control) => this.intentado() && control?.invalid === true,
   };
+  /** «Buscar vuelos» está en curso: el botón muestra la carga antes de abrir la búsqueda. */
+  protected readonly buscando = signal(false);
   protected readonly modo = signal<TipoViaje>('SOLO_IDA');
   protected readonly idaYVuelta = computed(() => this.modo() === 'IDA_Y_VUELTA');
   private readonly fechaIda = toSignal(this.formulario.controls.ida.valueChanges, {
@@ -289,6 +294,9 @@ export class Inicio {
    * búsqueda general con lo que haya.
    */
   protected buscar(): void {
+    if (this.buscando()) {
+      return;
+    }
     this.intentado.set(true);
     const incompleto = this.origen() === '' || this.destino() === '';
     if (this.formulario.invalid || (this.idaYVuelta() && incompleto)) {
@@ -331,7 +339,20 @@ export class Inicio {
       vuelta: null,
       filtrosRegreso: { ...FILTROS_REGRESO_VACIOS },
     });
-    void this.router.navigate([RUTA_BUSCAR_VUELOS], { queryParams });
+    void this.abrirBusqueda(queryParams);
+  }
+
+  /** Muestra la carga el tiempo mínimo y abre la búsqueda, que baja sola a los resultados. */
+  private async abrirBusqueda(queryParams: Record<string, string>): Promise<void> {
+    this.buscando.set(true);
+    await esperarMinimo(Promise.resolve());
+    const abierta = await this.router.navigate([RUTA_BUSCAR_VUELOS], {
+      queryParams,
+      state: { irAResultados: true },
+    });
+    if (!abierta) {
+      this.buscando.set(false);
+    }
   }
 
   /** «Solo ida» con campos vacíos: búsqueda general con origen, destino, pasajeros y el día elegido. */
@@ -350,7 +371,7 @@ export class Inicio {
       'SALIDA',
       1,
     );
-    void this.router.navigate([RUTA_BUSCAR_VUELOS], { queryParams });
+    void this.abrirBusqueda(queryParams);
   }
 
   /** Estado de la navegación hacia la ficha: el inicio. */

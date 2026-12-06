@@ -36,8 +36,16 @@
 }
 
 .buscador__accion {
+  // Ancho fijo: el botón no cambia de tamaño al pasar a «Buscando…».
+  min-width: 184px;
   min-height: 52px;
   white-space: nowrap;
+}
+
+.buscador__accion mat-spinner {
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: middle;
 }
 
 // Etiqueta vacía del botón: lo baja a la altura de las cajas. Solo cuando comparte fila con campos.

@@ -15,13 +15,15 @@
     <mat-menu #menuFiltros="matMenu" (closed)="alCerrarMenu()">
       @for (o of opciones(); track o.caja) {
         <button mat-menu-item type="button" (click)="elegirOpcion(o.caja)">
-          <span class="filtros__opcion">{{ etiquetas()[o.caja] ?? o.nombre }}</span>
-          @if (etiquetas()[o.caja] !== null) {
-            <span class="filtros__marca">
-              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">check</mat-icon>
-              <span class="solo-lectores">, activo</span>
-            </span>
-          }
+          <span class="filtros__fila">
+            <span class="filtros__opcion">{{ etiquetas()[o.caja] ?? o.nombre }}</span>
+            @if (etiquetas()[o.caja] !== null) {
+              <span class="filtros__marca">
+                <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">check</mat-icon>
+                <span class="solo-lectores">, activo</span>
+              </span>
+            }
+          </span>
         </button>
       }
     </mat-menu>

@@ -20,7 +20,7 @@ import {
   mensajeDeErrores,
   TIPOS_DOCUMENTO,
 } from '../../../core/formularios/validadores';
-import { GrupoViajero } from '../validadores-viajero';
+import { GrupoViajero, recortarTelefono } from '../validadores-viajero';
 
 type CampoSelector = 'tipoDocumento' | 'fechaNacimiento' | 'genero';
 
@@ -81,6 +81,15 @@ export class BloqueViajero {
   /** El número de documento depende del tipo: se vuelve a validar al cambiarlo. */
   protected cambioTipo(): void {
     this.grupo().controls.documento.updateValueAndValidity();
+  }
+
+  /** Un teléfono admite como máximo 15 dígitos: si se escribe o pega de más, se descartan. */
+  protected recortarTelefono(campo: 'telefono' | 'telefonoContacto'): void {
+    const control = this.grupo().controls[campo];
+    const recortado = recortarTelefono(control.value);
+    if (recortado !== control.value) {
+      control.setValue(recortado);
+    }
   }
 
   /** «Otro» pide un texto; con cualquier otro género ya no se exige. */

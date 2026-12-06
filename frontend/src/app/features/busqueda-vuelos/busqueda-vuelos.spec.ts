@@ -435,6 +435,111 @@ describe('BusquedaVuelos', () => {
       expect(consulta()).toEqual({ origen: ID_BOG, pasajeros: '2' });
     });
 
+    describe('carga y desplazamiento al buscar', () => {
+      const boton = () => el().querySelector<HTMLButtonElement>('button.buscador__accion')!;
+      const esperar = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+      let desplazar: ReturnType<typeof vi.fn>;
+
+      beforeEach(() => {
+        desplazar = vi.fn();
+        Element.prototype.scrollIntoView = desplazar as never;
+      });
+
+      it('el botón dice «Buscando…» y se deshabilita al menos 500 ms; luego baja a los resultados y enfoca su encabezado', async () => {
+        await abrir('/vuelos');
+        boton().click();
+        await asentar();
+        expect(boton().disabled).toBe(true);
+        expect(boton().getAttribute('aria-busy')).toBe('true');
+        expect(texto(boton())).toContain('Buscando…');
+        expect(boton().querySelector('mat-spinner')).not.toBeNull();
+        expect(desplazar).not.toHaveBeenCalled();
+        await esperar(600);
+        harness.detectChanges();
+        await asentar();
+        expect(boton().disabled).toBe(false);
+        expect(texto(boton())).toContain('Buscar vuelos');
+        expect(desplazar).toHaveBeenCalledTimes(1);
+        expect(desplazar.mock.contexts[0]).toBe(el().querySelector('.resultados__cabecera'));
+        expect(document.activeElement).toBe(el().querySelector('h2.solo-lectores'));
+      });
+
+      it('espera hasta la respuesta si esta tarda más de 500 ms', async () => {
+        await abrir('/vuelos');
+        let responder!: (p: PaginaBusqueda) => void;
+        buscar.mockReturnValue(new Promise<PaginaBusqueda>((r) => (responder = r)));
+        boton().click();
+        await asentar();
+        await esperar(600);
+        harness.detectChanges();
+        expect(boton().disabled).toBe(true);
+        expect(desplazar).not.toHaveBeenCalled();
+        responder(pagina([1008]));
+        await esperar(20);
+        await asentar();
+        expect(boton().disabled).toBe(false);
+        expect(desplazar).toHaveBeenCalledTimes(1);
+      });
+
+      it('con la misma URL consulta otra vez', async () => {
+        await abrir('/vuelos');
+        buscar.mockClear();
+        boton().click();
+        await asentar();
+        expect(buscar).toHaveBeenCalledTimes(1);
+        await esperar(600);
+        await asentar();
+        expect(desplazar).toHaveBeenCalledTimes(1);
+      });
+
+      it('si la búsqueda falla, baja al aviso de error', async () => {
+        await abrir('/vuelos');
+        buscar.mockRejectedValue(
+          new HttpErrorResponse({
+            status: 500,
+            error: { codigo: 'ERROR', mensaje: 'Algo falló.', detalles: [] },
+          }),
+        );
+        boton().click();
+        await asentar();
+        await esperar(600);
+        await asentar();
+        const aviso = el().querySelector<HTMLElement>('.carga-error')!;
+        expect(desplazar.mock.contexts[0]).toBe(aviso);
+        expect(document.activeElement).toBe(aviso);
+      });
+
+      it('con fechas inválidas no hay carga', async () => {
+        await abrir('/vuelos');
+        buscar.mockClear();
+        desde().value = '01/01/2000';
+        desde().dispatchEvent(new Event('input'));
+        boton().click();
+        await asentar();
+        expect(boton().disabled).toBe(false);
+        expect(texto(boton())).not.toContain('Buscando…');
+        expect(buscar).not.toHaveBeenCalled();
+      });
+
+      it('al llegar desde el inicio con el estado, baja una sola vez y limpia el estado', async () => {
+        harness = await RouterTestingHarness.create();
+        await TestBed.inject(Router).navigateByUrl('/vuelos?origen=' + ID_BOG, {
+          state: { irAResultados: true },
+        });
+        await asentar();
+        expect(desplazar).toHaveBeenCalledTimes(1);
+        expect(document.activeElement).toBe(el().querySelector('h2.solo-lectores'));
+        expect(
+          (TestBed.inject(Location).getState() as Record<string, unknown>)['irAResultados'],
+        ).toBeUndefined();
+      });
+
+      it('sin el estado del inicio no baja', async () => {
+        await abrir('/vuelos');
+        expect(desplazar).not.toHaveBeenCalled();
+      });
+    });
+
     it('una fecha final anterior a la inicial no se envía y muestra el error', async () => {
       await abrir(`/vuelos?fechaDesde=${F3.iso}`);
       buscar.mockClear();

@@ -1,6 +1,8 @@
+import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, provideRouter } from '@angular/router';
+import { ActivatedRoute, provideRouter, RouterLink } from '@angular/router';
+import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
 import {
   CalculoVuelo,
@@ -120,7 +122,7 @@ describe('EditarVuelo', () => {
     fixture.detectChanges();
   }
 
-  async function crear(vuelo: VueloEdicion | Error): Promise<void> {
+  async function crear(vuelo: VueloEdicion | Error, estado: unknown = undefined): Promise<void> {
     obtenerParaEditar.mockReset();
     if (vuelo instanceof Error || vuelo instanceof HttpErrorResponse) {
       obtenerParaEditar.mockRejectedValue(vuelo);
@@ -130,6 +132,9 @@ describe('EditarVuelo', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
+        ...(estado === undefined
+          ? []
+          : [{ provide: Location, useValue: { getState: () => estado } }]),
         {
           provide: VuelosApiService,
           useValue: { obtenerParaEditar, editar, calcular },
@@ -527,5 +532,78 @@ describe('EditarVuelo', () => {
     fixture = TestBed.createComponent(EditarVuelo);
     fixture.detectChanges();
     expect(q('mat-progress-bar')).not.toBeNull();
+  });
+
+  describe('abierta desde la ficha del vuelo', () => {
+    const DESDE_FICHA = { volverA: '/vuelos/1011', volverFicha: '/admin/vuelos?pagina=2' };
+    const destino = (t: string) => {
+      const enlace = boton(t) as HTMLAnchorElement;
+      return {
+        href: enlace.getAttribute('href'),
+        state: fixture.debugElement
+          .queryAll(By.directive(RouterLink))
+          .find((d) => d.nativeElement === enlace)
+          ?.injector.get(RouterLink).state,
+      };
+    };
+
+    it('la miga dice «Volver» y lleva a la ficha con su origen', async () => {
+      await crear(vueloBase(), DESDE_FICHA);
+      expect(q('a.miga')?.textContent?.trim()).toContain('Volver');
+      expect(q('a.miga')?.textContent).not.toContain('Vuelos');
+      expect(q('a.miga')?.getAttribute('href')).toBe('/vuelos/1011');
+      expect(destino('Volver').state).toEqual({ volverA: '/admin/vuelos?pagina=2' });
+    });
+
+    it('«Cancelar» sigue diciendo «Cancelar» y lleva a la ficha', async () => {
+      await crear(vueloBase(), DESDE_FICHA);
+      expect(destino('Cancelar').href).toBe('/vuelos/1011');
+      expect(destino('Cancelar').state).toEqual({ volverA: '/admin/vuelos?pagina=2' });
+    });
+
+    it('en solo lectura, «Volver» lleva a la ficha', async () => {
+      await crear(vueloBase('CON_VENTAS'), DESDE_FICHA);
+      expect(boton('Volver a la lista')).toBeUndefined();
+      const salir = Array.from(el().querySelectorAll<HTMLAnchorElement>('.editar__acciones a'));
+      expect(salir.map((a) => a.textContent?.trim())).toEqual(['Volver']);
+      expect(salir[0].getAttribute('href')).toBe('/vuelos/1011');
+    });
+
+    it('no encontrado y error de carga: «Volver» lleva a la ficha', async () => {
+      await crear(error(404, 'NO_ENCONTRADO', 'No existe.'), DESDE_FICHA);
+      expect(boton('Volver a la lista')).toBeUndefined();
+      expect(boton('Volver')?.getAttribute('href')).toBe('/vuelos/1011');
+      TestBed.resetTestingModule();
+      await crear(new HttpErrorResponse({ status: 500 }), DESDE_FICHA);
+      expect(boton('Volver a la lista')).toBeUndefined();
+      expect(boton('Volver')?.getAttribute('href')).toBe('/vuelos/1011');
+    });
+
+    it('tras guardar se queda la tabla «Antes / Ahora» y el botón principal dice «Volver»', async () => {
+      await crear(vueloBase(), DESDE_FICHA);
+      editar.mockResolvedValue(editado());
+      formulario().patchValue({ costoEconomica: '220.000' });
+      await asentar();
+      guardar()?.click();
+      await asentar();
+      expect(q('h1')?.textContent).toContain('Cambios guardados');
+      expect(texto()).toContain('Económica$210.000$220.000');
+      expect(boton('Ver en la lista')).toBeUndefined();
+      expect(boton('Seguir editando')).toBeTruthy();
+      const principal = q<HTMLAnchorElement>('.resultado__acciones a');
+      expect(principal?.textContent?.trim()).toBe('Volver');
+      expect(principal?.getAttribute('href')).toBe('/vuelos/1011');
+    });
+
+    it.each([
+      ['la ficha de otro vuelo', { volverA: '/vuelos/1012' }],
+      ['la lista', { volverA: '/admin/vuelos?estado=PROGRAMADO' }],
+      ['una URL externa', { volverA: 'https://ejemplo.com/vuelos/1011' }],
+    ])('con %s todo sigue como desde la lista', async (_nombre, estado) => {
+      await crear(vueloBase(), estado);
+      expect(q('a.miga')?.textContent).toContain('Vuelos');
+      expect(q('a.miga')?.getAttribute('href')).toBe('/admin/vuelos');
+      expect(destino('Cancelar').href).toBe('/admin/vuelos');
+    });
   });
 });

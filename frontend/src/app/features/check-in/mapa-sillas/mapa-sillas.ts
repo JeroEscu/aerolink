@@ -57,9 +57,9 @@ interface SillaVista {
   estado: EstadoSillaMapa;
   nombre: string;
   seleccionable: boolean;
-  columna: string;
+  columna: string | null;
 }
-type ElementoVista = SillaVista | { tipo: 'HUECO' | 'PASILLO'; columna: string };
+type ElementoVista = SillaVista | { tipo: 'HUECO' | 'PASILLO'; columna: string | null };
 interface FilaVista {
   fila: number;
   elementos: ElementoVista[];
@@ -67,9 +67,9 @@ interface FilaVista {
 
 export const TEXTO_ESTADO: Record<EstadoSillaMapa, string> = {
   DISPONIBLE: 'disponible',
-  OCUPADA: 'ocupada por otro pasajero',
+  OCUPADA: 'ocupada',
   TUYA: 'tu silla',
-  NO_DISPONIBLE: 'no disponible, es de otra clase',
+  NO_DISPONIBLE: 'no disponible',
 };
 
 /**
@@ -127,11 +127,11 @@ export class MapaSillas implements OnInit {
     const elegida = this.elegida();
     const internacional = m.tipoVuelo === 'INTERNACIONAL';
     return m.filas.map((f) => {
-      const tipo = tipoDeFila(internacional, f.elementos.length);
+      const tipo = tipoDeFila(internacional, f.elementos);
       return {
         fila: f.fila,
         elementos: f.elementos.map((e, indice): ElementoVista => {
-          const columna = columnasMapa(tipo, indice);
+          const columna = columnasMapa(tipo, indice, e.tipo === 'HUECO');
           if (e.tipo !== 'SILLA') {
             return { tipo: e.tipo, columna };
           }

@@ -3,23 +3,17 @@ import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { vi } from 'vitest';
 import { ResultadoFuerzaMayor } from '../../../core/modelos/fuerza-mayor';
-import { FilaVuelo, VentasVuelo } from '../../../core/modelos/vuelo';
+import { VentasVuelo, VueloDialogo } from '../../../core/modelos/vuelo';
 import { FuerzaMayorApiService } from '../../../core/vuelos/fuerza-mayor-api.service';
 import { VuelosApiService } from '../../../core/vuelos/vuelos-api.service';
 import { DialogoFuerzaMayor, ResultadoDialogoFuerzaMayor } from './dialogo-fuerza-mayor';
 
-const fila: FilaVuelo = {
+const fila: VueloDialogo = {
   codigo: 1005,
   origen: 'Bogotá',
   destino: 'Medellín',
   tipo: 'NACIONAL',
   salida: { instante: 'x', fecha: '31/10/2026', hora: '14:20', ciudad: 'Bogotá', zona: 'UTC-5' },
-  estado: 'PROGRAMADO',
-  costoEconomica: 185000,
-  costoPrimera: 410000,
-  cupos: { PRIMERA: 14, ECONOMICA: 61 },
-  promocion: null,
-  tieneVentas: true,
   version: 2,
 };
 
@@ -64,7 +58,7 @@ describe('DialogoFuerzaMayor', () => {
       b.textContent?.includes(t),
     );
 
-  async function abrir(datos: FilaVuelo = fila, esperarCarga = true) {
+  async function abrir(datos: VueloDialogo = fila, esperarCarga = true) {
     TestBed.configureTestingModule({
       providers: [
         { provide: VuelosApiService, useValue: { ventas } },

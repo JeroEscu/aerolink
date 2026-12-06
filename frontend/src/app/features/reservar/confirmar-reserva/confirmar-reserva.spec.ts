@@ -172,6 +172,7 @@ describe('ConfirmarReserva (HU-15, R3)', () => {
     expect(texto(filas[1])).toContain('Pasaporte · PE084512');
     expect(texto(el().querySelector('.total')!)).toContain('Total de la reserva$420.000');
     expect(el().querySelector('.total__ayuda')).toBeNull();
+    expect(getComputedStyle(el().querySelector('.total__fila')!).alignItems).toBe('center');
     expect(texto(el().querySelector('.confirmar__contenido')!)).toContain('Editar viajeros');
   });
 

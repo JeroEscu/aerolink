@@ -137,6 +137,7 @@
       inputmode="tel"
       autocompletado="off"
       [maxlength]="16"
+      (input)="recortarTelefono('telefono')"
     />
     <app-campo-texto
       [control]="grupo().controls.correo"
@@ -169,6 +170,7 @@
       inputmode="tel"
       autocompletado="off"
       [maxlength]="16"
+      (input)="recortarTelefono('telefonoContacto')"
     />
   </div>
 </section>

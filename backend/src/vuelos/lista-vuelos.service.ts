@@ -81,6 +81,9 @@ export class ListaVuelosService {
     if (consulta.tipo) {
       condiciones.push(`v.tipo = ${parametro(consulta.tipo)}`);
     }
+    if (consulta.codigo !== undefined) {
+      condiciones.push(`v.codigo_vuelo = ${parametro(consulta.codigo)}`);
+    }
     if (consulta.idOrigen) {
       condiciones.push(`v.id_ciudad_origen = ${parametro(consulta.idOrigen)}`);
     }

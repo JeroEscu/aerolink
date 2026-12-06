@@ -401,6 +401,25 @@ describe('ViajerosReserva (HU-15, R2)', () => {
     expect(el().querySelector<HTMLInputElement>('#viajero-1-documento')?.value).toBe('1088254763');
   });
 
+  it('escribir o pegar más de 15 dígitos deja 15 en los dos teléfonos y el error sigue igual', async () => {
+    await abrir(URL_SOLO, COT_SOLO);
+    for (const id of ['#viajero-1-telefono', '#viajero-1-telefono-contacto']) {
+      const campo = el().querySelector<HTMLInputElement>(id)!;
+      campo.value = '+123456789012345678';
+      campo.dispatchEvent(new Event('input', { bubbles: true }));
+      await asentar();
+      expect(campo.value).toBe('+123456789012345');
+    }
+    expect(lista().at(0).controls.telefono.value).toBe('+123456789012345');
+    expect(lista().at(0).controls.telefonoContacto.value).toBe('+123456789012345');
+    const campo = el().querySelector<HTMLInputElement>('#viajero-1-telefono')!;
+    campo.value = '123';
+    campo.dispatchEvent(new Event('input', { bubbles: true }));
+    campo.dispatchEvent(new Event('blur'));
+    await asentar();
+    expect(lista().at(0).controls.telefono.errors?.['telefono']?.mensaje).toContain('7 a 15');
+  });
+
   it('si el perfil no carga, muestra el error', async () => {
     obtenerPerfil.mockRejectedValue(new HttpErrorResponse({ status: 0 }));
     await abrir(URL_SOLO, COT_SOLO);

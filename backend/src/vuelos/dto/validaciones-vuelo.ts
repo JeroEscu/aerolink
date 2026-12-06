@@ -9,6 +9,21 @@ export const MENSAJE_FECHA =
   'La fecha debe ser válida, con formato AAAA-MM-DD.';
 export const MENSAJE_HORA = 'La hora debe ser válida, con formato HH:mm.';
 
+export const MENSAJE_CODIGO_VUELO =
+  'El código del vuelo debe ser un número entero positivo.';
+
+/** Los parámetros de la URL llegan como texto: se convierten a número antes de validar. */
+export const aNumero = ({ value }: { value: unknown }): unknown =>
+  typeof value === 'string' && /^\d{1,15}$/.test(value) ? Number(value) : value;
+
+export const entreEnteros =
+  (minimo: number, maximo: number) =>
+  (valor: unknown): boolean =>
+    typeof valor === 'number' &&
+    Number.isInteger(valor) &&
+    valor >= minimo &&
+    valor <= maximo;
+
 export const MENSAJE_TIPO = 'Elige el tipo de vuelo: nacional o internacional.';
 
 export const esTipoVuelo = (valor: unknown): boolean =>

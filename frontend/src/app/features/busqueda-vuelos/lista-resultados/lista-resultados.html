@@ -1,5 +1,6 @@
 @if (pagina(); as p) {
-  <div class="resultados__cabecera">
+  <h2 class="solo-lectores" tabindex="-1" #encabezado>Resultados de la búsqueda</h2>
+  <div class="resultados__cabecera" #cabecera>
     <p class="resultados__conteo" role="status">{{ conteo() }}</p>
     <div class="orden" role="group" aria-label="Ordenar por">
       <span class="orden__titulo" aria-hidden="true">Ordenar por</span>

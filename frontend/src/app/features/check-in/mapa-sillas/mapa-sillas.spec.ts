@@ -122,12 +122,7 @@ describe('MapaSillas', () => {
     expect(texto()).toContain('Vuelo 1032 · Pereira → Bogotá');
     expect(texto()).toContain('Económica');
     expect(texto()).toContain('Pasajero: Camila Restrepo Gil');
-    for (const t of [
-      'Disponible',
-      'Ocupada por otro pasajero',
-      'Tu silla',
-      'No disponible (otra clase)',
-    ]) {
+    for (const t of ['Disponible', 'Ocupada', 'Tu silla', 'No disponible']) {
       expect(el().querySelector('.leyenda')?.textContent).toContain(t);
     }
   });
@@ -136,10 +131,8 @@ describe('MapaSillas', () => {
     await montar();
     expect(sillaBtn('2A').getAttribute('aria-label')).toBe('Silla 2A, disponible');
     expect(sillaBtn('2B').getAttribute('aria-label')).toBe('Silla 2B, tu silla actual');
-    expect(sillaBtn('2D').getAttribute('aria-label')).toBe('Silla 2D, ocupada por otro pasajero');
-    expect(sillaBtn('1A').getAttribute('aria-label')).toBe(
-      'Silla 1A, no disponible, es de otra clase',
-    );
+    expect(sillaBtn('2D').getAttribute('aria-label')).toBe('Silla 2D, ocupada');
+    expect(sillaBtn('1A').getAttribute('aria-label')).toBe('Silla 1A, no disponible');
     expect(el().querySelectorAll('[data-silla]')).toHaveLength(9);
     expect(el().querySelectorAll('.fila__espacio').length).toBeGreaterThan(0);
     expect(
@@ -238,7 +231,7 @@ describe('MapaSillas', () => {
     expect(texto()).toContain(
       'Otro pasajero acaba de tomar la silla 3D. Elige otra; el mapa ya está actualizado.',
     );
-    expect(sillaBtn('3D').getAttribute('aria-label')).toBe('Silla 3D, ocupada por otro pasajero');
+    expect(sillaBtn('3D').getAttribute('aria-label')).toBe('Silla 3D, ocupada');
     expect(sillaBtn('2B').getAttribute('aria-label')).toBe('Silla 2B, tu silla actual');
     expect(deshabilitado(boton('Confirmar silla'))).toBe(true);
     expect(cerrar).not.toHaveBeenCalled();
@@ -435,18 +428,61 @@ describe('MapaSillas', () => {
         b.getAttribute('aria-label'),
       );
       expect(nombres.slice(0, 4)).toEqual([
-        'Silla 1A, no disponible, es de otra clase',
-        'Silla 1D, no disponible, es de otra clase',
-        'Silla 1G, no disponible, es de otra clase',
-        'Silla 1K, no disponible, es de otra clase',
+        'Silla 1A, no disponible',
+        'Silla 1D, no disponible',
+        'Silla 1G, no disponible',
+        'Silla 1K, no disponible',
       ]);
       expect(nombres).toContain('Silla 14B, tu silla actual');
     });
 
-    it('el mapa nacional conserva una columna por elemento', async () => {
+    it('el mapa nacional usa medias columnas y centra la primera clase sobre la económica', async () => {
+      const S = silla;
+      const H: ElementoMapa = { tipo: 'HUECO' };
+      const P: ElementoMapa = { tipo: 'PASILLO' };
+      mapa.mockResolvedValue(
+        mapaPrueba({
+          clase: 'PRIMERA',
+          sillaActual: '2A',
+          filas: [
+            { fila: 1, elementos: [S('1A', 'DISPONIBLE'), H, H, P, H, H, H] },
+            {
+              fila: 2,
+              elementos: [
+                S('2A', 'TUYA'),
+                H,
+                S('2C', 'DISPONIBLE'),
+                P,
+                S('2D', 'DISPONIBLE'),
+                H,
+                S('2F', 'DISPONIBLE'),
+              ],
+            },
+            {
+              fila: 8,
+              elementos: [
+                S('8A', 'DISPONIBLE'),
+                S('8B', 'DISPONIBLE'),
+                S('8C', 'DISPONIBLE'),
+                P,
+                S('8D', 'DISPONIBLE'),
+                S('8E', 'DISPONIBLE'),
+                S('8F', 'DISPONIBLE'),
+              ],
+            },
+          ],
+        }),
+      );
       await montar();
-      expect(columna('2A')).toBe('2 / span 1');
-      expect(columna('2D')).toBe('5 / span 1');
+      expect(columna('1A')).toBe(columna('2A'));
+      expect(columna('2A')).toBe('3 / span 2');
+      expect(columna('2C')).toBe('5 / span 2');
+      expect(columna('2D')).toBe('10 / span 2');
+      expect(columna('2F')).toBe('12 / span 2');
+      expect(columna('8B')).toBe('4 / span 2');
+      expect(columna('8E')).toBe('11 / span 2');
+      const ocultos = el().querySelectorAll('.fila__espacio--oculto');
+      expect(ocultos.length).toBe(7);
     });
   });
 });

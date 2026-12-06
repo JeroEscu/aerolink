@@ -4,8 +4,11 @@ import { EstadoVuelo } from '../../common/enums/estado-vuelo.enum';
 import { TipoVuelo } from '../../common/enums/tipo-vuelo.enum';
 import { Cumple } from '../../common/validaciones/cumple';
 import {
+  MENSAJE_CODIGO_VUELO,
   MENSAJE_FECHA,
   MENSAJE_ID_CIUDAD,
+  aNumero,
+  entreEnteros,
   esFechaIso,
   esIdCiudad,
 } from './validaciones-vuelo';
@@ -31,6 +34,12 @@ export class ListarVuelosDto {
   @IsOptional()
   @Cumple(esIdCiudad, MENSAJE_ID_CIUDAD)
   idDestino?: string;
+
+  /** Código exacto del vuelo. */
+  @IsOptional()
+  @Transform(aNumero)
+  @Cumple(entreEnteros(1, 999_999_999), MENSAJE_CODIGO_VUELO)
+  codigo?: number;
 
   /** Día calendario en la hora del origen, `AAAA-MM-DD`. */
   @IsOptional()
