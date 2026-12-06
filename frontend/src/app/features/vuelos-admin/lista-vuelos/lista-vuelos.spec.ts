@@ -288,11 +288,11 @@ describe('ListaVuelos', () => {
     expect(q('.celda-codigo')?.closest('tr')?.textContent).toContain('CANCELADO');
   });
 
-  it('«Volver a la lista» no cancela', async () => {
+  it('«Volver» no cancela', async () => {
     await crear(false, pagina([fila({ codigo: 1011 })]));
     await opcionesDelMenu(1011);
     await clicEnOpcion('Cancelar vuelo');
-    enDialogo('Volver a la lista')?.click();
+    enDialogo('Volver')?.click();
     await asentar();
     expect(cancelar).not.toHaveBeenCalled();
     expect(q('.resultado')).toBeNull();

@@ -85,7 +85,7 @@ describe('DialogoCancelarVuelo', () => {
     expect(close).toHaveBeenCalledWith('recargar');
   });
 
-  it('VUELO_CON_VENTAS: muestra el mensaje y «Volver a la lista» recarga', async () => {
+  it('VUELO_CON_VENTAS: muestra el mensaje y «Volver» recarga', async () => {
     cancelar.mockRejectedValue(
       error409('VUELO_CON_VENTAS', 'Este vuelo tiene ventas o reservas vigentes.'),
     );
@@ -93,7 +93,7 @@ describe('DialogoCancelarVuelo', () => {
     boton('Cancelar vuelo')?.click();
     await asentar();
     expect(el.textContent).toContain('Este vuelo tiene ventas o reservas vigentes.');
-    boton('Volver a la lista')?.click();
+    boton('Volver')?.click();
     expect(close).toHaveBeenCalledWith('recargar');
   });
 
@@ -106,7 +106,7 @@ describe('DialogoCancelarVuelo', () => {
     await asentar();
     expect(el.textContent).toContain('No hay conexión con el servidor.');
     expect(boton('Reintentar')).toBeTruthy();
-    boton('Volver a la lista')?.click();
+    boton('Volver')?.click();
     expect(close).toHaveBeenCalledWith(undefined);
   });
 });
