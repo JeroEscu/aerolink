@@ -172,7 +172,7 @@
   border-color: var(--mat-sys-tertiary);
 }
 
-// Ocupada por otro pasajero: relleno Línea y cruz.
+// Ocupada: relleno Línea y cruz.
 .silla--ocupada {
   background-color: var(--mat-sys-outline-variant);
   color: var(--mat-sys-on-surface-variant);
@@ -184,7 +184,7 @@
   color: var(--mat-sys-on-primary);
 }
 
-// No disponible (otra clase): borde discontinuo Acero sobre trama diagonal.
+// No disponible: borde discontinuo Acero sobre trama diagonal.
 .silla--no-disponible {
   border-style: dashed;
   border-color: var(--mat-sys-outline);

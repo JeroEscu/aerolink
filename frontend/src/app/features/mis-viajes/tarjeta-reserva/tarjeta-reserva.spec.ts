@@ -15,25 +15,16 @@ describe('TarjetaReserva (HU19-V1)', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('muestra código, vuelo y ruta, fecha, hora, clase, pasajeros, plazo en hora de Colombia y total', () => {
+  it('muestra código, vuelo y ruta, plazo en hora de Colombia y total, sin fecha, clase ni pasajeros', () => {
     const el = crear(reservaLista());
     expect(texto(el.querySelector('.codigo-reserva')!)).toBe('R000123');
     expect(texto(el.querySelector('h2')!)).toBe('Vuelo 1055 · Medellín → Bogotá');
-    const detalle = texto(el.querySelector('.tarjeta__detalle')!);
-    expect(detalle).toContain('26/11/2026 · 06:40 UTC-5');
-    expect(detalle).toContain('Económica');
-    expect(detalle).toContain('2 pasajeros');
+    expect(el.querySelector('.tarjeta__detalle')).toBeNull();
+    expect(texto(el)).not.toContain('pasajeros');
     expect(texto(el.querySelector('.tarjeta__plazo')!)).toContain(
       'Paga antes del 17/11/2026 a las 09:41',
     );
     expect(texto(el.querySelector('.tarjeta__total')!)).toContain('Total de la reserva$306.000');
-  });
-
-  it('con un pasajero y primera clase lo dice en singular', () => {
-    const el = crear(reservaLista({ pasajeros: 1, clase: 'PRIMERA' }));
-    const detalle = texto(el.querySelector('.tarjeta__detalle')!);
-    expect(detalle).toContain('Primera clase · 1 pasajero');
-    expect(detalle).not.toContain('pasajeros');
   });
 
   it('«Vence hoy» es solo texto con icono: sin clase de resalte ni contador', () => {

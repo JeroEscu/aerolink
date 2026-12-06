@@ -67,9 +67,9 @@ interface FilaVista {
 
 export const TEXTO_ESTADO: Record<EstadoSillaMapa, string> = {
   DISPONIBLE: 'disponible',
-  OCUPADA: 'ocupada por otro pasajero',
+  OCUPADA: 'ocupada',
   TUYA: 'tu silla',
-  NO_DISPONIBLE: 'no disponible, es de otra clase',
+  NO_DISPONIBLE: 'no disponible',
 };
 
 /**
