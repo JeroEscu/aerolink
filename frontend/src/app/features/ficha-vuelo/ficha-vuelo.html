@@ -10,6 +10,29 @@
     }
   </div>
 
+  @if (resultado(); as r) {
+    <div class="resultado" tabindex="-1" #avisoAccion>
+      <app-aviso tipo="exito">
+        @switch (r.tipo) {
+          @case ('cancelado') {
+            <strong>Vuelo {{ r.datos.codigo }} cancelado.</strong> Ahora aparece como CANCELADO en
+            la lista, ya no se ve en la búsqueda ni en las noticias{{
+              r.datos.promocionesDesactivadas > 0 ? ' y sus promociones quedaron desactivadas' : ''
+            }}.
+          }
+          @case ('fuerzaMayor') {
+            <strong>Vuelo {{ r.datos.codigo }} cancelado por fuerza mayor.</strong>
+            {{ textoFuerzaMayor(r.datos) }}
+          }
+          @case ('promocion') {
+            <strong>Promoción creada:</strong> el vuelo {{ r.datos.codigo }} tiene un descuento del
+            {{ r.datos.porcentaje }} %.
+          }
+        }
+      </app-aviso>
+    </div>
+  }
+
   @if (noEncontrado()) {
     <div class="vacio" role="status">
       <div class="vacio__icono" aria-hidden="true">
@@ -138,6 +161,61 @@
         </tbody>
       </table>
     </div>
+
+    @if (errorAcciones()) {
+      <div class="carga-error">
+        <app-aviso tipo="error">No pudimos cargar las acciones del vuelo.</app-aviso>
+        <button mat-stroked-button type="button" (click)="reintentarAcciones()">Reintentar</button>
+      </div>
+    } @else if (acciones(); as a) {
+      @if (a.modo !== 'LECTURA') {
+        <div class="ficha__accion">
+          @if (a.modo === 'DATOS') {
+            <button
+              mat-stroked-button
+              type="button"
+              [attr.aria-label]="'Editar vuelo ' + f.codigo"
+              (click)="editar(a)"
+            >
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">edit</mat-icon>
+              Editar
+            </button>
+          }
+          <button
+            mat-stroked-button
+            type="button"
+            [attr.aria-label]="'Crear promoción del vuelo ' + f.codigo"
+            (click)="crearPromocion(a)"
+          >
+            <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">sell</mat-icon>
+            Crear promoción
+          </button>
+          @if (a.modo === 'DATOS') {
+            <button
+              mat-stroked-button
+              type="button"
+              class="ficha__peligro"
+              [attr.aria-label]="'Cancelar vuelo ' + f.codigo"
+              (click)="cancelarVuelo(a)"
+            >
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">block</mat-icon>
+              Cancelar
+            </button>
+          } @else {
+            <button
+              mat-stroked-button
+              type="button"
+              class="ficha__peligro"
+              [attr.aria-label]="'Cancelar por fuerza mayor el vuelo ' + f.codigo"
+              (click)="cancelarPorFuerzaMayor(a)"
+            >
+              <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">block</mat-icon>
+              Cancelar por fuerza mayor
+            </button>
+          }
+        </div>
+      }
+    }
 
     @if (puedeElegir()) {
       <div class="ficha__accion">

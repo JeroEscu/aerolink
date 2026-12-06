@@ -11,11 +11,11 @@ import { MatIcon } from '@angular/material/icon';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { Aviso } from '../../../compartido/aviso/aviso';
 import { codigoDeError, mensajeDeError } from '../../../core/errores/error-api';
-import { FilaVuelo, VueloCancelado } from '../../../core/modelos/vuelo';
+import { VueloCancelado, VueloDialogo } from '../../../core/modelos/vuelo';
 import { VuelosApiService } from '../../../core/vuelos/vuelos-api.service';
 
 export interface DatosDialogoCancelarVuelo {
-  fila: FilaVuelo;
+  fila: VueloDialogo;
 }
 
 /** Resultado: el vuelo cancelado, o `recargar` si la lista quedó desactualizada. */

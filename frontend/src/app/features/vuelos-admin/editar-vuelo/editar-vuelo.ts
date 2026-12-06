@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   afterNextRender,
@@ -47,8 +48,8 @@ import {
   VueloEdicion,
   VueloEditado,
 } from '../../../core/modelos/vuelo';
-import { RUTA_VUELOS_ADMIN } from '../../../core/rutas';
 import { mensajeFueraDeRango, rangoFechasVuelo } from '../../../core/vuelos/horizonte';
+import { destinoEdicion } from '../../../core/vuelos/volver-edicion';
 import { VuelosApiService } from '../../../core/vuelos/vuelos-api.service';
 import { textoHora } from '../programar-vuelo/programar-vuelo';
 import {
@@ -113,10 +114,14 @@ export class EditarVuelo {
   private readonly selectorImagen = viewChild(SelectorImagenVuelo);
   private readonly bandaConflicto = viewChild<ElementRef<HTMLElement>>('bandaConflicto');
 
-  protected readonly rutaLista = RUTA_VUELOS_ADMIN;
   /** Primer y último día elegibles: hoy en Colombia y 365 días más (U13). */
   protected readonly rango = rangoFechasVuelo();
   private readonly codigo = this.ruta.snapshot.paramMap.get('codigo') ?? '';
+  /**
+   * A dónde llevan las salidas: la ficha del vuelo si se abrió desde ella (estado de la navegación;
+   * sobrevive a recargar) o la lista de vuelos.
+   */
+  protected readonly salida = destinoEdicion(inject(Location).getState(), this.codigo);
 
   private readonly delCalculo = new ErroresServidor();
   private readonly delEnvio = new ErroresServidor();

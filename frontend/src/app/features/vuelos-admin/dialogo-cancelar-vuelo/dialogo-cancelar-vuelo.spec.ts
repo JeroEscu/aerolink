@@ -2,22 +2,16 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { vi } from 'vitest';
-import { FilaVuelo } from '../../../core/modelos/vuelo';
+import { VueloDialogo } from '../../../core/modelos/vuelo';
 import { VuelosApiService } from '../../../core/vuelos/vuelos-api.service';
 import { DialogoCancelarVuelo } from './dialogo-cancelar-vuelo';
 
-const fila: FilaVuelo = {
+const fila: VueloDialogo = {
   codigo: 1011,
   origen: 'Pereira',
   destino: 'Bogotá',
   tipo: 'NACIONAL',
   salida: { instante: 'x', fecha: '30/10/2026', hora: '07:00', ciudad: 'Pereira', zona: 'UTC-5' },
-  estado: 'PROGRAMADO',
-  costoEconomica: 210000,
-  costoPrimera: 480000,
-  cupos: { PRIMERA: 25, ECONOMICA: 125 },
-  promocion: null,
-  tieneVentas: false,
   version: 3,
 };
 

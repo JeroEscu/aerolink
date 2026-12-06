@@ -5,14 +5,18 @@
     <div>
       <h1 class="titulo-pagina" tabindex="-1" #titulo>Vuelo no encontrado</h1>
       <p class="subtitulo-pagina">Este vuelo no existe o ya no está disponible.</p>
-      <a mat-flat-button [routerLink]="rutaLista">Volver a la lista</a>
+      <a mat-flat-button [routerLink]="salida.url" [state]="salida.state">{{
+        salida.desdeFicha ? 'Volver' : 'Volver a la lista'
+      }}</a>
     </div>
   } @else if (errorCarga(); as texto) {
     <div>
       <app-aviso tipo="error">{{ texto }} No se pudo cargar el vuelo.</app-aviso>
       <div class="vacio__acciones">
         <button mat-stroked-button type="button" (click)="recargar()">Reintentar</button>
-        <a mat-button [routerLink]="rutaLista">Volver a la lista</a>
+        <a mat-button [routerLink]="salida.url" [state]="salida.state">{{
+          salida.desdeFicha ? 'Volver' : 'Volver a la lista'
+        }}</a>
       </div>
     </div>
   } @else if (vuelo(); as v) {
@@ -75,16 +79,18 @@
         }
 
         <div class="resultado__acciones">
-          <a mat-flat-button [routerLink]="rutaLista">Ver en la lista</a>
+          <a mat-flat-button [routerLink]="salida.url" [state]="salida.state">{{
+            salida.desdeFicha ? 'Volver' : 'Ver en la lista'
+          }}</a>
           <button mat-stroked-button type="button" (click)="seguirEditando()">
             Seguir editando
           </button>
         </div>
       </div>
     } @else {
-      <a class="miga" [routerLink]="rutaLista">
+      <a class="miga" [routerLink]="salida.url" [state]="salida.state">
         <mat-icon fontSet="material-symbols-outlined" aria-hidden="true">chevron_left</mat-icon>
-        Vuelos
+        {{ salida.desdeFicha ? 'Volver' : 'Vuelos' }}
       </a>
       <div class="encabezado">
         <h1 class="titulo-pagina encabezado__titulo" tabindex="-1" #titulo>
@@ -411,7 +417,9 @@
 
         <div class="editar__acciones">
           @if (v.modo !== 'DATOS') {
-            <a mat-stroked-button [routerLink]="rutaLista">Volver a la lista</a>
+            <a mat-stroked-button [routerLink]="salida.url" [state]="salida.state">{{
+              salida.desdeFicha ? 'Volver' : 'Volver a la lista'
+            }}</a>
           } @else {
             <button
               mat-flat-button
@@ -424,7 +432,7 @@
               }
               Guardar cambios
             </button>
-            <a mat-stroked-button [routerLink]="rutaLista">Cancelar</a>
+            <a mat-stroked-button [routerLink]="salida.url" [state]="salida.state">Cancelar</a>
           }
         </div>
       </form>

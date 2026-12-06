@@ -2,14 +2,31 @@ import { Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, convertToParamMap, provideRouter, RouterLink } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  provideRouter,
+  Router,
+  RouterLink,
+} from '@angular/router';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
-import { FichaVuelo as Ficha, HoraVuelo } from '../../core/modelos/vuelo';
+import { ResultadoFuerzaMayor } from '../../core/modelos/fuerza-mayor';
+import { PromocionCreada } from '../../core/modelos/promocion';
+import {
+  FichaVuelo as Ficha,
+  HoraVuelo,
+  ModoEdicion,
+  VueloEdicion,
+} from '../../core/modelos/vuelo';
 import { TipoUsuario } from '../../core/modelos/usuario';
 import { SesionService } from '../../core/sesion/sesion.service';
 import { VuelosApiService } from '../../core/vuelos/vuelos-api.service';
+import { DialogoCancelarVuelo } from '../vuelos-admin/dialogo-cancelar-vuelo/dialogo-cancelar-vuelo';
+import { DialogoCrearPromocion } from '../vuelos-admin/dialogo-crear-promocion/dialogo-crear-promocion';
+import { DialogoFuerzaMayor } from '../vuelos-admin/dialogo-fuerza-mayor/dialogo-fuerza-mayor';
 import { FichaVuelo } from './ficha-vuelo';
 
 const hora = (fecha: string, h: string, ciudad: string, zona = 'UTC-5'): HoraVuelo => ({
@@ -39,9 +56,33 @@ const programado: Ficha = {
   },
 };
 
+const vueloEdicion = (modo: ModoEdicion): VueloEdicion => ({
+  codigo: 1009,
+  estado: 'PROGRAMADO',
+  tipo: 'INTERNACIONAL',
+  idOrigen: 'c-bog',
+  origen: 'Bogotá',
+  idDestino: 'c-mia',
+  destino: 'Miami',
+  fecha: '2026-11-05',
+  hora: '06:50',
+  salida: hora('05/11/2026', '06:50', 'Bogotá'),
+  llegada: hora('05/11/2026', '10:25', 'Miami'),
+  duracionMinutos: 215,
+  costoEconomica: 1290000,
+  costoPrimera: 3100000,
+  imagenUrl: 'http://localhost:3000/predeterminadas/vuelo1.jpg',
+  tieneImagen: false,
+  imagenPredeterminadaUrl: 'http://localhost:3000/predeterminadas/ciudades/miami.png',
+  version: 7,
+  modo,
+});
+
 describe('FichaVuelo', () => {
   let fixture: ComponentFixture<FichaVuelo>;
   const ficha = vi.fn();
+  const obtenerParaEditar = vi.fn();
+  const abrirDialogo = vi.fn();
 
   const el = () => fixture.nativeElement as HTMLElement;
   const texto = () => (el().textContent ?? '').replace(/\s+/g, ' ');
@@ -50,8 +91,15 @@ describe('FichaVuelo', () => {
     respuesta: Ficha | HttpErrorResponse,
     estado: unknown = null,
     rol: TipoUsuario | null = null,
+    acciones: VueloEdicion | HttpErrorResponse = vueloEdicion('LECTURA'),
   ) {
     ficha.mockReset();
+    obtenerParaEditar.mockReset();
+    if (acciones instanceof HttpErrorResponse) {
+      obtenerParaEditar.mockRejectedValue(acciones);
+    } else {
+      obtenerParaEditar.mockResolvedValue(acciones);
+    }
     if (respuesta instanceof HttpErrorResponse) {
       ficha.mockRejectedValue(respuesta);
     } else {
@@ -60,7 +108,8 @@ describe('FichaVuelo', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: VuelosApiService, useValue: { ficha } },
+        { provide: VuelosApiService, useValue: { ficha, obtenerParaEditar } },
+        { provide: MatDialog, useValue: { open: abrirDialogo } },
         { provide: Location, useValue: { getState: () => estado } },
         { provide: SesionService, useValue: { rol: signal(rol) } },
         {
@@ -70,9 +119,14 @@ describe('FichaVuelo', () => {
       ],
     });
     fixture = TestBed.createComponent(FichaVuelo);
+    await asentar();
+  }
+
+  async function asentar() {
     await fixture.whenStable();
     fixture.detectChanges();
     await fixture.whenStable();
+    fixture.detectChanges();
   }
 
   it('PROGRAMADO: estado, tipo, ruta, salida y llegada con zona, duración, precios y cupos', async () => {
@@ -358,6 +412,205 @@ describe('FichaVuelo', () => {
       await abrir(programado, { volverA: 'https://ejemplo.com/noticias' });
       expect(miga()?.textContent).toContain('Volver al inicio');
       expect(miga()?.getAttribute('href')).toBe('/');
+    });
+  });
+
+  describe('acciones del administrador', () => {
+    const botones = () =>
+      Array.from(el().querySelectorAll<HTMLButtonElement>('.ficha__accion button'));
+    const textos = () => botones().map((b) => (b.textContent ?? '').replace(/\s+/g, ' ').trim());
+    const boton = (t: string) => botones().find((b) => b.textContent?.includes(t));
+    const dialogoCierra = (valor: unknown) =>
+      abrirDialogo.mockReturnValue({ afterClosed: () => of(valor) });
+
+    beforeEach(() => abrirDialogo.mockReset());
+
+    it.each([
+      ['DATOS', ['edit Editar', 'sell Crear promoción', 'block Cancelar']],
+      ['CON_VENTAS', ['sell Crear promoción', 'block Cancelar por fuerza mayor']],
+      ['LECTURA', []],
+    ] as [ModoEdicion, string[]][])(
+      'modo %s muestra los botones que le tocan',
+      async (modo, esperado) => {
+        await abrir(programado, null, 'ADMINISTRADOR', vueloEdicion(modo));
+        expect(obtenerParaEditar).toHaveBeenCalledWith('1009');
+        expect(textos()).toEqual(esperado);
+        expect(el().querySelector('.ficha__accion a')).toBeNull();
+      },
+    );
+
+    it('«Cancelar» y «Cancelar por fuerza mayor» son de peligro; los demás, secundarios', async () => {
+      await abrir(programado, null, 'ADMINISTRADOR', vueloEdicion('DATOS'));
+      expect(boton('Editar')?.classList).toContain('mat-mdc-outlined-button');
+      expect(boton('Editar')?.classList).not.toContain('ficha__peligro');
+      expect(boton('Crear promoción')?.classList).not.toContain('ficha__peligro');
+      expect(boton('Cancelar')?.classList).toContain('ficha__peligro');
+      TestBed.resetTestingModule();
+      await abrir(programado, null, 'ADMINISTRADOR', vueloEdicion('CON_VENTAS'));
+      expect(boton('Cancelar por fuerza mayor')?.classList).toContain('ficha__peligro');
+    });
+
+    it('los botones llevan el código en su nombre accesible', async () => {
+      await abrir(programado, null, 'ADMINISTRADOR', vueloEdicion('DATOS'));
+      expect(botones().map((b) => b.getAttribute('aria-label'))).toEqual([
+        'Editar vuelo 1009',
+        'Crear promoción del vuelo 1009',
+        'Cancelar vuelo 1009',
+      ]);
+      TestBed.resetTestingModule();
+      await abrir(programado, null, 'ADMINISTRADOR', vueloEdicion('CON_VENTAS'));
+      expect(botones().map((b) => b.getAttribute('aria-label'))).toEqual([
+        'Crear promoción del vuelo 1009',
+        'Cancelar por fuerza mayor el vuelo 1009',
+      ]);
+    });
+
+    it('un vuelo cancelado o realizado no muestra botones', async () => {
+      await abrir(
+        { ...programado, estado: 'CANCELADO', clases: null, visible: false },
+        null,
+        'ADMINISTRADOR',
+        vueloEdicion('LECTURA'),
+      );
+      expect(botones()).toEqual([]);
+      expect(el().querySelector('.ficha__accion')).toBeNull();
+    });
+
+    it.each([
+      ['visitante', null],
+      ['cliente', 'CLIENTE' as TipoUsuario],
+    ])('%s: no se pide la consulta del administrador y sigue «Elegir vuelo»', async (_n, rol) => {
+      await abrir(programado, null, rol);
+      expect(obtenerParaEditar).not.toHaveBeenCalled();
+      expect(botones()).toEqual([]);
+      expect(el().querySelector('.ficha__accion a')?.textContent).toContain('Elegir vuelo');
+    });
+
+    it('root: no se pide la consulta y no hay botones', async () => {
+      await abrir(programado, null, 'ROOT', vueloEdicion('DATOS'));
+      expect(obtenerParaEditar).not.toHaveBeenCalled();
+      expect(el().querySelector('.ficha__accion')).toBeNull();
+    });
+
+    it('«Cancelar» abre el diálogo con el vuelo; al confirmar recarga y avisa con el foco en el aviso', async () => {
+      await abrir(programado, null, 'ADMINISTRADOR', vueloEdicion('DATOS'));
+      dialogoCierra({ codigo: 1009, estado: 'CANCELADO', version: 8, promocionesDesactivadas: 1 });
+      boton('Cancelar')?.click();
+      expect(abrirDialogo).toHaveBeenCalledWith(
+        DialogoCancelarVuelo,
+        expect.objectContaining({ data: { fila: vueloEdicion('DATOS') } }),
+      );
+      await asentar();
+      expect(ficha).toHaveBeenCalledTimes(2);
+      const aviso = el().querySelector<HTMLElement>('.resultado');
+      expect(aviso?.querySelector('app-aviso.aviso--exito')).not.toBeNull();
+      expect(aviso?.textContent?.replace(/\s+/g, ' ')).toContain('Vuelo 1009 cancelado.');
+      expect(aviso?.textContent).toContain('sus promociones quedaron desactivadas');
+      expect(document.activeElement).toBe(aviso);
+    });
+
+    it('«Cancelar por fuerza mayor» abre su diálogo; al confirmar recarga y avisa', async () => {
+      await abrir(programado, null, 'ADMINISTRADOR', vueloEdicion('CON_VENTAS'));
+      const resultado = {
+        codigo: 1009,
+        estado: 'CANCELADO',
+        version: 8,
+        motivo: 'x',
+        tituloNoticia: 'x',
+        sinVentana: false,
+        compradoresAvisados: 2,
+        reservasPendientes: 2,
+        reservasReembolsadas: 0,
+        tiquetesReembolsados: 0,
+        totalReembolsado: '0',
+        reservasSinPagarCanceladas: 1,
+        promocionesDesactivadas: 0,
+      } satisfies ResultadoFuerzaMayor;
+      dialogoCierra(resultado);
+      boton('Cancelar por fuerza mayor')?.click();
+      expect(abrirDialogo.mock.calls[0][0]).toBe(DialogoFuerzaMayor);
+      await asentar();
+      expect(ficha).toHaveBeenCalledTimes(2);
+      const texto = el().querySelector('.resultado')?.textContent?.replace(/\s+/g, ' ');
+      expect(texto).toContain('Vuelo 1009 cancelado por fuerza mayor.');
+      expect(texto).toContain('Avisamos a 2 compradores');
+    });
+
+    it('«recargar» vuelve a cargar la ficha sin aviso', async () => {
+      await abrir(programado, null, 'ADMINISTRADOR', vueloEdicion('DATOS'));
+      dialogoCierra('recargar');
+      boton('Cancelar')?.click();
+      await asentar();
+      expect(ficha).toHaveBeenCalledTimes(2);
+      expect(obtenerParaEditar).toHaveBeenCalledTimes(2);
+      expect(el().querySelector('.resultado')).toBeNull();
+    });
+
+    it('cerrar el diálogo sin resultado no recarga ni avisa', async () => {
+      await abrir(programado, null, 'ADMINISTRADOR', vueloEdicion('DATOS'));
+      dialogoCierra(undefined);
+      boton('Cancelar')?.click();
+      await asentar();
+      expect(ficha).toHaveBeenCalledTimes(1);
+      expect(el().querySelector('.resultado')).toBeNull();
+    });
+
+    it('«Crear promoción» creada: recarga, avisa y no navega', async () => {
+      await abrir(programado, null, 'ADMINISTRADOR', vueloEdicion('DATOS'));
+      const navegar = vi.spyOn(TestBed.inject(Router), 'navigate');
+      dialogoCierra({ id: 'p1', codigo: 1009, porcentaje: 15, aplica: true } as PromocionCreada);
+      boton('Crear promoción')?.click();
+      expect(abrirDialogo.mock.calls[0][0]).toBe(DialogoCrearPromocion);
+      expect(abrirDialogo.mock.calls[0][1]).toEqual(
+        expect.objectContaining({ data: { codigo: 1009 } }),
+      );
+      await asentar();
+      expect(ficha).toHaveBeenCalledTimes(2);
+      expect(navegar).not.toHaveBeenCalled();
+      const aviso = el().querySelector<HTMLElement>('.resultado');
+      expect(aviso?.querySelector('app-aviso.aviso--exito')).not.toBeNull();
+      expect(aviso?.textContent?.replace(/\s+/g, ' ')).toContain(
+        'Promoción creada: el vuelo 1009 tiene un descuento del 15 %.',
+      );
+      expect(document.activeElement).toBe(aviso);
+    });
+
+    it('cerrar «Crear promoción» sin crear no recarga', async () => {
+      await abrir(programado, null, 'ADMINISTRADOR', vueloEdicion('DATOS'));
+      dialogoCierra(undefined);
+      boton('Crear promoción')?.click();
+      await asentar();
+      expect(ficha).toHaveBeenCalledTimes(1);
+      expect(el().querySelector('.resultado')).toBeNull();
+    });
+
+    it('«Editar» abre la edición con la ficha y su origen como estado de vuelta', async () => {
+      await abrir(
+        programado,
+        { volverA: '/admin/vuelos?pagina=2' },
+        'ADMINISTRADOR',
+        vueloEdicion('DATOS'),
+      );
+      const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      boton('Editar')?.click();
+      expect(navegar).toHaveBeenCalledWith(['/admin/vuelos/1009/editar'], {
+        state: { volverA: '/vuelos/1009', volverFicha: '/admin/vuelos?pagina=2' },
+      });
+    });
+
+    it('si falla la consulta de acciones, la ficha se ve sin botones y se puede reintentar', async () => {
+      await abrir(programado, null, 'ADMINISTRADOR', new HttpErrorResponse({ status: 500 }));
+      expect(el().querySelector('h1')?.textContent).toContain('Vuelo 1009');
+      expect(botones()).toEqual([]);
+      expect(el().querySelector('.carga-error [role="alert"]')?.textContent).toContain(
+        'No pudimos cargar las acciones del vuelo.',
+      );
+      obtenerParaEditar.mockResolvedValue(vueloEdicion('DATOS'));
+      el().querySelector<HTMLButtonElement>('.carga-error button')?.click();
+      await asentar();
+      expect(el().querySelector('.carga-error')).toBeNull();
+      expect(textos()).toHaveLength(3);
+      expect(ficha).toHaveBeenCalledTimes(1);
     });
   });
 });

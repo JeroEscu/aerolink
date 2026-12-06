@@ -93,6 +93,15 @@ export interface FilaVuelo {
   version: number;
 }
 
+/**
+ * Datos del vuelo que necesitan los diálogos de cancelar y de fuerza mayor. Los cumplen tanto una
+ * fila de la lista como el vuelo de la pantalla de edición.
+ */
+export type VueloDialogo = Pick<
+  FilaVuelo,
+  'codigo' | 'origen' | 'destino' | 'tipo' | 'salida' | 'version'
+>;
+
 /** Qué se puede hacer en la pantalla de edición (`GET /api/admin/vuelos/:codigo`). */
 export type ModoEdicion = 'DATOS' | 'CON_VENTAS' | 'LECTURA';
 
