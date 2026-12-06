@@ -153,6 +153,7 @@ describe('ConfirmarCarrito (HU-17, C3)', () => {
     expect(t).toContain('Editar viajeros');
     expect(texto(el().querySelector('.total')!)).toContain('Total a pagar$636.000');
     expect(el().querySelector('.total__ayuda')).toBeNull();
+    expect(getComputedStyle(el().querySelector('.total__fila')!).alignItems).toBe('center');
   });
 
   it('muestra las dos opciones, «Confirmar la reserva» (secundario) y «Completar el pago» (relleno)', async () => {
