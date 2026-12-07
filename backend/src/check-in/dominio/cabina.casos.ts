@@ -10,7 +10,7 @@ export interface CasoCabina {
 }
 
 export const CASOS_CABINA: CasoCabina[] = [
-  // Nacional: fila 1 solo A; filas 2 a 7 A C | D F; 8 a 27 A B C | D E F; 28 A B C | D F.
+  // Nacional: fila 1 solo A; filas 2 a 7 A C | D F; 8 a 27 A B C | D E F; 28 A B C | E F.
   { tipo: 'NACIONAL', numero: 1, etiqueta: '1A', clase: 'PRIMERA' },
   { tipo: 'NACIONAL', numero: 2, etiqueta: '2A', clase: 'PRIMERA' },
   { tipo: 'NACIONAL', numero: 3, etiqueta: '2C', clase: 'PRIMERA' },
@@ -24,7 +24,7 @@ export const CASOS_CABINA: CasoCabina[] = [
   { tipo: 'NACIONAL', numero: 146, etiqueta: '28A', clase: 'ECONOMICA' },
   { tipo: 'NACIONAL', numero: 147, etiqueta: '28B', clase: 'ECONOMICA' },
   { tipo: 'NACIONAL', numero: 148, etiqueta: '28C', clase: 'ECONOMICA' },
-  { tipo: 'NACIONAL', numero: 149, etiqueta: '28D', clase: 'ECONOMICA' },
+  { tipo: 'NACIONAL', numero: 149, etiqueta: '28E', clase: 'ECONOMICA' },
   { tipo: 'NACIONAL', numero: 150, etiqueta: '28F', clase: 'ECONOMICA' },
   // Internacional: filas 1 a 12 A | D G | K; 13 A | – | K; 14 a 35 A B C | D E G | H J K; 36 – | D G | –.
   { tipo: 'INTERNACIONAL', numero: 1, etiqueta: '1A', clase: 'PRIMERA' },
@@ -50,7 +50,7 @@ export const ETIQUETAS_INEXISTENTES: {
 }[] = [
   { tipo: 'NACIONAL', etiqueta: '1B' },
   { tipo: 'NACIONAL', etiqueta: '2B' },
-  { tipo: 'NACIONAL', etiqueta: '28E' },
+  { tipo: 'NACIONAL', etiqueta: '28D' },
   { tipo: 'NACIONAL', etiqueta: '29A' },
   { tipo: 'NACIONAL', etiqueta: '0A' },
   { tipo: 'NACIONAL', etiqueta: '14G' },

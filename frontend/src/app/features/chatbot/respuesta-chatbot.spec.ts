@@ -104,6 +104,7 @@ describe('RespuestaChatbot', () => {
     montar({
       bloques: [],
       acciones: [
+        { tipo: 'ENLACE', destino: 'CHECK_IN' },
         { tipo: 'ENLACE', destino: 'INICIAR_SESION' },
         { tipo: 'ENLACE', destino: 'REGISTRARSE' },
         { tipo: 'ENLACE', destino: 'PROMOCIONES' },
@@ -114,6 +115,7 @@ describe('RespuestaChatbot', () => {
       vuelos: [],
     });
     expect(botones().map((b) => b.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      'airplane_ticket Hacer check-in',
       'person Iniciar sesión',
       'how_to_reg Registrarse',
       'sell Ver promociones',
@@ -145,6 +147,18 @@ describe('RespuestaChatbot', () => {
     boton('Omitir fecha').click();
     boton('Volver al menú').click();
     expect(eventos).toEqual(['enlace:CARRITO', 'buscar', 'omitir', 'volver']);
+  });
+
+  it('«Ver todos en Buscar vuelos» emite sus criterios', () => {
+    montar({
+      bloques: [],
+      acciones: [{ tipo: 'VER_TODOS', criterios: { codigo: 12 } }],
+      vuelos: [],
+    });
+    const recibidos: object[] = [];
+    fixture.componentInstance.verTodos.subscribe((c) => recibidos.push(c));
+    boton('Ver todos en Buscar vuelos').click();
+    expect(recibidos).toEqual([{ codigo: 12 }]);
   });
 
   it('una tarjeta de vuelo muestra ruta, código, salida con zona, precio y «Ver vuelo»', () => {

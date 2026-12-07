@@ -8,6 +8,7 @@ describe('DESTINOS_ENLACE', () => {
     ['CARRITO', 'Ir al carrito', '/carrito', 'shopping_cart'],
     ['BILLETERA', 'Ir a la billetera', '/billetera', 'account_balance_wallet'],
     ['MIS_VIAJES', 'Ir a Mis viajes', '/mis-viajes', 'luggage'],
+    ['CHECK_IN', 'Hacer check-in', '/check-in', 'airplane_ticket'],
     ['INICIAR_SESION', 'Iniciar sesión', '/iniciar-sesion', 'person'],
     ['REGISTRARSE', 'Registrarse', '/registro', 'how_to_reg'],
   ])('%s', (destino, texto, ruta, icono) => {
@@ -23,7 +24,7 @@ describe('DESTINOS_ENLACE', () => {
     }
   });
 
-  it('son los 7 destinos', () => {
-    expect(Object.keys(DESTINOS_ENLACE)).toHaveLength(7);
+  it('son los 8 destinos', () => {
+    expect(Object.keys(DESTINOS_ENLACE)).toHaveLength(8);
   });
 });

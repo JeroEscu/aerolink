@@ -168,7 +168,7 @@ describe('Cambio de silla (e2e, HU-24)', () => {
       expect(forma(7)).toBe('A-C|D-F');
       expect(forma(8)).toBe('ABC|DEF');
       expect(forma(27)).toBe('ABC|DEF');
-      expect(forma(28)).toBe('ABC|D-F');
+      expect(forma(28)).toBe('ABC|-EF');
 
       expect(elemento(m, '14C')?.estado).toBe('TUYA');
       expect(elemento(m, '22A')?.estado).toBe('OCUPADA');

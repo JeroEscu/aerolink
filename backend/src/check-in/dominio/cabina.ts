@@ -54,7 +54,7 @@ const BLOQUES: Record<TipoVuelo, readonly BloqueFilas[]> = {
     { desde: 1, hasta: 1, columnas: NAC, letras: 'A' },
     { desde: 2, hasta: 7, columnas: NAC, letras: 'ACDF' },
     { desde: 8, hasta: 27, columnas: NAC, letras: 'ABCDEF' },
-    { desde: 28, hasta: 28, columnas: NAC, letras: 'ABCDF' },
+    { desde: 28, hasta: 28, columnas: NAC, letras: 'ABCEF' },
   ],
   // Dos pasillos. Primera: 48 + 2 = 50. Económica: 198 + 2 = 200.
   [TipoVuelo.INTERNACIONAL]: [

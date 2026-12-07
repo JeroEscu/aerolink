@@ -1,8 +1,11 @@
 import { MENSAJE_FECHA_FUERA_DE_HORIZONTE } from '../../vuelos/dominio/horizonte';
 import {
+  fechaConAnioImplicito,
+  fechaIso,
   leerFecha,
   MENSAJE_FECHA_NO_ENTENDIDA,
   MENSAJE_FECHA_PASADA,
+  validarFecha,
 } from './fecha-chatbot';
 
 /** 29/11/2026, 10:00 en Colombia. */
@@ -84,5 +87,34 @@ describe('leerFecha (8.5)', () => {
     expect(MENSAJE_FECHA_PASADA).toBe(
       'Esa fecha ya pasó. Escribe otra o elige «Omitir fecha».',
     );
+  });
+});
+
+describe('validarFecha, fechaIso y fechaConAnioImplicito', () => {
+  it('validarFecha acepta de hoy al horizonte y explica el resto', () => {
+    expect(validarFecha('2026-11-29', AHORA)).toEqual({ fecha: '2026-11-29' });
+    expect(validarFecha('2027-11-29', AHORA)).toEqual({ fecha: '2027-11-29' });
+    expect(validarFecha('2026-11-28', AHORA)).toEqual({
+      error: MENSAJE_FECHA_PASADA,
+      motivo: 'PASADA',
+    });
+    expect(validarFecha('2027-11-30', AHORA)).toEqual({
+      error: MENSAJE_FECHA_FUERA_DE_HORIZONTE,
+      motivo: 'HORIZONTE',
+    });
+  });
+
+  it('fechaIso devuelve la fecha o undefined si no existe', () => {
+    expect(fechaIso(5, 1, 2027)).toBe('2027-01-05');
+    expect(fechaIso(31, 2, 2027)).toBeUndefined();
+    expect(fechaIso(29, 2, 2028)).toBe('2028-02-29');
+    expect(fechaIso(0, 1, 2027)).toBeUndefined();
+  });
+
+  it('fechaConAnioImplicito usa este año o el siguiente si ya pasó', () => {
+    expect(fechaConAnioImplicito(12, 12, AHORA)).toBe('2026-12-12');
+    expect(fechaConAnioImplicito(29, 11, AHORA)).toBe('2026-11-29');
+    expect(fechaConAnioImplicito(28, 11, AHORA)).toBe('2027-11-28');
+    expect(fechaConAnioImplicito(31, 2, AHORA)).toBeUndefined();
   });
 });

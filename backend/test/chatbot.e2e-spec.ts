@@ -216,8 +216,7 @@ describe('Chatbot (e2e, HU-26)', () => {
       'Eso no lo puedo hacer. Puedo ayudarte con: Buscar vuelos, Cómo reservar y comprar, Promociones, Plazos y límites y Pagos.';
     const frases = [
       'quiero cambiar mi silla',
-      '¿hasta cuándo puedo cancelar?',
-      'cuándo abre el check-in',
+      'quiero mi pasabordo',
       'asdf qwerty',
     ];
 
@@ -228,6 +227,7 @@ describe('Chatbot (e2e, HU-26)', () => {
         expect(plano(r.bloques)).toEqual([
           lista,
           'Para lo demás, escríbele a un administrador. Para hacerlo, inicia sesión o regístrate.',
+          'También te explico el check-in y las cancelaciones.',
         ]);
         expect(destinos(r.acciones)).toEqual([
           'INICIAR_SESION',
@@ -246,6 +246,7 @@ describe('Chatbot (e2e, HU-26)', () => {
         expect(plano(r.bloques)).toEqual([
           lista,
           'Para lo demás, escríbele a un administrador con la burbuja de mensajes.',
+          'También te explico el check-in y las cancelaciones.',
         ]);
         expect(destinos(r.acciones)).toEqual(['VOLVER_AL_MENU']);
       }
@@ -341,10 +342,20 @@ describe('Chatbot (e2e, HU-26)', () => {
         ).expect(200),
       );
       expect(plano(resultado.bloques)).toEqual([
-        'Encontré estos vuelos de Pereira a Bogotá (hasta 5):',
+        'Encontré estos vuelos de Pereira a Bogotá:',
       ]);
       expect(resultado.busqueda).toBeNull();
-      expect(destinos(resultado.acciones)).toEqual(['VOLVER_AL_MENU']);
+      expect(destinos(resultado.acciones)).toEqual([
+        'VER_TODOS',
+        'VOLVER_AL_MENU',
+      ]);
+      expect(resultado.acciones[0]).toEqual({
+        tipo: 'VER_TODOS',
+        criterios: {
+          origen: destino.busqueda?.origen?.id,
+          destino: destino.busqueda?.destino?.id,
+        },
+      });
       expect(resultado.vuelos).toHaveLength(5);
       // Los 5 de salida más próxima, ordenados por salida.
       const esperados = [...validos]
@@ -418,8 +429,31 @@ describe('Chatbot (e2e, HU-26)', () => {
       );
       expect(r.vuelos.map((v) => v.codigo)).toEqual([buscado.codigo]);
       expect(plano(r.bloques)).toEqual([
-        `Encontré estos vuelos de Pereira a Bogotá el ${comoEscrita(dia)} (hasta 5):`,
+        `Encontré estos vuelos de Pereira a Bogotá el ${comoEscrita(dia)}:`,
       ]);
+    });
+
+    it('en FECHA acepta la fecha con filtros de hora', async () => {
+      const dia = fechaRelativa(12);
+      const mañana = await vueloEl(dia);
+      const tarde = await crearVuelo(ds, {
+        salida: aInstante(dia, '15:00', 'America/Bogota') as Date,
+      });
+      const pereira = await ciudadPorNombre(ds, 'Pereira');
+      const bogota = await ciudadPorNombre(ds, 'Bogotá');
+      const r = comoRespuesta(
+        await enviar({
+          texto: `el ${comoEscrita(dia)} después de las 12 pm`,
+          busqueda: { paso: 'FECHA', origen: pereira.id, destino: bogota.id },
+        }).expect(200),
+      );
+      expect(r.vuelos.map((v) => v.codigo)).toEqual([tarde.codigo]);
+      expect(r.vuelos.map((v) => v.codigo)).not.toContain(mañana.codigo);
+      expect(plano(r.bloques)).toEqual([
+        `Encontré estos vuelos de Pereira a Bogotá el ${comoEscrita(dia)}:`,
+        'Con: salida desde las 12:00.',
+      ]);
+      expect(r.busqueda).toBeNull();
     });
 
     it('una ciudad desconocida y un destino igual al origen se rechazan y se repite el paso', async () => {
@@ -482,10 +516,17 @@ describe('Chatbot (e2e, HU-26)', () => {
       expect(tema.tema).toBe('PROMOCIONES');
       expect(tema.busqueda).toBeNull();
       const excepcion = comoRespuesta(
-        await enviar({ texto: 'quiero cancelar', busqueda }).expect(200),
+        await enviar({ texto: 'quiero cambiar mi silla', busqueda }).expect(
+          200,
+        ),
       );
       expect(excepcion.tema).toBe('FUERA_DE_ALCANCE');
       expect(excepcion.busqueda).toBeNull();
+      const cancelar = comoRespuesta(
+        await enviar({ texto: 'quiero cancelar', busqueda }).expect(200),
+      );
+      expect(cancelar.tema).toBe('CANCELACIONES');
+      expect(cancelar.busqueda).toBeNull();
     });
   });
 
@@ -528,7 +569,8 @@ describe('Chatbot (e2e, HU-26)', () => {
           texto: 'Quiero vuelos de Pereira a Madrid, por favor',
         }).expect(200),
       );
-      expect(r.vuelos).toEqual([]);
+      // Lo que no entiende («por favor») se ignora y busca igual.
+      expect(r.vuelos.map((x) => x.codigo)).toEqual([v.codigo]);
       const ok = comoRespuesta(
         await enviar({ texto: 'Quiero vuelos de Pereira a Madrid' }).expect(
           200,
@@ -537,7 +579,7 @@ describe('Chatbot (e2e, HU-26)', () => {
       expect(ok.vuelos.map((x) => x.codigo)).toEqual([v.codigo]);
       const excepcion = comoRespuesta(
         await enviar({
-          texto: 'quiero cancelar mi vuelo de Pereira a Madrid',
+          texto: 'quiero mi pasabordo de Pereira a Madrid',
         }).expect(200),
       );
       expect(excepcion.tema).toBe('FUERA_DE_ALCANCE');
@@ -775,5 +817,465 @@ describe('Chatbot (e2e, HU-26)', () => {
       `SELECT count(*) AS n FROM busqueda`,
     );
     expect(Number(total[0].n)).toBe(0);
+  });
+
+  describe('búsqueda en texto libre', () => {
+    const buscarTexto = async (texto: string, token?: string) =>
+      comoRespuesta(await enviar({ texto }, token).expect(200));
+    const codigos = (r: RespuestaChatbotDto) => r.vuelos.map((v) => v.codigo);
+    const enHora = (iso: string, hora: string) =>
+      aInstante(iso, hora, 'America/Bogota') as Date;
+
+    it('filtra por hora de salida en la zona del origen y describe lo buscado', async () => {
+      const dia = fechaRelativa(10);
+      const temprano = await crearVuelo(ds, { salida: enHora(dia, '07:00') });
+      const medio = await crearVuelo(ds, { salida: enHora(dia, '15:00') });
+      const noche = await crearVuelo(ds, { salida: enHora(dia, '21:30') });
+
+      const r = await buscarTexto(
+        `vuelos de Pereira a Bogotá el ${comoEscrita(dia)} entre las 2 y las 5`,
+      );
+      expect(codigos(r)).toEqual([medio.codigo]);
+      expect(plano(r.bloques)).toEqual([
+        `Encontré estos vuelos de Pereira a Bogotá el ${comoEscrita(dia)}:`,
+        'Con: salida de 14:00 a 17:00.',
+      ]);
+
+      const franja = await buscarTexto(
+        `vuelos a Bogotá el ${comoEscrita(dia)} de noche`,
+      );
+      expect(codigos(franja)).toEqual([noche.codigo]);
+      const antes = await buscarTexto(
+        `vuelos a Bogotá el ${comoEscrita(dia)} antes de las 10`,
+      );
+      expect(codigos(antes)).toEqual([temprano.codigo]);
+    });
+
+    it('filtra por precio y ordena por precio con «barato»', async () => {
+      const caro = await crearVuelo(ds, {
+        salida: dentroDe(2 * DIA),
+        costoEconomica: 300000,
+        costoPrimera: 600000,
+      });
+      const barato = await crearVuelo(ds, {
+        salida: dentroDe(4 * DIA),
+        costoEconomica: 100000,
+        costoPrimera: 200000,
+      });
+      const medio = await crearVuelo(ds, {
+        salida: dentroDe(3 * DIA),
+        costoEconomica: 200000,
+        costoPrimera: 400000,
+      });
+
+      expect(
+        codigos(await buscarTexto('vuelos a Bogotá por menos de 250.000')),
+      ).toEqual([medio.codigo, barato.codigo]);
+      expect(
+        codigos(await buscarTexto('vuelos a Bogotá desde $150.000')),
+      ).toEqual([caro.codigo, medio.codigo]);
+      expect(
+        codigos(await buscarTexto('vuelos a Bogotá entre 150 y 250 mil')),
+      ).toEqual([medio.codigo]);
+      const ordenados = await buscarTexto('vuelos baratos de Pereira a Bogotá');
+      expect(codigos(ordenados)).toEqual([
+        barato.codigo,
+        medio.codigo,
+        caro.codigo,
+      ]);
+      expect(plano(ordenados.bloques)).toEqual([
+        'Encontré estos vuelos de Pereira a Bogotá:',
+        'Con: primero los más baratos.',
+      ]);
+    });
+
+    it('filtra por tipo, por código y por clase', async () => {
+      const nacional = await crearVuelo(ds, { salida: dentroDe(2 * DIA) });
+      const internacional = await crearVuelo(ds, {
+        destino: 'Madrid',
+        salida: dentroDe(3 * DIA),
+      });
+      expect(
+        codigos(await buscarTexto('vuelos internacionales desde Pereira')),
+      ).toEqual([internacional.codigo]);
+      expect(
+        codigos(await buscarTexto('vuelos nacionales desde Pereira')),
+      ).toEqual([nacional.codigo]);
+      expect(
+        codigos(await buscarTexto(`vuelo ${internacional.codigo}`)),
+      ).toEqual([internacional.codigo]);
+      expect(codigos(await buscarTexto(`#${nacional.codigo}`))).toEqual([
+        nacional.codigo,
+      ]);
+      const primera = await buscarTexto('vuelos nacionales en primera');
+      expect(codigos(primera)).toEqual([nacional.codigo]);
+      // «Desde $…» sigue siendo el precio de económica aunque pida primera.
+      expect(primera.vuelos[0].precioDesde).toBe(100000);
+      expect(plano(primera.bloques)).toEqual([
+        'Encontré estos vuelos:',
+        'Con: Primera · Nacional.',
+      ]);
+    });
+
+    it('«Ver todos» lleva los criterios con los ids de las ciudades', async () => {
+      const dia = fechaRelativa(10);
+      await crearVuelo(ds, { salida: enHora(dia, '15:00') });
+      const pereira = await ciudadPorNombre(ds, 'Pereira');
+      const bogota = await ciudadPorNombre(ds, 'Bogotá');
+      const r = await buscarTexto(
+        `vuelos de Pereira a Bogotá el ${comoEscrita(dia)} entre las 2 y las 5 hasta $500.000 en primera nacional`,
+      );
+      expect(r.acciones).toEqual([
+        {
+          tipo: 'VER_TODOS',
+          criterios: {
+            origen: pereira.id,
+            destino: bogota.id,
+            fechaDesde: dia,
+            fechaHasta: dia,
+            horaDesde: '14:00',
+            horaHasta: '17:00',
+            precioMaximo: 500000,
+            clase: 'PRIMERA',
+            tipo: 'NACIONAL',
+          },
+        },
+        { tipo: 'VOLVER_AL_MENU' },
+      ]);
+    });
+
+    it('un rango de fechas trae los vuelos de esos días', async () => {
+      const a = await vueloEl(fechaRelativa(10));
+      const b = await vueloEl(fechaRelativa(12));
+      await vueloEl(fechaRelativa(14));
+      const r = await buscarTexto(
+        `vuelos a Bogotá del ${comoEscrita(fechaRelativa(10)).slice(0, 2)} al ${comoEscrita(fechaRelativa(12)).slice(0, 2)} de ${['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][Number(fechaRelativa(12).slice(5, 7)) - 1]}`,
+      );
+      expect(codigos(r)).toEqual([a.codigo, b.codigo]);
+    });
+
+    it('sin resultados dice «con esos filtros» y ofrece buscar de nuevo', async () => {
+      await crearVuelo(ds, { salida: dentroDe(2 * DIA) });
+      const r = await buscarTexto(
+        'vuelos de Pereira a Bogotá por menos de 50 mil',
+      );
+      expect(r.vuelos).toEqual([]);
+      expect(plano(r.bloques)).toEqual([
+        'No encontré vuelos de Pereira a Bogotá con esos filtros por ahora. Prueba con otra fecha u otro destino, o mira las noticias para ver los nuevos vuelos.',
+      ]);
+      expect(destinos(r.acciones)).toEqual([
+        'BUSCAR_DE_NUEVO',
+        'VOLVER_AL_MENU',
+      ]);
+    });
+
+    it('una fecha pasada con las dos ciudades pasa al paso FECHA; sin ellas, solo el mensaje', async () => {
+      const pereira = await ciudadPorNombre(ds, 'Pereira');
+      const bogota = await ciudadPorNombre(ds, 'Bogotá');
+      const pasada = comoEscrita(fechaRelativa(-3));
+      const conRuta = await buscarTexto(
+        `vuelos de Pereira a Bogotá el ${pasada}`,
+      );
+      expect(plano(conRuta.bloques)[0]).toContain('Esa fecha ya pasó');
+      expect(contexto(conRuta.busqueda)).toEqual({
+        paso: 'FECHA',
+        origen: pereira.id,
+        destino: bogota.id,
+      });
+      expect(destinos(conRuta.acciones)).toEqual(['OMITIR_FECHA']);
+
+      const sinRuta = await buscarTexto(`vuelos a Bogotá el ${pasada}`);
+      expect(plano(sinRuta.bloques)[0]).toContain('Esa fecha ya pasó');
+      expect(sinRuta.busqueda).toBeNull();
+      expect(destinos(sinRuta.acciones)).toEqual(['VOLVER_AL_MENU']);
+    });
+
+    it('una frase con intención y datos abandona la búsqueda guiada', async () => {
+      await crearVuelo(ds, { salida: dentroDe(2 * DIA) });
+      const r = comoRespuesta(
+        await enviar({
+          texto: 'quiero vuelos a Bogotá',
+          busqueda: { paso: 'ORIGEN' },
+        }).expect(200),
+      );
+      expect(r.vuelos).toHaveLength(1);
+      expect(r.busqueda).toBeNull();
+    });
+
+    it('«ida y vuelta» con ruta busca la ida y avisa; sin ruta sigue su tema', async () => {
+      await crearVuelo(ds, { salida: dentroDe(2 * DIA) });
+      const conRuta = await buscarTexto('ida y vuelta de Pereira a Bogotá');
+      expect(plano(conRuta.bloques)).toEqual([
+        'Encontré estos vuelos de Pereira a Bogotá:',
+        'Te muestro los vuelos de ida; el regreso lo eliges en Buscar vuelos.',
+      ]);
+      expect((await buscarTexto('ida y vuelta')).tema).toBe('IDA_Y_VUELTA');
+    });
+
+    it.each([
+      'vuelos de Pereira a Bogotá y mi pasabordo',
+      'vuelos de Pereira a Bogotá y mi silla',
+      'mensajes sobre vuelos a Bogotá',
+    ])('«%s» no busca: da la excepción', async (texto) => {
+      await crearVuelo(ds, { salida: dentroDe(2 * DIA) });
+      const r = await buscarTexto(texto);
+      expect(r.tema).toBe('FUERA_DE_ALCANCE');
+      expect(r.vuelos).toEqual([]);
+    });
+
+    it('«¿cómo compro tiquetes?» responde el tema, sin buscar', async () => {
+      const r = await buscarTexto('¿cómo compro tiquetes?');
+      expect(r.tema).not.toBe('BUSQUEDA');
+      expect(r.vuelos).toEqual([]);
+    });
+
+    it('no guarda la búsqueda ni para un cliente con sesión, con filtros', async () => {
+      const cuenta = await crearCuenta(ds);
+      const token = firmarToken(cuenta.id);
+      await crearVuelo(ds, { salida: dentroDe(2 * DIA) });
+      const r = await buscarTexto(
+        'vuelos de Pereira a Bogotá por menos de 500 mil en la tarde',
+        token,
+      );
+      expect(r.tema).toBe('BUSQUEDA');
+      expect(await filasBusqueda(cuenta.id)).toBe(0);
+    });
+  });
+
+  describe('«Cualquier ciudad» en la búsqueda guiada', () => {
+    const CUALQUIER = { id: 'CUALQUIERA', nombre: 'Cualquier ciudad' };
+    const paso = async (texto: string, busqueda: unknown) =>
+      comoRespuesta(await enviar({ texto, busqueda }).expect(200));
+
+    it('origen concreto y destino «Cualquier ciudad»: busca por el origen', async () => {
+      const desdePereira = await crearVuelo(ds, {
+        salida: dentroDe(2 * DIA),
+      });
+      const desdeCali = await crearVuelo(ds, {
+        origen: 'Cali',
+        destino: 'Bogotá',
+        salida: dentroDe(3 * DIA),
+      });
+      const pereira = await ciudadPorNombre(ds, 'Pereira');
+      const origen = await paso('Pereira', { paso: 'ORIGEN' });
+      const destino = await paso('Cualquier ciudad', contexto(origen.busqueda));
+      expect(destino.busqueda).toEqual({
+        paso: 'FECHA',
+        origen: { id: pereira.id, nombre: 'Pereira' },
+        destino: CUALQUIER,
+      });
+      expect(destinos(destino.acciones)).toEqual(['OMITIR_FECHA']);
+
+      const r = comoRespuesta(
+        await enviar({
+          omitirFecha: true,
+          busqueda: contexto(destino.busqueda),
+        }).expect(200),
+      );
+      expect(r.vuelos.map((v) => v.codigo)).toEqual([desdePereira.codigo]);
+      expect(r.vuelos.map((v) => v.codigo)).not.toContain(desdeCali.codigo);
+      expect(plano(r.bloques)).toEqual([
+        'Encontré estos vuelos desde Pereira:',
+      ]);
+      expect(r.acciones[0]).toEqual({
+        tipo: 'VER_TODOS',
+        criterios: { origen: pereira.id },
+      });
+    });
+
+    it('origen «Cualquier ciudad» y destino concreto: busca por el destino', async () => {
+      const aBogota = await crearVuelo(ds, { salida: dentroDe(2 * DIA) });
+      const aMadrid = await crearVuelo(ds, {
+        destino: 'Madrid',
+        salida: dentroDe(3 * DIA),
+      });
+      const origen = await paso('cualquiera', { paso: 'ORIGEN' });
+      expect(origen.busqueda).toEqual({ paso: 'DESTINO', origen: CUALQUIER });
+      const destino = await paso('Madrid', contexto(origen.busqueda));
+      expect(destino.busqueda).toMatchObject({
+        paso: 'FECHA',
+        origen: CUALQUIER,
+        destino: { nombre: 'Madrid' },
+      });
+      expect(destinos(destino.acciones)).toEqual(['OMITIR_FECHA']);
+      const r = comoRespuesta(
+        await enviar({
+          omitirFecha: true,
+          busqueda: contexto(destino.busqueda),
+        }).expect(200),
+      );
+      expect(r.vuelos.map((v) => v.codigo)).toEqual([aMadrid.codigo]);
+      expect(r.vuelos.map((v) => v.codigo)).not.toContain(aBogota.codigo);
+    });
+
+    it('los dos «Cualquier ciudad»: pide la fecha, sin «Omitir fecha», y busca ese día', async () => {
+      const dia = fechaRelativa(9);
+      const uno = await vueloEl(dia);
+      const dos = await crearVuelo(ds, {
+        origen: 'Cali',
+        destino: 'Madrid',
+        salida: aInstante(dia, '16:00', 'America/Bogota') as Date,
+      });
+      await vueloEl(fechaRelativa(10));
+
+      const origen = await paso('Cualquier ciudad', { paso: 'ORIGEN' });
+      const destino = await paso('Cualquier ciudad', contexto(origen.busqueda));
+      expect(plano(destino.bloques)).toEqual([
+        '¿Para qué fecha? Como no elegiste origen ni destino, necesito una.',
+      ]);
+      expect(destino.busqueda).toEqual({
+        paso: 'FECHA',
+        origen: CUALQUIER,
+        destino: CUALQUIER,
+      });
+      expect(destino.acciones).toEqual([]);
+
+      const omitir = await paso('omitir', contexto(destino.busqueda));
+      expect(plano(omitir.bloques)).toEqual([
+        'Necesito una fecha porque no elegiste origen ni destino.',
+      ]);
+      expect(omitir.busqueda?.paso).toBe('FECHA');
+      expect(omitir.acciones).toEqual([]);
+
+      const r = await paso(comoEscrita(dia), contexto(destino.busqueda));
+      expect(r.vuelos.map((v) => v.codigo)).toEqual([uno.codigo, dos.codigo]);
+      expect(plano(r.bloques)).toEqual([
+        `Encontré estos vuelos el ${comoEscrita(dia)}:`,
+      ]);
+      expect(r.acciones[0]).toEqual({
+        tipo: 'VER_TODOS',
+        criterios: { fechaDesde: dia, fechaHasta: dia },
+      });
+    });
+
+    it('«Omitir fecha» con los dos «Cualquier ciudad» da 400', async () => {
+      const r = comoError(
+        await enviar({
+          omitirFecha: true,
+          busqueda: {
+            paso: 'FECHA',
+            origen: 'CUALQUIERA',
+            destino: 'CUALQUIERA',
+          },
+        }).expect(400),
+      );
+      expect(r.errores).toEqual([
+        {
+          campo: 'omitirFecha',
+          mensaje: 'Necesito una fecha porque no elegiste origen ni destino.',
+        },
+      ]);
+    });
+
+    it('un valor que no es ciudad ni «CUALQUIERA» da 400', async () => {
+      const r = comoError(
+        await enviar({
+          texto: 'hoy',
+          busqueda: { paso: 'DESTINO', origen: 'cualquiera' },
+        }).expect(400),
+      );
+      expect(r.errores).toEqual([
+        { campo: 'busqueda.origen', mensaje: 'Elige una ciudad válida.' },
+      ]);
+    });
+  });
+
+  describe('check-in y cancelaciones como temas', () => {
+    const cifras = {
+      checkin:
+        'El check-in abre 24 horas antes de la salida y cierra 1 hora antes en vuelos nacionales y 3 horas antes en internacionales.',
+      cancelacion: 'hasta 1 hora antes de la salida: se cancela completa',
+    };
+    const hablar = async (texto: string, token?: string) =>
+      comoRespuesta(await enviar({ texto }, token).expect(200));
+
+    it('el cliente recibe el check-in con «Hacer check-in» y «Ir a Mis viajes»', async () => {
+      const cuenta = await crearCuenta(ds);
+      for (const frase of [
+        '¿cómo hago el check-in?',
+        '¿cuándo abre el check-in?',
+      ]) {
+        const r = await hablar(frase, firmarToken(cuenta.id));
+        expect(r.tema).toBe('CHECKIN');
+        expect(plano(r.bloques)[0]).toContain(cifras.checkin);
+        expect(destinos(r.acciones)).toEqual([
+          'CHECK_IN',
+          'MIS_VIAJES',
+          'VOLVER_AL_MENU',
+        ]);
+      }
+    });
+
+    it('el visitante recibe el check-in y la invitación a iniciar sesión', async () => {
+      const r = await hablar('check-in');
+      expect(r.tema).toBe('CHECKIN');
+      expect(plano(r.bloques).at(-1)).toBe(
+        'Para hacerlo desde Mis viajes, inicia sesión o regístrate.',
+      );
+      expect(destinos(r.acciones)).toEqual([
+        'CHECK_IN',
+        'INICIAR_SESION',
+        'REGISTRARSE',
+        'VOLVER_AL_MENU',
+      ]);
+    });
+
+    it('cancelaciones: cliente a Mis viajes y visitante a iniciar sesión', async () => {
+      const cuenta = await crearCuenta(ds);
+      for (const frase of [
+        'quiero cancelar mi reserva',
+        '¿cómo cancelo mi reserva?',
+        'reembolso',
+        'plazo para cancelar',
+      ]) {
+        const cliente = await hablar(frase, firmarToken(cuenta.id));
+        expect(cliente.tema).toBe('CANCELACIONES');
+        expect(plano(cliente.bloques)[0]).toContain(cifras.cancelacion);
+        expect(destinos(cliente.acciones)).toEqual([
+          'MIS_VIAJES',
+          'VOLVER_AL_MENU',
+        ]);
+      }
+      const visitante = await hablar('devolución');
+      expect(visitante.tema).toBe('CANCELACIONES');
+      expect(plano(visitante.bloques).at(-1)).toBe(
+        'Para verlo, inicia sesión o regístrate.',
+      );
+      expect(destinos(visitante.acciones)).toEqual([
+        'INICIAR_SESION',
+        'REGISTRARSE',
+        'VOLVER_AL_MENU',
+      ]);
+    });
+
+    it('con ruta o «mi reserva» responde el tema y no busca', async () => {
+      await crearVuelo(ds, { salida: dentroDe(2 * DIA) });
+      for (const frase of [
+        'cancelar mi vuelo de Pereira a Bogotá',
+        'vuelos de Pereira a Bogotá para el check-in',
+      ]) {
+        const r = await hablar(frase);
+        expect(['CANCELACIONES', 'CHECKIN']).toContain(r.tema);
+        expect(r.vuelos).toEqual([]);
+      }
+    });
+
+    it('«silla» sigue en excepción, también dentro de una frase de check-in', async () => {
+      const r = await hablar('¿en qué silla voy en el check-in?');
+      expect(r.tema).toBe('FUERA_DE_ALCANCE');
+    });
+
+    it('el menú explica además el check-in y las cancelaciones', async () => {
+      const r = await hablar('menú');
+      expect(plano(r.bloques).at(-1)).toBe(
+        'También te explico el check-in y las cancelaciones.',
+      );
+    });
+
+    it('«Plazos y límites» no cambia', async () => {
+      const r = comoRespuesta(await enviar({ boton: 'PLAZOS' }).expect(200));
+      expect(r.tema).toBe('PLAZOS');
+      expect(plano(r.bloques).join(' ')).toContain('check-in abre');
+    });
   });
 });

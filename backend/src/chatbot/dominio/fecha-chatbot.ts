@@ -41,23 +41,60 @@ export function leerFecha(
       .toISODate() as string;
   } else {
     const m = FORMATO.exec(t);
-    const fecha = m
-      ? DateTime.fromObject(
-          { day: Number(m[1]), month: Number(m[2]), year: Number(m[3]) },
-          { zone: 'utc' },
-        )
-      : null;
-    if (!fecha?.isValid) {
+    const fecha = m && fechaIso(Number(m[1]), Number(m[2]), Number(m[3]));
+    if (!fecha) {
       return { error: MENSAJE_FECHA_NO_ENTENDIDA, motivo: 'FORMATO' };
     }
-    iso = fecha.toISODate();
+    iso = fecha;
   }
 
-  if (iso < hoy) {
+  return validarFecha(iso, ahora);
+}
+
+/**
+ * Dice si una fecha `AAAA-MM-DD` sirve: no ha pasado y no pasa del horizonte
+ * de 365 días. Si no, devuelve el mensaje que se le responde.
+ */
+export function validarFecha(
+  iso: string,
+  ahora: Date = new Date(),
+): ResultadoFecha {
+  if (iso < hoyEnColombia(ahora)) {
     return { error: MENSAJE_FECHA_PASADA, motivo: 'PASADA' };
   }
   if (iso > limiteHorizonte(ahora)) {
     return { error: MENSAJE_FECHA_FUERA_DE_HORIZONTE, motivo: 'HORIZONTE' };
   }
   return { fecha: iso };
+}
+
+/** `AAAA-MM-DD` de un día, mes y año, o `undefined` si esa fecha no existe. */
+export function fechaIso(
+  dia: number,
+  mes: number,
+  anio: number,
+): string | undefined {
+  const fecha = DateTime.fromObject(
+    { day: dia, month: mes, year: anio },
+    { zone: 'utc' },
+  );
+  return fecha.isValid ? fecha.toISODate() : undefined;
+}
+
+/**
+ * Día y mes sin año: este año, o el siguiente si ya pasó (por eso «5 de
+ * diciembre» dicho el 10/12/2026 es el 05/12/2027). `undefined` si no existe.
+ */
+export function fechaConAnioImplicito(
+  dia: number,
+  mes: number,
+  ahora: Date = new Date(),
+): string | undefined {
+  const hoy = hoyEnColombia(ahora);
+  const anio = Number(hoy.slice(0, 4));
+  const esteAnio = fechaIso(dia, mes, anio);
+  if (esteAnio && esteAnio >= hoy) {
+    return esteAnio;
+  }
+  return fechaIso(dia, mes, anio + 1);
 }

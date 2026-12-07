@@ -1,3 +1,5 @@
+import { CUALQUIERA } from '../modelos/chatbot';
+
 /** Texto sin tildes ni mayúsculas, con los espacios colapsados («ñ» pasa a «n»). */
 export function normalizarCiudad(texto: string): string {
   return texto
@@ -9,6 +11,24 @@ export function normalizarCiudad(texto: string): string {
 }
 
 export const MAX_SUGERENCIAS = 5;
+
+/** Texto de la píldora fija; es también lo que se envía al elegirla. */
+export const TEXTO_CUALQUIER_CIUDAD = 'Cualquier ciudad';
+
+/**
+ * Sugerencias de los pasos ORIGEN y DESTINO: «Cualquier ciudad» va siempre primera, también con el
+ * campo vacío, y le siguen las ciudades que encajan con el texto.
+ */
+export function sugerenciasDePaso<T extends { id: string; nombre: string }>(
+  texto: string,
+  ciudades: readonly T[],
+  excluirId?: string,
+): { id: string; nombre: string }[] {
+  return [
+    { id: CUALQUIERA, nombre: TEXTO_CUALQUIER_CIUDAD },
+    ...sugerirCiudades(texto, ciudades, excluirId),
+  ];
+}
 
 /**
  * Hasta 5 ciudades cuyo nombre (sin tildes) empieza por el texto o tiene una palabra que empieza

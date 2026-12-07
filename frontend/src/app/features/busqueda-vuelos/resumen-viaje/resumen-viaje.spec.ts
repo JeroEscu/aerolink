@@ -149,6 +149,11 @@ describe('ResumenViaje (B6, HU-15 R1)', () => {
       expect(salidas).toEqual({ vuelo: 0, ida: 1, regreso: 0, agregar: 1 });
     });
 
+    it('«Agregar regreso» lleva la clase que lo ensancha en móvil', async () => {
+      await crear({ modo: 'IDA_ABIERTA', pasajeros: 1 });
+      expect(boton('Agregar regreso: vuelo 101')!.classList).toContain('vuelo__agregar');
+    });
+
     it('dos vuelos: «Cambiar ida» y «Cambiar regreso», y a cada uno su «Ver detalle»', async () => {
       await crear({ vuelta: vuelo(202, false), modo: 'IDA_ABIERTA' });
       expect(el().querySelectorAll('.vuelo').length).toBe(2);

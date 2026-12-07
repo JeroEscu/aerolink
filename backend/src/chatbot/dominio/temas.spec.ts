@@ -11,6 +11,7 @@ import {
   respuestaDeBoton,
   respuestaDeTema,
   respuestaExcepcion,
+  temaPrioritario,
   TEMAS,
   TEXTO_BOTON,
 } from './temas';
@@ -100,12 +101,8 @@ describe('InterpretadorPorReglas (plan 025 §5.2 y §5.3)', () => {
 
   describe('exclusiones (8.3)', () => {
     it.each([
-      ['¿hasta cuándo puedo cancelar?'],
       ['quiero cambiar mi silla'],
-      ['¿cuándo abre el check-in?'],
-      ['¿Cuántas horas antes es el CHECK-IN?'],
-      ['hacer checkin'],
-      ['quiero un reembolso'],
+      ['¿en qué silla voy en el check-in?'],
       ['¿cuánto saldo tengo?'],
       ['mis compras'],
       ['quiero escribirle a un administrador'],
@@ -132,6 +129,64 @@ describe('InterpretadorPorReglas (plan 025 §5.2 y §5.3)', () => {
     it('no confunde palabras que solo contienen una exclusión', () => {
       expect(contieneExclusion('mensajeria')).toBe(false);
       expect(contieneExclusion('quiero reservar')).toBe(false);
+    });
+  });
+
+  describe('prioridad antes de la búsqueda en texto libre', () => {
+    const prioritario = (frase: string) =>
+      temaPrioritario(normalizarTexto(frase));
+
+    it.each([
+      ['¿en qué silla voy en el check-in?'],
+      ['vuelos de Pereira a Madrid y mi silla'],
+      ['quiero el pasabordo del vuelo a Cali'],
+      ['mensajes de vuelos a Madrid'],
+      ['hablar con un asesor sobre vuelos a Cali'],
+      ['mi saldo para vuelos a Madrid'],
+      ['mis compras de tiquetes a Cali'],
+      ['cancelar el pasabordo'],
+    ])('«%s» es excepción, no búsqueda', (frase) => {
+      expect(prioritario(frase)).toBe('FUERA_DE_ALCANCE');
+    });
+
+    it.each([
+      ['¿hasta cuándo puedo cancelar?'],
+      ['plazo para cancelar'],
+      ['cancelar mi vuelo de Pereira a Madrid'],
+      ['¿cómo cancelo mi reserva?'],
+      ['quiero un reembolso'],
+      ['devoluciones'],
+      ['anulo mi compra'],
+      ['mi vuelo cancelado'],
+      ['check-in y cancelar'],
+    ])('«%s» es el tema de cancelaciones', (frase) => {
+      expect(prioritario(frase)).toBe('CANCELACIONES');
+    });
+
+    it('«plazo para cancelar» es cancelaciones y no «Plazos»', () => {
+      expect(interpretar('plazo para cancelar')).toBe('CANCELACIONES');
+    });
+
+    it.each([
+      ['¿cómo hago el check-in?'],
+      ['¿cuándo abre el check-in?'],
+      ['¿Cuántas horas antes es el CHECK-IN?'],
+      ['hacer checkin'],
+      ['vuelos de Pereira a Madrid para el check-in'],
+      ['check in de mi reserva'],
+    ])('«%s» es el tema de check-in', (frase) => {
+      expect(prioritario(frase)).toBe('CHECKIN');
+      expect(interpretar(frase)).toBe('CHECKIN');
+    });
+
+    it.each([
+      ['vuelos de Pereira a Madrid'],
+      ['hola'],
+      ['plazos'],
+      ['quiero reservar un vuelo'],
+      ['vuelos mañana en la tarde'],
+    ])('«%s» sigue su camino', (frase) => {
+      expect(prioritario(frase)).toBeUndefined();
     });
   });
 });
@@ -312,10 +367,12 @@ describe('enlaces y variantes por rol (8.7, plan §5.4)', () => {
       PAGOS_TARJETA: ['BILLETERA', 'VOLVER_AL_MENU'],
       SALDO_RECARGAS: ['BILLETERA', 'VOLVER_AL_MENU'],
       GRACIAS: ['VOLVER_AL_MENU'],
+      CHECKIN: ['CHECK_IN', 'MIS_VIAJES', 'VOLVER_AL_MENU'],
+      CANCELACIONES: ['MIS_VIAJES', 'VOLVER_AL_MENU'],
     };
-    for (const tema of TEMAS) {
-      expect(destinos(respuestaDeTema(tema.codigo, true).acciones)).toEqual(
-        esperado[tema.codigo],
+    for (const codigo of Object.keys(esperado) as CodigoTema[]) {
+      expect(destinos(respuestaDeTema(codigo, true).acciones)).toEqual(
+        esperado[codigo],
       );
     }
   });
@@ -374,6 +431,7 @@ describe('enlaces y variantes por rol (8.7, plan §5.4)', () => {
     ]);
     expect(plano(respuestaDeTema('MENU', true).bloques)).toEqual([
       'Puedo ayudarte con: Buscar vuelos, Cómo reservar y comprar, Promociones, Plazos y límites y Pagos.',
+      'También te explico el check-in y las cancelaciones.',
     ]);
   });
 });
@@ -387,6 +445,7 @@ describe('excepción (8.4, plan §5.4)', () => {
     expect(plano(r.bloques)).toEqual([
       lista,
       'Para lo demás, escríbele a un administrador con la burbuja de mensajes.',
+      'También te explico el check-in y las cancelaciones.',
     ]);
     expect(r.acciones).toEqual([{ tipo: 'VOLVER_AL_MENU' }]);
   });
@@ -396,6 +455,7 @@ describe('excepción (8.4, plan §5.4)', () => {
     expect(plano(r.bloques)).toEqual([
       lista,
       'Para lo demás, escríbele a un administrador. Para hacerlo, inicia sesión o regístrate.',
+      'También te explico el check-in y las cancelaciones.',
     ]);
     expect(destinos(r.acciones)).toEqual([
       'INICIAR_SESION',
@@ -435,5 +495,93 @@ describe('formato de los textos', () => {
         }
       }
     }
+  });
+});
+
+describe('check-in y cancelaciones', () => {
+  const otrasCifras = {
+    ...CIFRAS_CHATBOT,
+    horasCancelacionCompra: 2,
+    visibilidadHoras: {
+      [TipoVuelo.NACIONAL]: 2,
+      [TipoVuelo.INTERNACIONAL]: 5,
+    },
+    aperturaCheckinHoras: 12,
+  };
+
+  it('check-in: texto con las cifras de las constantes', () => {
+    expect(plano(respuestaDeTema('CHECKIN', true).bloques)).toEqual([
+      'El check-in abre 24 horas antes de la salida y cierra 1 hora antes en vuelos nacionales y 3 horas antes en internacionales. Puedes hacerlo de dos formas: con el check-in rápido, con tu código de reserva y el documento de un viajero, sin iniciar sesión, o desde Mis viajes, con tu sesión iniciada.',
+    ]);
+  });
+
+  it('check-in: con otras cifras el texto cambia', () => {
+    expect(
+      plano(respuestaDeTema('CHECKIN', true, otrasCifras).bloques)[0],
+    ).toContain(
+      'abre 12 horas antes de la salida y cierra 2 horas antes en vuelos nacionales y 5 horas antes en internacionales',
+    );
+  });
+
+  it('check-in: el cliente recibe «Hacer check-in» y «Ir a Mis viajes»', () => {
+    expect(destinos(respuestaDeTema('CHECKIN', true).acciones)).toEqual([
+      'CHECK_IN',
+      'MIS_VIAJES',
+      'VOLVER_AL_MENU',
+    ]);
+  });
+
+  it('check-in: el visitante recibe el check-in, la invitación a iniciar sesión y registrarse', () => {
+    const r = respuestaDeTema('CHECKIN', false);
+    expect(plano(r.bloques).at(-1)).toBe(
+      'Para hacerlo desde Mis viajes, inicia sesión o regístrate.',
+    );
+    expect(destinos(r.acciones)).toEqual([
+      'CHECK_IN',
+      'INICIAR_SESION',
+      'REGISTRARSE',
+      'VOLVER_AL_MENU',
+    ]);
+  });
+
+  it('cancelaciones: texto con las cifras de las constantes', () => {
+    expect(plano(respuestaDeTema('CANCELACIONES', true).bloques)).toEqual([
+      'Una reserva sin pagar la cancelas desde Mis viajes mientras esté vigente, sin costo. Una compra la cancelas desde Mis viajes hasta 1 hora antes de la salida: se cancela completa, con todos sus tiquetes (en ida y vuelta, cada trayecto por separado), y te devolvemos el 100 % a la tarjeta con la que pagaste. Si ya hiciste el check-in, el pasabordo queda anulado. Si la aerolínea cancela tu vuelo, eliges en Mis viajes otro vuelo o el reembolso hasta 1 hora antes de la salida (3 en internacionales); si no eliges a tiempo, te reembolsamos.',
+    ]);
+  });
+
+  it('cancelaciones: con otras cifras el texto cambia', () => {
+    const texto = plano(
+      respuestaDeTema('CANCELACIONES', true, otrasCifras).bloques,
+    )[0];
+    expect(texto).toContain('hasta 2 horas antes de la salida: se cancela');
+    expect(texto).toContain(
+      'el reembolso hasta 2 horas antes de la salida (5 en internacionales)',
+    );
+  });
+
+  it('cancelaciones: el cliente va a Mis viajes; el visitante, a iniciar sesión o registrarse', () => {
+    const cliente = respuestaDeTema('CANCELACIONES', true);
+    const visitante = respuestaDeTema('CANCELACIONES', false);
+    expect(destinos(cliente.acciones)).toEqual([
+      'MIS_VIAJES',
+      'VOLVER_AL_MENU',
+    ]);
+    expect(plano(visitante.bloques)).toEqual([
+      ...plano(cliente.bloques),
+      FRASE_SESION,
+    ]);
+    expect(destinos(visitante.acciones)).toEqual([
+      'INICIAR_SESION',
+      'REGISTRARSE',
+      'VOLVER_AL_MENU',
+    ]);
+  });
+
+  it('«Plazos y límites» no cambia', () => {
+    expect(destinos(respuestaDeBoton('PLAZOS', true).acciones)).toEqual([
+      'MIS_VIAJES',
+      'VOLVER_AL_MENU',
+    ]);
   });
 });

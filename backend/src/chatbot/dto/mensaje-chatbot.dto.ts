@@ -7,7 +7,7 @@ import {
 } from '../../vuelos/dto/validaciones-vuelo';
 import { CHATBOT_MAX_CARACTERES } from '../constantes-chatbot';
 import { BOTONES_CHATBOT, type BotonChatbot } from '../dominio/temas';
-import type { PasoBusqueda } from './respuesta-chatbot.dto';
+import { CUALQUIERA, type PasoBusqueda } from './respuesta-chatbot.dto';
 
 export const MENSAJE_TEXTO_VACIO = 'Escribe un mensaje antes de enviar.';
 export const MENSAJE_TEXTO_LARGO = `El mensaje no puede pasar de ${CHATBOT_MAX_CARACTERES} caracteres.`;
@@ -37,6 +37,9 @@ function cuantosLlegan(dto: MensajeChatbotDto): number {
     .length;
 }
 
+const esCiudadOCualquiera = (valor: unknown): boolean =>
+  valor === CUALQUIERA || esIdCiudad(valor);
+
 /** Contexto de la búsqueda guiada que guarda el navegador (CB4). */
 export class BusquedaContextoDto {
   @Cumple(
@@ -45,24 +48,26 @@ export class BusquedaContextoDto {
   )
   paso: PasoBusqueda;
 
-  /** UUID de ciudad; obligatorio en los pasos DESTINO y FECHA. */
+  /** UUID de ciudad o `CUALQUIERA`; obligatorio en los pasos DESTINO y FECHA. */
   @Cumple(
     (valor, args) => {
       const { paso } = args.object as BusquedaContextoDto;
       return valor === undefined
         ? paso !== 'DESTINO' && paso !== 'FECHA'
-        : esIdCiudad(valor);
+        : esCiudadOCualquiera(valor);
     },
     (args) =>
       args.value === undefined ? MENSAJE_FALTA_CIUDAD : MENSAJE_ID_CIUDAD,
   )
   origen?: string;
 
-  /** UUID de ciudad; obligatorio en el paso FECHA. */
+  /** UUID de ciudad o `CUALQUIERA`; obligatorio en el paso FECHA. */
   @Cumple(
     (valor, args) => {
       const { paso } = args.object as BusquedaContextoDto;
-      return valor === undefined ? paso !== 'FECHA' : esIdCiudad(valor);
+      return valor === undefined
+        ? paso !== 'FECHA'
+        : esCiudadOCualquiera(valor);
     },
     (args) =>
       args.value === undefined ? MENSAJE_FALTA_CIUDAD : MENSAJE_ID_CIUDAD,

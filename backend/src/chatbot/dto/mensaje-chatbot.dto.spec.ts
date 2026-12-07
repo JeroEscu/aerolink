@@ -193,6 +193,28 @@ describe('MensajeChatbotDto (CU-29)', () => {
       },
     );
 
+    it.each([
+      [{ paso: 'DESTINO', origen: 'CUALQUIERA' }],
+      [{ paso: 'FECHA', origen: 'CUALQUIERA', destino: DESTINO }],
+      [{ paso: 'FECHA', origen: ORIGEN, destino: 'CUALQUIERA' }],
+      [{ paso: 'FECHA', origen: 'CUALQUIERA', destino: 'CUALQUIERA' }],
+    ])('acepta «CUALQUIERA» como ciudad: %j', async (busqueda) => {
+      expect((await resultado({ texto: 'Cali', busqueda })).campos).toEqual([]);
+    });
+
+    it.each([['cualquiera'], ['Cualquier ciudad'], ['CUALQUIERA ']])(
+      'rechaza otras formas de «CUALQUIERA» (%p)',
+      async (destino) => {
+        const r = await resultado({
+          texto: 'Cali',
+          busqueda: { paso: 'FECHA', origen: ORIGEN, destino },
+        });
+        expect(r.campos).toEqual([
+          { campo: 'busqueda.destino', mensaje: 'Elige una ciudad válida.' },
+        ]);
+      },
+    );
+
     it('rechaza un contexto que no es objeto', async () => {
       const r = await resultado({ texto: 'Cali', busqueda: 'ORIGEN' });
       expect(r.campos.length).toBeGreaterThan(0);
